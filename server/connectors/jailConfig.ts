@@ -1,6 +1,14 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FilterTestResult, JailConfig } from '../../shared/fail2ban.ts';
+import {
+  type FilterTestResult,
+  type JailConfig,
+  type JailSettings,
+  type JailSettingsChange,
+  LOGLEVELS,
+  type Loglevel,
+  USEDNS,
+} from '../../shared/fail2ban.ts';
 
 type Section = Record<string, string>;
 
@@ -91,15 +99,28 @@ export function readJailConfigs(confDir: string): JailConfig[] {
 // BanviewR's own drop-in, read last by fail2ban (zz-, .local): its changes win, the files it ships
 // and the admin's jail.local are never touched. Remove a line, or the file, to go back to them.
 export const OVERRIDES_FILE = 'zz-banviewr.local';
-const OVERRIDES_HEADER = [
-  '# Written by BanviewR: jail settings changed from its web UI or API.',
-  '# Change them there; removing a line here goes back to jail.conf and jail.local.',
-  '',
-].join('\n');
+const OVERRIDES_HEADER = {
+  'jail.d': [
+    '# Written by BanviewR: jail settings changed from its web UI or API.',
+    '# Change them there; removing a line here goes back to jail.conf and jail.local.',
+    '',
+  ].join('\n'),
+  'fail2ban.d': [
+    "# Written by BanviewR: fail2ban's log level changed from its web UI or API.",
+    '# Change it there; removing a line here goes back to fail2ban.conf and fail2ban.local.',
+    '',
+  ].join('\n'),
+};
 
-// Values are numbers or checked addresses, and jail names are checked: nothing here can break the file
-export function writeJailOverrides(confDir: string, jail: string, values: Record<string, string>) {
-  const dir = join(confDir, 'jail.d');
+// Values are numbers, levels or checked addresses, and section names are checked: nothing here can break the file
+// jail.d holds one section per jail, fail2ban.d the [Definition] of fail2ban itself
+export function writeJailOverrides(
+  confDir: string,
+  jail: string,
+  values: Record<string, string>,
+  folder: keyof typeof OVERRIDES_HEADER = 'jail.d',
+) {
+  const dir = join(confDir, folder);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, OVERRIDES_FILE);
   const sections = new Map<string, Section>();
@@ -110,8 +131,40 @@ export function writeJailOverrides(confDir: string, jail: string, values: Record
     .join('\n');
   // Written aside then renamed: fail2ban never reads half a file
   const temp = `${file}.tmp`;
-  writeFileSync(temp, OVERRIDES_HEADER + body, { mode: 0o644 });
+  writeFileSync(temp, OVERRIDES_HEADER[folder] + body, { mode: 0o644 });
   renameSync(temp, file);
+}
+
+// "Current logging level is 'INFO'", or the bare level
+export function parseLoglevel(output: string): Loglevel | null {
+  const word = output.trim().split(/\s+/).at(-1)?.replaceAll("'", '');
+  return LOGLEVELS.find((l) => l === word) ?? null;
+}
+
+// fail2ban's names for the extra jail settings, in the order of jailExtraKeys
+export const EXTRA_KEYS = ['bantime.increment', 'bantime.factor', 'bantime.maxtime', 'usedns'] as const;
+
+// fail2ban answers "True", "2", "604800" or "None", "warn"; anything else is left out
+export function parseJailExtras(raw: Record<'increment' | 'factor' | 'maxtime' | 'usedns', string | undefined>) {
+  const extras: Pick<JailSettings, 'increment' | 'factor' | 'maxtime' | 'usedns'> = {};
+  if (raw.increment === 'True' || raw.increment === 'False') extras.increment = raw.increment === 'True';
+  const factor = Number(raw.factor);
+  if (raw.factor !== undefined && raw.factor !== '' && Number.isFinite(factor)) extras.factor = factor;
+  if (raw.maxtime === 'None') extras.maxtime = null;
+  else if (raw.maxtime !== undefined && /^\d+$/.test(raw.maxtime)) extras.maxtime = Number(raw.maxtime);
+  const usedns = USEDNS.find((v) => v === raw.usedns);
+  if (usedns) extras.usedns = usedns;
+  return extras;
+}
+
+// The extra settings of a change, as fail2ban's key and value
+export function jailExtraChanges(change: JailSettingsChange): [string, string][] {
+  const pairs: [string, string][] = [];
+  if (change.increment !== undefined) pairs.push(['bantime.increment', change.increment ? 'true' : 'false']);
+  if (change.factor !== undefined) pairs.push(['bantime.factor', String(change.factor)]);
+  if (change.maxtime !== undefined) pairs.push(['bantime.maxtime', String(change.maxtime)]);
+  if (change.usedns !== undefined) pairs.push(['usedns', change.usedns]);
+  return pairs;
 }
 
 // "These IP addresses/networks are ignored:" then one "|- " or "`- " line each

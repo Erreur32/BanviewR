@@ -3,16 +3,16 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LocatedBan } from '../../shared/fail2ban.ts';
+import type { JailRow, LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { CountryLabel } from '../components/IpOrigin.tsx';
-import { Badge, Button, Card, ErrorText, Notice, Table } from '../components/ui.tsx';
+import { Badge, Button, Card, ErrorText, Modal, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { repeatOffence, stripPosition } from '../ipHistory.ts';
 import { useJailColors } from '../jailColors.ts';
-import { BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
+import { BanForm, BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
 import { IpLog } from './LogPage.tsx';
 import { IpBlocklistsCard } from './ManualBlocklist.tsx';
 
@@ -54,6 +54,36 @@ function BanStrip({ bans, first, last }: Readonly<{ bans: LocatedBan[]; first: n
 // Under a day, in hours: "every 0.2 days" reads badly
 const frequencyText = (t: TFunction, days: number) =>
   days >= 1 ? t('ip.everyDays', { count: days }) : t('ip.everyHours', { count: Math.max(1, Math.round(days * 24)) });
+
+// Ban this address from its own page; recidive first when it runs: the usual answer to a returning one
+function BanThisAddress({ hostId, ip }: Readonly<{ hostId: number; ip: string }>) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const jails = useQuery({
+    queryKey: ['hosts', hostId, 'jails'],
+    queryFn: () => api.get<{ jails: JailRow[] }>(`${hostBase(hostId)}/jails`),
+  });
+  const running = jails.data?.jails.filter((j) => j.running) ?? [];
+  if (running.length === 0) return null;
+  const recidive = running.some((j) => j.name === 'recidive');
+  return (
+    <>
+      <Button variant="danger" size="sm" onClick={() => setOpen(true)}>
+        {t('jails.banFromIp')}
+      </Button>
+      <Modal open={open} title={t('jails.banTitle')} onClose={() => setOpen(false)}>
+        {recidive && <p className="mb-3 text-sm text-muted">{t('jails.recidiveHint')}</p>}
+        <BanForm
+          hostId={hostId}
+          jails={running}
+          initialTarget={ip}
+          initialJail={recidive ? 'recidive' : ''}
+          onDone={() => setOpen(false)}
+        />
+      </Modal>
+    </>
+  );
+}
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -99,10 +129,13 @@ export function IpPage() {
   return (
     <div className="page space-y-4">
       <div>
-        <h1 className="flex flex-wrap items-center gap-2 break-all font-mono text-xl font-semibold">
-          {ip}
-          {offence.repeat && <Badge tone="danger">{t('ip.repeat')}</Badge>}
-        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="flex flex-wrap items-center gap-2 break-all font-mono text-xl font-semibold">
+            {ip}
+            {offence.repeat && <Badge tone="danger">{t('ip.repeat')}</Badge>}
+          </h1>
+          {canWrite && hostId !== ALL_HOSTS && <BanThisAddress hostId={hostId} ip={ip} />}
+        </div>
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
         {hostId === ALL_HOSTS && <p className="text-sm text-muted">{t('ip.onAllInstances')}</p>}
       </div>

@@ -20,7 +20,16 @@ import {
   writeAtomic,
 } from './configFiles.ts';
 import type { Fail2banConnector } from './connector.ts';
-import { parseFilterTest, parseIgnoreList, readJailConfigs, writeJailOverrides } from './jailConfig.ts';
+import {
+  EXTRA_KEYS,
+  jailExtraChanges,
+  parseFilterTest,
+  parseIgnoreList,
+  parseJailExtras,
+  parseLoglevel,
+  readJailConfigs,
+  writeJailOverrides,
+} from './jailConfig.ts';
 import { lastValue, readMachineFacts } from './machineFacts.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
@@ -353,17 +362,27 @@ export function localConnector(
     const [bantime, findtime, maxretry, ignored] = await Promise.all(
       ['bantime', 'findtime', 'maxretry', 'ignoreip'].map((key) => command(['get', name, key])),
     );
+    // An older fail2ban does not know them: left out, the page then hides them
+    const [increment, factor, maxtime, usedns] = await Promise.all(
+      EXTRA_KEYS.map((key) =>
+        command(['get', name, key]).then(
+          (v) => v.trim(),
+          () => undefined,
+        ),
+      ),
+    );
     return {
       bantime: Number(bantime),
       findtime: Number(findtime),
       maxretry: Number(maxretry),
       ignoreip: parseIgnoreList(ignored ?? ''),
+      ...parseJailExtras({ increment, factor, maxtime, usedns }),
     };
   }
 
-  // jail.d, or the folder that would hold it, writable by this process (a :ro mount is not)
-  async function configWritable() {
-    for (const dir of [join(host.confPath, 'jail.d'), host.confPath]) {
+  // jail.d (or fail2ban.d), or the folder that would hold it, writable by this process (a :ro mount is not)
+  async function configWritable(folder = 'jail.d') {
+    for (const dir of [join(host.confPath, folder), host.confPath]) {
       try {
         await access(dir, constants.W_OK);
         return true;
@@ -399,7 +418,14 @@ export function localConnector(
       }
     },
     jailSettings,
-    configWritable,
+    configWritable: () => configWritable(),
+    loglevel: async () => parseLoglevel(await command(['get', 'loglevel'])),
+    async setLoglevel(level) {
+      await command(['set', 'loglevel', level]);
+      if (!(await configWritable('fail2ban.d'))) return { persisted: false };
+      writeJailOverrides(host.confPath, 'Definition', { loglevel: level }, 'fail2ban.d');
+      return { persisted: true };
+    },
     async testFilter(name, lines, failregex) {
       const filter = failregex ?? readJailConfigs(host.confPath).find((c) => c.name === name)?.filter;
       if (!filter) throw new AppError('NOT_FOUND', 'This jail has no filter in its config');
@@ -456,6 +482,10 @@ export function localConnector(
         await command(['set', name, key, String(value)]);
         changed[key] = String(value);
       }
+      // Distinct keys: no order between them
+      const extras = jailExtraChanges(change);
+      await Promise.all(extras.map(([key, value]) => command(['set', name, key, value])));
+      for (const [key, value] of extras) changed[key] = value;
       for (const ip of change.ignoreipAdd ?? []) await command(['set', name, 'addignoreip', ip]);
       if (change.ignoreipRemove?.length) {
         // fail2ban errors on an address it does not hold

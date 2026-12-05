@@ -1,6 +1,6 @@
 import { and, eq, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { IgnoreOverview, JailSettingsChange } from '../shared/fail2ban.ts';
+import { banTarget, type IgnoreOverview, type JailSettingsChange, type Loglevel } from '../shared/fail2ban.ts';
 import { audited, type Caller } from './audit.ts';
 import { syncBans } from './banEvents.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
@@ -19,7 +19,7 @@ const SWEEP_MS = 60_000;
 
 // "bantime 3600, findtime 600, ignoreip +203.0.113.0/24 -198.51.100.7", for the audit log and notifications
 function describe(change: JailSettingsChange) {
-  const parts = (['bantime', 'findtime', 'maxretry'] as const)
+  const parts = (['bantime', 'findtime', 'maxretry', 'increment', 'factor', 'maxtime', 'usedns'] as const)
     .filter((key) => change[key] !== undefined)
     .map((key) => `${key} ${change[key]}`);
   const ips = [
@@ -46,6 +46,14 @@ export async function changeJailSettings(
   );
   notifyAction(db, caller, { hostId, action: 'changed settings of', target: jail, jail: null });
   return { settings: await host.jailSettings(jail), persisted };
+}
+
+// fail2ban's log level: what lands in the log the Log page reads
+export async function changeLoglevel(db: Db, caller: Caller, host: Fail2banConnector, hostId: number, level: Loglevel) {
+  const { persisted } = await audited(db, caller, { action: 'fail2ban.loglevel', hostId, target: level }, () =>
+    host.setLoglevel(level, callerLabel(caller)),
+  );
+  return { level: await host.loglevel(), persisted };
 }
 
 // Every address of the jail out at once; the bans are copied to the history first, as for one unban
@@ -82,6 +90,7 @@ export async function timedBan(
   caller: Caller,
   host: Fail2banConnector,
   { hostId, jail, target, duration }: { hostId: number; jail: string; target: string; duration: number },
+  notify = true,
 ) {
   const bantime = await jailBantime(host, jail);
   if (bantime === null) throw new AppError('UNAVAILABLE', "The jail's bantime could not be read");
@@ -91,7 +100,7 @@ export async function timedBan(
       `Longer than the jail's bantime (${bantime} s): use a longer bantime, or the manual blocklist with an expiry`,
     );
   }
-  await changeBan(db, caller, host, 'ban', { hostId, jail, target });
+  await changeBan(db, caller, host, 'ban', { hostId, jail, target }, notify);
   db.insert(timedUnbans)
     .values({
       hostId,
@@ -101,6 +110,33 @@ export async function timedBan(
       createdBy: caller.principal?.name ?? 'system',
     })
     .run();
+}
+
+// Several addresses into one jail, one by one: each checked and audited like a single ban, a refused
+// one does not stop the others. One notification for the batch.
+export async function banMany(
+  db: Db,
+  caller: Caller,
+  host: Fail2banConnector,
+  { hostId, jail, targets, duration }: { hostId: number; jail: string; targets: string[]; duration?: number },
+) {
+  let banned = 0;
+  const failed: { target: string; error: string }[] = [];
+  const banOne = async (target: string) => {
+    const valid = banTarget.safeParse(target);
+    try {
+      if (!valid.success) throw new AppError('VALIDATION', valid.error.issues[0]?.message ?? 'Invalid address');
+      if (duration) await timedBan(db, caller, host, { hostId, jail, target, duration }, false);
+      else await changeBan(db, caller, host, 'ban', { hostId, jail, target }, false);
+      banned++;
+    } catch (err) {
+      failed.push({ target, error: err instanceof AppError ? err.message : 'Failed' });
+    }
+  };
+  // One after the other: up to 500 at once would flood fail2ban (or the agent) and mix the audit order
+  await [...new Set(targets)].reduce((previous, target) => previous.then(() => banOne(target)), Promise.resolve());
+  if (banned) notifyAction(db, caller, { hostId, action: 'ban', target: `${banned} addresses`, jail });
+  return { banned, failed };
 }
 
 // Unbans what is due. An instance that does not answer keeps its rows for the next round;

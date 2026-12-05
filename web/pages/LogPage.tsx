@@ -1,13 +1,16 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LOGLEVELS, type Loglevel } from '../../shared/fail2ban.ts';
 import { LOG_PAGE, type LogLine, type LogResult } from '../../shared/logs.ts';
 import { api } from '../api.ts';
-import { useFormatDateTime } from '../auth.ts';
+import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { Badge, Button, CheckboxField, ErrorText, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
+import { useHostWritable } from '../hosts.ts';
 import { useSettled } from '../settled.ts';
+import { notify } from '../stores/notificationStore.ts';
 import { IpLink } from './JailsPage.tsx';
 
 const REFRESH_MS = 10_000;
@@ -121,6 +124,48 @@ export function IpLog({ hostId, ip }: Readonly<{ hostId: number; ip: string }>) 
   );
 }
 
+// What fail2ban writes to its log: shown to all, changed by an admin (agent: AGENT_CONFIG=true there)
+function LoglevelPicker({ hostId }: Readonly<{ hostId: number }>) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const isAdmin = useCanChangeFail2ban('admin');
+  const configWritable = useHostWritable(hostId, 'config');
+  const key = ['hosts', hostId, 'loglevel'];
+  const current = useQuery({
+    queryKey: key,
+    queryFn: () => api.get<{ level: Loglevel | null; persistable: boolean }>(`/hosts/${hostId}/loglevel`),
+  });
+  const change = useMutation({
+    mutationFn: (level: Loglevel) =>
+      api.put<{ level: Loglevel | null; persisted: boolean }>(`/hosts/${hostId}/loglevel`, { level }),
+    onSuccess: ({ level, persisted }) => {
+      queryClient.setQueryData(key, { level, persistable: persisted });
+      notify(persisted ? 'success' : 'warning', t(persisted ? 'logs.loglevelSaved' : 'logs.loglevelApplied'));
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
+  const level = current.data?.level;
+  if (!level) return null;
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted">
+      {t('logs.loglevel')}
+      <select
+        className={inputClass}
+        value={level}
+        disabled={!isAdmin || !configWritable || change.isPending}
+        title={t('logs.loglevelHint')}
+        onChange={(e) => change.mutate(e.target.value as Loglevel)}
+      >
+        {LOGLEVELS.map((l) => (
+          <option key={l} value={l}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function HostLog({ hostId }: Readonly<{ hostId: number }>) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState({ ip: '', jail: '', q: '' });
@@ -152,6 +197,9 @@ function HostLog({ hostId }: Readonly<{ hostId: number }>) {
         </select>
         <CheckboxField label={t('logs.eventsOnly')} checked={events} onChange={(e) => setEvents(e.target.checked)} />
         <CheckboxField label={t('logs.live')} checked={live} onChange={(e) => setLive(e.target.checked)} />
+        <div className="ml-auto">
+          <LoglevelPicker hostId={hostId} />
+        </div>
       </div>
       <LogResults hostId={hostId} log={log} empty={t('logs.empty')} source />
     </div>

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-05
+
+### For users
+
+- **Ban several addresses:** the Ban window of the Jails page has a **One address / Several** switch. Paste a list (one per line, or separated by spaces or commas, 500 at most): each address is checked and written to the audit log as a single ban, the refused ones stay in the window with the reason. One notification for the batch.
+- **Ban from the address page:** a **Ban** button next to the address (operators and admins), with the address filled in and the `recidive` jail chosen first when it runs.
+- **Incremental bans and usedns:** the jail page shows and changes `bantime.increment` (a returning address banned longer each time), `bantime.factor`, `bantime.maxtime` and `usedns`, when the instance's fail2ban knows them. Kept in `jail.d/zz-banviewr.local` like the other settings.
+- **fail2ban's log level:** shown at the top of the Log page, changed there by an admin (audited). Kept across restarts when `fail2ban.d` is writable (optional line in the compose files).
+
+### Under the hood
+
+- `POST /api/hosts/:hostId/jails/:jail/ban-many` (write, 10 per minute), `GET` and `PUT /api/hosts/:hostId/loglevel` (read, admin). Jail settings carry `increment`, `factor`, `maxtime`, `usedns`. MCP still bans one address per call (each one can need an approval).
+- Agents: methods `loglevel` and `setLoglevel` (`AGENT_CONFIG` for the change), the extra jail settings, all from 0.31.0. An older agent is told to update instead of dropping them.
+
 ## [0.30.0] - 2026-12-05
 
 ### For users

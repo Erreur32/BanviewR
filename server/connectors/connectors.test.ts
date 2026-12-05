@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { detectLocalFail2ban } from './detect.ts';
-import { parseDuration, readJailConfigs } from './jailConfig.ts';
+import { jailExtraChanges, parseDuration, parseJailExtras, readJailConfigs } from './jailConfig.ts';
 import { localConnector, parseJailList, parseJailStatus } from './local.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
@@ -387,6 +387,32 @@ describe('jail config', () => {
       -1,
       null,
       null,
+    ]);
+  });
+});
+
+describe('jail extras', () => {
+  it("reads fail2ban's answers, leaves out what it does not know", () => {
+    expect(parseJailExtras({ increment: 'True', factor: '2', maxtime: '604800', usedns: 'warn' })).toEqual({
+      increment: true,
+      factor: 2,
+      maxtime: 604800,
+      usedns: 'warn',
+    });
+    expect(parseJailExtras({ increment: 'False', factor: '1.5', maxtime: 'None', usedns: undefined })).toEqual({
+      increment: false,
+      factor: 1.5,
+      maxtime: null,
+    });
+    expect(parseJailExtras({ increment: undefined, factor: '', maxtime: 'x', usedns: 'maybe' })).toEqual({});
+  });
+
+  it("writes a change with fail2ban's names", () => {
+    expect(jailExtraChanges({ increment: true, factor: 2, maxtime: 86400, usedns: 'no', bantime: 600 })).toEqual([
+      ['bantime.increment', 'true'],
+      ['bantime.factor', '2'],
+      ['bantime.maxtime', '86400'],
+      ['usedns', 'no'],
     ]);
   });
 });

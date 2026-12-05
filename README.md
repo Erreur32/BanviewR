@@ -89,6 +89,8 @@ Next:
 - [x] **fail2ban's log (taken from LogviewR, part 2):** Log page with filters, attempts in progress with a gauge up to maxretry and a "ban imminent" badge, log lines on the address page
 - [x] **Taken from LogviewR, part 3:** richer jail cards, repeat offenders and ban timeline on the address page, clickable stats legend, firewall audit with the command to fix each issue
 - [x] **Map in points:** a dot per country (or per town with the optional DB-IP City database), bans of the last hour pulsing
+- [x] **Taken from LogviewR, part 4:** ban a pasted list of addresses, ban from the address page (recidive first), incremental bans and usedns in the jail settings, fail2ban's log level
+- [ ] **Guided jail and filter creation**
 
 ## Stack
 
@@ -120,9 +122,11 @@ The container runs as root, because fail2ban's socket is root-only. Without `EMB
 
 ### Jail settings
 
-Each jail has its page (click its name on the Jails page): bans now and **Unban all**, `bantime`, `findtime` and `maxretry`, the allow list (`ignoreip`), and a filter test that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`. Settings and the allow list are for admins, the rest for operators too; every change goes to the audit log.
+Each jail has its page (click its name on the Jails page): bans now and **Unban all**, `bantime`, `findtime` and `maxretry`, incremental bans (`bantime.increment`, `bantime.factor`, `bantime.maxtime`, shown when fail2ban knows them) and `usedns`, the allow list (`ignoreip`), and a filter test that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`. Settings and the allow list are for admins, the rest for operators too; every change goes to the audit log.
 
 Changes apply at once through fail2ban's socket. To keep them when fail2ban reloads or restarts, BanviewR also writes them to its own drop-in, `jail.d/zz-banviewr.local`, read last by fail2ban; it never touches `jail.conf`, `jail.local` or your other files. Remove a line from the file, or the file, to go back to your own settings. Through an agent, see [Agent mode](#agent-mode) (`AGENT_CONFIG`).
+
+**fail2ban's log level** (`loglevel`) is chosen on the Log page, by an admin, and goes to the audit log. It is kept across fail2ban restarts only when `fail2ban.d` is writable (optional line in the compose files): BanviewR then writes `fail2ban.d/zz-banviewr.local`.
 
 **Writable folders.** The default `docker-compose.yml` mounts `/etc/fail2ban` read-only, then `/etc/fail2ban/jail.d` and `/etc/fail2ban/filter.d` read-write on top of it, so these changes are kept. Without those two lines (or with `:ro` on them) everything still works, but a change made in BanviewR lasts only until fail2ban reloads or restarts, and the jail page says so. In [read-only mode](#read-only-mode-to-try-it-first), add `:ro` to both lines: BanviewR refuses every change anyway, and the folders stay closed even to the container.
 

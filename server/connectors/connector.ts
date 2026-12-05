@@ -9,6 +9,7 @@ import type {
   JailSettings,
   JailSettingsChange,
   JailStatus,
+  Loglevel,
 } from '../../shared/fail2ban.ts';
 import type { HostStatus } from '../../shared/hosts.ts';
 import type { Attempt, LogQuery, LogResult } from '../../shared/logs.ts';
@@ -42,6 +43,9 @@ export interface Fail2banConnector {
   configWritable(): Promise<boolean>;
   // Applied at once, then written to jail.d when it can be
   setJailSettings(jail: string, change: JailSettingsChange, by?: string): Promise<{ persisted: boolean }>;
+  // fail2ban's log level (null: not understood), and setting it at once, then in fail2ban.d when it can be
+  loglevel(): Promise<Loglevel | null>;
+  setLoglevel(level: Loglevel, by?: string): Promise<{ persisted: boolean }>;
   activeBans(): Promise<BanRow[]>;
   recentBans(limit: number): Promise<BanRow[]>;
   // Oldest first, read page by page: a first import can hold years of bans

@@ -15,6 +15,7 @@ import {
   jailSettings,
   jailSettingsChange,
   jailStatus,
+  loglevel,
   unbanTarget,
 } from './fail2ban.ts';
 import { hostStatus } from './hosts.ts';
@@ -122,6 +123,9 @@ export const agentMethods = {
     params: z.tuple([jailName, jailSettingsChange, by]),
     result: z.object({ persisted: z.boolean() }),
   },
+  // Since 0.31.0 (AGENT_JAIL_EXTRA_VERSION): fail2ban's log level
+  loglevel: { params: z.tuple([]), result: loglevel.nullable() },
+  setLoglevel: { params: z.tuple([loglevel, by]), result: z.object({ persisted: z.boolean() }) },
   writeConfigFile: {
     params: z.tuple([z.enum(EDITABLE_DIRS), configFileName, z.string().max(CONFIG_FILE_MAX).nullable(), by]),
     result: done,
@@ -157,6 +161,7 @@ export const agentWrites: readonly AgentMethod[] = [
   'unban',
   'jailAction',
   'setJailSettings',
+  'setLoglevel',
   'writeConfigFile',
   'blocklistStage',
   'blocklistLoad',
@@ -187,8 +192,9 @@ export const agentConfigMethods: readonly AgentMethod[] = [
   'readConfigFile',
   'writeConfigFile',
   'setJailSettings',
+  'setLoglevel',
 ];
-export const agentConfigChanges: readonly AgentMethod[] = ['writeConfigFile', 'setJailSettings'];
+export const agentConfigChanges: readonly AgentMethod[] = ['writeConfigFile', 'setJailSettings', 'setLoglevel'];
 // Older agents do not know the methods above jailSettings: they would not answer them
 export const AGENT_CONFIG_VERSION = '0.17.0';
 export const AGENT_DIAGNOSTICS_VERSION = '0.27.0';
@@ -196,6 +202,9 @@ export const AGENT_DIAGNOSTICS_VERSION = '0.27.0';
 // filters' lines, user names
 export const agentLogMethods: readonly AgentMethod[] = ['logLines', 'attempts'];
 export const AGENT_LOGS_VERSION = '0.28.0';
+// Incremental bans (bantime.increment, factor, maxtime) and usedns in the jail settings, fail2ban's log level
+export const AGENT_JAIL_EXTRA_VERSION = '0.31.0';
+export const jailExtraKeys = ['increment', 'factor', 'maxtime', 'usedns'] as const;
 export type AgentMethod = keyof typeof agentMethods;
 const methodName = z.enum(Object.keys(agentMethods) as [AgentMethod, ...AgentMethod[]]);
 

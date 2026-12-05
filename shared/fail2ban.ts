@@ -18,12 +18,30 @@ export const banTarget = unbanTarget.refine((t) => !t.includes('/') || notTooWid
 
 // Seconds; -1 is a permanent ban
 export const BANTIME_MAX = 10 * 365 * 86400;
+// fail2ban's own log: what it writes there. NOTICE shows the bans, INFO the matches too, DEBUG much more.
+export const LOGLEVELS = ['CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 'INFO', 'DEBUG'] as const;
+export const loglevel = z.enum(LOGLEVELS);
+export type Loglevel = z.infer<typeof loglevel>;
+export const loglevelResult = z.object({
+  level: loglevel.nullable(),
+  // Written to fail2ban.d too, so a restart keeps it
+  persistable: z.boolean(),
+});
+
+// Whether fail2ban looks up host names in the log: warn (default) uses them but says so, raw takes them as they are
+export const USEDNS = ['yes', 'warn', 'no', 'raw'] as const;
 export const jailSettings = z.object({
   bantime: z.number(),
   findtime: z.number(),
   maxretry: z.number(),
   // Addresses and networks fail2ban never bans in this jail
   ignoreip: z.array(z.string()),
+  // Since 0.31.0, absent from older agents and from a fail2ban that does not know them:
+  // a returning address banned longer each time (bantime x factor^n), up to maxtime (null: no limit)
+  increment: z.boolean().optional(),
+  factor: z.number().optional(),
+  maxtime: z.number().nullable().optional(),
+  usedns: z.enum(USEDNS).optional(),
 });
 export type JailSettings = z.infer<typeof jailSettings>;
 
@@ -44,6 +62,10 @@ export const jailSettingsChange = z
     maxretry: z.number().int().min(1).max(1000).optional(),
     ignoreipAdd: z.array(unbanTarget).max(50).optional(),
     ignoreipRemove: z.array(z.string().min(1).max(64)).max(50).optional(),
+    increment: z.boolean().optional(),
+    factor: z.number().min(1).max(100).optional(),
+    maxtime: z.number().int().min(60).max(BANTIME_MAX).optional(),
+    usedns: z.enum(USEDNS).optional(),
   })
   .refine((c) => Object.values(c).some((v) => v !== undefined), 'Nothing to change');
 export type JailSettingsChange = z.infer<typeof jailSettingsChange>;
@@ -59,6 +81,18 @@ export const banBody = z.object({
   target: banTarget,
   duration: z.number().int().min(60).max(BANTIME_MAX).optional(),
 });
+
+// Several addresses at once: each one checked on its own, the refused ones listed in the answer
+export const BAN_MANY_MAX = 500;
+export const banManyBody = z.object({
+  targets: z.array(z.string().trim().min(1).max(64)).min(1).max(BAN_MANY_MAX),
+  duration: banBody.shape.duration,
+});
+export const banManyResult = z.object({
+  banned: z.number().int(),
+  failed: z.array(z.object({ target: z.string(), error: z.string() })),
+});
+export type BanManyResult = z.infer<typeof banManyResult>;
 
 // Log lines run through the jail's filter (or a failregex typed in) with fail2ban-regex
 export const FILTER_TEST_MAX = 200_000;

@@ -35,3 +35,5 @@ services:
       # With READ_ONLY: "true", add :ro at the end of these two lines.
       - /etc/fail2ban/jail.d:/etc/fail2ban/jail.d
       - /etc/fail2ban/filter.d:/etc/fail2ban/filter.d
+      # Optional: keeps the log level chosen on the Log page across fail2ban restarts (fail2ban.d/zz-banviewr.local)
+      # - /etc/fail2ban/fail2ban.d:/etc/fail2ban/fail2ban.d

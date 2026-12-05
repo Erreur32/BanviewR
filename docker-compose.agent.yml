@@ -48,3 +48,5 @@ services:
       # With AGENT_WRITE and AGENT_CONFIG: jail settings and edited files kept across fail2ban reloads
       # - /etc/fail2ban/jail.d:/etc/fail2ban/jail.d
       # - /etc/fail2ban/filter.d:/etc/fail2ban/filter.d
+      # Optional, with AGENT_WRITE and AGENT_CONFIG (0.31.0 or later): keeps the log level across restarts
+      # - /etc/fail2ban/fail2ban.d:/etc/fail2ban/fail2ban.d

@@ -95,6 +95,8 @@ export async function changeBan(
   host: Fail2banConnector,
   verb: 'ban' | 'unban',
   { hostId, jail, target }: BanChange,
+  // A batch says it once at the end, not once per address
+  notify = true,
 ) {
   // Whoever bans their own address loses the UI and has to fix it from the machine
   if (verb === 'ban' && covers(target, caller.ip)) throw new AppError('CONFLICT', 'This would ban your own address');
@@ -111,7 +113,7 @@ export async function changeBan(
       .where(and(eq(timedUnbans.hostId, hostId), eq(timedUnbans.jail, jail), eq(timedUnbans.target, target)))
       .run();
   }
-  notifyAction(db, caller, { hostId, action: verb, target, jail });
+  if (notify) notifyAction(db, caller, { hostId, action: verb, target, jail });
 }
 
 export async function runJailAction(

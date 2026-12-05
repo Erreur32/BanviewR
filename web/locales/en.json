@@ -469,7 +469,19 @@
       "totalBanned": "Bans since start",
       "files_one": "{{count}} watched file",
       "files_other": "{{count}} watched files"
-    }
+    },
+    "banMode": "How many addresses",
+    "banOne": "One address",
+    "banMany": "Several",
+    "targets_one": "Addresses or networks ({{count}})",
+    "targets_other": "Addresses or networks ({{count}})",
+    "targetsHint": "One per line (or separated by spaces or commas), {{max}} at most. Each one is checked and written to the audit log as a single ban.",
+    "bannedMany_one": "{{count}} address banned in {{jail}}.",
+    "bannedMany_other": "{{count}} addresses banned in {{jail}}.",
+    "banFailed_one": "{{count}} address refused, left in the list:",
+    "banFailed_other": "{{count}} addresses refused, left in the list:",
+    "banFromIp": "Ban",
+    "recidiveHint": "The recidive jail bans for long: useful for an address that keeps coming back."
   },
   "errors": {
     "READ_ONLY": "BanviewR runs read-only: it does not change fail2ban or the firewall.",
@@ -972,7 +984,11 @@
       "unban": "Unban of",
       "restore": "Ban restored for",
       "already": "Already banned:"
-    }
+    },
+    "loglevel": "fail2ban level",
+    "loglevelHint": "What fail2ban writes to its log: NOTICE the bans, INFO each attempt found as well, DEBUG much more (the file grows fast).",
+    "loglevelSaved": "Log level changed and saved in fail2ban.d.",
+    "loglevelApplied": "Log level changed, but fail2ban.d cannot be written: a fail2ban restart will put it back."
   },
   "attempts": {
     "intro": "The addresses fail2ban is counting now: their failures within the jail's window (findtime), against its maxretry. An address at maxretry minus one is banned at its next failure. Read from fail2ban's log, refreshed every 15 s.",
@@ -1161,7 +1177,19 @@
     "unbannedAll_other": "{{count}} addresses unbanned.",
     "ignoreAddButton": "+ Add",
     "ignoreEntry": "Address or network",
-    "ignoreEntryHint": "An IPv4 or IPv6 address, or a network in CIDR notation. fail2ban never bans what it covers in this jail."
+    "ignoreEntryHint": "An IPv4 or IPv6 address, or a network in CIDR notation. fail2ban never bans what it covers in this jail.",
+    "incrementTitle": "Incremental bans and DNS",
+    "increment": "Ban a returning address for longer (bantime.increment)",
+    "incrementHint": "Each new ban of the same address lasts longer: bantime × factor on every return, up to the maximum time.",
+    "factorHint": "Multiplier per return: 2 doubles the time each time.",
+    "maxtimeNone": "No maximum time today: choosing one sets it.",
+    "usednsHint": "What to do with a host name found in the log instead of an address.",
+    "usedns": {
+      "yes": "yes: resolve the name and ban its addresses",
+      "warn": "warn: resolve and warn in the log (default)",
+      "no": "no: ignore names",
+      "raw": "raw: take the text as it is"
+    }
   },
   "filterTest": {
     "title": "Test the filter",
