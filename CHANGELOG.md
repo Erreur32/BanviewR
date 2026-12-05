@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-05
+
+### For users
+
+- Wider layout: every page uses the window's width (it was capped at 1024 px), up to a comfortable limit on very wide screens.
+- Cards of uneven height (simple dashboard) are packed in columns, with no empty space under the short ones; on Statistics, the top addresses table sits in a card like its neighbour.
+- Tables keep each cell on one line and scroll sideways on a narrow window; the actions column only takes the room it needs. The audit log detail still wraps.
+- Jails: four cards per row on very wide screens.
+
 ## [0.11.0] - 2026-12-05
 
 ### For users

@@ -16,3 +16,16 @@
 body {
   @apply bg-bg0 text-text antialiased;
 }
+
+/* Every content page uses the window's width, capped on very wide screens so it stays readable */
+.page {
+  @apply mx-auto w-full max-w-[120rem];
+}
+
+/* Cards of uneven height packed in columns: no empty space under the short ones */
+.masonry {
+  @apply gap-4 md:columns-2 2xl:columns-3;
+}
+.masonry > * {
+  @apply mb-4 break-inside-avoid;
+}

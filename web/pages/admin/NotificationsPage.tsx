@@ -187,7 +187,7 @@ export function NotificationsPage() {
   });
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('notifications.title')}</h1>
       <p className="text-sm text-muted">{t('notifications.intro')}</p>
       <p className="rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm">{t('notifications.privacy')}</p>

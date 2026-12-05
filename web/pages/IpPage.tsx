@@ -57,7 +57,7 @@ export function IpPage() {
   const total = past.length >= HISTORY_LIMIT ? `${HISTORY_LIMIT}+` : String(past.length);
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <div>
         <h1 className="break-all font-mono text-xl font-semibold">{ip}</h1>
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
