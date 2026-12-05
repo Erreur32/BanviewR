@@ -6,7 +6,7 @@ import type { LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { CountryLabel } from '../components/IpOrigin.tsx';
-import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
+import { Button, Card, ErrorText, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
@@ -66,9 +66,9 @@ export function IpPage() {
         {hostId === ALL_HOSTS && <p className="text-sm text-muted">{t('ip.onAllInstances')}</p>}
       </div>
       {safe && (
-        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
+        <Notice>
           <strong>{t(`safeRanges.names.${safe}`)}</strong> : {t(`safeRanges.why.${safe}`)}
-        </p>
+        </Notice>
       )}
       {geo && (
         <Card>

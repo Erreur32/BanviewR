@@ -112,6 +112,20 @@ export function Segmented<T extends string>({
   );
 }
 
+const NOTICE_TONES = {
+  warn: 'border-warn/40 bg-warn/10 text-warn',
+  ok: 'border-ok/40 bg-ok/10',
+  accent: 'border-accent/40 bg-accent/10',
+};
+
+// A line of context above a page part: a warning, a confirmation, a privacy note
+export function Notice({
+  tone = 'warn',
+  children,
+}: Readonly<{ tone?: keyof typeof NOTICE_TONES; children: ReactNode }>) {
+  return <p className={`rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[tone]}`}>{children}</p>;
+}
+
 // Horizontal scroll on small screens, header cells from `columns`
 export function Table({ columns, children }: { columns: ReactNode[]; children: ReactNode }) {
   return (

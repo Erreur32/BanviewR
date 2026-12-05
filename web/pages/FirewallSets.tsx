@@ -10,7 +10,7 @@ import {
   type SetEntriesResult,
 } from '../../shared/firewallSets.ts';
 import { api } from '../api.ts';
-import { Badge, Button, ConfirmButton, ErrorText, Modal, Table, TextField } from '../components/ui.tsx';
+import { Badge, Button, ConfirmButton, ErrorText, Modal, Notice, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { notify } from '../stores/notificationStore.ts';
 
@@ -205,11 +205,7 @@ export function FirewallSets({
     <div className="space-y-3">
       <p className="max-w-4xl text-sm text-muted">{t('firewallSets.intro')}</p>
       <ErrorText>{sets.error && errorText(t, sets.error)}</ErrorText>
-      {unreadable.length > 0 && (
-        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
-          {t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}
-        </p>
-      )}
+      {unreadable.length > 0 && <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="w-full max-w-xs">
           <TextField label={t('firewallSets.filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />

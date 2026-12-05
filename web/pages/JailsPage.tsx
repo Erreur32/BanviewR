@@ -14,6 +14,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
+  Notice,
   Segmented,
   SelectField,
   Table,
@@ -441,14 +442,14 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
         )}
       </div>
       {safeBans.length > 0 && (
-        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
+        <Notice>
           {t('safeRanges.bannedWarning', { count: safeBans.length })}{' '}
           {safeBans.map((b) => (
             <span key={`${b.jail}-${b.ip}`} className="mr-2 inline-block font-mono text-xs">
               {b.ip} ({t(`safeRanges.names.${b.safe}`)}, {b.jail})
             </span>
           ))}
-        </p>
+        </Notice>
       )}
       <Modal open={banning} title={t('jails.banTitle')} onClose={() => setBanning(false)}>
         <BanForm hostId={hostId} jails={running} onDone={() => setBanning(false)} />
