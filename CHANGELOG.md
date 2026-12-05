@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-05
+
+### Changed
+
+- Release image built on native runners, one per platform (`ubuntu-latest` for amd64, `ubuntu-24.04-arm` for arm64) instead of arm64 under QEMU, then merged into one multi-arch image tagged `X.Y.Z`, `X.Y` and `latest`. Pull requests only check that amd64 builds. Same layout as the author's other projects.
+
+### Documentation
+
+- README: status and roadmap brought up to date (v0.1 to v0.9 done, what comes next).
+
 ## [0.9.0] - 2026-12-05
 
 ### For users
