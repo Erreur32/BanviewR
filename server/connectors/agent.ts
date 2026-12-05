@@ -1,4 +1,9 @@
-import { AGENT_BLOCKLISTS_VERSION, AGENT_CONFIG_VERSION, BLOCKLIST_CHUNK } from '../../shared/agents.ts';
+import {
+  AGENT_BLOCKLISTS_VERSION,
+  AGENT_CONFIG_VERSION,
+  AGENT_DIAGNOSTICS_VERSION,
+  BLOCKLIST_CHUNK,
+} from '../../shared/agents.ts';
 import type { AgentHub } from '../agentHub.ts';
 import type { hosts } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
@@ -105,6 +110,17 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     jailActions: (jail) => hub.call(id, 'jailActions', [jail]),
     actionProperty: (jail, action, property) => hub.call(id, 'actionProperty', [jail, action, property]),
     firewall: () => hub.call(id, 'firewall', []).then(unpackDump),
+    machineFacts: async () => {
+      const presence = hub.online(id);
+      if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+      if (olderThan(presence.version, AGENT_DIAGNOSTICS_VERSION)) {
+        throw new AppError(
+          'FORBIDDEN',
+          `Update this agent to ${AGENT_DIAGNOSTICS_VERSION} or later for the diagnostics (it runs ${presence.version})`,
+        );
+      }
+      return hub.call(id, 'machineFacts', []);
+    },
     assertBlocklists: withBlocklists,
     // Lists only exist there when the agent serves them
     blocklistsHolding: async (sets, ip) => (blocklistsOn() ? hub.call(id, 'blocklistsHolding', [sets, ip]) : []),

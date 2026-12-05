@@ -820,6 +820,97 @@
     "allJails_one": "la jail",
     "allJails_other": "toutes les jails ({{count}})"
   },
+  "diagnostics": {
+    "button": "Diagnostic",
+    "title": "Diagnostic : {{name}}",
+    "running": "Vérification en cours…",
+    "again": "Relancer",
+    "whereLocal": "Dans le docker-compose.yml de BanviewR",
+    "whereAgent": "Dans le docker-compose.yml de l'agent, sur sa machine",
+    "status": {
+      "ok": "OK",
+      "info": "Conseil",
+      "warn": "À voir",
+      "fail": "Problème"
+    },
+    "names": {
+      "socket": "fail2ban joignable",
+      "database": "Base de fail2ban",
+      "purge": "Durée de l'historique",
+      "log": "Journal de fail2ban",
+      "firewall": "Lecture du pare-feu",
+      "increment": "Bans progressifs",
+      "recidive": "Jail recidive"
+    },
+    "checks": {
+      "socket": {
+        "reachable": "fail2ban {{version}} répond.",
+        "NO_SOCKET": "Aucun socket fail2ban à l'endroit prévu : seuls l'historique et les bans de la base sont lus.",
+        "CLIENT_MISSING": "fail2ban-client est introuvable pour BanviewR.",
+        "UNREACHABLE": "Le socket existe mais fail2ban ne répond pas (arrêté, ou pas les droits).",
+        "AGENT_OFFLINE": "L'agent de cette instance n'est pas connecté."
+      },
+      "database": {
+        "readable": "{{bans}} bans en base ({{size}} Mo), le plus ancien date de {{days}} jours.",
+        "unreadable": "BanviewR ne peut pas lire la base de fail2ban ({{path}}) : pas d’historique ni de statistiques.",
+        "memory": "fail2ban garde sa base en mémoire : tout est perdu à chaque redémarrage, et BanviewR n'a rien à lire.",
+        "noFacts": "Lecture impossible : {{error}}"
+      },
+      "purge": {
+        "kept": "fail2ban garde {{days}} jours de bans dans sa base.",
+        "short": "fail2ban ne garde que {{days}} jours de bans, alors que des jails ont des bans progressifs : un récidiviste revenu après ce délai repart de zéro."
+      },
+      "log": {
+        "readable": "{{path}} est lisible ({{size}} Mo).",
+        "unreadable": "BanviewR ne peut pas lire {{path}} : les tentatives en cours et le lecteur de journal n'auront rien à montrer.",
+        "empty": "{{path}} est vide côté BanviewR : c'est sans doute un fichier du conteneur, pas celui de la machine.",
+        "notFile": "fail2ban écrit son journal vers {{target}}, pas dans un fichier : rien à lire pour BanviewR ni pour la jail recidive."
+      },
+      "increment": {
+        "on": "Toutes les jails allongent le ban à chaque récidive (bantime.increment).",
+        "off_one": "La jail {{jails}} n'allonge pas le ban d'une adresse qui revient (bantime.increment).",
+        "off_other": "{{count}} jails n'allongent pas le ban d'une adresse qui revient (bantime.increment) : {{jails}}."
+      },
+      "recidive": {
+        "on": "La jail recidive bannit longtemps les adresses bannies plusieurs fois.",
+        "missing": "Pas de jail recidive : une adresse bannie dix fois dans la journée revient à chaque fin de ban.",
+        "noLog": "La jail recidive lit le journal de fail2ban, qui ne va pas dans un fichier : elle ne voit aucun ban."
+      },
+      "firewall": {
+        "readable": "Outils lisibles : {{tools}}.",
+        "none": "BanviewR ne peut lire aucun outil du pare-feu (iptables, ipset, nft) : pas d'audit ni de vue des sets."
+      }
+    },
+    "fix": {
+      "socket": {
+        "NO_SOCKET": "{{where}}, volumes :\n  - /var/run/fail2ban:/var/run/fail2ban\npuis : docker compose up -d",
+        "UNREACHABLE": "Sur la machine :\nsudo systemctl status fail2ban",
+        "AGENT_OFFLINE": "Sur la machine de l’agent :\ndocker logs --tail 50 banviewr-agent"
+      },
+      "database": {
+        "unreadable": "{{where}}, volumes :\n  - /var/lib/fail2ban:/var/lib/fail2ban:ro\npuis : docker compose up -d",
+        "memory": "/etc/fail2ban/fail2ban.local\n[Definition]\ndbfile = /var/lib/fail2ban/fail2ban.sqlite3\npuis : sudo systemctl restart fail2ban"
+      },
+      "purge": {
+        "short": "/etc/fail2ban/fail2ban.local\n[Definition]\ndbpurgeage = 7d\npuis : sudo systemctl restart fail2ban"
+      },
+      "log": {
+        "unreadable": "{{where}}, volumes :\n  - /var/log:/var/log:ro\npuis : docker compose up -d",
+        "empty": "{{where}}, volumes :\n  - /var/log:/var/log:ro\npuis : docker compose up -d",
+        "notFile": "/etc/fail2ban/fail2ban.local\n[Definition]\nlogtarget = /var/log/fail2ban.log\npuis : sudo systemctl restart fail2ban"
+      },
+      "increment": {
+        "off": "/etc/fail2ban/jail.local\n[DEFAULT]\nbantime.increment = true\nbantime.maxtime = 4w\npuis : sudo fail2ban-client reload"
+      },
+      "recidive": {
+        "missing": "/etc/fail2ban/jail.local\n[recidive]\nenabled = true\npuis : sudo fail2ban-client reload",
+        "noLog": "/etc/fail2ban/fail2ban.local\n[Definition]\nlogtarget = /var/log/fail2ban.log\npuis : sudo systemctl restart fail2ban"
+      },
+      "firewall": {
+        "none": "{{where}} :\n  network_mode: host\n  cap_add:\n    - NET_ADMIN\npuis : docker compose up -d"
+      }
+    }
+  },
   "addresses": {
     "title": "Adresses",
     "intro": "Les adresses qui reviennent : bannies au moins deux fois sur la période, classées par niveau. Cliquez une adresse pour sa fiche complète.",

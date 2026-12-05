@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { apiErrorCode } from './api.ts';
 import { blocklistDirection } from './blocklists.ts';
 import { CONFIG_FILE_MAX, configDir, configFileName, configFilesResult, EDITABLE_DIRS } from './config.ts';
+import { machineFacts } from './diagnostics.ts';
 import {
   banRow,
   banTarget,
@@ -88,6 +89,8 @@ export const agentMethods = {
   ban: { params: z.tuple([jailName, banTarget, by]), result: done },
   unban: { params: z.tuple([jailName, unbanTarget, by]), result: done },
   jailAction: { params: z.tuple([jailName, jailAction, by]), result: done },
+  // Since 0.27.0 (AGENT_DIAGNOSTICS_VERSION)
+  machineFacts: { params: z.tuple([]), result: machineFacts },
   // Since 0.17.0 (AGENT_CONFIG_VERSION): jail settings, filter test and config editor
   jailSettings: { params: z.tuple([jailName]), result: jailSettings },
   configWritable: { params: z.tuple([]), result: z.boolean() },
@@ -170,6 +173,7 @@ export const agentConfigMethods: readonly AgentMethod[] = [
 export const agentConfigChanges: readonly AgentMethod[] = ['writeConfigFile', 'setJailSettings'];
 // Older agents do not know the methods above jailSettings: they would not answer them
 export const AGENT_CONFIG_VERSION = '0.17.0';
+export const AGENT_DIAGNOSTICS_VERSION = '0.27.0';
 export type AgentMethod = keyof typeof agentMethods;
 const methodName = z.enum(Object.keys(agentMethods) as [AgentMethod, ...AgentMethod[]]);
 

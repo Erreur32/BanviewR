@@ -21,6 +21,7 @@ export const fakeConnector = (overrides: Partial<Fail2banConnector> = {}): Fail2
   return {
     status: async () => ({ reachable: true, version: '1.1.0', error: null }),
     listJails: unexpected,
+    machineFacts: unexpected,
     jail: unexpected,
     jailConfigs: unexpected,
     ban: unexpected,
