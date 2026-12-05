@@ -25,7 +25,7 @@ export const avatarUpload = z.object({
     .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64'),
 });
 
-const isTimeZone = (tz: string) => {
+export const isTimeZone = (tz: string) => {
   try {
     new Intl.DateTimeFormat('en', { timeZone: tz });
     return true;

@@ -620,7 +620,34 @@
     "enabled": "{{name}} turned on.",
     "disabledToast": "{{name}} turned off.",
     "updated": "{{name}} updated.",
-    "deleted": "{{name}} deleted."
+    "deleted": "{{name}} deleted.",
+    "filters": {
+      "jails": "Jails",
+      "jailsHint": "None ticked: every jail. Bans of other jails are not sent to this destination.",
+      "hours": "Only at some hours",
+      "from": "From",
+      "to": "To",
+      "hoursHint": "In your time zone. The range can cross midnight (22:00 to 07:00). Outside it nothing is sent; bans stay in BanviewR's history.",
+      "allJails": "every jail",
+      "always": "at any time",
+      "between": "from {{from}} to {{to}} ({{tz}})",
+      "edit": "Filters",
+      "title": "Filters of {{name}}"
+    },
+    "signing": {
+      "sign": "Sign requests (HMAC)",
+      "hint": "Each request carries X-BanviewR-Timestamp and X-BanviewR-Signature: sha256= followed by the HMAC-SHA256 of \"timestamp.body\" with the secret. The receiver checks the signature and refuses an old timestamp, so a message caught on the way cannot be replayed.",
+      "signed": "signed",
+      "title": "Signature",
+      "secret": "Secret",
+      "once": "Copy this secret into the receiver now: it will never be shown again. If lost, make a new one.",
+      "howTo": "Checking it on the receiving side: see the Notifications section of the README.",
+      "copy": "Copy",
+      "copied": "Secret copied.",
+      "done": "It's copied",
+      "renew": "New secret",
+      "stop": "Stop signing"
+    }
   },
   "firewall": {
     "title": "Firewall audit",

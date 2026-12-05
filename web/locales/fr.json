@@ -620,7 +620,34 @@
     "enabled": "{{name}} activé.",
     "disabledToast": "{{name}} désactivé.",
     "updated": "{{name}} mis à jour.",
-    "deleted": "{{name}} supprimé."
+    "deleted": "{{name}} supprimé.",
+    "filters": {
+      "jails": "Jails",
+      "jailsHint": "Aucun coché : tous les jails. Les bans des autres jails ne sont pas envoyés à cette destination.",
+      "hours": "Seulement à certaines heures",
+      "from": "De",
+      "to": "À",
+      "hoursHint": "Dans votre fuseau horaire. La plage peut passer minuit (de 22:00 à 07:00). En dehors, rien n'est envoyé ; les bans restent dans l'historique de BanviewR.",
+      "allJails": "tous les jails",
+      "always": "à toute heure",
+      "between": "de {{from}} à {{to}} ({{tz}})",
+      "edit": "Filtres",
+      "title": "Filtres de {{name}}"
+    },
+    "signing": {
+      "sign": "Signer les envois (HMAC)",
+      "hint": "Chaque requête porte X-BanviewR-Timestamp et X-BanviewR-Signature : sha256= suivi du HMAC-SHA256 de « horodatage.corps » avec le secret. Le destinataire vérifie la signature et refuse un horodatage trop ancien, pour qu'un message intercepté ne puisse pas être rejoué.",
+      "signed": "signé",
+      "title": "Signature",
+      "secret": "Secret",
+      "once": "Copiez ce secret maintenant dans le destinataire : il ne sera plus jamais affiché. En cas de perte, générez-en un nouveau.",
+      "howTo": "Vérification côté destinataire : voir la section Notifications du README.",
+      "copy": "Copier",
+      "copied": "Secret copié.",
+      "done": "C'est copié",
+      "renew": "Nouveau secret",
+      "stop": "Ne plus signer"
+    }
   },
   "firewall": {
     "title": "Audit du firewall",

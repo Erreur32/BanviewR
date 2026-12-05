@@ -1,8 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
-import { webhookBody, webhookPatch, webhookRow } from '../../shared/notifications.ts';
+import { webhookBody, webhookPatch, webhookRow, webhookSecretResult } from '../../shared/notifications.ts';
 import { audit } from '../audit.ts';
 import { toIso } from '../dates.ts';
 import { webhooks } from '../db/schema.ts';
@@ -27,10 +28,18 @@ const toRow = (w: Webhook) => ({
   enabled: w.enabled,
   onBans: w.onBans,
   onActions: w.onActions,
+  jails: w.jails,
+  activeFrom: w.activeFrom,
+  activeTo: w.activeTo,
+  timezone: w.timezone,
+  signed: w.secret !== null,
   createdAt: w.createdAt.toISOString(),
   lastSentAt: toIso(w.lastSentAt),
   lastError: w.lastError,
 });
+
+// 32 random bytes: the receiver checks each request with it
+const newSecret = () => `bvrw_${randomBytes(32).toString('base64url')}`;
 
 // A signed-in admin only: a leaked token must not be able to send ban data somewhere else
 export const webhookRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -41,6 +50,7 @@ export const webhookRoutes: FastifyPluginAsyncZod = async (app) => {
     return w;
   };
   const rowResponse = okResponse({ webhook: webhookRow });
+  const secretResponse = okResponse(webhookSecretResult.shape);
 
   app.get(
     '/webhooks',
@@ -50,11 +60,17 @@ export const webhookRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post(
     '/webhooks',
-    { config: ADMIN_SESSION, schema: { body: webhookBody, response: { 200: rowResponse } } },
+    { config: ADMIN_SESSION, schema: { body: webhookBody, response: { 200: secretResponse } } },
     async (req) => {
-      const webhook = db.insert(webhooks).values(req.body).returning().get();
+      const { signed, ...fields } = req.body;
+      const secret = signed ? newSecret() : null;
+      const webhook = db
+        .insert(webhooks)
+        .values({ ...fields, secret })
+        .returning()
+        .get();
       audit(req, { action: 'webhook.create', ok: true, target: webhook.name, detail: destination(webhook) });
-      return ok({ webhook: toRow(webhook) });
+      return ok({ webhook: toRow(webhook), secret });
     },
   );
 
@@ -63,7 +79,9 @@ export const webhookRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: ADMIN_SESSION, schema: { params: idParams, body: webhookPatch, response: { 200: rowResponse } } },
     async (req) => {
       getWebhook(req.params.id);
-      const webhook = db.update(webhooks).set(req.body).where(eq(webhooks.id, req.params.id)).returning().get();
+      const { signed, ...fields } = req.body;
+      const changes = signed === false ? { ...fields, secret: null } : fields;
+      const webhook = db.update(webhooks).set(changes).where(eq(webhooks.id, req.params.id)).returning().get();
       audit(req, { action: 'webhook.update', ok: true, target: webhook.name, detail: Object.keys(req.body).join(',') });
       return ok({ webhook: toRow(webhook) });
     },
@@ -77,6 +95,23 @@ export const webhookRoutes: FastifyPluginAsyncZod = async (app) => {
       db.delete(webhooks).where(eq(webhooks.id, webhook.id)).run();
       audit(req, { action: 'webhook.delete', ok: true, target: webhook.name });
       return ok();
+    },
+  );
+
+  // A new secret, shown in this answer only; the old one stops working at once
+  app.post(
+    '/webhooks/:id/secret',
+    {
+      config: { ...ADMIN_SESSION, rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { params: idParams, response: { 200: secretResponse } },
+    },
+    async (req) => {
+      const current = getWebhook(req.params.id);
+      if (current.kind !== 'generic') throw new AppError('VALIDATION', 'Only generic webhooks are signed');
+      const secret = newSecret();
+      const webhook = db.update(webhooks).set({ secret }).where(eq(webhooks.id, current.id)).returning().get();
+      audit(req, { action: 'webhook.secret', ok: true, target: webhook.name });
+      return ok({ webhook: toRow(webhook), secret });
     },
   );
 

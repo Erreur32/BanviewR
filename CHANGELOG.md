@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-05
+
+### For users
+
+- **Notifications per jail:** each destination can be limited to some jails, with a **Filters** button on its row (or when creating it). Bans and actions of other jails are not sent there.
+- **Active hours:** each destination can be limited to a time range in the admin's time zone, crossing midnight if needed (22:00 to 07:00). Outside it nothing is sent; the bans stay in the history.
+- **Signed webhooks:** a generic webhook can sign each request. The secret is made by BanviewR and shown once; requests carry `X-BanviewR-Timestamp` and `X-BanviewR-Signature` (HMAC-SHA256 of `timestamp.body`), so the receiver can tell they come from BanviewR and refuse a replayed one. The secret can be renewed or removed; it never comes back through the API. README section Notifications has a check in a few lines.
+- The table of destinations says, for each one, its jails, its hours and whether it is signed.
+
+### Under the hood
+
+- Migration `0016`: `jails`, `active_from`, `active_to`, `timezone` and `secret` on `webhooks`. Existing destinations keep every jail, at any time, unsigned.
+- `POST /api/webhooks/:id/secret` (admin session, rate limited, audited as `webhook.secret`).
+
 ## [0.20.1] - 2026-12-05
 
 ### Under the hood
