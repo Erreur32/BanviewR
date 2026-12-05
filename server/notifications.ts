@@ -90,7 +90,8 @@ const sendMqtt = (w: Webhook, n: Notice) =>
 // What a receiver checks: HMAC-SHA256 of "<timestamp>.<body>" with the channel's secret, and a
 // timestamp close to its own clock, so a message caught on the way cannot be sent again later
 export function signature(secret: string, timestamp: number, body: string) {
-  return `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`;
+  const signed = `${timestamp}.${body}`;
+  return `sha256=${createHmac('sha256', secret).update(signed).digest('hex')}`;
 }
 
 function signedHeaders(w: Webhook, n: Notice, body: string): Record<string, string> {

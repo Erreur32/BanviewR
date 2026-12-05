@@ -28,6 +28,8 @@ export function useTimeZone() {
   return timezone === 'browser' ? browserTimeZone() : timezone;
 }
 
+const byName = (a: string, b: string) => a.localeCompare(b);
+
 // Jail names across every instance, without the instance prefix
 function useJailNames() {
   const all = useQuery({
@@ -35,14 +37,14 @@ function useJailNames() {
     queryFn: () => api.get<{ jails: JailRow[] }>('/all/jails'),
     staleTime: 60_000,
   });
-  return [...new Set((all.data?.jails ?? []).map((j) => plainJail(j.name)))].sort();
+  return [...new Set((all.data?.jails ?? []).map((j) => plainJail(j.name)))].sort(byName);
 }
 
-export function FiltersFields({ value, onChange }: { value: Filters; onChange: (next: Filters) => void }) {
+export function FiltersFields({ value, onChange }: Readonly<{ value: Filters; onChange: (next: Filters) => void }>) {
   const { t } = useTranslation();
   const known = useJailNames();
   // A jail kept in the filter stays listed even when no instance has it right now
-  const names = [...new Set([...known, ...value.jails])].sort();
+  const names = [...new Set([...known, ...value.jails])].sort(byName);
   const timed = value.activeFrom !== null;
   const toggleJail = (name: string, on: boolean) =>
     onChange({ ...value, jails: on ? [...value.jails, name] : value.jails.filter((j) => j !== name) });
@@ -112,7 +114,7 @@ export function filtersSummary(t: TFunction, w: WebhookRow) {
 }
 
 // Shown once: the server keeps it to sign, but never sends it back
-export function SecretView({ secret, onDone }: { secret: string; onDone: () => void }) {
+export function SecretView({ secret, onDone }: Readonly<{ secret: string; onDone: () => void }>) {
   const { t } = useTranslation();
   const canCopy = window.isSecureContext && 'clipboard' in navigator;
   async function copy() {
