@@ -25,6 +25,7 @@ import { ALL_HOSTS, hostParam, plainJail, useHostWritable } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { IgnoreOverview } from './IgnoreOverview.tsx';
 
 const REFRESH_MS = 15_000;
 // fail2ban applies a ban at once but writes its database shortly after
@@ -34,7 +35,7 @@ const jailsKey = (hostId: number) => ['hosts', hostId, 'jails'];
 // Shorter bans than the jail's bantime: 10 min to 7 days
 const BAN_DURATIONS = [600, 3600, 6 * 3600, 86400, 7 * 86400];
 const VIEWS = ['cards', 'table'] as const;
-const TABS = ['jails', 'bans'] as const;
+const TABS = ['jails', 'bans', 'ignore'] as const;
 export const bansKey = (hostId: number) => ['hosts', hostId, 'bans'];
 
 // The global view shows the same jails and bans: refreshed along with the instance
@@ -416,7 +417,10 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
             label={t('jails.show')}
             options={TABS.map((v) => ({
               value: v,
-              label: `${t(`jails.tabs.${v}`)} (${(v === 'jails' ? list.length : bans.data?.bans.length) ?? '…'})`,
+              label:
+                v === 'ignore'
+                  ? t('jails.tabs.ignore')
+                  : `${t(`jails.tabs.${v}`)} (${(v === 'jails' ? list.length : bans.data?.bans.length) ?? '…'})`,
             }))}
             value={tab}
             onChange={setTab}
@@ -481,6 +485,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           ))}
         </Table>
       )}
+      {tab === 'ignore' && <IgnoreOverview hostId={hostId} />}
       {tab === 'bans' && <ErrorText>{bans.error && errorText(t, bans.error)}</ErrorText>}
       {tab === 'bans' &&
         bans.data &&

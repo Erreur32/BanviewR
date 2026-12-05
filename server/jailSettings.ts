@@ -1,6 +1,6 @@
 import { and, eq, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { JailSettingsChange } from '../shared/fail2ban.ts';
+import type { IgnoreOverview, JailSettingsChange } from '../shared/fail2ban.ts';
 import { audited, type Caller } from './audit.ts';
 import { syncBans } from './banEvents.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
@@ -8,6 +8,7 @@ import type { Db } from './db/index.ts';
 import { getHost } from './db/queries.ts';
 import { timedUnbans } from './db/schema.ts';
 import { AppError } from './errors.ts';
+import { ipRange, overlaps } from './ipRange.ts';
 import { callerLabel, changeBan } from './jailOps.ts';
 import { notifyAction } from './notifications.ts';
 
@@ -130,4 +131,26 @@ export function startTimedUnbans(app: FastifyInstance) {
     timer.unref();
   });
   app.addHook('onClose', async () => clearInterval(timer));
+}
+
+// One read per running jail; entries sorted, each with the jails ignoring it
+export async function ignoreOverview(host: Fail2banConnector, callerIp: string): Promise<IgnoreOverview> {
+  const jails = (await host.listJails()).map((j) => j.name).sort();
+  const settings = await Promise.all(jails.map((jail) => host.jailSettings(jail)));
+  const byEntry = new Map<string, string[]>();
+  jails.forEach((jail, i) => {
+    for (const entry of settings[i]?.ignoreip ?? []) byEntry.set(entry, [...(byEntry.get(entry) ?? []), jail]);
+  });
+  const caller = ipRange(callerIp);
+  const coveredBy = [...byEntry.keys()].filter((entry) => {
+    const range = ipRange(entry);
+    return caller !== null && range !== null && overlaps(range, caller);
+  });
+  return {
+    jails,
+    entries: [...byEntry]
+      .map(([entry, on]) => ({ entry, jails: on }))
+      .sort((a, b) => b.jails.length - a.jails.length || (a.entry < b.entry ? -1 : 1)),
+    you: { ip: callerIp, coveredBy },
+  };
 }

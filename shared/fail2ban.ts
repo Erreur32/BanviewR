@@ -178,3 +178,18 @@ export const threatRow = z.object({
   hostIds: z.array(z.number().int()).optional(),
 });
 export type ThreatRow = z.infer<typeof threatRow>;
+
+// Every address and network fail2ban never bans on an instance, across its running jails
+export const ignoreOverview = z.object({
+  jails: z.array(z.string()),
+  entries: z.array(
+    z.object({
+      entry: z.string(),
+      // The jails ignoring it; all of them when it comes from [DEFAULT] or is set everywhere
+      jails: z.array(z.string()),
+    }),
+  ),
+  // The address the request came from, and the entries covering it: am I safe from my own bans?
+  you: z.object({ ip: z.string(), coveredBy: z.array(z.string()) }),
+});
+export type IgnoreOverview = z.infer<typeof ignoreOverview>;

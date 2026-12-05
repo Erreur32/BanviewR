@@ -457,7 +457,8 @@
     "show": "Show",
     "tabs": {
       "jails": "Jails",
-      "bans": "Current bans"
+      "bans": "Current bans",
+      "ignore": "Allow list"
     },
     "banButton": "+ Ban an address"
   },
@@ -808,6 +809,16 @@
     },
     "bannedWarning_one": "{{count}} active ban falls in a range not to ban:",
     "bannedWarning_other": "{{count}} active bans fall in ranges not to ban:"
+  },
+  "ignore": {
+    "intro": "The addresses and networks fail2ban never bans on this instance (ignoreip), across all jails. An entry in every jail usually comes from [DEFAULT]. To add or remove one, open the jail.",
+    "youCovered": "Your address ({{ip}}) is protected: {{by}}. You cannot ban yourself.",
+    "youNotCovered": "Your address ({{ip}}) is in no allow list: a typo could ban yourself. Add your network to ignoreip ([DEFAULT] in jail.local).",
+    "empty": "No allow list on this instance.",
+    "entry": "Address or network",
+    "jails": "Jails",
+    "allJails_one": "the jail",
+    "allJails_other": "all jails ({{count}})"
   },
   "addresses": {
     "title": "Addresses",

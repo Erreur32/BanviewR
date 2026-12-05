@@ -457,7 +457,8 @@
     "show": "Afficher",
     "tabs": {
       "jails": "Jails",
-      "bans": "Bans en cours"
+      "bans": "Bans en cours",
+      "ignore": "Liste blanche"
     },
     "banButton": "+ Bannir une adresse"
   },
@@ -808,6 +809,16 @@
     },
     "bannedWarning_one": "{{count}} ban actif touche une plage à ne pas bannir :",
     "bannedWarning_other": "{{count}} bans actifs touchent des plages à ne pas bannir :"
+  },
+  "ignore": {
+    "intro": "Les adresses et réseaux que fail2ban ne bannit jamais sur cette instance (ignoreip), toutes jails confondues. Une entrée présente dans toutes les jails vient en général de [DEFAULT]. Pour en ajouter ou en retirer, ouvre la jail concernée.",
+    "youCovered": "Ton adresse ({{ip}}) est protégée : {{by}}. Tu ne peux pas te bannir toi-même.",
+    "youNotCovered": "Ton adresse ({{ip}}) n'est dans aucune liste blanche : une erreur de saisie pourrait te bannir toi-même. Ajoute ton réseau dans ignoreip ([DEFAULT] de jail.local).",
+    "empty": "Aucune liste blanche sur cette instance.",
+    "entry": "Adresse ou réseau",
+    "jails": "Jails",
+    "allJails_one": "la jail",
+    "allJails_other": "toutes les jails ({{count}})"
   },
   "addresses": {
     "title": "Adresses",
