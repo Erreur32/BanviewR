@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-05
+
+### For users
+
+- Two-factor sign-in (TOTP). Preferences, Two-factor sign-in, Turn on: scan the QR code with an authenticator app (Aegis, Google Authenticator, Bitwarden...), type the code it shows, and write down the ten recovery codes, shown once. Signing in then asks the password, then the 6 digit code; a recovery code works once instead, for a lost phone.
+- With a code you can get new recovery codes or turn it off; Preferences shows how many recovery codes are left.
+- Users (admin): a 2FA badge, and Remove 2FA for someone who lost both phone and recovery codes. The command-line password reset also turns it off.
+
+### Security
+
+- The password alone opens a 5 minute challenge, not a session. Five wrong codes end it, and wrong codes count like wrong passwords for the account and address lockouts. Each code works once (the last 30 s step is kept), one step of clock drift either way.
+- Turning it on signs out the other sessions; turning it off and new recovery codes need a code and the password typed lately. Recovery codes are stored as SHA-256, and every step is in the audit log.
+- The QR code is drawn on the server (`uqr`, no dependency), so the secret never goes to a QR service. TOTP itself is written on `node:crypto` and checked against the RFC 6238 test vectors.
+
+### API
+
+- `POST /api/auth/login` returns `{ user, challenge }`: with two-factor, `user` is null and `challenge` goes to `POST /api/auth/login/code` with the code. New `GET /api/auth/totp`, `POST /api/auth/totp/setup|enable|disable|recovery-codes`, `DELETE /api/users/:id/totp`, error code `INVALID_CODE`, and `totp` in user objects.
+
 ## [0.11.2] - 2026-12-05
 
 ### For users

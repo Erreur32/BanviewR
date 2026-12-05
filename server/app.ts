@@ -33,6 +33,7 @@ import { hostRoutes } from './routes/hosts.ts';
 import { jailRoutes } from './routes/jails.ts';
 import { mcpRoutes } from './routes/mcp.ts';
 import { tokenRoutes } from './routes/tokens.ts';
+import { twoFactorRoutes } from './routes/twoFactor.ts';
 import { userRoutes } from './routes/users.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import { serveWebApp } from './webApp.ts';
@@ -137,6 +138,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
     async (api) => {
       await api.register(healthRoutes);
       await api.register(authRoutes);
+      await api.register(twoFactorRoutes);
       await api.register(userRoutes);
       await api.register(avatarRoutes);
       await api.register(tokenRoutes);

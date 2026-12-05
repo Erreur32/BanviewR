@@ -44,8 +44,23 @@ export const userInfo = z.object({
   timezone: z.string(),
   avatarAt: z.string().nullable(),
   mustChangePassword: z.boolean(),
+  // Two-factor sign-in turned on (a code from an authenticator app after the password)
+  totp: z.boolean(),
 });
 export type UserInfo = z.infer<typeof userInfo>;
+
+// Signing in: the user, or with two-factor a challenge to send back with the code
+export const loginResult = z.object({ user: userInfo.nullable(), challenge: z.string().nullable() });
+export type LoginResult = z.infer<typeof loginResult>;
+// A code from the app (6 digits) or a recovery code (xxxx-xxxx-xx)
+export const secondFactor = z.string().trim().min(6).max(32);
+export const loginCode = z.object({ challenge: z.string().max(64), code: secondFactor });
+
+// Starting the setup: what the authenticator app needs, as a QR code (SVG) and as text
+export const totpSetup = z.object({ secret: z.string(), uri: z.string(), qrSvg: z.string() });
+export type TotpSetup = z.infer<typeof totpSetup>;
+export const totpStatus = z.object({ enabled: z.boolean(), recoveryCodesLeft: z.number() });
+export type TotpStatus = z.infer<typeof totpStatus>;
 
 export const authStatus = z.object({
   ok: z.literal(true),

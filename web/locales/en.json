@@ -58,7 +58,13 @@
     "setupTitle": "Welcome to BanviewR",
     "setupIntro": "Create the administrator account. There is no default password: this account will be the only one able to create others.",
     "setupSubmit": "Create the administrator account",
-    "sessionExpired": "Session expired, please sign in again."
+    "sessionExpired": "Session expired, please sign in again.",
+    "codeTitle": "Verification code",
+    "codeIntro": "Two-factor sign-in is on: type the 6 digit code your app shows.",
+    "code": "Code",
+    "codeHint": "Lost your phone: type one of your recovery codes (xxxx-xxxx-xx).",
+    "codeSubmit": "Verify",
+    "codeBack": "Back"
   },
   "dashboard": {
     "partial": "Live figures are partial: {{names}} does not answer.",
@@ -198,7 +204,11 @@
     "enable": "Enable",
     "disable": "Disable",
     "disabledDone": "{{username}} is disabled: their sessions and tokens are cut off.",
-    "enabledDone": "{{username}} can sign in again."
+    "enabledDone": "{{username}} can sign in again.",
+    "totp": "2FA",
+    "totpResetButton": "Remove 2FA",
+    "totpResetHint": "Lost phone and recovery codes: they sign in with the password alone and set two-factor up again.",
+    "totpReset": "Two-factor sign-in removed for {{username}}."
   },
   "tokens": {
     "title": "API tokens",
@@ -440,7 +450,8 @@
     "INTERNAL": "Server error, please retry later.",
     "REAUTH_REQUIRED": "Confirm your password for this action.",
     "PASSWORD_CHANGE_REQUIRED": "Choose a new password first.",
-    "ACCOUNT_DISABLED": "This account is disabled. Ask an admin to enable it."
+    "ACCOUNT_DISABLED": "This account is disabled. Ask an admin to enable it.",
+    "INVALID_CODE": "Wrong or already used code."
   },
   "stats": {
     "title": "Statistics",
@@ -698,5 +709,30 @@
     "placeholder": "A page, or an IP address",
     "openIp": "Open address {{ip}}",
     "none": "Nothing matches."
+  },
+  "totp": {
+    "title": "Two-factor sign-in",
+    "on": "On",
+    "off": "Off",
+    "offIntro": "After the password, a 6 digit code from an app (Aegis, Google Authenticator, Bitwarden...) is asked. A stolen password is no longer enough to sign in.",
+    "enable": "Turn on",
+    "scan": "Scan this QR code with your app, then type the code it shows.",
+    "qrAlt": "QR code to scan with the authenticator app",
+    "manual": "Or enter this key by hand:",
+    "firstCode": "Code shown by the app",
+    "confirm": "Confirm and turn on",
+    "enabled": "Two-factor sign-in is on. Your other sessions are signed out.",
+    "codesIntro": "Your recovery codes, each usable once if you lose your phone. Write them down now: they will not be shown again.",
+    "copyCodes": "Copy the codes",
+    "codesCopied": "Codes copied.",
+    "codesSaved": "Done",
+    "codesLeft_one": "{{count}} recovery code left.",
+    "codesLeft_other": "{{count}} recovery codes left.",
+    "onIntro": "To change something, type a code from the app or a recovery code.",
+    "codeToChange": "Code from the app or recovery code",
+    "newCodes": "New recovery codes",
+    "disable": "Turn off",
+    "disableConfirm": "Confirm turning off",
+    "disabled": "Two-factor sign-in is off."
   }
 }
