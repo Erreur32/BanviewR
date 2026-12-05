@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { LocalDetection } from '../shared/hosts.ts';
 import type { Caller } from './audit.ts';
@@ -17,7 +18,7 @@ export const RECENT_S = 600;
 
 export type NewBan = { ip: string; jail: string; bannedAt: number; bantime: number; failures: number };
 
-type Notice =
+export type Notice =
   | {
       event: 'bans';
       instance: string;
@@ -86,14 +87,31 @@ const sendMqtt = (w: Webhook, n: Notice) =>
     (err: Error) => err.message,
   );
 
+// What a receiver checks: HMAC-SHA256 of "<timestamp>.<body>" with the channel's secret, and a
+// timestamp close to its own clock, so a message caught on the way cannot be sent again later
+export function signature(secret: string, timestamp: number, body: string) {
+  return `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`;
+}
+
+function signedHeaders(w: Webhook, n: Notice, body: string): Record<string, string> {
+  if (w.kind !== 'generic' || !w.secret) return {};
+  const timestamp = Math.floor(Date.now() / 1000);
+  return {
+    'x-banviewr-event': n.event,
+    'x-banviewr-timestamp': String(timestamp),
+    'x-banviewr-signature': signature(w.secret, timestamp, body),
+  };
+}
+
 async function post(w: Webhook, n: Notice) {
   const { url, body } = request(w, n);
+  const payload = JSON.stringify(body);
   let error = '';
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': 'BanviewR' },
-      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json', 'user-agent': 'BanviewR', ...signedHeaders(w, n, payload) },
+      body: payload,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       redirect: 'error',
     });
@@ -107,14 +125,52 @@ async function post(w: Webhook, n: Notice) {
 
 export const testNotice: Notice = { event: 'test' };
 
-// Fire and forget: a broken webhook never stops a sync or an action
+// The minute of the day in a time zone, 0 to 1439
+export function minuteIn(timezone: string, now: Date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    hour: 'numeric',
+    minute: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return part('hour') * 60 + part('minute');
+}
+
+// Inside the channel's hours, which can cross midnight (from 22:00 to 07:00)
+export function isActive(w: Pick<Webhook, 'activeFrom' | 'activeTo' | 'timezone'>, now = new Date()) {
+  if (w.activeFrom === null || w.activeTo === null) return true;
+  const minute = minuteIn(w.timezone, now);
+  return w.activeFrom < w.activeTo
+    ? minute >= w.activeFrom && minute < w.activeTo
+    : minute >= w.activeFrom || minute < w.activeTo;
+}
+
+// The notice as this channel wants it: only its jails' bans, nothing about another jail.
+// Events with no jail (embedded mode, blocklists, tests) always go.
+export function forChannel(w: Pick<Webhook, 'jails'>, n: Notice): Notice | null {
+  if (w.jails.length === 0) return n;
+  if (n.event === 'bans') {
+    const bans = n.bans.filter((b) => w.jails.includes(b.jail));
+    return bans.length ? { ...n, bans } : null;
+  }
+  if ((n.event === 'action' || n.event === 'approval') && n.jail && !w.jails.includes(n.jail)) return null;
+  return n;
+}
+
+// Fire and forget: a broken webhook never stops a sync or an action. Outside its hours a channel
+// gets nothing; the bans stay in BanviewR's history.
 function dispatch(db: Db, on: 'onBans' | 'onActions', n: Notice) {
   const targets = db
     .select()
     .from(webhooks)
     .where(and(eq(webhooks.enabled, true), eq(webhooks[on], true)))
     .all();
-  for (const w of targets) send(db, w, n).catch(() => {});
+  const now = new Date();
+  for (const w of targets) {
+    const notice = isActive(w, now) ? forChannel(w, n) : null;
+    if (notice) send(db, w, notice).catch(() => {});
+  }
 }
 
 const instanceName = (db: Db, hostId: number) =>

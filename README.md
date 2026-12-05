@@ -52,7 +52,7 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - Bans: current and historical bans, manual ban/unban, address page with local GeoIP
 - Firewall audit: iptables, ipset and nftables rules set by fail2ban
 - Blocklists: public IPv4 and IPv6 lists downloaded every 6 hours, blocking inbound, outbound or both, published container ports included (`DOCKER-USER`), and kept on disk so a restart without network still loads them; your own list per instance (one address, a pasted list or a text file, with a comment and an optional expiry), kept in BanviewR and put back on each start; the address page says which lists hold an address and adds or removes it in one click
-- Notifications (webhook, Discord, Telegram, MQTT), MCP server for AI agents
+- Notifications (webhook, Discord, Telegram, MQTT) with filters per jail, active hours and signed webhooks, MCP server for AI agents
 - Embedded mode: BanviewR runs its own fail2ban where none is installed, in the host firewall and Docker's `DOCKER-USER`
 - Agents: the fail2ban of other machines in the same UI, through an agent that connects out to BanviewR, read-only unless that machine allows bans (see [Agent mode](#agent-mode))
 - All instances: one view across every machine (dashboard, statistics, addresses, live), jails named `<instance>/<jail>`, an address banned on several machines shown once; the other pages list each instance in turn. A main instance, chosen by an admin, comes first and opens by default
@@ -78,7 +78,7 @@ Next:
 
 - [x] **Blocklists:** your own list (by hand, pasted or imported, expiry), address check, MCP tools
 - [x] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, a local copy to start without network
-- [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
+- [x] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
 - [x] **Security:** human approval for MCP write tools
 - [x] **Configuration:** a page per jail (settings, allow list, unban all, filter test), config editor for the `.local` files of `jail.d` and `filter.d`
 - [x] **Configuration through agents:** jail settings, filter test and config editor on remote instances, behind `AGENT_CONFIG` on the agent's machine
@@ -283,6 +283,29 @@ npm run lint       # Biome lint + format check
 npm run db:generate  # Create a migration after editing server/db/schema.ts
 npx tsc            # Type check
 ```
+
+## Notifications
+
+**Admin, Notifications** sends new bans and manual actions to a webhook (JSON), Discord, Telegram or an MQTT broker. Each destination can be limited, with its **Filters** button:
+
+- **Jails:** only the bans and actions of the ticked jails (none ticked: every jail).
+- **Hours:** only between two times, in the admin's time zone; the range can cross midnight (22:00 to 07:00). Outside it nothing is sent, and bans stay in the history.
+
+A generic webhook can be **signed**. BanviewR makes a secret, shows it once, and adds three headers to each request: `X-BanviewR-Event`, `X-BanviewR-Timestamp` (Unix seconds) and `X-BanviewR-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<raw body>` with the secret. The receiver checks the signature on the raw body and refuses a timestamp more than a few minutes away from its clock, so a message caught on the way cannot be sent again. In Node:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function fromBanviewR(headers, rawBody, secret) {
+  const timestamp = Number(headers['x-banviewr-timestamp']);
+  if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
+  const expected = `sha256=${createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')}`;
+  const given = String(headers['x-banviewr-signature'] ?? '');
+  return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+```
+
+**New secret** replaces it at once; **Stop signing** removes it. Discord, Telegram and MQTT have their own formats and are not signed.
 
 ## API access
 

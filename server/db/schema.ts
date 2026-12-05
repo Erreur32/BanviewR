@@ -219,6 +219,13 @@ export const webhooks = sqliteTable('webhooks', {
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   onBans: integer('on_bans', { mode: 'boolean' }).notNull().default(true),
   onActions: integer('on_actions', { mode: 'boolean' }).notNull().default(false),
+  // Jails to tell about, [] for all; active hours in minutes after midnight in timezone, NULL for always
+  jails: text('jails', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  activeFrom: integer('active_from'),
+  activeTo: integer('active_to'),
+  timezone: text('timezone').notNull().default('UTC'),
+  // HMAC-SHA256 key for generic webhooks, NULL: not signed. Kept as is: it signs every request.
+  secret: text('secret'),
   createdAt: createdAt(),
   lastSentAt: integer('last_sent_at', { mode: 'timestamp' }),
   // NULL: never sent, '': last send worked, otherwise the error

@@ -11,12 +11,14 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Modal,
   SelectField,
   Table,
   TextField,
 } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
+import { type Filters, FiltersFields, filtersSummary, NO_FILTERS, SecretView, useTimeZone } from './WebhookFilters.tsx';
 
 const KINDS: WebhookKind[] = ['generic', 'discord', 'telegram', 'mqtt'];
 const webhooksKey = ['webhooks'];
@@ -30,16 +32,33 @@ function CreateCard() {
   const [chatId, setChatId] = useState('');
   const [onBans, setOnBans] = useState(true);
   const [onActions, setOnActions] = useState(false);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [signed, setSigned] = useState(false);
+  const [secret, setSecret] = useState<string | null>(null);
+  const timezone = useTimeZone();
 
   const create = useMutation({
     mutationFn: () =>
-      api.post('/webhooks', { name, kind, target, chatId: kind === 'telegram' ? chatId : null, onBans, onActions }),
-    onSuccess: () => {
+      api.post<{ secret: string | null }>('/webhooks', {
+        name,
+        kind,
+        target,
+        chatId: kind === 'telegram' ? chatId : null,
+        onBans,
+        onActions,
+        ...filters,
+        timezone,
+        signed: kind === 'generic' && signed,
+      }),
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: webhooksKey });
       notify('success', t('notifications.created', { name }));
+      if (res.secret) setSecret(res.secret);
       setName('');
       setTarget('');
       setChatId('');
+      setFilters(NO_FILTERS);
+      setSigned(false);
     },
   });
 
@@ -93,10 +112,24 @@ function CreateCard() {
             onChange={(e) => setOnActions(e.target.checked)}
           />
         </div>
+        <FiltersFields value={filters} onChange={setFilters} />
+        {kind === 'generic' && (
+          <div className="mb-4">
+            <CheckboxField
+              label={t('notifications.signing.sign')}
+              checked={signed}
+              onChange={(e) => setSigned(e.target.checked)}
+            />
+            <p className="text-xs text-muted">{t('notifications.signing.hint')}</p>
+          </div>
+        )}
         <Button type="submit" disabled={create.isPending}>
           {t('notifications.create')}
         </Button>
       </form>
+      <Modal open={secret !== null} title={t('notifications.signing.title')} onClose={() => setSecret(null)}>
+        {secret && <SecretView secret={secret} onDone={() => setSecret(null)} />}
+      </Modal>
     </Card>
   );
 }
@@ -110,9 +143,16 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
     notify('error', errorText(t, err));
     refresh();
   };
+  const timezone = useTimeZone();
+  const [editing, setEditing] = useState<Filters | null>(null);
+  const [secret, setSecret] = useState<string | null>(null);
   const patch = useMutation({
-    mutationFn: (body: Partial<Pick<WebhookRow, 'enabled' | 'onBans' | 'onActions'>>) =>
-      api.patch(`/webhooks/${webhook.id}`, body),
+    mutationFn: (
+      body: Partial<Pick<WebhookRow, 'enabled' | 'onBans' | 'onActions' | 'jails' | 'activeFrom' | 'activeTo'>> & {
+        timezone?: string;
+        signed?: false;
+      },
+    ) => api.patch(`/webhooks/${webhook.id}`, body),
     onSuccess: (_done, body) => {
       const key =
         body.enabled === undefined
@@ -121,6 +161,15 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
             ? 'notifications.enabled'
             : 'notifications.disabledToast';
       notify('success', t(key, { name: webhook.name }));
+      setEditing(null);
+      refresh();
+    },
+    onError,
+  });
+  const renew = useMutation({
+    mutationFn: () => api.post<{ secret: string }>(`/webhooks/${webhook.id}/secret`),
+    onSuccess: (res) => {
+      setSecret(res.secret);
       refresh();
     },
     onError,
@@ -147,6 +196,7 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
       <td>
         {webhook.name} {!webhook.enabled && <Badge>{t('notifications.disabled')}</Badge>}
         <p className="text-xs text-muted">{t(`notifications.kinds.${webhook.kind}`)}</p>
+        <p className="max-w-xs text-xs text-muted">{filtersSummary(t, webhook)}</p>
       </td>
       <td className="font-mono text-xs text-muted">{webhook.destination}</td>
       <td>
@@ -186,10 +236,66 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
           <Button size="sm" variant="secondary" onClick={() => test.mutate()} disabled={test.isPending}>
             {t('notifications.test')}
           </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              setEditing({ jails: webhook.jails, activeFrom: webhook.activeFrom, activeTo: webhook.activeTo })
+            }
+          >
+            {t('notifications.filters.edit')}
+          </Button>
           <ConfirmButton size="sm" confirmLabel={t('common.confirm')} onConfirm={() => remove.mutate()}>
             {t('common.delete')}
           </ConfirmButton>
         </div>
+        <Modal
+          open={editing !== null}
+          title={t('notifications.filters.title', { name: webhook.name })}
+          onClose={() => setEditing(null)}
+        >
+          {editing && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                patch.mutate({ ...editing, timezone });
+              }}
+            >
+              <FiltersFields value={editing} onChange={setEditing} />
+              {webhook.kind === 'generic' && (
+                <div className="mb-4 space-y-2 border-border border-t pt-3">
+                  <p className="text-sm font-medium">{t('notifications.signing.title')}</p>
+                  <p className="text-xs text-muted">{t('notifications.signing.hint')}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" disabled={renew.isPending} onClick={() => renew.mutate()}>
+                      {t(webhook.signed ? 'notifications.signing.renew' : 'notifications.signing.sign')}
+                    </Button>
+                    {webhook.signed && (
+                      <ConfirmButton
+                        size="sm"
+                        confirmLabel={t('common.confirm')}
+                        onConfirm={() => patch.mutate({ signed: false })}
+                      >
+                        {t('notifications.signing.stop')}
+                      </ConfirmButton>
+                    )}
+                  </div>
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Button type="submit" disabled={patch.isPending}>
+                  {t('common.save')}
+                </Button>
+                <Button variant="secondary" onClick={() => setEditing(null)}>
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+        <Modal open={secret !== null} title={t('notifications.signing.title')} onClose={() => setSecret(null)}>
+          {secret && <SecretView secret={secret} onDone={() => setSecret(null)} />}
+        </Modal>
       </td>
     </tr>
   );
