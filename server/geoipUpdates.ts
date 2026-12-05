@@ -28,7 +28,9 @@ export function setAutoUpdate(db: Db, on: boolean) {
 
 // A file missing, or a DB-IP file over 35 days old. A file from elsewhere (MaxMind put there by
 // hand) is never replaced.
-export function updateDue(databases: GeoDbStatus[], now = Date.now()) {
+export function updateDue(all: GeoDbStatus[], now = Date.now()) {
+  // The city file only counts once an admin has it
+  const databases = all.filter((db) => db.kind !== 'city' || db.loaded);
   if (databases.some((db) => db.loaded && db.type !== null && !db.type.startsWith('DBIP'))) return false;
   return databases.some((db) => !db.builtAt || now - new Date(db.builtAt).getTime() > STALE_MS);
 }

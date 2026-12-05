@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GeoDbStatus } from '../shared/geoip.ts';
 import { auditLog } from './db/schema.ts';
-import { openGeoIp } from './geoip.ts';
-import { checkGeoIpUpdate, resetGeoIpTries } from './geoipUpdates.ts';
+import { countByPlace, memoized, openGeoIp } from './geoip.ts';
+import { checkGeoIpUpdate, resetGeoIpTries, updateDue } from './geoipUpdates.ts';
 import { buildTestApp, pw } from './test-utils.ts';
 
 let dir = '';
@@ -19,6 +19,7 @@ describe('geoip', () => {
     expect(geo.status().map((s) => [s.kind, s.loaded, s.error])).toEqual([
       ['country', false, null],
       ['asn', false, null],
+      ['city', false, null],
     ]);
   });
 
@@ -49,7 +50,7 @@ describe('geoip routes', () => {
     const asAdmin = (method: 'GET' | 'POST', url: string, payload?: object) =>
       app.inject({ method, url, headers: { ...ORIGIN, cookie }, payload }).then((r) => r.json().result);
 
-    expect((await asAdmin('GET', '/api/geoip')).databases).toHaveLength(2);
+    expect((await asAdmin('GET', '/api/geoip')).databases).toHaveLength(3);
 
     const { secret } = await asAdmin('POST', '/api/tokens', { name: 't', scopes: ['admin'] });
     const byToken = await app.inject({
@@ -123,5 +124,40 @@ describe('geoip routes', () => {
       ]),
     );
     await app.close();
+  });
+});
+
+describe('city database', () => {
+  const recent = new Date().toISOString();
+  const base: GeoDbStatus[] = [
+    { kind: 'country', loaded: true, type: 'DBIP-Country-Lite', builtAt: recent, error: null },
+    { kind: 'asn', loaded: true, type: 'DBIP-ASN-Lite', builtAt: recent, error: null },
+  ];
+
+  it('is not asked for until an admin has it, then kept fresh', () => {
+    expect(updateDue([...base, { kind: 'city', loaded: false, type: null, builtAt: null, error: null }])).toBe(false);
+    const old = new Date(Date.now() - 40 * 86400_000).toISOString();
+    expect(
+      updateDue([...base, { kind: 'city', loaded: true, type: 'DBIP-City-Lite', builtAt: old, error: null }]),
+    ).toBe(true);
+  });
+
+  it('groups banned addresses by place, one lookup per address', () => {
+    const locate = vi.fn((ip: string) =>
+      ip === '192.0.2.9'
+        ? null
+        : { country: 'FR', asn: null, org: null, city: 'Paris', lat: 48.86 + (ip.endsWith('1') ? 0 : 0.01), lon: 2.35 },
+    );
+    const once = memoized(locate);
+    const counts = [
+      { ip: '203.0.113.1', count: 3 },
+      { ip: '203.0.113.2', count: 2 },
+      { ip: '192.0.2.9', count: 7 },
+    ];
+    expect(countByPlace(once, counts)).toEqual([
+      { lat: 48.9, lon: 2.4, city: 'Paris', country: 'FR', bans: 5, ips: 2 },
+    ]);
+    countByPlace(once, counts);
+    expect(locate).toHaveBeenCalledTimes(3);
   });
 });

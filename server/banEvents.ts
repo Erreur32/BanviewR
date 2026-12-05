@@ -4,7 +4,7 @@ import type { BanStats } from '../shared/fail2ban.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
 import { banEvents, hosts } from './db/schema.ts';
-import { countByCountry, countByOrg, type Locate, located } from './geoip.ts';
+import { countByCountry, countByOrg, countByPlace, type Locate, located, memoized } from './geoip.ts';
 import { type NewBan, notifyBans } from './notifications.ts';
 
 const SYNC_MS = 60_000;
@@ -118,12 +118,14 @@ export function readBanStats(db: Db, scope: HostScope, days: number, locate: Loc
     .groupBy(banEvents.ip)
     .orderBy(desc(bans))
     .all();
+  const lookup = memoized(locate);
   return {
     totalBans: ipCounts.reduce((sum, row) => sum + row.count, 0),
     uniqueIps: ipCounts.length,
-    topIps: located(locate, ipCounts.slice(0, TOP)),
-    countries: countByCountry(locate, ipCounts),
-    orgs: countByOrg(locate, ipCounts).slice(0, TOP),
+    topIps: located(lookup, ipCounts.slice(0, TOP)),
+    countries: countByCountry(lookup, ipCounts),
+    places: countByPlace(lookup, ipCounts),
+    orgs: countByOrg(lookup, ipCounts).slice(0, TOP),
     topJails: db
       .select({ hostId: banEvents.hostId, jail: banEvents.jail, bans, failures })
       .from(banEvents)

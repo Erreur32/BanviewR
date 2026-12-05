@@ -30,6 +30,33 @@ export const geoipRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  // The city database, about 60 MB from download.db-ip.com and 130 MB in memory: only when asked
+  app.post(
+    '/geoip/city',
+    {
+      config: { ...ADMIN_SESSION, rateLimit: { max: 3, timeWindow: '10 minutes' } },
+      schema: { response: { 200: statusResponse } },
+    },
+    async (req) => {
+      const entry = { action: 'geoip.download', target: 'download.db-ip.com', detail: 'city' };
+      await audited(app.db, req, entry, () => app.geo.download('city'));
+      return ok(current());
+    },
+  );
+
+  // Set aside (city.mmdb.off), not deleted: memory back, map back to country points
+  app.delete(
+    '/geoip/city',
+    {
+      config: { ...ADMIN_SESSION, rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { response: { 200: statusResponse } },
+    },
+    async (req) => {
+      await audited(app.db, req, { action: 'geoip.cityoff', target: 'city.mmdb' }, async () => app.geo.dropCity());
+      return ok(current());
+    },
+  );
+
   // Opt-in monthly update: checked once a day, DB-IP asked only when a newer file is due
   app.put(
     '/geoip/auto-update',

@@ -88,6 +88,7 @@ Next:
 - [x] **Diagnostics:** per instance, what BanviewR can reach (socket, database, log, firewall) and fail2ban settings worth a look, each with the line to fix it
 - [x] **fail2ban's log (taken from LogviewR, part 2):** Log page with filters, attempts in progress with a gauge up to maxretry and a "ban imminent" badge, log lines on the address page
 - [x] **Taken from LogviewR, part 3:** richer jail cards, repeat offenders and ban timeline on the address page, clickable stats legend, firewall audit with the command to fix each issue
+- [x] **Map in points:** a dot per country (or per town with the optional DB-IP City database), bans of the last hour pulsing
 
 ## Stack
 
@@ -342,7 +343,7 @@ Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the
 
 ## Privacy
 
-BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand, and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
+BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand (the larger city database for map points only on its own click), and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
 
 ## Security note
 

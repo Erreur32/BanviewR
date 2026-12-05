@@ -547,7 +547,15 @@
     "attackTypes": "Attack types (filter)",
     "attackTypesHint": "Bans per fail2ban filter: jails watching the same service add up.",
     "totalBansBefore_one": "Bans ({{count}} in the previous period)",
-    "totalBansBefore_other": "Bans ({{count}} in the previous period)"
+    "totalBansBefore_other": "Bans ({{count}} in the previous period)",
+    "mapMode": "Map display",
+    "mapModes": {
+      "areas": "Countries",
+      "points": "Points"
+    },
+    "placeValue": "{{place}}: {{count}} bans, {{ips}} addresses",
+    "recentPulse_one": "The pulsing circle: {{count}} ban in the last hour.",
+    "recentPulse_other": "The pulsing circles: {{count}} bans in the last hour."
   },
   "geoip": {
     "title": "Geolocation",
@@ -560,7 +568,8 @@
     "builtAt": "Built on",
     "kind": {
       "country": "Country",
-      "asn": "Operator (ASN)"
+      "asn": "Operator (ASN)",
+      "city": "City (optional)"
     },
     "loaded": "loaded",
     "missing": "missing",
@@ -578,7 +587,16 @@
     "autoLabel": "Update automatically",
     "autoHint": "Checked once a day: DB-IP is only asked when a newer database is out (one a month), at most once a week. Only the download request is sent, no ban data. A MaxMind database put there by hand is never replaced.",
     "autoOn": "Automatic update turned on.",
-    "autoOff": "Automatic update turned off."
+    "autoOff": "Automatic update turned off.",
+    "optional": "optional",
+    "city": {
+      "title": "City database (optional)",
+      "info": "Places banned addresses at their city on the map (points), instead of the middle of the country. DB-IP City Lite, from download.db-ip.com: about 60 MB to download and 130 MB of memory for BanviewR. The request carries no address and no ban data. Updated with the others when \"Update automatically\" is ticked. A GeoLite2-City file dropped as city.mmdb works too.",
+      "download": "Download the city database",
+      "remove": "Set aside",
+      "downloaded": "City database installed: the map places points at the city.",
+      "off": "City database set aside (city.mmdb.off): the map goes back to countries."
+    }
   },
   "ip": {
     "onInstance": "Instance {{name}}",

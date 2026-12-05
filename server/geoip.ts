@@ -2,25 +2,41 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'no
 import { isIP } from 'node:net';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { type AsnResponse, type CountryResponse, Reader } from 'mmdb-lib';
-import type { CountryCount, GeoDbStatus, IpGeo, OrgCount } from '../shared/geoip.ts';
+import { type AsnResponse, type CityResponse, Reader } from 'mmdb-lib';
+import type { CountryCount, GeoDbStatus, IpGeo, OrgCount, PlaceCount } from '../shared/geoip.ts';
 import { AppError } from './errors.ts';
 import { safeRangeOf } from './safeRanges.ts';
 
-const KINDS = ['country', 'asn'] as const;
+const KINDS = ['country', 'asn', 'city'] as const;
 type Kind = (typeof KINDS)[number];
-type Slot = { reader: Reader<CountryResponse & AsnResponse> | null; mtimeMs: number; error: string | null };
+// The two every server should have; city is downloaded only when an admin asks for it
+const BASE: Kind[] = ['country', 'asn'];
+type Slot = { reader: Reader<CityResponse & AsnResponse> | null; mtimeMs: number; error: string | null };
 
 // A file dropped or downloaded is picked up without a restart, by the stdio MCP process too
 const RECHECK_MS = 60_000;
 const DBIP_URL = 'https://download.db-ip.com/free';
 const DOWNLOAD_TIMEOUT_MS = 120_000;
-// The Lite files weigh about 5 MB packed and 10 MB unpacked
-const MAX_PACKED = 50 * 1024 * 1024;
-const MAX_UNPACKED = 200 * 1024 * 1024;
+// The country and ASN Lite files weigh about 5 MB packed and 10 MB unpacked; the city one about
+// 60 MB packed and 130 MB unpacked
+const LIMITS: Record<Kind, { packed: number; unpacked: number }> = {
+  country: { packed: 50 * 1024 * 1024, unpacked: 200 * 1024 * 1024 },
+  asn: { packed: 50 * 1024 * 1024, unpacked: 200 * 1024 * 1024 },
+  city: { packed: 250 * 1024 * 1024, unpacked: 700 * 1024 * 1024 },
+};
+// About 1 km: enough for a map, not a street
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export type Locate = (ip: string) => IpGeo;
 export const noGeo: Locate = () => null;
+// One lookup per address for a whole computation that groups the same addresses several ways
+export function memoized(locate: Locate): Locate {
+  const seen = new Map<string, IpGeo>();
+  return (ip) => {
+    if (!seen.has(ip)) seen.set(ip, locate(ip));
+    return seen.get(ip) ?? null;
+  };
+}
 // With the published range it falls in (CDN, public DNS, crawler), so a ban there gets noticed
 export const located = <T extends { ip: string }>(locate: Locate, rows: T[]) =>
   rows.map((row) => ({ ...row, geo: locate(row.ip), safe: safeRangeOf(row.ip) }));
@@ -35,13 +51,14 @@ async function fetchDbIp(kind: Kind, now: Date) {
     if (res.status === 404) continue;
     if (!res.ok) throw new AppError('UNAVAILABLE', `DB-IP answered HTTP ${res.status}`);
     const packed = Buffer.from(await res.arrayBuffer());
-    if (packed.length > MAX_PACKED) throw new AppError('UNAVAILABLE', 'DB-IP file larger than expected');
-    return gunzipSync(packed, { maxOutputLength: MAX_UNPACKED });
+    if (packed.length > LIMITS[kind].packed) throw new AppError('UNAVAILABLE', 'DB-IP file larger than expected');
+    return gunzipSync(packed, { maxOutputLength: LIMITS[kind].unpacked });
   }
   throw new AppError('UNAVAILABLE', `No DB-IP ${kind} file for this month or the previous one`);
 }
 
-// Reads <dir>/country.mmdb and <dir>/asn.mmdb, DB-IP Lite or MaxMind GeoLite2. null dir: no lookup at all.
+// Reads <dir>/country.mmdb and <dir>/asn.mmdb, DB-IP Lite or MaxMind GeoLite2, and <dir>/city.mmdb when
+// there. null dir: no lookup at all.
 export function openGeoIp(dir: string | null) {
   const slots = new Map<Kind, Slot>();
   let checkedAt = 0;
@@ -82,10 +99,14 @@ export function openGeoIp(dir: string | null) {
     refresh();
     // A network has no single place
     if (isIP(ip) === 0) return null;
-    const country = get('country', ip)?.country?.iso_code ?? null;
+    const place = get('city', ip);
+    const country = get('country', ip)?.country?.iso_code ?? place?.country?.iso_code ?? null;
     const as = get('asn', ip);
     if (!country && !as) return null;
-    return { country, asn: as?.autonomous_system_number ?? null, org: as?.autonomous_system_organization ?? null };
+    const geo = { country, asn: as?.autonomous_system_number ?? null, org: as?.autonomous_system_organization ?? null };
+    const at = place?.location;
+    if (!at) return geo;
+    return { ...geo, city: place.city?.names?.en ?? null, lat: round2(at.latitude), lon: round2(at.longitude) };
   };
 
   function status(): GeoDbStatus[] {
@@ -104,10 +125,12 @@ export function openGeoIp(dir: string | null) {
   }
 
   let downloading: Promise<void> | null = null;
-  async function fetchAll() {
+  // The city file is refreshed with the others once an admin has it, never fetched unasked
+  async function fetchAll(only?: Kind) {
     const target = dir as string;
     mkdirSync(target, { recursive: true });
-    for (const kind of KINDS) {
+    const kinds = only ? [only] : [...BASE, ...(slots.get('city')?.reader ? ['city' as const] : [])];
+    for (const kind of kinds) {
       const data = await fetchDbIp(kind, new Date());
       // Must open before it replaces a working file
       new Reader(data);
@@ -117,9 +140,9 @@ export function openGeoIp(dir: string | null) {
   }
 
   // Only on an admin's request: the one outgoing call, to download.db-ip.com, carries no ban data
-  async function download() {
+  async function download(only?: Kind) {
     if (!dir) throw new AppError('UNAVAILABLE', 'GeoIP is not set up on this server');
-    downloading ??= fetchAll()
+    downloading ??= fetchAll(only)
       .catch((err) => {
         if (err instanceof AppError) throw err;
         throw new AppError('UNAVAILABLE', `GeoIP download failed: ${err instanceof Error ? err.message : err}`);
@@ -131,7 +154,18 @@ export function openGeoIp(dir: string | null) {
     refresh(true);
   }
 
-  return { locate, status, download };
+  // Set aside, not deleted: an admin may want it back without downloading it again
+  function dropCity() {
+    if (!dir) return;
+    try {
+      renameSync(file('city'), `${file('city')}.off`);
+    } catch {
+      // Already gone
+    }
+    refresh(true);
+  }
+
+  return { locate, status, download, dropCity };
 }
 
 export type GeoIp = ReturnType<typeof openGeoIp>;
@@ -152,6 +186,24 @@ function tally(locate: Locate, ipCounts: { ip: string; count: number }[], keyOf:
 
 export const countByCountry = (locate: Locate, ipCounts: { ip: string; count: number }[]): CountryCount[] =>
   tally(locate, ipCounts, (geo) => geo?.country ?? null).map(({ key, ...row }) => ({ country: key, ...row }));
+
+// Places rounded to a tenth of a degree (about 10 km): one point per town, not per address
+const PLACES_MAX = 300;
+export function countByPlace(locate: Locate, ipCounts: { ip: string; count: number }[]): PlaceCount[] {
+  const rows = new Map<string, PlaceCount>();
+  for (const { ip, count } of ipCounts) {
+    const geo = locate(ip);
+    if (geo?.lat == null || geo.lon == null) continue;
+    const lat = Math.round(geo.lat * 10) / 10;
+    const lon = Math.round(geo.lon * 10) / 10;
+    const key = `${lat},${lon}`;
+    const row = rows.get(key) ?? { lat, lon, city: geo.city ?? null, country: geo.country, bans: 0, ips: 0 };
+    row.bans += count;
+    row.ips += 1;
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort((a, b) => b.bans - a.bans).slice(0, PLACES_MAX);
+}
 
 export const countByOrg = (locate: Locate, ipCounts: { ip: string; count: number }[]): OrgCount[] =>
   tally(locate, ipCounts, (geo) => geo?.org ?? null).map(({ key, ...row }) => ({ org: key, ...row }));
