@@ -27,6 +27,7 @@ import { Card, ErrorText, Segmented, SelectField, Table } from '../components/ui
 import { previousWindow, trend } from '../dashboard.ts';
 import { errorText } from '../errors.ts';
 import { useJailColors } from '../jailColors.ts';
+import type en from '../locales/en.json';
 import { usePersisted } from '../persisted.ts';
 import { addDays, calendarWeeks, filterShares, foldSlots, localClock, weekdayOf } from '../stats.ts';
 import { IpLink } from './JailsPage.tsx';
@@ -48,8 +49,11 @@ const WHERE_FORMATS = ['map', 'bars', 'table'] as const;
 const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 const scroll = 'max-h-96 overflow-y-auto';
 
+// The formats that have a label, so t() can check the key
+type ChartFormat = keyof typeof en.stats.formats;
+
 // A chart with its format switch in the header, the choice remembered per chart
-function ChartCard<T extends string>({
+function ChartCard<T extends ChartFormat>({
   chart,
   title,
   hint,
@@ -73,7 +77,7 @@ function ChartCard<T extends string>({
         </div>
         <Segmented
           label={t('stats.formatLabel', { chart: title })}
-          options={formats.map((value) => ({ value, label: t(`stats.formats.${value}`) }))}
+          options={formats.map((value) => ({ value, label: t(`stats.formats.${value as ChartFormat}`) }))}
           value={format}
           onChange={setFormat}
         />
