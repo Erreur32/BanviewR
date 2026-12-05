@@ -12,7 +12,8 @@ type WriteMethod =
   | 'loadBlocklist'
   | 'dropBlocklist'
   | 'addToBlocklist'
-  | 'removeFromBlocklist';
+  | 'removeFromBlocklist'
+  | 'setBlocklistDirection';
 export type ConnectorReads = Omit<Fail2banConnector, WriteMethod>;
 
 // READ_ONLY=true: what every refused change answers
@@ -36,5 +37,6 @@ export function refuseWrites(connector: ConnectorReads, refusal: () => AppError)
     dropBlocklist: refuse,
     addToBlocklist: refuse,
     removeFromBlocklist: refuse,
+    setBlocklistDirection: refuse,
   };
 }

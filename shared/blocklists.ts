@@ -1,9 +1,20 @@
 import { z } from 'zod';
 
+// in: traffic from the listed addresses dropped (the machine and its published containers);
+// out: traffic to them refused (the machine and its containers cannot reach them); both
+export const blocklistDirection = z.enum(['in', 'out', 'both']);
+export type BlocklistDirection = z.infer<typeof blocklistDirection>;
+
 export const blocklistBody = z.object({
   name: z.string().trim().min(1).max(64),
   url: z.url({ protocol: /^https?$/ }).max(2048),
+  direction: blocklistDirection.default('in'),
 });
+
+// On or off, and the direction: at least one of them
+export const blocklistPatch = z
+  .object({ enabled: z.boolean().optional(), direction: blocklistDirection.optional() })
+  .refine((b) => b.enabled !== undefined || b.direction !== undefined, 'Nothing to change');
 
 export const blocklistKind = z.enum(['url', 'manual']);
 
@@ -14,13 +25,18 @@ export const blocklistRow = z.object({
   kind: blocklistKind,
   url: z.string(),
   enabled: z.boolean(),
-  // The ipset holding it, matched by an iptables DROP rule on input
+  direction: blocklistDirection,
+  // The ipsets holding it (set for IPv4, set-6 for IPv6), matched by iptables and ip6tables rules
   set: z.string(),
   loadedAt: z.string().nullable(),
+  // IPv4 and IPv6 together, of which entries6 IPv6
   entries: z.number(),
+  entries6: z.number(),
   skipped: z.number(),
   // null: never loaded, '': last load worked, otherwise why it failed
   lastError: z.string().nullable(),
+  // The last download kept on disk, loaded at start when it is recent or the network is down
+  copyAt: z.string().nullable(),
 });
 export type BlocklistRow = z.infer<typeof blocklistRow>;
 
@@ -70,9 +86,10 @@ export const holdingResult = z.object({
 });
 export type HoldingResult = z.infer<typeof holdingResult>;
 
-// Public IPv4 lists offered in the form, none is added without an admin choosing it
+// Public lists offered in the form, none is added without an admin choosing it
 export const BLOCKLIST_PRESETS = [
   { name: 'Spamhaus DROP', url: 'https://www.spamhaus.org/drop/drop.txt' },
+  { name: 'Spamhaus DROP IPv6', url: 'https://www.spamhaus.org/drop/dropv6.txt' },
   { name: 'blocklist.de all', url: 'https://lists.blocklist.de/lists/all.txt' },
   { name: 'CINS Army', url: 'https://cinsscore.com/list/ci-badguys.txt' },
   { name: 'GreenSnow', url: 'https://blocklist.greensnow.co/greensnow.txt' },

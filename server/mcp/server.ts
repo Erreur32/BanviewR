@@ -225,8 +225,14 @@ export function buildMcpServer(ctx: McpContext) {
     tool(
       'block',
       'write',
-      `Add an IPv4 address or network to the instance's manual blocklist, dropped by the firewall until removed. Private and local ranges, networks wider than /8 and the addresses of signed-in users are refused.${WRITE_NOTE}`,
-      { hostId, target: z.union([z.ipv4(), z.cidrv4()]).describe('203.0.113.7 or 203.0.113.0/24'), reason },
+      `Add an IPv4 or IPv6 address or network to the instance's manual blocklist, blocked by the firewall until removed. Private and local ranges, networks wider than /8 (IPv4) or /20 (IPv6) and the addresses of signed-in users are refused.${WRITE_NOTE}`,
+      {
+        hostId,
+        target: z
+          .union([z.ipv4(), z.cidrv4(), z.ipv6(), z.cidrv6()])
+          .describe('203.0.113.7, 203.0.113.0/24, 2001:db8::7 or 2001:db8::/48'),
+        reason,
+      },
       async ({ hostId, target, reason: why }, caller) => {
         assertLocal(db, hostId);
         // Refused at once when it can never be approved

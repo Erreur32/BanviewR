@@ -241,7 +241,6 @@ export function IpBlocklistsCard({ hostId, ip }: { hostId: number; ip: string })
   });
   const lists = holding.data?.lists ?? [];
   const entries = holding.data?.entries ?? [];
-  const ipv4 = !ip.includes(':') || ip.toLowerCase().startsWith('::ffff:');
 
   return (
     <Card title={t('manual.ipCardTitle')}>
@@ -271,7 +270,7 @@ export function IpBlocklistsCard({ hostId, ip }: { hostId: number; ip: string })
               )}
             </p>
           ))}
-          {canWrite && ipv4 && entries.length === 0 && (
+          {canWrite && entries.length === 0 && (
             <Button size="sm" variant="danger" disabled={add.isPending} onClick={() => add.mutate()}>
               {t('manual.addThis')}
             </Button>

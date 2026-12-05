@@ -648,8 +648,8 @@
   },
   "blocklists": {
     "title": "Blocklists",
-    "intro": "Listes publiques d'adresses et de réseaux IPv4, rejetés en entrée par le firewall de la machine de cette instance (un ipset et une règle iptables DROP). Les plages privées, les adresses des utilisateurs connectés et les réseaux plus larges qu'un /8 sont écartés.",
-    "privacy": "Désactivées par défaut. Une liste activée est téléchargée depuis son URL à l'activation puis toutes les 6 heures : le site qui la sert voit l'adresse de ce serveur. Rien d'autre n'est envoyé.",
+    "intro": "Listes publiques d'adresses et de réseaux IPv4 et IPv6, bloqués par le firewall de la machine de cette instance (un ipset par famille, des règles iptables et ip6tables, aussi dans la chaîne DOCKER-USER quand Docker est là, pour les ports publiés des conteneurs). Les plages privées et locales, les adresses des utilisateurs connectés et les réseaux plus larges qu'un /8 en IPv4 ou un /20 en IPv6 sont écartés.",
+    "privacy": "Désactivées par défaut. Une liste activée est téléchargée depuis son URL à l'activation puis toutes les 6 heures : le site qui la sert voit l'adresse de ce serveur. Rien d'autre n'est envoyé. Le dernier téléchargement est gardé sur le disque : au redémarrage, la liste revient depuis cette copie si elle a moins de 6 heures, ou si le site ne répond pas.",
     "listsTitle": "Listes",
     "none": "Aucune liste pour l'instant.",
     "list": "Liste",
@@ -671,13 +671,27 @@
     "custom": "Autre (saisir l'URL)",
     "name": "Nom",
     "url": "URL",
-    "urlHint": "Texte brut, une adresse ou un réseau par ligne. Les commentaires et les entrées IPv6 sont ignorés.",
+    "urlHint": "Texte brut, une adresse ou un réseau IPv4 ou IPv6 par ligne. Les commentaires sont ignorés.",
     "add": "Ajouter (désactivée)",
     "added": "{{name}} ajoutée, activez-la pour la charger",
     "turnedOn": "{{name}} activée.",
     "turnedOff": "{{name}} désactivée.",
     "reloaded": "{{name}} rechargée.",
-    "deleted": "{{name}} supprimée."
+    "deleted": "{{name}} supprimée.",
+    "direction": "Sens",
+    "directions": {
+      "in": "Entrant",
+      "out": "Sortant",
+      "both": "Les deux"
+    },
+    "directionHints": {
+      "in": "Le trafic venant de ces adresses est rejeté.",
+      "out": "Cette machine et ses conteneurs ne peuvent plus joindre ces adresses.",
+      "both": "Rejeté dans les deux sens."
+    },
+    "directionChanged": "{{name}} : sens {{direction}}.",
+    "ofIpv6": "dont {{formatted}} IPv6",
+    "copyAt": "Copie locale du {{date}}"
   },
   "addresses": {
     "title": "Adresses",
@@ -798,9 +812,9 @@
   "manual": {
     "title": "Ma liste",
     "byHand": "Remplie à la main",
-    "intro": "Vos propres adresses et réseaux IPv4 à bloquer sur cette instance. Ils sont enregistrés dans BanviewR, appliqués aussitôt au firewall et remis en place à chaque démarrage. Les plages privées, votre propre adresse, celles des utilisateurs connectés et les réseaux plus larges qu'un /8 sont refusés.",
+    "intro": "Vos propres adresses et réseaux IPv4 et IPv6 à bloquer sur cette instance. Ils sont enregistrés dans BanviewR, appliqués aussitôt au firewall et remis en place à chaque démarrage. Les plages privées, votre propre adresse, celles des utilisateurs connectés et les réseaux plus larges qu'un /8 (IPv4) ou un /20 (IPv6) sont refusés.",
     "entries": "Adresses ou réseaux",
-    "entriesHint": "Une ou plusieurs : une par ligne, ou séparées par des espaces, virgules ou points-virgules. # commence un commentaire. IPv4 seulement pour l'instant.",
+    "entriesHint": "Une ou plusieurs : une par ligne, ou séparées par des espaces, virgules ou points-virgules. # commence un commentaire.",
     "comment": "Commentaire",
     "expiry": "Expire",
     "never": "Jamais",
@@ -813,8 +827,8 @@
     "refusedTitle_one": "{{count}} entrée refusée :",
     "refusedTitle_other": "{{count}} entrées refusées (les 100 premières) :",
     "problem": {
-      "invalid": "n'est pas une adresse ou un réseau IPv4",
-      "tooWide": "réseau plus large qu'un /8",
+      "invalid": "n'est pas une adresse ou un réseau IPv4 ou IPv6",
+      "tooWide": "réseau plus large qu'un /8 (IPv4) ou un /20 (IPv6)",
       "protected": "plage privée ou locale, votre adresse ou celle d'un utilisateur connecté",
       "full": "la liste est pleine (50 000 entrées)"
     },

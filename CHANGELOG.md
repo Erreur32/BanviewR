@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-05
+
+### For users
+
+- **Blocklists in IPv6:** downloaded lists, your own list, the address page and the `block` MCP tool take IPv6 addresses and networks. Each list gets a second ipset (`bvr-bl-<id>-6`) with ip6tables rules. Link-local and unique local ranges are left out, and so are IPv6 networks wider than a /20. If the IPv6 part cannot load (no ip6tables, IPv6 off), the IPv4 part stays in force and the list says why. Spamhaus DROP IPv6 is in the list of known lists.
+- **Outbound blocking:** each list blocks inbound (traffic from its addresses, as before), outbound (this machine and its containers can no longer reach them) or both. Changed on the list's row; the rules move at once, nothing left behind.
+- **Containers covered:** when Docker's `DOCKER-USER` chain exists, the same rules go there too, so published container ports and containers' own traffic are blocked as well.
+- **Start without network:** the last download of each list is kept on disk (`data/blocklists/`). On start a list loads from it when it is less than 6 hours old, without asking its site again, and falls back to it when the site does not answer, saying so on the list. The copy goes with the list.
+- The machine's DNS servers (`/etc/resolv.conf`) are never put in a list, like the private ranges: blocking one outbound would cut name resolution, and the list downloads with it.
+- The lists table shows how many entries are IPv6 and the date of the local copy.
+
+### Under the hood
+
+- One parser for IPv4 and IPv6 (`server/ipRange.ts`), without backtracking regexes, writing entries as the firewall does.
+- Migration `0015`: `direction` and `entries6` on `blocklists`. Existing lists keep blocking inbound.
+- Tests no longer write to `./data`: Vitest sets `DATA_DIR` to a scratch folder.
+
 ## [0.18.0] - 2026-12-05
 
 ### For users

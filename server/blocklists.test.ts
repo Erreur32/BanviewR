@@ -1,7 +1,10 @@
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseBlocklist } from './blocklists.ts';
+import { copyAt, loadBlocklist as loadBlocklist_, parseBlocklist, readResolvers } from './blocklists.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { auditLog, blocklistEntries, blocklists, sessions } from './db/schema.ts';
 import { expireManualEntries } from './manualBlocklist.ts';
@@ -23,7 +26,8 @@ describe('parseBlocklist', () => {
       '203.0.113.8/32',
     ].join('\n');
     expect(parseBlocklist(text, [])).toEqual({
-      entries: ['203.0.113.7', '198.51.100.0/24', '192.0.2.9', '203.0.113.8'],
+      entries: ['203.0.113.7', '198.51.100.0/24', '192.0.2.9', '2001:db8::1', '203.0.113.8'],
+      entries6: 1,
       skipped: 0,
     });
   });
@@ -32,7 +36,44 @@ describe('parseBlocklist', () => {
     const text = ['10.1.2.3', '192.168.0.0/16', '172.0.0.0/8', '100.0.0.0/6', '198.51.100.0/24', '203.0.113.7'].join(
       '\n',
     );
-    expect(parseBlocklist(text, ['::ffff:198.51.100.9'])).toEqual({ entries: ['203.0.113.7'], skipped: 5 });
+    expect(parseBlocklist(text, ['::ffff:198.51.100.9'])).toEqual({
+      entries: ['203.0.113.7'],
+      entries6: 0,
+      skipped: 5,
+    });
+  });
+
+  it("never holds the machine's DNS servers", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bvr-dns-'));
+    try {
+      writeFileSync(join(dir, 'resolv.conf'), '# x\nnameserver 9.9.9.9\nnameserver  2620:fe::fe\nsearch lan\n');
+      expect(readResolvers(join(dir, 'resolv.conf'))).toEqual(['9.9.9.9', '2620:fe::fe']);
+      expect(parseBlocklist('9.9.9.0/24\n2620:fe::/48\n203.0.113.7', [])).toMatchObject({
+        entries: ['203.0.113.7'],
+        skipped: 2,
+      });
+    } finally {
+      readResolvers();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('reads IPv6 the same way, written as the firewall writes it', () => {
+    const text = [
+      '2001:DB8:0:0::/32 ; SBL9',
+      '2001:db8:0:0:0:0:0:7',
+      'fe80::1',
+      'fd00::/8',
+      '2a00::/12',
+      '2a01:4f8::9',
+      '::ffff:203.0.113.9',
+    ].join('\n');
+    expect(parseBlocklist(text, ['2a01:4f8::9'])).toEqual({
+      entries: ['2001:db8::/32', '2001:db8::7', '203.0.113.9'],
+      entries6: 2,
+      // link-local, unique local, wider than /20, a signed-in user
+      skipped: 4,
+    });
   });
 });
 
@@ -61,7 +102,7 @@ describe('blocklist routes', () => {
       .then((r) => r.json().result);
 
   it('adds a list off, loads it when turned on, removes it when turned off or deleted', async () => {
-    const loadBlocklist = vi.fn(async () => {});
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
     const dropBlocklist = vi.fn(async () => {});
     await start({ loadBlocklist, dropBlocklist });
     const fetchMock = vi.fn(async () => new Response('203.0.113.7\n10.0.0.1\n198.51.100.20\n'));
@@ -80,7 +121,7 @@ describe('blocklist routes', () => {
 
     const on = await call('PATCH', `/${blocklist.id}`, { enabled: true });
     expect(on.blocklist).toMatchObject({ enabled: true, entries: 1, skipped: 2, lastError: '' });
-    expect(loadBlocklist).toHaveBeenCalledWith(`bvr-bl-${blocklist.id}`, ['203.0.113.7']);
+    expect(loadBlocklist).toHaveBeenCalledWith(`bvr-bl-${blocklist.id}`, ['203.0.113.7'], 'in');
     expect(fetchMock).toHaveBeenCalledWith(LIST_URL, expect.anything());
 
     expect((await call('POST', `/${blocklist.id}/refresh`)).ok).toBe(true);
@@ -96,6 +137,64 @@ describe('blocklist routes', () => {
         .map((a) => a.action)
         .filter((a) => a.startsWith('blocklist.')),
     ).toEqual(['blocklist.create', 'blocklist.enable', 'blocklist.refresh', 'blocklist.disable', 'blocklist.delete']);
+  });
+
+  it('moves the rules of a loaded list to another direction, and says when IPv6 could not load', async () => {
+    const loadBlocklist = vi.fn(async () => ({
+      ipv6Error: 'IPv6 part not loaded: ip6tables -I failed' as string | null,
+    }));
+    const setBlocklistDirection = vi.fn(async () => {});
+    await start({ loadBlocklist, setBlocklistDirection });
+    vi.stubGlobal('fetch', async () => new Response('203.0.113.7\n2001:db8::7\n'));
+    const { blocklist } = await call('POST', '', { name: 'Both', url: LIST_URL, direction: 'out' });
+    expect(blocklist.direction).toBe('out');
+    // Off: only the setting changes
+    expect((await call('PATCH', `/${blocklist.id}`, { direction: 'both' })).blocklist.direction).toBe('both');
+    expect(setBlocklistDirection).not.toHaveBeenCalled();
+    const on = await call('PATCH', `/${blocklist.id}`, { enabled: true });
+    expect(loadBlocklist).toHaveBeenCalledWith(`bvr-bl-${blocklist.id}`, ['203.0.113.7', '2001:db8::7'], 'both');
+    expect(on.blocklist).toMatchObject({
+      entries: 1,
+      entries6: 0,
+      skipped: 1,
+      lastError: 'IPv6 part not loaded: ip6tables -I failed',
+    });
+    expect((await call('PATCH', `/${blocklist.id}`, { direction: 'in' })).blocklist.direction).toBe('in');
+    expect(setBlocklistDirection).toHaveBeenCalledWith(`bvr-bl-${blocklist.id}`, 'in');
+    expect((await call('PATCH', `/${blocklist.id}`, {})).code).toBe('VALIDATION');
+  });
+
+  it('keeps the last download, loaded at start when recent or when the site does not answer', async () => {
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
+    await start({ loadBlocklist, dropBlocklist: async () => {} });
+    vi.stubGlobal('fetch', async () => new Response('203.0.113.7\n'));
+    const { blocklist } = await call('POST', '', { name: 'Copy', url: LIST_URL });
+    const on = await call('PATCH', `/${blocklist.id}`, { enabled: true });
+    expect(on.blocklist.copyAt).not.toBeNull();
+    const row = () =>
+      app.db.select().from(blocklists).where(eq(blocklists.id, blocklist.id)).get() as typeof blocklists.$inferSelect;
+    const host = app.connect({ id: 1 } as never);
+
+    // Recent copy: the site is not asked again
+    const offline = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    vi.stubGlobal('fetch', offline);
+    await loadBlocklist_(app.db, host, row(), [], 'start');
+    expect(offline).not.toHaveBeenCalled();
+    expect(row().lastError).toBe('');
+
+    // Old copy and no network: loaded anyway, and said so
+    const old = new Date(Date.now() - 7 * 3600_000);
+    utimesSync(join(process.env.DATA_DIR ?? '', 'blocklists', `bl-${blocklist.id}.txt.gz`), old, old);
+    await loadBlocklist_(app.db, host, row(), [], 'start');
+    expect(offline).toHaveBeenCalledTimes(1);
+    expect(row().lastError).toMatch(/^Download failed: loaded the local copy of /);
+    expect(loadBlocklist).toHaveBeenLastCalledWith(`bvr-bl-${blocklist.id}`, ['203.0.113.7'], 'in');
+
+    // Deleted with its list
+    await call('DELETE', `/${blocklist.id}`);
+    expect(copyAt(blocklist.id)).toBeNull();
   });
 
   it('stays off and keeps the error when the download fails', async () => {
@@ -149,20 +248,20 @@ describe('blocklist routes', () => {
       const { blocklist } = await call('GET', '/manual');
       expect(blocklist).toMatchObject({ kind: 'manual', enabled: true, entries: 1, url: '' });
       const set = `bvr-bl-${blocklist.id}`;
-      expect(addToBlocklist).toHaveBeenLastCalledWith(set, ['203.0.113.7']);
+      expect(addToBlocklist).toHaveBeenLastCalledWith(set, ['203.0.113.7'], 'in');
 
       // A pasted list: normalized, deduplicated, the bad ones said why
       const pasted = await add(
-        '# from a report\n203.0.113.7, 198.51.100.9/24; 198.51.100.0/24\n10.0.0.1 2001:db8::1 9.0.0.0/7 nope',
+        '# from a report\n203.0.113.7, 198.51.100.9/24; 198.51.100.0/24\n10.0.0.1 fe80::1 9.0.0.0/7 nope',
       );
       expect(pasted).toMatchObject({ added: 1, already: 1, refusedTotal: 4 });
       expect(pasted.refused).toEqual([
         { entry: '10.0.0.1', problem: 'protected' },
-        { entry: '2001:db8::1', problem: 'invalid' },
+        { entry: 'fe80::1', problem: 'protected' },
         { entry: '9.0.0.0/7', problem: 'tooWide' },
         { entry: 'nope', problem: 'invalid' },
       ]);
-      expect(addToBlocklist).toHaveBeenLastCalledWith(set, ['198.51.100.0/24']);
+      expect(addToBlocklist).toHaveBeenLastCalledWith(set, ['198.51.100.0/24'], 'in');
 
       const listed = await call('GET', '/manual');
       expect(listed.entries).toMatchObject([
@@ -188,9 +287,22 @@ describe('blocklist routes', () => {
       ]);
     });
 
+    it('takes IPv6 too, counted apart', async () => {
+      const addToBlocklist = vi.fn(async () => {});
+      await start({ addToBlocklist });
+      const done = await add('2001:db8::7\n2001:DB8:1::/48\n203.0.113.7\nfc00::1\n2001:db8::/16');
+      expect(done).toMatchObject({ added: 3, refusedTotal: 2 });
+      expect(addToBlocklist).toHaveBeenLastCalledWith(
+        expect.any(String),
+        ['2001:db8::7', '2001:db8:1::/48', '203.0.113.7'],
+        'in',
+      );
+      expect((await call('GET', '/manual')).blocklist).toMatchObject({ entries: 3, entries6: 2 });
+    });
+
     it('keeps entries of a list turned off in the database, loaded when it is turned on', async () => {
       const addToBlocklist = vi.fn(async () => {});
-      const loadBlocklist = vi.fn(async () => {});
+      const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
       const dropBlocklist = vi.fn(async () => {});
       await start({ addToBlocklist, loadBlocklist, dropBlocklist });
       await add('203.0.113.7');
@@ -200,7 +312,7 @@ describe('blocklist routes', () => {
       expect(addToBlocklist).toHaveBeenCalledTimes(1);
       const on = await call('PATCH', `/${id}`, { enabled: true });
       expect(on.blocklist).toMatchObject({ enabled: true, entries: 2, lastError: '' });
-      expect(loadBlocklist).toHaveBeenCalledWith(`bvr-bl-${id}`, ['203.0.113.7', '198.51.100.9']);
+      expect(loadBlocklist).toHaveBeenCalledWith(`bvr-bl-${id}`, ['203.0.113.7', '198.51.100.9'], 'in');
     });
 
     it('lets entries expire, out of the firewall and the database', async () => {
