@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Role, Scope } from '../../shared/auth.ts';
+import { readOnlyRefusal } from '../connectors/readOnly.ts';
 import type { Db } from '../db/index.ts';
 import type { apiTokens } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
@@ -37,6 +38,8 @@ declare module 'fastify' {
     recentAuth?: boolean;
     // Still open while the user has to replace a password an admin chose (sign out, change it)
     passwordPending?: boolean;
+    // Changes fail2ban or the firewall: refused when BanviewR runs read-only (READ_ONLY=true)
+    changesFail2ban?: boolean;
   }
 }
 
@@ -116,7 +119,7 @@ export async function registerAccessControl(app: FastifyInstance) {
   app.addHook('onRequest', async (req, reply) => {
     // Unknown routes go to the not-found handler
     if (!req.routeOptions.url) return;
-    const { access = 'admin', sessionOnly, recentAuth, passwordPending } = req.routeOptions.config;
+    const { access = 'admin', sessionOnly, recentAuth, passwordPending, changesFail2ban } = req.routeOptions.config;
 
     // Browsers attach cookies on their own: every unsafe request without a Bearer token
     // must come from our origin, including public ones (login CSRF, setup)
@@ -144,5 +147,8 @@ export async function registerAccessControl(app: FastifyInstance) {
     if (hostId !== undefined && !canAccessHost(principal, Number(hostId))) {
       throw new AppError('FORBIDDEN', 'No access to this instance');
     }
+
+    // Said before the route runs; the connector refuses the change all the same
+    if (changesFail2ban && app.readOnly) throw readOnlyRefusal();
   });
 }

@@ -48,21 +48,25 @@ export const embeddedRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   // Always a trial from here: it stops on its own unless confirmed, and the password was typed recently
-  app.post('/embedded/start', { config: { ...CHANGE, recentAuth: true }, schema: { response } }, async (req) => {
-    await audited(db, req, { action: 'embedded.start', hostId: embeddedHost()?.id, target: 'embedded' }, async () => {
-      await embedded.start({ trial: true, trustedIp: req.ip });
-      try {
-        ensureHost();
-      } catch (err) {
-        // Not left running without an instance to drive it
-        await embedded.stop();
-        throw err;
-      }
-    });
-    return status(req);
-  });
+  app.post(
+    '/embedded/start',
+    { config: { ...CHANGE, recentAuth: true, changesFail2ban: true }, schema: { response } },
+    async (req) => {
+      await audited(db, req, { action: 'embedded.start', hostId: embeddedHost()?.id, target: 'embedded' }, async () => {
+        await embedded.start({ trial: true, trustedIp: req.ip });
+        try {
+          ensureHost();
+        } catch (err) {
+          // Not left running without an instance to drive it
+          await embedded.stop();
+          throw err;
+        }
+      });
+      return status(req);
+    },
+  );
 
-  app.post('/embedded/confirm', { config: CHANGE, schema: { response } }, async (req) => {
+  app.post('/embedded/confirm', { config: { ...CHANGE, changesFail2ban: true }, schema: { response } }, async (req) => {
     await audited(db, req, { action: 'embedded.confirm', hostId: embeddedHost()?.id, target: 'embedded' }, () =>
       embedded.confirm(),
     );

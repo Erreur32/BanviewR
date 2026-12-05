@@ -27,6 +27,8 @@ export const apiErrorCode = z.enum([
   'PASSWORD_CHANGE_REQUIRED',
   'ACCOUNT_DISABLED',
   'RATE_LIMITED',
+  // READ_ONLY=true: this BanviewR does not change fail2ban or the firewall
+  'READ_ONLY',
   'UNAVAILABLE',
   'INTERNAL',
 ]);
@@ -44,5 +46,7 @@ export const healthResult = z.object({
   version: z.string(),
   uptime: z.number(),
   fail2ban: localDetection,
+  // READ_ONLY=true: the UI hides every action on fail2ban and says why
+  readOnly: z.boolean(),
 });
 export type HealthResult = z.infer<typeof healthResult>;

@@ -5,7 +5,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanStats, JailAction, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
-import { useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { useCanChangeFail2ban, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
 import {
@@ -432,7 +432,7 @@ function HostJails({ hostId, canWrite }: { hostId: number; canWrite: boolean }) 
 
 export function JailsPage() {
   const { t } = useTranslation();
-  const canWrite = useCurrentUser().role !== 'viewer';
+  const canWrite = useCanChangeFail2ban();
 
   return (
     <div className="max-w-5xl space-y-4">

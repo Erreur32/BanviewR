@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BLOCKLIST_PRESETS, type BlocklistRow } from '../../shared/blocklists.ts';
 import { api } from '../api.ts';
-import { useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
@@ -127,7 +127,7 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
 
 function HostBlocklists({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
-  const canWrite = useCurrentUser().role === 'admin';
+  const canWrite = useCanChangeFail2ban('admin');
   const lists = useQuery({
     queryKey: listsKey(hostId),
     queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),

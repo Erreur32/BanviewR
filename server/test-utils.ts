@@ -49,6 +49,7 @@ const testDeps: AppDeps = {
     detect: async () => ({ mode: 'none', reason: 'none' }),
   },
   mcpWrite: false,
+  readOnly: false,
   geo: openGeoIp(null),
 };
 

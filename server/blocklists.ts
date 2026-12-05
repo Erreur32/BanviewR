@@ -114,6 +114,11 @@ export async function loadBlocklist(db: Db, connector: Fail2banConnector, list: 
 // shortcut: enabled lists are downloaded again on each start (the kernel loses them on reboot),
 // keep the last copy in DATA_DIR if a start without network must still restore them
 export function startBlocklistRefresh(app: FastifyInstance) {
+  // Loading a list writes the firewall: nothing to refresh while read-only
+  if (app.readOnly) {
+    app.log.info('Read-only: blocklists are not loaded');
+    return;
+  }
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
   async function round() {

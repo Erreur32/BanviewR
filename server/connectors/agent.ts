@@ -2,15 +2,13 @@ import type { AgentHub } from '../agentHub.ts';
 import type { hosts } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import type { Fail2banConnector } from './connector.ts';
+import { type ConnectorReads, refuseWrites } from './readOnly.ts';
 
 // An instance reached through its agent's connection. Read-only for now: changes are refused here,
 // before anything is sent, and the agent refuses them too.
 export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): Fail2banConnector {
   const id = host.id;
-  const readOnly = async () => {
-    throw new AppError('FORBIDDEN', 'This instance is reached through a read-only agent');
-  };
-  return {
+  const reads: ConnectorReads = {
     status: async () => {
       if (!hub.online(id)) return { reachable: false, version: null, error: 'AGENT_OFFLINE' };
       try {
@@ -28,10 +26,6 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     jailActions: (jail) => hub.call(id, 'jailActions', [jail]),
     actionProperty: (jail, action, property) => hub.call(id, 'actionProperty', [jail, action, property]),
     firewall: () => hub.call(id, 'firewall', []),
-    ban: readOnly,
-    unban: readOnly,
-    jailAction: readOnly,
-    loadBlocklist: readOnly,
-    dropBlocklist: readOnly,
   };
+  return refuseWrites(reads, () => new AppError('FORBIDDEN', 'This instance is reached through a read-only agent'));
 }

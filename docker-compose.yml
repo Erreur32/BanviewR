@@ -19,6 +19,8 @@ services:
       PORT: 3025
       # BAN_HISTORY_DAYS: 365
       # MCP_WRITE: "false"
+      # Look only, to try BanviewR first: no ban, unban, jail action or blocklist (see README)
+      # READ_ONLY: "true"
     volumes:
       - ./data:/data
       # fail2ban's socket is root-only: the container runs as root to reach it

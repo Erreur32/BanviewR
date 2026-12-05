@@ -21,7 +21,7 @@ import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { changeBan, listJailRows, runJailAction } from '../jailOps.ts';
 
 const jailParams = hostParams.extend({ jail: jailName });
-const WRITE = { access: 'write', rateLimit: CLIENT_RATE_LIMIT } as const;
+const WRITE = { access: 'write', rateLimit: CLIENT_RATE_LIMIT, changesFail2ban: true } as const;
 const READ = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
 // One audit starts a dozen processes
 const AUDIT_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };

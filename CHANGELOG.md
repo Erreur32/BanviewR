@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-05
+
+### For users
+
+- Read-only mode: `READ_ONLY=true` in the container environment lets you look without touching anything. BanviewR then never changes fail2ban or the firewall: bans, unbans, jail start, stop and reload, blocklists and the embedded fail2ban are refused, the actions disappear from the web UI and a banner says why. Reading stays complete (jails, bans, history, statistics, map, firewall audit). Only the environment lifts it, never the UI.
+
+### Security
+
+- The lock sits in the fail2ban connector itself, so every caller is covered: routes, MCP (HTTP and stdio, whose write tools are also hidden) and background tasks (blocklist reloads are not started). Routes that change fail2ban answer `READ_ONLY` before reaching it.
+
+### API
+
+- New error code `READ_ONLY`; `GET /api/health` returns `readOnly`; the embedded mode status can be blocked by `READ_ONLY`.
+
 ## [0.9.2] - 2026-12-05
 
 ### Documentation

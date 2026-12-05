@@ -55,7 +55,10 @@ export function embeddedBlock(lock: {
   inContainer: boolean;
   allowed: boolean;
   detection: LocalDetection;
+  readOnly?: boolean;
 }): EmbeddedBlock | null {
+  // Its whole job is to change the firewall
+  if (lock.readOnly) return 'READ_ONLY';
   if (!lock.inContainer) return 'NOT_CONTAINER';
   if (!lock.allowed) return 'NOT_ALLOWED';
   if (lock.detection.mode === 'external') return 'HOST_FAIL2BAN';
@@ -361,6 +364,8 @@ export type StartOptions = { trial?: boolean; trustedIp?: string };
 export type EmbeddedOptions = {
   dataDir: string;
   allowed: boolean;
+  // READ_ONLY=true: never started, whatever the rest says
+  readOnly?: boolean;
   inContainer: boolean;
   // Fresh host fail2ban detection, leaving out the given processes (the embedded server itself)
   detect: (ignorePids: number[]) => Promise<LocalDetection>;
@@ -415,7 +420,8 @@ export function createEmbedded(
         (r) => r.stdout,
       ));
 
-  const blockedBy = () => embeddedBlock({ inContainer: opts.inContainer, allowed: opts.allowed, detection });
+  const blockedBy = () =>
+    embeddedBlock({ inContainer: opts.inContainer, allowed: opts.allowed, detection, readOnly: opts.readOnly });
 
   // Start and stop never overlap: a second click waits for the first to finish
   let queue: Promise<unknown> = Promise.resolve();

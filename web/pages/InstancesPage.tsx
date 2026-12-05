@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { HealthResult } from '../../shared/api.ts';
 import type { EmbeddedStatus, HostRow } from '../../shared/hosts.ts';
 import { agentCompose } from '../agentSetup.ts';
 import { api } from '../api.ts';
-import { useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { useHost } from '../components/HostSwitch.tsx';
 import { Badge, Button, Card, CheckboxField, ConfirmButton, ErrorText, Table, TextField } from '../components/ui.tsx';
 import { conflictText, errorText } from '../errors.ts';
@@ -14,7 +13,7 @@ import { notify } from '../stores/notificationStore.ts';
 
 function DetectionCard() {
   const { t } = useTranslation();
-  const health = useQuery({ queryKey: ['health'], queryFn: () => api.get<HealthResult>('/health') });
+  const health = useQuery(healthQuery);
   const detection = health.data?.fail2ban;
   if (!detection) return null;
   return (
