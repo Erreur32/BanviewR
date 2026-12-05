@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-05
+
+### For users
+
+- Real country flags (SVG) next to every country: addresses, bans, live feed, statistics, dashboard and address page. Windows showed two letters instead of the emoji flags.
+
+### Privacy
+
+- The flags come from `flag-icons` (MIT) and are bundled: BanviewR serves them itself, each one only when it is shown, and nothing is fetched elsewhere. A country without a flag shows its code.
+
 ## [0.12.1] - 2026-12-05
 
 ### For users
