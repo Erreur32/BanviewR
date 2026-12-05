@@ -41,11 +41,11 @@ describe('config editor routes', () => {
 
     const body = { dir: 'jail.d', name: 'mine.local', content: '[sshd]\nmaxretry = 3\n' };
     expect((await send('PUT', '/hosts/1/config/file', body)).ok).toBe(true);
-    expect(writeConfigFile).toHaveBeenCalledWith('jail.d', 'mine.local', body.content);
+    expect(writeConfigFile).toHaveBeenCalledWith('jail.d', 'mine.local', body.content, 'user admin from 127.0.0.1');
     expect((await send('PUT', '/hosts/1/config/file', { ...body, name: 'jail.conf', dir: '' })).code).toBe('FORBIDDEN');
     expect((await send('PUT', '/hosts/1/config/file', { ...body, dir: 'action.d' })).code).toBe('VALIDATION');
     expect((await send('DELETE', '/hosts/1/config/file?dir=jail.d&name=mine.local')).ok).toBe(true);
-    expect(writeConfigFile).toHaveBeenLastCalledWith('jail.d', 'mine.local', null);
+    expect(writeConfigFile).toHaveBeenLastCalledWith('jail.d', 'mine.local', null, 'user admin from 127.0.0.1');
 
     const { secret } = await send('POST', '/tokens', { name: 'full', scopes: ['admin'] });
     const asToken = await send('GET', '/hosts/1/config/files', undefined, { authorization: `Bearer ${secret}` });

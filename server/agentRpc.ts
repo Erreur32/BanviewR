@@ -1,4 +1,11 @@
-import { type AgentReply, agentCall, agentMethods, agentWrites, parseJson } from '../shared/agents.ts';
+import {
+  type AgentReply,
+  agentCall,
+  agentConfigMethods,
+  agentMethods,
+  agentWrites,
+  parseJson,
+} from '../shared/agents.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { AppError } from './errors.ts';
 
@@ -8,6 +15,8 @@ export type AgentWriteLog = { method: string; params: readonly unknown[]; ok: bo
 type Options = {
   // AGENT_WRITE=true on this machine: changes are served, otherwise refused before fail2ban is asked
   write: boolean;
+  // AGENT_CONFIG=true on this machine: fail2ban's files and jail settings are served
+  config?: boolean;
   onWrite?: (entry: AgentWriteLog) => void;
 };
 
@@ -16,7 +25,7 @@ type Options = {
 export async function answerCall(
   connector: Fail2banConnector,
   data: unknown,
-  { write, onWrite }: Options,
+  { write, config = false, onWrite }: Options,
 ): Promise<AgentReply | null> {
   const call = agentCall.safeParse(parseJson(data));
   if (!call.success) return null;
@@ -25,8 +34,14 @@ export async function answerCall(
   if (!params.success) return { type: 'reply', id, ok: false, code: 'VALIDATION', error: 'Invalid parameters' };
   const isWrite = agentWrites.includes(method);
   const trace = (ok: boolean, error?: string) => {
-    if (isWrite) onWrite?.({ method, params: params.data, ok, error });
+    // A config file's content would fill the log: its length says enough
+    const shown = params.data.map((p) => (typeof p === 'string' && p.length > 200 ? `<${p.length} chars>` : p));
+    if (isWrite) onWrite?.({ method, params: shown, ok, error });
   };
+  if (agentConfigMethods.includes(method) && !config) {
+    trace(false, 'AGENT_CONFIG is off');
+    return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_CONFIG is off on the agent' };
+  }
   if (isWrite && !write) {
     trace(false, 'AGENT_WRITE is off');
     return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'Read-only agent: AGENT_WRITE is off' };

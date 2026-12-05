@@ -81,7 +81,7 @@ Next:
 - [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
 - [x] **Security:** human approval for MCP write tools
 - [x] **Configuration:** a page per jail (settings, allow list, unban all, filter test), config editor for the `.local` files of `jail.d` and `filter.d`
-- [ ] **Configuration through agents:** jail settings, filter test and config editor on remote instances
+- [x] **Configuration through agents:** jail settings, filter test and config editor on remote instances, behind `AGENT_CONFIG` on the agent's machine
 
 ## Stack
 
@@ -115,7 +115,7 @@ The container runs as root, because fail2ban's socket is root-only. Without `EMB
 
 Each jail has its page (click its name on the Jails page): bans now and **Unban all**, `bantime`, `findtime` and `maxretry`, the allow list (`ignoreip`), and a filter test that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`. Settings and the allow list are for admins, the rest for operators too; every change goes to the audit log.
 
-Changes apply at once through fail2ban's socket. To keep them when fail2ban reloads or restarts, BanviewR also writes them to its own drop-in, `jail.d/zz-banviewr.local`, read last by fail2ban; it never touches `jail.conf`, `jail.local` or your other files. Remove a line from the file, or the file, to go back to your own settings. Not available through an agent yet.
+Changes apply at once through fail2ban's socket. To keep them when fail2ban reloads or restarts, BanviewR also writes them to its own drop-in, `jail.d/zz-banviewr.local`, read last by fail2ban; it never touches `jail.conf`, `jail.local` or your other files. Remove a line from the file, or the file, to go back to your own settings. Through an agent, see [Agent mode](#agent-mode) (`AGENT_CONFIG`).
 
 **Writable folders.** The default `docker-compose.yml` mounts `/etc/fail2ban` read-only, then `/etc/fail2ban/jail.d` and `/etc/fail2ban/filter.d` read-write on top of it, so these changes are kept. Without those two lines (or with `:ro` on them) everything still works, but a change made in BanviewR lasts only until fail2ban reloads or restarts, and the jail page says so. In [read-only mode](#read-only-mode-to-try-it-first), add `:ro` to both lines: BanviewR refuses every change anyway, and the folders stay closed even to the container.
 
@@ -133,7 +133,9 @@ fail2ban's client checks that each jail's log files exist when it reads the conf
 
 If any step fails, the old file is put back (and fail2ban reloaded again if it had read the new one), and the page shows fail2ban's error. Every save and removal goes to the audit log.
 
-`action.d/` and the action keys of a jail (`action`, `banaction`, `ignorecommand`, `port`, `destemail`...) are left out on purpose: fail2ban runs actions as root, often through a shell with these values in the command, so editing them from the web would mean running anything on the machine. Change those on the machine itself. Not available through an agent yet.
+**Secrets.** API keys, passwords and tokens in jail files (`abuseipdb_apikey`, `smtp_password`, action parameters such as `abuseipdb[abuseipdb_apikey="..."]`) are shown as `********(hidden by BanviewR)`: they never leave the machine, through the web or an agent. A file holding one cannot be saved from the editor. Reading a file's content asks your password again too when your sign-in is not recent.
+
+`action.d/` and the action keys of a jail (`action`, `banaction`, `ignorecommand`, `port`, `destemail`...) are left out on purpose: fail2ban runs actions as root, often through a shell with these values in the command, so editing them from the web would mean running anything on the machine. Change those on the machine itself.
 
 A manual ban can also be shorter than the jail's `bantime` (10 minutes to 7 days): fail2ban has no per-ban length, so BanviewR unbans it on time. For longer, use **My list** on the Blocklists page with an expiry.
 
@@ -173,6 +175,7 @@ How it is kept safe:
 
 - **Read-only by default.** The agent answers reads (jails, bans, history, configuration, firewall). Ban, unban and jail start, stop or reload are refused, by the server before anything is sent and by the agent itself.
 - **Changes decided on the agent's machine.** Set `AGENT_WRITE: "true"` in the agent's `docker-compose.yml` (a commented line is there) and run `docker compose up -d`: the agent then accepts bans, unbans and jail actions, the Instances page says so. The central cannot turn it on. Each change is written in the central's audit log (who, from where) and in the agent's own log with who asked (`docker logs banviewr-agent`). The agent checks every target again, so no network wide enough to cut the machine off. Blocklists stay on the central's own machine, and `READ_ONLY=true` on either side wins.
+- **Config through an agent, a second switch.** Jail settings can be read through any agent (0.17.0 or later). Reading fail2ban's files, changing jail settings and editing `.local` files also need `AGENT_CONFIG: "true"` on the agent's machine (plus `AGENT_WRITE` for changes, and the two commented `jail.d` and `filter.d` volumes to keep them). The agent itself refuses these calls without it, and checks every file again (allowed keys, no action, no path) whatever the central sends: a central taken over cannot go further than this machine allows. Secrets are masked before they leave the machine. An older agent is told to update.
 - **One secret per agent.** The code is traded once for the agent's own secret, kept in its `./data/agent-secret` (mode 600). The server only stores hashes of both. A new code from the Instances page enrols the agent again and cuts off the old secret; removing the instance cuts it off too.
 - **HTTPS only.** The agent refuses an `http://` address unless `AGENT_ALLOW_INSECURE=true` (tests on a trusted LAN). A self-signed central: mount its certificate and set `NODE_EXTRA_CA_CERTS=/data/central-ca.pem`. Behind a reverse proxy, turn on its WebSocket support for `/api/agents/connect`.
 - **Checked both ways.** Every message is validated on both sides, answers that do not match the expected shape are refused, a silent link is dropped after one missed ping and the agent reconnects on its own.

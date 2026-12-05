@@ -1,6 +1,20 @@
 import { z } from 'zod';
 import { apiErrorCode } from './api.ts';
-import { banRow, banTarget, jailAction, jailConfig, jailName, jailStatus, unbanTarget } from './fail2ban.ts';
+import { CONFIG_FILE_MAX, configDir, configFileName, configFilesResult, EDITABLE_DIRS } from './config.ts';
+import {
+  banRow,
+  banTarget,
+  FILTER_TEST_MAX,
+  filterTestBody,
+  filterTestResult,
+  jailAction,
+  jailConfig,
+  jailName,
+  jailSettings,
+  jailSettingsChange,
+  jailStatus,
+  unbanTarget,
+} from './fail2ban.ts';
 import { hostStatus } from './hosts.ts';
 
 // Wire protocol between an agent and the central, JSON over one WebSocket the agent opens.
@@ -54,9 +68,36 @@ export const agentMethods = {
   ban: { params: z.tuple([jailName, banTarget, by]), result: done },
   unban: { params: z.tuple([jailName, unbanTarget, by]), result: done },
   jailAction: { params: z.tuple([jailName, jailAction, by]), result: done },
+  // Since 0.17.0 (AGENT_CONFIG_VERSION): jail settings, filter test and config editor
+  jailSettings: { params: z.tuple([jailName]), result: jailSettings },
+  configWritable: { params: z.tuple([]), result: z.boolean() },
+  testFilter: {
+    params: z.tuple([jailName, z.string().max(FILTER_TEST_MAX), filterTestBody.shape.failregex.unwrap().nullable()]),
+    result: filterTestResult,
+  },
+  configFiles: { params: z.tuple([]), result: configFilesResult },
+  readConfigFile: { params: z.tuple([configDir, configFileName]), result: z.string().max(CONFIG_FILE_MAX) },
+  setJailSettings: {
+    params: z.tuple([jailName, jailSettingsChange, by]),
+    result: z.object({ persisted: z.boolean() }),
+  },
+  writeConfigFile: {
+    params: z.tuple([z.enum(EDITABLE_DIRS), configFileName, z.string().max(CONFIG_FILE_MAX).nullable(), by]),
+    result: done,
+  },
 } as const;
 // The methods that change fail2ban. Blocklists stay on the central's own machine for now.
-export const agentWrites: readonly AgentMethod[] = ['ban', 'unban', 'jailAction'];
+export const agentWrites: readonly AgentMethod[] = ['ban', 'unban', 'jailAction', 'setJailSettings', 'writeConfigFile'];
+// Served only with AGENT_CONFIG=true on the agent's machine, on top of AGENT_WRITE for the changes:
+// fail2ban's files can hold secrets (API keys, mail passwords), and a saved change lasts
+export const agentConfigMethods: readonly AgentMethod[] = [
+  'configFiles',
+  'readConfigFile',
+  'writeConfigFile',
+  'setJailSettings',
+];
+// Older agents do not know the methods above jailSettings: they would not answer them
+export const AGENT_CONFIG_VERSION = '0.17.0';
 export type AgentMethod = keyof typeof agentMethods;
 const methodName = z.enum(Object.keys(agentMethods) as [AgentMethod, ...AgentMethod[]]);
 
@@ -64,6 +105,8 @@ export const agentHello = z.object({
   type: z.literal('hello'),
   version: z.string().max(32),
   write: z.boolean(),
+  // Older agents do not say: no config access
+  config: z.boolean().default(false),
 });
 
 export const agentCall = z.object({

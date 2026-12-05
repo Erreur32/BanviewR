@@ -4,6 +4,8 @@
 //   CENTRAL_URL   https://banviewr.example.org (the central's address, as in a browser)
 //   ENROLL_CODE   one-time code from the central's Instances page, needed for the first start
 //   AGENT_WRITE   true lets the central change this fail2ban (default false: read-only)
+//   AGENT_CONFIG  true lets the central read fail2ban's files here and, with AGENT_WRITE, change jail
+//                 settings and .local files (default false)
 // The secret it gets for that code is kept in DATA_DIR/agent-secret. A self-signed central:
 // NODE_EXTRA_CA_CERTS=/data/central-ca.pem. Plain http only with AGENT_ALLOW_INSECURE=true (tests).
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,10 +25,12 @@ const env = z
     ENROLL_CODE: z.string().trim().min(1).optional(),
     AGENT_ALLOW_INSECURE: z.stringbool().default(false),
     AGENT_WRITE: z.stringbool().default(false),
+    AGENT_CONFIG: z.stringbool().default(false),
   })
   .parse(process.env);
 // Decided on this machine only: the central cannot turn it on. READ_ONLY=true wins.
 const write = env.AGENT_WRITE && !config.readOnly;
+const configAccess = env.AGENT_CONFIG;
 
 const log = pino({ base: undefined });
 const central = new URL(env.CENTRAL_URL);
@@ -86,7 +90,7 @@ function connect(secret: string) {
   ws.on('open', () => {
     backoff = 1000;
     alive();
-    ws.send(JSON.stringify({ type: 'hello', version: pkg.version, write }));
+    ws.send(JSON.stringify({ type: 'hello', version: pkg.version, write, config: configAccess }));
     log.info({ central: central.origin }, 'Connected to the central');
   });
   ws.on('ping', alive);
@@ -94,6 +98,7 @@ function connect(secret: string) {
     if (isBinary) return;
     const reply = await answerCall(connector, data, {
       write,
+      config: configAccess,
       onWrite: ({ method, params, ok, error }) =>
         log.info({ method, params, ok, error }, ok ? 'Change made for the central' : 'Change refused or failed'),
     });
@@ -138,7 +143,7 @@ async function main() {
     secret = await enroll(code);
   }
   log.info(
-    { version: pkg.version, socket: config.f2bSocket, write },
+    { version: pkg.version, socket: config.f2bSocket, write, config: configAccess },
     write ? 'BanviewR agent starting (AGENT_WRITE: changes allowed)' : 'BanviewR agent starting (read-only)',
   );
   connect(secret);

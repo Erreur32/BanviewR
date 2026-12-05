@@ -36,7 +36,7 @@ afterEach(async () => {
   await app.close();
 });
 
-const asAdmin = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+const asAdmin = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object) =>
   app.inject({ method, url, headers: { ...TEST_ORIGIN, cookie }, payload }).then((r) => r.json().result);
 
 const enroll = (code: string) =>
@@ -51,12 +51,18 @@ async function addAgent(name = 'myoueb') {
 }
 
 // An agent process in miniature: says hello, answers calls with the given connector
-function runAgent(secret: string, connector: Fail2banConnector, write = false, onWrite?: (e: AgentWriteLog) => void) {
+function runAgent(
+  secret: string,
+  connector: Fail2banConnector,
+  write = false,
+  onWrite?: (e: AgentWriteLog) => void,
+  { version = '9.9.9', config = false } = {},
+) {
   const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
   sockets.push(ws);
-  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version: '9.9.9', write })));
+  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version, write, config })));
   ws.on('message', async (data) => {
-    const reply = await answerCall(connector, data, { write, onWrite });
+    const reply = await answerCall(connector, data, { write, config, onWrite });
     if (reply) ws.send(JSON.stringify(reply));
   });
   return ws;
@@ -192,6 +198,84 @@ describe('agent connection', () => {
     ]);
   });
 
+  it("reaches jail settings and fail2ban's files only with AGENT_CONFIG, and AGENT_WRITE to change them", async () => {
+    const settings = { bantime: 600, findtime: 600, maxretry: 5, ignoreip: ['127.0.0.1/8'] };
+    const setJailSettings = vi.fn(async () => ({ persisted: true }));
+    const writeConfigFile = vi.fn(async () => {});
+    const connector = fakeConnector({
+      listJails: async () => [SSHD],
+      jailConfigs: async () => [],
+      jail: async () => SSHD,
+      jailSettings: async () => settings,
+      configWritable: async () => true,
+      setJailSettings,
+      configFiles: async () => ({
+        files: [{ dir: 'jail.d', name: 'mine.local', size: 9, editable: true }],
+        writable: ['jail.d', 'filter.d'],
+      }),
+      readConfigFile: async () => '[sshd]\n',
+      writeConfigFile,
+    });
+    const traces: AgentWriteLog[] = [];
+    const settingsUrl = (hostId: number) => `/api/hosts/${hostId}/jails/sshd/settings`;
+    const files = (hostId: number) => `/api/hosts/${hostId}/config/files`;
+
+    // AGENT_WRITE without AGENT_CONFIG: settings read, never changed, files out of reach
+    const plain = await addAgent('plain');
+    runAgent(plain.secret, connector, true);
+    await waitOnline(plain.hostId);
+    expect((await asAdmin('GET', `/api/hosts/${plain.hostId}`)).host.agent).toMatchObject({
+      write: true,
+      config: false,
+    });
+    expect(await asAdmin('GET', settingsUrl(plain.hostId))).toMatchObject({ settings, persistable: false });
+    expect(await asAdmin('PATCH', settingsUrl(plain.hostId), { maxretry: 3 })).toMatchObject({ code: 'FORBIDDEN' });
+    expect(await asAdmin('GET', files(plain.hostId))).toMatchObject({
+      code: 'FORBIDDEN',
+      error: expect.stringContaining('AGENT_CONFIG'),
+    });
+
+    // An agent older than the protocol: told to update instead of waiting for an answer
+    const old = await addAgent('old');
+    runAgent(old.secret, connector, true, undefined, { version: '0.11.1', config: true });
+    await waitOnline(old.hostId);
+    expect(await asAdmin('GET', settingsUrl(old.hostId))).toMatchObject({
+      code: 'FORBIDDEN',
+      error: expect.stringContaining('Update this agent'),
+    });
+
+    // AGENT_CONFIG without AGENT_WRITE: files read, nothing editable
+    const reader = await addAgent('reader');
+    runAgent(reader.secret, connector, false, undefined, { config: true });
+    await waitOnline(reader.hostId);
+    expect(await asAdmin('GET', files(reader.hostId))).toMatchObject({
+      files: [{ name: 'mine.local', editable: false }],
+      writable: [],
+    });
+
+    // Both: the whole of it, the agent's log telling who asked, without a file's content
+    const full = await addAgent('full');
+    runAgent(full.secret, connector, true, (e) => traces.push(e), { config: true });
+    await waitOnline(full.hostId);
+    expect(await asAdmin('PATCH', settingsUrl(full.hostId), { maxretry: 3 })).toMatchObject({ persisted: true });
+    expect(setJailSettings).toHaveBeenCalledWith('sshd', { maxretry: 3 }, 'user admin from 127.0.0.1');
+    expect(await asAdmin('GET', `/api/hosts/${full.hostId}/config/file?dir=jail.d&name=mine.local`)).toMatchObject({
+      content: '[sshd]\n',
+    });
+    const content = `[sshd]\n${'# note\n'.repeat(50)}maxretry = 3\n`;
+    const saved = await asAdmin('PUT', `/api/hosts/${full.hostId}/config/file`, {
+      dir: 'jail.d',
+      name: 'mine.local',
+      content,
+    });
+    expect(saved).toMatchObject({ ok: true });
+    expect(writeConfigFile).toHaveBeenCalledWith('jail.d', 'mine.local', content, 'user admin from 127.0.0.1');
+    expect(traces.map((t) => [t.method, t.ok, t.params[2]])).toEqual([
+      ['setJailSettings', true, 'user admin from 127.0.0.1'],
+      ['writeConfigFile', true, `<${content.length} chars>`],
+    ]);
+  });
+
   it('turns an invalid answer into an error', async () => {
     const { hostId, secret } = await addAgent();
     runAgent(secret, fakeConnector({ listJails: async () => [{ name: 42 }] as never, jailConfigs: async () => [] }));
@@ -254,5 +338,20 @@ describe('agent side', () => {
     expect(await call('jail', ['--help'])).toMatchObject({ ok: false, code: 'VALIDATION' });
     expect(await call('jail', ['sshd'])).toMatchObject({ ok: true, value: SSHD });
     expect(await answerCall(connector, 'not json', { write: true })).toBeNull();
+  });
+
+  it("keeps fail2ban's files and settings from the central without AGENT_CONFIG", async () => {
+    const writeConfigFile = vi.fn(async () => {});
+    const connector = fakeConnector({ writeConfigFile, readConfigFile: async () => 'x' });
+    const call = (method: string, params: unknown[], config: boolean) =>
+      answerCall(connector, JSON.stringify({ type: 'call', id: 1, method, params }), { write: true, config });
+    const write = ['jail.d', 'mine.local', '[sshd]\n', 'user admin'];
+    expect(await call('writeConfigFile', write, false)).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(await call('readConfigFile', ['', 'jail.local'], false)).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(writeConfigFile).not.toHaveBeenCalled();
+    // Checked here too: no action.d, no path
+    expect(await call('writeConfigFile', ['action.d', 'x.local', '', 'a'], true)).toMatchObject({ code: 'VALIDATION' });
+    expect(await call('readConfigFile', ['jail.d', '../../shadow'], true)).toMatchObject({ code: 'VALIDATION' });
+    expect(await call('writeConfigFile', write, true)).toMatchObject({ ok: true });
   });
 });

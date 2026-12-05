@@ -7,10 +7,13 @@ import { isEditable } from '../connectors/configFiles.ts';
 import { getHost } from '../db/queries.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, hostParams, ok } from '../http.ts';
+import { callerLabel } from '../jailOps.ts';
 
 // fail2ban's config editor. Signed-in admins only, never a token: these files decide what gets banned,
 // and some hold secrets. A write asks the password again and reloads fail2ban.
 const READ = { ...ADMIN_SESSION, rateLimit: { max: 60, timeWindow: '1 minute' } };
+// A file's content (secrets masked) asks the password again too when the sign-in is old
+const READ_FILE = { ...READ, recentAuth: true };
 const WRITE = {
   ...ADMIN_SESSION,
   recentAuth: true,
@@ -34,7 +37,7 @@ export const configRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/hosts/:hostId/config/file',
     {
-      config: READ,
+      config: READ_FILE,
       schema: {
         params: hostParams,
         querystring: configFileRef,
@@ -55,7 +58,7 @@ export const configRoutes: FastifyPluginAsyncZod = async (app) => {
       const { dir, name, content } = req.body;
       const target = `${dir}/${name}`;
       await audited(app.db, req, { action: 'config.write', hostId, target, detail: `${content.length} chars` }, () =>
-        connector(hostId).writeConfigFile(editable(dir, name), name, content),
+        connector(hostId).writeConfigFile(editable(dir, name), name, content, callerLabel(req)),
       );
       return ok();
     },
@@ -69,7 +72,7 @@ export const configRoutes: FastifyPluginAsyncZod = async (app) => {
       const { hostId } = req.params;
       const { dir, name } = req.query;
       await audited(app.db, req, { action: 'config.remove', hostId, target: `${dir}/${name}` }, () =>
-        connector(hostId).writeConfigFile(editable(dir, name), name, null),
+        connector(hostId).writeConfigFile(editable(dir, name), name, null, callerLabel(req)),
       );
       return ok();
     },

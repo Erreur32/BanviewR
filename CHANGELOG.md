@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-05
+
+### For users
+
+- **Jail settings, filter test and config editor through an agent.** Settings and the filter test work with any agent from this version; reading fail2ban's files and changing anything also need `AGENT_CONFIG: "true"` on the agent's machine (and `AGENT_WRITE` for changes). The Instances data says whether an agent allows it; an older agent is told to update.
+
+### Fixed
+
+- The filter test skipped the last pasted line when it did not end with a newline (`fail2ban-regex` waits for it): a single pasted line was never tested.
+
+### Security
+
+- `AGENT_CONFIG` is a second switch, off by default, decided on the agent's machine only: the agent refuses config calls without it and checks every file again itself (allowed keys, no action, no path), whatever the central sends.
+- Secrets in jail files (API keys, passwords, tokens, also inside action parameters) are masked before leaving the machine, through the web or an agent; a file holding a masked value cannot be saved. Reading a file's content asks the password again when the sign-in is not recent.
+- The config parser no longer uses regexes that could slow down on a long crafted line: one pass per line.
+- A config file's content is not written in full to the agent's log, only its length.
+
+### For developers
+
+- Agent methods `jailSettings`, `configWritable`, `testFilter`, `configFiles`, `readConfigFile`, `setJailSettings`, `writeConfigFile` (`AGENT_CONFIG_VERSION` 0.17.0), hello field `config`, `agentConfigMethods`. Per-call timeout in the hub (30 s filter test, 90 s config changes). `agent.config` in host rows. `writeConfigFile` takes who asked.
+
 ## [0.16.0] - 2026-12-05
 
 ### For users

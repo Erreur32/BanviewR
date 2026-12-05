@@ -229,7 +229,8 @@ export function localConnector(
     const dir = await mkdtemp(join(tmpdir(), 'bvr-regex-'));
     try {
       const log = join(dir, 'lines.log');
-      await writeFile(log, lines);
+      // fail2ban-regex skips a last line without its newline: pasted text often ends that way
+      await writeFile(log, lines.endsWith('\n') ? lines : `${lines}\n`);
       // -- ends the options: a regex starting with - stays a regex
       const args = ['--print-all-matched', '--print-all-missed', '-c', host.confPath, '--', log, filter];
       const { stdout } = await limited(() =>
