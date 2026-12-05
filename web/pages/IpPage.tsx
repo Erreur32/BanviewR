@@ -8,7 +8,7 @@ import { useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { CountryLabel } from '../components/IpOrigin.tsx';
 import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
-import { hostsQuery } from '../hosts.ts';
+import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
 
 // The API maximum: past it the page says "at least"
@@ -32,20 +32,21 @@ export function IpPage() {
   const formatDate = useFormatDateTime();
   const canWrite = useCurrentUser().role !== 'viewer';
   const { hostId: hostParam, ip } = route.useParams();
-  const hostId = Number(hostParam);
+  const hostId = parseHostParam(hostParam);
+  const base = hostBase(hostId);
   const [shown, setShown] = useState(PAGE);
   const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
 
   const history = useQuery({
     queryKey: ['hosts', hostId, 'history', ip],
     queryFn: () =>
-      api.get<{ bans: LocatedBan[] }>(`/hosts/${hostId}/history?ip=${encodeURIComponent(ip)}&limit=${HISTORY_LIMIT}`),
+      api.get<{ bans: LocatedBan[] }>(`${base}/history?ip=${encodeURIComponent(ip)}&limit=${HISTORY_LIMIT}`),
     refetchInterval: REFRESH_MS,
   });
   // Same cache as the Jails page, filtered here
   const active = useQuery({
     queryKey: bansKey(hostId),
-    queryFn: () => api.get<{ bans: LocatedBan[] }>(`/hosts/${hostId}/bans`),
+    queryFn: () => api.get<{ bans: LocatedBan[] }>(`${base}/bans`),
     refetchInterval: REFRESH_MS,
   });
 
@@ -60,6 +61,7 @@ export function IpPage() {
       <div>
         <h1 className="break-all font-mono text-xl font-semibold">{ip}</h1>
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
+        {hostId === ALL_HOSTS && <p className="text-sm text-muted">{t('ip.onAllInstances')}</p>}
       </div>
       {geo && (
         <Card>
@@ -102,7 +104,7 @@ export function IpPage() {
             ]}
           >
             {current.map((ban) => (
-              <BanRowView key={ban.jail} hostId={hostId} ban={ban} canWrite={canWrite} />
+              <BanRowView key={`${ban.hostId}-${ban.jail}`} hostId={hostId} ban={ban} canWrite={canWrite} />
             ))}
           </Table>
         ))}

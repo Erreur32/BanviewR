@@ -9,6 +9,7 @@ import { HostSwitch } from '../components/HostSwitch.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
 import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
+import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { banKey, mergeFeed, minuteColumns } from '../live.ts';
 import { bansKey, formatDuration, IpLink } from './JailsPage.tsx';
@@ -28,12 +29,12 @@ function HostLive({ hostId }: { hostId: number }) {
   const [openedAt] = useState(() => new Date().toISOString());
   const active = useQuery({
     queryKey: bansKey(hostId),
-    queryFn: () => api.get<{ bans: LocatedBan[] }>(`/hosts/${hostId}/bans`),
+    queryFn: () => api.get<{ bans: LocatedBan[] }>(`${hostBase(hostId)}/bans`),
     refetchInterval: paused ? false : ACTIVE_MS,
   });
   const history = useQuery({
     queryKey: ['hosts', hostId, 'history', 'live'],
-    queryFn: () => api.get<{ bans: LocatedBan[] }>(`/hosts/${hostId}/history?limit=${FEED}`),
+    queryFn: () => api.get<{ bans: LocatedBan[] }>(`${hostBase(hostId)}/history?limit=${FEED}`),
     refetchInterval: paused ? false : HISTORY_MS,
   });
   const feed = mergeFeed(active.data?.bans ?? [], history.data?.bans ?? []).slice(0, FEED);
@@ -156,7 +157,7 @@ export function LivePage() {
     <div className="max-w-7xl space-y-4">
       <h1 className="text-xl font-semibold">{t('live.title')}</h1>
       <p className="text-sm text-muted">{t('live.intro')}</p>
-      <HostSwitch>{(hostId) => <HostLive key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch global>{(hostId) => <HostLive key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

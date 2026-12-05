@@ -8,3 +8,21 @@ export const hostsQuery = queryOptions({
   // Each fetch starts a fail2ban client per instance on the server
   staleTime: 30_000,
 });
+
+// Where an instance's fail2ban runs: on the machine of this BanviewR, or behind an agent.
+// i18n key under instances.place
+export const placeOf = (host: Pick<HostRow, 'mode'>) => (host.mode === 'agent' ? 'agent' : 'local');
+
+// The global view stands in the place of an instance id: 0 is never a real one
+export const ALL_HOSTS = 0;
+
+// API prefix of an instance, or of the global view (/api/all, same answers over every instance)
+export const hostBase = (hostId: number) => (hostId === ALL_HOSTS ? '/all' : `/hosts/${hostId}`);
+
+// Route parameter of the address page: « all » reads better in a link than 0
+export const hostParam = (hostId: number) => (hostId === ALL_HOSTS ? 'all' : String(hostId));
+export const parseHostParam = (param: string) => (param === 'all' ? ALL_HOSTS : Number(param));
+
+// In the global view, jails are named `<instance>/<jail>` (jail names cannot hold a slash):
+// the jail fail2ban knows, for an action on that instance
+export const plainJail = (name: string) => name.slice(name.lastIndexOf('/') + 1);

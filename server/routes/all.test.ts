@@ -1,0 +1,176 @@
+import type { FastifyInstance } from 'fastify';
+import { afterEach, describe, expect, it } from 'vitest';
+import { auditLog, banEvents, hosts } from '../db/schema.ts';
+import { buildTestApp, fakeConnector, pw } from '../test-utils.ts';
+
+const ORIGIN = { host: 'bvr.test', origin: 'http://bvr.test' };
+const ADMIN = { username: 'admin', password: pw('all-admin') };
+const now = Math.floor(Date.now() / 1000);
+
+let app: FastifyInstance;
+let cookie: string;
+afterEach(() => app.close());
+
+const jail = (name: string, banned: string[]) => ({
+  name,
+  currentlyFailed: 0,
+  totalFailed: 0,
+  currentlyBanned: banned.length,
+  totalBanned: banned.length,
+  bannedIps: banned,
+  fileList: '',
+});
+const ban = (ip: string, jailName: string) => ({
+  ip,
+  jail: jailName,
+  bannedAt: new Date().toISOString(),
+  bantime: 600,
+  failures: 3,
+});
+
+// Instance 1 « local » and 2 « Remote », both reachable, plus 3 « Away », an agent that never connected
+async function start() {
+  app = await buildTestApp({
+    connect: (host) =>
+      fakeConnector({
+        listJails: async () => [jail('sshd', host.id === 1 ? [] : ['203.0.113.5'])],
+        jailConfigs: async () => [],
+        activeBans: async () => (host.id === 1 ? [] : [ban('203.0.113.5', 'sshd')]),
+      }),
+  });
+  const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: ORIGIN, payload: ADMIN });
+  cookie = `bvr_session=${res.cookies.find((c) => c.name === 'bvr_session')?.value}`;
+  const paths = (n: number) => ({
+    socketPath: `/tmp/f2b-${n}.sock`,
+    dbPath: `/tmp/f2b-${n}.sqlite3`,
+    confPath: '/tmp/f2b',
+  });
+  app.db
+    .insert(hosts)
+    .values({ name: 'Remote', mode: 'external', ...paths(2) })
+    .run();
+  app.db.insert(hosts).values({ name: 'Away', mode: 'agent', socketPath: '', dbPath: '', confPath: '' }).run();
+  const event = (hostId: number, ip: string, jailName: string, ago: number) => ({
+    hostId,
+    ip,
+    jail: jailName,
+    bannedAt: now - ago,
+    bantime: 600,
+    failures: 3,
+  });
+  app.db
+    .insert(banEvents)
+    .values([
+      event(1, '198.51.100.1', 'sshd', 60),
+      event(2, '198.51.100.1', 'sshd', 120),
+      event(2, '198.51.100.2', 'nginx', 180),
+    ])
+    .run();
+}
+
+const get = (url: string, headers: Record<string, string> = { cookie }) =>
+  app.inject({ method: 'GET', url, headers }).then((r) => r.json().result);
+
+describe('global view', () => {
+  it('adds up the history of every instance, jails labelled by instance', async () => {
+    await start();
+    const { stats } = await get('/api/all/stats?days=1');
+    expect(stats.totalBans).toBe(3);
+    expect(stats.uniqueIps).toBe(2);
+    expect(stats.topJails.map((j: { jail: string }) => j.jail).sort()).toEqual([
+      'Remote/nginx',
+      'Remote/sshd',
+      'local/sshd',
+    ]);
+    // The per-instance route keeps plain jail names
+    expect((await get('/api/hosts/2/stats?days=1')).stats.topJails.map((j: { jail: string }) => j.jail).sort()).toEqual(
+      ['nginx', 'sshd'],
+    );
+  });
+
+  it('finds an address banned on two machines and says which ones', async () => {
+    await start();
+    const { threats } = await get('/api/all/threats?hours=1');
+    expect(threats).toMatchObject([{ ip: '198.51.100.1', bans: 2, hostIds: [1, 2] }]);
+    expect(threats[0].jails.sort()).toEqual(['Remote/sshd', 'local/sshd']);
+    // One instance alone sees a single ban: no repeat there
+    expect((await get('/api/hosts/2/threats?hours=1')).threats).toEqual([]);
+  });
+
+  it('tags each history row with its instance', async () => {
+    await start();
+    const { bans } = await get('/api/all/history?ip=198.51.100.1');
+    expect(bans.map((b: { hostId: number; jail: string }) => [b.hostId, b.jail])).toEqual([
+      [1, 'local/sshd'],
+      [2, 'Remote/sshd'],
+    ]);
+  });
+
+  it('reads live bans and jails from each instance, reporting the silent ones', async () => {
+    await start();
+    const live = await get('/api/all/bans');
+    expect(live.bans).toMatchObject([{ ip: '203.0.113.5', jail: 'Remote/sshd', hostId: 2 }]);
+    expect(live.unreachable).toEqual([{ hostId: 3, name: 'Away' }]);
+    const { jails, unreachable } = await get('/api/all/jails');
+    expect(jails.map((j: { name: string; hostId: number }) => [j.hostId, j.name])).toEqual([
+      [1, 'local/sshd'],
+      [2, 'Remote/sshd'],
+    ]);
+    expect(unreachable).toEqual([{ hostId: 3, name: 'Away' }]);
+  });
+
+  it('lists the machine BanviewR runs on before the agents', async () => {
+    await start();
+    // Created after the agent, still listed before it
+    app.db
+      .insert(hosts)
+      .values({ name: 'Later', mode: 'external', socketPath: '/tmp/f2b-9.sock', dbPath: '', confPath: '' })
+      .run();
+    const names = async () => (await get('/api/hosts')).hosts.map((h: { name: string }) => h.name);
+    expect(await names()).toEqual(['local', 'Remote', 'Later', 'Away']);
+  });
+
+  it('lists the main instance first, set by an admin session and audited', async () => {
+    await start();
+    const put = (headers: Record<string, string>) =>
+      app.inject({ method: 'PUT', url: '/api/hosts/3/primary', headers }).then((r) => r.json().result);
+    const answer = await put({ ...ORIGIN, cookie });
+    expect(answer.host).toMatchObject({ name: 'Away', primary: true });
+    const { hosts: list } = await get('/api/hosts');
+    expect(list.map((h: { name: string; primary: boolean }) => [h.name, h.primary])).toEqual([
+      ['Away', true],
+      ['local', false],
+      ['Remote', false],
+    ]);
+    expect(app.db.select().from(auditLog).all().at(-1)).toMatchObject({ action: 'host.primary', hostId: 3 });
+
+    // A token, even an admin one, cannot change it
+    const token = await app
+      .inject({
+        method: 'POST',
+        url: '/api/tokens',
+        headers: { ...ORIGIN, cookie },
+        payload: { name: 't', scopes: ['admin'] },
+      })
+      .then((r) => r.json().result.secret as string);
+    expect((await put({ authorization: `Bearer ${token}` })).code).toBe('FORBIDDEN');
+  });
+
+  it('keeps a limited token to its own instances', async () => {
+    await start();
+    const created = await app
+      .inject({
+        method: 'POST',
+        url: '/api/tokens',
+        headers: { ...ORIGIN, cookie },
+        payload: { name: 'remote only', scopes: ['read'], hostIds: [2] },
+      })
+      .then((r) => r.json().result);
+    const asToken = { authorization: `Bearer ${created.secret}` };
+    const { stats } = await get('/api/all/stats?days=1', asToken);
+    expect(stats.totalBans).toBe(2);
+    expect((await get('/api/all/bans', asToken)).unreachable).toEqual([]);
+    const { threats } = await get('/api/all/threats?hours=1', asToken);
+    expect(threats).toEqual([]);
+  });
+});

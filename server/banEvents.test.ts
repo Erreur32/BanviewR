@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { purgeBans, readBanStats, readThreats, syncBans } from './banEvents.ts';
+import { purgeBans, readBanHistory, readBanStats, readThreats, syncBans } from './banEvents.ts';
 import type { RawBan } from './connectors/sqliteReader.ts';
 import type { Db } from './db/index.ts';
 import { banEvents, hosts } from './db/schema.ts';
@@ -99,6 +99,14 @@ describe('ban stats', () => {
     );
     await syncBans(db, source([ban('198.51.100.1', NOW)]), other.id);
   };
+
+  it('reads nothing for an empty scope (a token whose instances were all removed)', async () => {
+    await twoHosts();
+    const none = { ids: [], names: new Map<number, string>() };
+    expect(readBanStats(db, none, 0, noGeo)).toMatchObject({ totalBans: 0, topJails: [], slots: [], firstBanAt: null });
+    expect(readBanHistory(db, none, { limit: 10 }, noGeo)).toEqual([]);
+    expect(readThreats(db, none, 24 * 365, noGeo)).toEqual([]);
+  });
 
   it('covers a period, for one instance', async () => {
     await twoHosts();

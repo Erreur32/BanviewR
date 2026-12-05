@@ -8,7 +8,7 @@ import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
 import { setName } from '../blocklists.ts';
 import type { Db } from '../db/index.ts';
-import { getHost } from '../db/queries.ts';
+import { getHost, listHosts, primaryHostId, setPrimaryHost } from '../db/queries.ts';
 import { agents, blocklists, hosts } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
@@ -49,6 +49,7 @@ export const toHostRow = async (app: FastifyInstance, host: typeof hosts.$inferS
   createdAt: host.createdAt.toISOString(),
   status: await app.connect(host).status(),
   agent: host.mode === 'agent' ? agentInfo(app, host.id) : null,
+  primary: host.id === primaryHostId(app.db),
 });
 
 export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -63,12 +64,7 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: { response: { 200: okResponse({ hosts: z.array(hostRow) }) } },
     },
     async (req) => {
-      const visible = db
-        .select()
-        .from(hosts)
-        .orderBy(hosts.id)
-        .all()
-        .filter((h) => req.principal && canAccessHost(req.principal, h.id));
+      const visible = listHosts(db).filter((h) => req.principal && canAccessHost(req.principal, h.id));
       return ok({ hosts: await Promise.all(visible.map(toRow)) });
     },
   );
@@ -119,6 +115,18 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
         target: host.name,
         detail: Object.keys(req.body).join(','),
       });
+      return ok({ host: await toRow(host) });
+    },
+  );
+
+  // The main instance: only changes the order of the lists and where the app opens
+  app.put(
+    '/hosts/:hostId/primary',
+    { config: ADMIN_SESSION, schema: { params: hostParams, response: { 200: okResponse({ host: hostRow }) } } },
+    async (req) => {
+      const host = getHost(db, req.params.hostId);
+      setPrimaryHost(db, host.id);
+      audit(req, { action: 'host.primary', ok: true, hostId: host.id, target: host.name });
       return ok({ host: await toRow(host) });
     },
   );

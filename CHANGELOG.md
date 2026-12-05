@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-05
+
+### For users
+
+- All instances: the sidebar picker gets an **All instances** entry. Dashboard, Statistics, Addresses, Live and the address page then cover every machine at once: jails are named `<instance>/<jail>` so two machines' `sshd` stay apart, and an address banned on several machines counts once in the repeat offenders. Jails, Firewall and Blocklists show each instance in turn. An instance whose fail2ban does not answer is named in a warning instead of breaking the page.
+- Main instance: on the Instances page an admin can make one instance the main one (the fail2ban that guards the network). It is listed first everywhere and the app opens on it.
+- Each instance is labelled _this server_ or _agent_, in the picker and on the Instances page.
+- The chosen instance is remembered in this browser, a reload no longer goes back to the first one.
+
+### API
+
+- `GET /api/all/stats`, `/api/all/history`, `/api/all/threats`, `/api/all/bans`, `/api/all/jails`: the per-instance reads over every instance the caller may see (tokens limited to some instances only get those). Rows carry `hostId` (`hostIds` for threats); `bans` and `jails` add `unreachable`.
+- `PUT /api/hosts/:hostId/primary` (admin session, audited) makes an instance the main one; instances carry `primary`, and `GET /api/hosts` lists the main one first, then this server's, then the agents.
+
 ## [0.8.2] - 2026-12-05
 
 ### Fixed

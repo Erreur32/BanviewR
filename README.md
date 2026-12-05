@@ -54,6 +54,7 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - Blocklists, notifications (webhook, Discord, Telegram, MQTT), MCP server for AI agents
 - Embedded mode: BanviewR runs its own fail2ban where none is installed, in the host firewall and Docker's `DOCKER-USER`
 - Agents: the fail2ban of other machines in the same UI, read-only, through an agent that connects out to BanviewR (see [Agent mode](#agent-mode))
+- All instances: one view across every machine (dashboard, statistics, addresses, live), jails named `<instance>/<jail>`, an address banned on several machines shown once; the other pages list each instance in turn. A main instance, chosen by an admin, comes first and opens by default
 - Multi-user auth with three roles (viewer, operator, admin), password confirmation for sensitive changes, disabled accounts, session list, profile pictures, brute force protection, API tokens, audit log, English and French UI (see [Accounts](#accounts))
 - Sidebar menu with foldable groups, badges for what waits (critical addresses, firewall issues, fresh bans), a compact icon rail, and Ctrl K to go to a page or an address
 
@@ -62,7 +63,8 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - **v0.1, extraction:** port the fail2ban part of LogviewR, external mode (host fail2ban through its socket and `fail2ban.sqlite3`)
 - **v0.2, embedded mode:** the container runs `fail2ban-server` itself when no host socket is found. Start, stop and status from the Instances page behind the `EMBEDDED_ALLOWED` lock, host firewall backend detection, `DOCKER-USER` for published container ports (see [Embedded mode](#embedded-mode))
 - **Multi-host, step 1 (read-only agents):** an agent next to each remote fail2ban, connected to the central BanviewR (see [Agent mode](#agent-mode))
-- **Next:** ban and unban through an agent, switched on from the agent's own machine; a view across all instances
+- **Multi-host, step 2 (all instances):** a global view across every instance, and a main instance chosen by an admin
+- **Next:** ban and unban through an agent, switched on from the agent's own machine
 
 ## Stack
 
@@ -114,6 +116,8 @@ Shows the fail2ban of another machine in this BanviewR, next to the local one. A
 1. On this server, Instances, **Add an agent**: give the machine a name. You get a one-time code, valid 15 minutes, inside a ready `docker-compose.yml` (the same as [`docker-compose.agent.yml`](docker-compose.agent.yml)).
 2. On the other machine, save that file in a folder and run `docker compose up -d`.
 3. The instance shows as online within seconds: jails, current bans, history, statistics and firewall audit, as for a local instance.
+
+With several instances, the sidebar picker adds **All instances**, and labels each one _this server_ (the machine BanviewR runs on) or _agent_. On the Instances page an admin can make one instance the **main** one, typically the fail2ban that guards the network: it is listed first and the app opens on it.
 
 How it is kept safe:
 
@@ -234,6 +238,8 @@ curl -H "Authorization: Bearer bvr_..." http://127.0.0.1:3025/api/auth/status
 ```
 
 Tokens carry scopes (`read`, `write`, `admin`) and can be limited to some fail2ban instances.
+
+The global view has its own read routes, with the same answers as their per-instance twins and each row tagged with its `hostId`: `GET /api/all/stats`, `/api/all/history`, `/api/all/threats`, `/api/all/bans` and `/api/all/jails`. They cover the instances the caller may see; the live ones (`bans`, `jails`) list in `unreachable` the instances that did not answer.
 
 ## MCP
 

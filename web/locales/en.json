@@ -24,6 +24,7 @@
     "firewall": "Firewall",
     "blocklists": "Blocklists",
     "instance": "Instance",
+    "allInstances": "All instances ({{n}})",
     "groups": {
       "watch": "Monitor",
       "act": "Act",
@@ -56,6 +57,7 @@
     "sessionExpired": "Session expired, please sign in again."
   },
   "dashboard": {
+    "partial": "Live figures are partial: {{names}} does not answer.",
     "title": "Dashboard",
     "connecting": "Connecting to the server...",
     "serverOk": "Server OK",
@@ -257,6 +259,13 @@
     "loadMore": "Load more"
   },
   "instances": {
+    "primary": "main",
+    "makePrimary": "Make main",
+    "primarySet": "{{name}} is now the main instance",
+    "place": {
+      "local": "this server",
+      "agent": "agent"
+    },
     "title": "Instances",
     "intro": "Each instance is a fail2ban driven by BanviewR, with its own socket and database.",
     "detectionTitle": "Fail2ban on this machine",
@@ -513,6 +522,7 @@
   },
   "ip": {
     "onInstance": "Instance {{name}}",
+    "onAllInstances": "On every instance",
     "totalBans": "Total bans",
     "jails": "Jails",
     "firstBan": "First ban",

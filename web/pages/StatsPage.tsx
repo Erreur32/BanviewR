@@ -26,6 +26,7 @@ import { Trend } from '../components/Trend.tsx';
 import { Card, ErrorText, Segmented, SelectField, Table } from '../components/ui.tsx';
 import { previousWindow, trend } from '../dashboard.ts';
 import { errorText } from '../errors.ts';
+import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import type en from '../locales/en.json';
 import { usePersisted } from '../persisted.ts';
@@ -359,7 +360,7 @@ function Year({ hostId, days, current }: { hostId: number; days: number; current
   // shortcut: a second stats request when the period is not a year; add a per-day route if it weighs
   const year = useQuery({
     queryKey: ['hosts', hostId, 'stats', YEAR],
-    queryFn: () => api.get<{ stats: BanStats }>(`/hosts/${hostId}/stats?days=${YEAR}`),
+    queryFn: () => api.get<{ stats: BanStats }>(`${hostBase(hostId)}/stats?days=${YEAR}`),
     refetchInterval: REFRESH_MS,
     enabled: days !== YEAR,
   });
@@ -410,7 +411,7 @@ function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
   // Same query as the Jails page; without fail2ban the jail names stand in for the filters
   const jails = useQuery({
     queryKey: ['hosts', hostId, 'jails'],
-    queryFn: () => api.get<{ jails: JailRow[] }>(`/hosts/${hostId}/jails`),
+    queryFn: () => api.get<{ jails: JailRow[] }>(`${hostBase(hostId)}/jails`),
   });
   const shares = filterShares(stats.topJails, jails.data?.jails ?? []);
   if (shares.length === 0) return null;
@@ -434,7 +435,7 @@ function HostStats({ hostId }: { hostId: number }) {
   const [days, setDays] = useState(30);
   const stats = useQuery({
     queryKey: ['hosts', hostId, 'stats', days],
-    queryFn: () => api.get<{ stats: BanStats }>(`/hosts/${hostId}/stats?days=${days}`),
+    queryFn: () => api.get<{ stats: BanStats }>(`${hostBase(hostId)}/stats?days=${days}`),
     refetchInterval: REFRESH_MS,
   });
   // The window just before, same length, for the trend. shortcut: not for 365 days and more
@@ -442,7 +443,7 @@ function HostStats({ hostId }: { hostId: number }) {
   const withTrend = days > 0 && days <= 90;
   const twice = useQuery({
     queryKey: ['hosts', hostId, 'stats', days * 2],
-    queryFn: () => api.get<{ stats: BanStats }>(`/hosts/${hostId}/stats?days=${days * 2}`),
+    queryFn: () => api.get<{ stats: BanStats }>(`${hostBase(hostId)}/stats?days=${days * 2}`),
     refetchInterval: REFRESH_MS,
     enabled: withTrend,
   });
@@ -525,7 +526,7 @@ export function StatsPage() {
     <div className="max-w-6xl space-y-4">
       <h1 className="text-xl font-semibold">{t('stats.title')}</h1>
       <p className="text-sm text-muted">{t('stats.intro')}</p>
-      <HostSwitch>{(hostId) => <HostStats key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch global>{(hostId) => <HostStats key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

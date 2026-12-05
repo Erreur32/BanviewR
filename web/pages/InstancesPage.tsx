@@ -6,9 +6,10 @@ import type { EmbeddedStatus, HostRow } from '../../shared/hosts.ts';
 import { agentCompose } from '../agentSetup.ts';
 import { api } from '../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { useHost } from '../components/HostSwitch.tsx';
 import { Badge, Button, Card, CheckboxField, ConfirmButton, ErrorText, Table, TextField } from '../components/ui.tsx';
 import { conflictText, errorText } from '../errors.ts';
-import { hostsQuery } from '../hosts.ts';
+import { hostsQuery, placeOf } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
 
 function DetectionCard() {
@@ -432,6 +433,17 @@ function InstanceRow({
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
+  const { choose } = useHost();
+  // The app opens on the main instance: this browser switches to it at once
+  const makePrimary = useMutation({
+    mutationFn: () => api.put(`/hosts/${host.id}/primary`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
+      choose(host.id);
+      notify('success', t('instances.primarySet', { name: host.name }));
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
   const remove = useMutation({
     mutationFn: () => api.delete(`/hosts/${host.id}`),
     onSuccess: () => {
@@ -444,7 +456,11 @@ function InstanceRow({
 
   return (
     <tr>
-      <td className="font-medium">{host.name}</td>
+      <td>
+        <span className="font-medium">{host.name}</span>{' '}
+        <Badge tone={host.mode === 'agent' ? 'neutral' : 'ok'}>{t(`instances.place.${placeOf(host)}`)}</Badge>{' '}
+        {host.primary && <Badge tone="ok">{t('instances.primary')}</Badge>}
+      </td>
       <td>
         <StatusBadge host={host} />
       </td>
@@ -462,6 +478,16 @@ function InstanceRow({
       <td>
         {isAdmin && (
           <div className="flex justify-end gap-2">
+            {!host.primary && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => makePrimary.mutate()}
+                disabled={makePrimary.isPending}
+              >
+                {t('instances.makePrimary')}
+              </Button>
+            )}
             {host.agent && (
               <Button variant="secondary" size="sm" onClick={() => newCode.mutate()} disabled={newCode.isPending}>
                 {t('instances.agent.newCode')}
