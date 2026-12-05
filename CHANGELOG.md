@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-05
+
+### For users
+
+- **Config editor** (Configuration in the menu, admins in a signed-in session): reads `jail.conf`, `jail.local`, `jail.d/` and `filter.d/`; creates, edits and removes the `.local` files of `jail.d` and `filter.d`. Each save checks the file, runs `fail2ban-client -t` (and `fail2ban-regex` for a filter), reloads fail2ban and checks no jail was lost; otherwise the old file is put back. A removed file is renamed `.removed-<time>`, never deleted.
+- `docker-compose.yml` now mounts `/etc/fail2ban/jail.d` and `/etc/fail2ban/filter.d` read-write by default, so jail settings and edited files survive fail2ban reloads and restarts. With `READ_ONLY`, add `:ro` to these two lines.
+
+### Fixed
+
+- Starting a stopped jail, and any full reload, reported success when fail2ban's client could not read the config (it exits 0): the error is now shown, with what to mount when it is a log file the container cannot see. `docker-compose.yml` and `docker-compose.agent.yml` mount `/var/log` read-only for that.
+
+### Security
+
+- Actions stay out of the editor: `action.d/` is not listed as editable, and a `jail.d` file may only set the keys that decide what gets banned, without shell characters in their values. `action`, `banaction`, `ignorecommand`, `port`, `destemail`, `bantime.formula` and the like end up in commands fail2ban runs as root.
+- Editor routes refuse API tokens, ask the password again when the sign-in is not recent, accept checked file names only, never follow a link, and write to the audit log (`config.write`, `config.remove`).
+
+### For developers
+
+- Connector methods `configFiles`, `readConfigFile`, `writeConfigFile` (null sets the file aside); refused by agents and in read-only mode. Routes `GET /api/hosts/:hostId/config/files`, `GET|PUT|DELETE /api/hosts/:hostId/config/file`.
+
 ## [0.15.0] - 2026-12-05
 
 ### For users

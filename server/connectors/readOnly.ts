@@ -8,6 +8,7 @@ type WriteMethod =
   | 'jailAction'
   | 'unbanMany'
   | 'setJailSettings'
+  | 'writeConfigFile'
   | 'loadBlocklist'
   | 'dropBlocklist'
   | 'addToBlocklist'
@@ -30,6 +31,7 @@ export function refuseWrites(connector: ConnectorReads, refusal: () => AppError)
     jailAction: refuse,
     unbanMany: refuse,
     setJailSettings: refuse,
+    writeConfigFile: refuse,
     loadBlocklist: refuse,
     dropBlocklist: refuse,
     addToBlocklist: refuse,

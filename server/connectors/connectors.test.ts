@@ -242,6 +242,14 @@ describe('localConnector commands', () => {
     await expect(connector(body).jailAction('x', 'start')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('reports a config the client could not read, even when it exits 0', async () => {
+    const body = `echo "ERROR   Failed during configuration: Have not found any log file for nginx jail" >&2; exit 0`;
+    await expect(connector(body).jailAction('x', 'start')).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('mount their folder read-only'),
+    });
+  });
+
   it('hides client errors behind UNAVAILABLE', async () => {
     const failing = 'echo "/secret/path: denied" >&2; exit 255';
     await expect(connector(failing).ban('x', '203.0.113.7')).rejects.toMatchObject({
