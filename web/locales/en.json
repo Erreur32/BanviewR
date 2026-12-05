@@ -374,7 +374,7 @@
     },
     "agent": {
       "title": "Add an agent (another machine)",
-      "intro": "An agent runs in Docker on another machine that has fail2ban. It connects to this server by itself, encrypted, with no port to open on its side. It only reads: jails, current bans, history, firewall.",
+      "intro": "An agent runs in Docker on another machine that has fail2ban. It connects to this server by itself, encrypted, with no port to open on its side. By default it only reads (jails, current bans, history, firewall); its own machine decides to allow more (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS in its docker-compose.yml), never this server.",
       "nameHint": "The machine's name, for example myoueb.",
       "create": "Create the enrolment code",
       "codeTitle": "Agent {{name}}: file to install",

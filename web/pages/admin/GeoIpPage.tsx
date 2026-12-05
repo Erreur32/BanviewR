@@ -30,11 +30,20 @@ export function GeoIpPage() {
   });
   const auto = useMutation({
     mutationFn: (enabled: boolean) => api.put<GeoIpStatus>('/geoip/auto-update', { enabled }),
+    // The box follows the click at once, and comes back if the server refuses
+    onMutate: (enabled: boolean) => {
+      const before = queryClient.getQueryData<GeoIpStatus>(geoipKey);
+      if (before) queryClient.setQueryData(geoipKey, { ...before, autoUpdate: enabled });
+      return { before };
+    },
     onSuccess: (result) => {
       queryClient.setQueryData(geoipKey, result);
       notify('success', t(result.autoUpdate ? 'geoip.autoOn' : 'geoip.autoOff'));
     },
-    onError: (err: Error) => notify('error', errorText(t, err)),
+    onError: (err: Error, _enabled, context) => {
+      if (context?.before) queryClient.setQueryData(geoipKey, context.before);
+      notify('error', errorText(t, err));
+    },
   });
   // Something to update: the button says so
   const installed = status.data?.databases.some((db) => db.loaded) ?? false;
