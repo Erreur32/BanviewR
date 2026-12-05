@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-05
+
+### Fixed
+
+- The Docker health check asked `127.0.0.1` whatever `HOST` said: a server bound to its LAN address (behind a reverse proxy on another machine) was reported `unhealthy` while it worked. The check now follows `HOST` (a wildcard bind is reached on loopback, an IPv6 address gets brackets).
+
+### Documentation
+
+- README: running behind a reverse proxy on another machine (`HOST`, `TRUST_PROXY`, WebSocket upgrades for agents).
+
 ## [0.8.1] - 2026-12-05
 
 ### Security
