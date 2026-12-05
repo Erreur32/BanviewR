@@ -10,6 +10,7 @@ import { getHost } from './db/queries.ts';
 import { approvals, hosts } from './db/schema.ts';
 import { AppError } from './errors.ts';
 import { changeBan, checkAgentBan, runJailAction } from './jailOps.ts';
+import { addManualEntries, problemText } from './manualBlocklist.ts';
 import { notifyApproval } from './notifications.ts';
 
 // A request nobody decided on goes stale: the situation it answered has moved on
@@ -17,8 +18,10 @@ export const APPROVAL_TTL_MS = 15 * 60 * 1000;
 const REASON_MAX = 500;
 
 type Approval = typeof approvals.$inferSelect;
+// block: add target to the instance's manual blocklist (jail holds BLOCK_JAIL)
+export const BLOCK_JAIL = 'blocklist';
 export type ChangeRequest =
-  | { hostId: number; action: 'ban' | 'unban'; jail: string; target: string }
+  | { hostId: number; action: 'ban' | 'unban' | 'block'; jail: string; target: string }
   | { hostId: number; action: JailAction; jail: string; target?: undefined };
 
 // Pending past their time: expired, so nobody approves something old by mistake
@@ -140,12 +143,19 @@ export async function decideApproval(
 
   try {
     const host = connect(getHost(db, taken.hostId));
-    const { hostId, jail, target } = taken;
-    if ((taken.action === 'ban' || taken.action === 'unban') && target) {
-      if (taken.action === 'ban') checkAgentBan(db, caller, { hostId, jail, target });
-      await changeBan(db, caller, host, taken.action, { hostId, jail, target });
-    } else if (taken.action !== 'ban' && taken.action !== 'unban') {
-      await runJailAction(db, caller, host, { hostId, jail, action: taken.action });
+    const { hostId, jail, target, action } = taken;
+    if (action === 'block') {
+      const done = await addManualEntries(db, host, caller, hostId, target ?? '', {
+        comment: `${taken.tokenName} (MCP)`,
+        expiresInDays: null,
+      });
+      const problem = done.refused[0]?.problem;
+      if (problem) throw new AppError('FORBIDDEN', problemText[problem]);
+    } else if (action === 'ban' || action === 'unban') {
+      if (action === 'ban') checkAgentBan(db, caller, { hostId, jail, target: target ?? '' });
+      await changeBan(db, caller, host, action, { hostId, jail, target: target ?? '' });
+    } else {
+      await runJailAction(db, caller, host, { hostId, jail, action });
     }
     return taken;
   } catch (err) {

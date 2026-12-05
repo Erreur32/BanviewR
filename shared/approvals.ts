@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const approvalAction = z.enum(['ban', 'unban', 'start', 'stop', 'reload']);
+// block: add to the instance's manual blocklist
+export const approvalAction = z.enum(['ban', 'unban', 'start', 'stop', 'reload', 'block']);
 export const approvalStatus = z.enum(['pending', 'approved', 'refused', 'expired', 'failed']);
 export type ApprovalStatus = z.infer<typeof approvalStatus>;
 

@@ -2,19 +2,33 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
-import { blocklistBody, blocklistRow } from '../../shared/blocklists.ts';
+import {
+  blocklistBody,
+  blocklistRow,
+  holdingResult,
+  manualAddBody,
+  manualAddResult,
+  manualListResult,
+} from '../../shared/blocklists.ts';
 import { audit, audited } from '../audit.ts';
 import { isLoading, loadBlocklist, setName, toBlocklistRow } from '../blocklists.ts';
 import { getHost } from '../db/queries.ts';
 import { blocklists } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
-import { ADMIN_SESSION, hostParams, ok } from '../http.ts';
+import { ADMIN_SESSION, CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { signedInIps } from '../jailOps.ts';
+import { addManualEntries, assertLocal, listsHolding, manualEntries, removeManualEntry } from '../manualBlocklist.ts';
 
 const listParams = hostParams.extend({ id: z.coerce.number().int().positive() });
 // Changes write to the host firewall and download from the list's site
 const CHANGE = { ...ADMIN_SESSION, rateLimit: { max: 20, timeWindow: '1 minute' }, changesFail2ban: true };
 const rowResponse = okResponse({ blocklist: blocklistRow });
+// Entries of the manual list: a ban's rights, a little slower than reads
+const ENTRY_CHANGE = {
+  access: 'write',
+  changesFail2ban: true,
+  rateLimit: { max: 30, timeWindow: '1 minute' },
+} as const;
 
 export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -51,10 +65,7 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: CHANGE, schema: { params: hostParams, body: blocklistBody, response: { 200: rowResponse } } },
     async (req) => {
       const { hostId } = req.params;
-      // The firewall is changed on the instance's own machine: not through an agent, for now
-      if (getHost(db, hostId).mode === 'agent') {
-        throw new AppError('FORBIDDEN', 'Blocklists are not available on an instance reached through an agent');
-      }
+      assertLocal(db, hostId);
       const list = db
         .insert(blocklists)
         .values({ ...req.body, hostId })
@@ -115,5 +126,61 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       return ok();
     },
+  );
+
+  // The manual list: same people as a ban (write), tokens included; MCP goes through approvals
+  app.get(
+    '/hosts/:hostId/blocklists/manual',
+    {
+      config: { access: 'read' },
+      schema: {
+        params: hostParams,
+        querystring: z.object({ search: z.string().trim().max(64).default('') }),
+        response: { 200: okResponse(manualListResult.shape) },
+      },
+    },
+    async (req) => {
+      getHost(db, req.params.hostId);
+      const { list, entries, total } = manualEntries(db, req.params.hostId, req.query.search);
+      return ok({ blocklist: list ? toBlocklistRow(list) : null, entries, total });
+    },
+  );
+
+  app.post(
+    '/hosts/:hostId/blocklists/manual/entries',
+    {
+      config: ENTRY_CHANGE,
+      schema: { params: hostParams, body: manualAddBody, response: { 200: okResponse(manualAddResult.shape) } },
+    },
+    async (req) => {
+      const { hostId } = req.params;
+      const { text, comment, expiresInDays } = req.body;
+      const result = await addManualEntries(db, connector(hostId), req, hostId, text, {
+        comment: comment || null,
+        expiresInDays,
+      });
+      return ok(result);
+    },
+  );
+
+  app.delete(
+    '/hosts/:hostId/blocklists/manual/entries/:id',
+    { config: ENTRY_CHANGE, schema: { params: listParams, response: { 200: okResponse() } } },
+    async (req) => {
+      await removeManualEntry(db, connector(req.params.hostId), req, req.params.hostId, req.params.id);
+      return ok();
+    },
+  );
+
+  app.get(
+    '/hosts/:hostId/ips/:ip/blocklists',
+    {
+      config: { access: 'read', rateLimit: CLIENT_RATE_LIMIT },
+      schema: {
+        params: hostParams.extend({ ip: z.union([z.ipv4(), z.ipv6()]) }),
+        response: { 200: okResponse(holdingResult.shape) },
+      },
+    },
+    async (req) => ok(await listsHolding(db, connector(req.params.hostId), req.params.hostId, req.params.ip)),
   );
 };

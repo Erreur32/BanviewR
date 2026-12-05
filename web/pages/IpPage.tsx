@@ -10,6 +10,7 @@ import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
+import { IpBlocklistsCard } from './ManualBlocklist.tsx';
 
 // The API maximum: past it the page says "at least"
 const HISTORY_LIMIT = 1000;
@@ -74,6 +75,8 @@ export function IpPage() {
           )}
         </Card>
       )}
+
+      {hostId !== ALL_HOSTS && <IpBlocklistsCard hostId={hostId} ip={ip} />}
 
       <ErrorText>{history.error && errorText(t, history.error)}</ErrorText>
       {history.isPending && <p className="text-muted">{t('common.loading')}</p>}

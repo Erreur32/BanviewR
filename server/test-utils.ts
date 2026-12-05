@@ -34,6 +34,9 @@ export const fakeConnector = (overrides: Partial<Fail2banConnector> = {}): Fail2
     firewall: unexpected,
     loadBlocklist: unexpected,
     dropBlocklist: unexpected,
+    addToBlocklist: unexpected,
+    removeFromBlocklist: unexpected,
+    blocklistsHolding: async () => [],
     ...overrides,
   };
 };

@@ -9,6 +9,7 @@ import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, Text
 import { errorText } from '../errors.ts';
 import { useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { ManualBlocklistCard } from './ManualBlocklist.tsx';
 
 const listsKey = (hostId: number) => ['hosts', hostId, 'blocklists'];
 
@@ -83,10 +84,10 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
   return (
     <tr>
       <td>
-        {list.name}{' '}
+        {list.kind === 'manual' ? t('manual.title') : list.name}{' '}
         <Badge tone={list.enabled ? 'ok' : 'neutral'}>{t(list.enabled ? 'blocklists.on' : 'blocklists.off')}</Badge>
         <p className="max-w-xs truncate text-xs text-muted" title={list.url}>
-          {list.url}
+          {list.kind === 'manual' ? t('manual.byHand') : list.url}
         </p>
       </td>
       <td className="whitespace-nowrap">
@@ -152,6 +153,7 @@ function HostBlocklists({ hostId }: { hostId: number }) {
           </Table>
         )}
       </Card>
+      <ManualBlocklistCard hostId={hostId} />
       {canWrite && <AddCard hostId={hostId} />}
     </>
   );

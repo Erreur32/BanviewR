@@ -765,7 +765,8 @@
       "unban": "Débannir",
       "start": "Démarrer",
       "stop": "Arrêter",
-      "reload": "Recharger"
+      "reload": "Recharger",
+      "block": "Bloquer"
     },
     "statuses": {
       "pending": "En attente",
@@ -773,6 +774,45 @@
       "refused": "Refusée",
       "expired": "Expirée",
       "failed": "Échec"
-    }
+    },
+    "inManualList": "dans ma liste (blocklist)"
+  },
+  "manual": {
+    "title": "Ma liste",
+    "byHand": "Remplie à la main",
+    "intro": "Vos propres adresses et réseaux IPv4 à bloquer sur cette instance. Ils sont enregistrés dans BanviewR, appliqués aussitôt au firewall et remis en place à chaque démarrage. Les plages privées, votre propre adresse, celles des utilisateurs connectés et les réseaux plus larges qu'un /8 sont refusés.",
+    "entries": "Adresses ou réseaux",
+    "entriesHint": "Une ou plusieurs : une par ligne, ou séparées par des espaces, virgules ou points-virgules. # commence un commentaire. IPv4 seulement pour l'instant.",
+    "comment": "Commentaire",
+    "expiry": "Expire",
+    "never": "Jamais",
+    "days_one": "Dans {{count}} jour",
+    "days_other": "Dans {{count}} jours",
+    "add": "Ajouter",
+    "importFile": "Importer un fichier texte",
+    "fileTooBig": "Fichier trop gros (200 Ko au plus).",
+    "addedToast": "{{added}} ajoutée(s), {{already}} déjà dans la liste.",
+    "refusedTitle_one": "{{count}} entrée refusée :",
+    "refusedTitle_other": "{{count}} entrées refusées (les 100 premières) :",
+    "problem": {
+      "invalid": "n'est pas une adresse ou un réseau IPv4",
+      "tooWide": "réseau plus large qu'un /8",
+      "protected": "plage privée ou locale, votre adresse ou celle d'un utilisateur connecté",
+      "full": "la liste est pleine (50 000 entrées)"
+    },
+    "search": "Chercher (adresse ou commentaire)",
+    "empty": "La liste est vide.",
+    "noMatch": "Aucune entrée ne correspond.",
+    "entry": "Entrée",
+    "addedBy": "Ajoutée par",
+    "addedAt": "Le",
+    "remove": "Retirer",
+    "removed": "{{entry}} retirée de la liste.",
+    "firstOf": "{{shown}} premières entrées sur {{total}}.",
+    "ipCardTitle": "Blocklists",
+    "inNoList": "Dans aucune blocklist active de cette instance.",
+    "inLists": "Bloquée par :",
+    "addThis": "Ajouter à ma liste",
+    "blocked": "{{entry}} ajoutée à ma liste."
   }
 }

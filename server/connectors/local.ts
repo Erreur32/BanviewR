@@ -116,8 +116,34 @@ async function loadBlocklist(set: string, entries: string[]) {
   await change('ipset', ['restore'], entries.map((e) => `add ${next} ${e}\n`).join(''));
   await change('ipset', ['swap', next, set]);
   await attempt('ipset', ['destroy', next]);
-  // First in INPUT: ahead of the accept rules, the private ranges were left out of the list
+  await ensureDropRule(set);
+}
+
+// First in INPUT: ahead of the accept rules, the private ranges were left out of the list
+async function ensureDropRule(set: string) {
   if (!(await attempt('iptables', ['-C', ...dropRule(set)]))) await change('iptables', ['-I', ...dropRule(set)]);
+}
+
+// Entries are checked IPv4 addresses and networks, one per line: nothing else reaches ipset restore
+const restoreLines = (verb: 'add' | 'del', set: string, entries: string[]) =>
+  entries.map((e) => `${verb} ${set} ${e}\n`).join('');
+
+async function addToBlocklist(set: string, entries: string[]) {
+  // Fails when the set exists already, as after a load: what matters is that it exists
+  await attempt('ipset', ['create', set, 'hash:net', 'family', 'inet', 'maxelem', '65536']);
+  await change('ipset', ['restore', '-exist'], restoreLines('add', set, entries));
+  await ensureDropRule(set);
+}
+
+async function removeFromBlocklist(set: string, entries: string[]) {
+  // A list turned off has no set: nothing to remove
+  if (!(await attempt('ipset', ['list', '-n', set]))) return;
+  await change('ipset', ['restore', '-exist'], restoreLines('del', set, entries));
+}
+
+async function blocklistsHolding(sets: string[], ip: string) {
+  const held = await Promise.all(sets.map((set) => attempt('ipset', ['test', set, ip])));
+  return sets.filter((_, i) => held[i]);
 }
 
 async function dropBlocklist(set: string) {
@@ -203,5 +229,8 @@ export function localConnector(
     firewall: readFirewall,
     loadBlocklist,
     dropBlocklist,
+    addToBlocklist,
+    removeFromBlocklist,
+    blocklistsHolding,
   };
 }

@@ -51,7 +51,8 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - Jails: cards with bans now, 24 hour sparkline and settings (or a table), start/stop/reload
 - Bans: current and historical bans, manual ban/unban, address page with local GeoIP
 - Firewall audit: iptables, ipset and nftables rules set by fail2ban
-- Blocklists, notifications (webhook, Discord, Telegram, MQTT), MCP server for AI agents
+- Blocklists: public lists downloaded every 6 hours, and your own list per instance (one address, a pasted list or a text file, with a comment and an optional expiry), kept in BanviewR and put back on each start; the address page says which lists hold an address and adds or removes it in one click
+- Notifications (webhook, Discord, Telegram, MQTT), MCP server for AI agents
 - Embedded mode: BanviewR runs its own fail2ban where none is installed, in the host firewall and Docker's `DOCKER-USER`
 - Agents: the fail2ban of other machines in the same UI, through an agent that connects out to BanviewR, read-only unless that machine allows bans (see [Agent mode](#agent-mode))
 - All instances: one view across every machine (dashboard, statistics, addresses, live), jails named `<instance>/<jail>`, an address banned on several machines shown once; the other pages list each instance in turn. A main instance, chosen by an admin, comes first and opens by default
@@ -75,7 +76,8 @@ Done:
 
 Next:
 
-- [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, MCP tools, a local copy to start without network
+- [x] **Blocklists:** your own list (by hand, pasted or imported, expiry), address check, MCP tools
+- [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, a local copy to start without network
 - [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
 - [x] **Security:** human approval for MCP write tools
 - [ ] **Configuration:** editing `jail.local` from the UI
@@ -271,9 +273,9 @@ AI agents reach BanviewR with an API token, with the same scopes, instance limit
 - **HTTP:** `POST /api/mcp` (Streamable HTTP, stateless), header `Authorization: Bearer <token>`
 - **stdio:** `BANVIEWR_TOKEN=<token> npx tsx server/mcp/stdio.ts`, from the BanviewR folder with the same environment as the server
 
-Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, and the `banviewr://threats` resource.
+Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, `blocklist_check`, and the `banviewr://threats` resource.
 
-Write tools (`write` scope): `ban`, `unban`, `jail_action`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. By default a change asked through MCP does not run: it waits on the **Approvals** page (menu badge, and a notification on the channels set for actions) for a person to accept or refuse it, and expires after 15 minutes. Accepted, it runs as that person, with the same checks, and the audit log keeps the request, the decision and the change. The model can pass a `reason`, shown quoted as its own words, and follow its request with `approval_status`. Only a signed-in person can decide, never a token. A token created with "Run without approval" skips this step: keep it for a trusted script.
+Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the instance's own blocklist), `approval_status`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. By default a change asked through MCP does not run: it waits on the **Approvals** page (menu badge, and a notification on the channels set for actions) for a person to accept or refuse it, and expires after 15 minutes. Accepted, it runs as that person, with the same checks, and the audit log keeps the request, the decision and the change. The model can pass a `reason`, shown quoted as its own words, and follow its request with `approval_status`. Only a signed-in person can decide, never a token. A token created with "Run without approval" skips this step: keep it for a trusted script.
 
 ## Privacy
 
