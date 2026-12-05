@@ -12,6 +12,7 @@ import type { ConnectorFactory } from '../connectors/connector.ts';
 import type { Db } from '../db/index.ts';
 import { getHost } from '../db/queries.ts';
 import { apiTokens, hosts } from '../db/schema.ts';
+import { runDiagnostics } from '../diagnostics.ts';
 import { AppError } from '../errors.ts';
 import { readFirewallAudit } from '../firewallAudit.ts';
 import { listedSets, readHostSets, searchEntries } from '../firewallSets.ts';
@@ -156,6 +157,17 @@ export function buildMcpServer(ctx: McpContext) {
     'Compare the bans of fail2ban with the firewall (iptables, ipset, nftables): bans missing from the firewall, chains or sets no rule uses, leftover entries. Read-only.',
     { hostId },
     ({ hostId }) => readFirewallAudit(host(hostId)).then((audit) => ({ audit })),
+  );
+
+  tool(
+    'diagnostics',
+    'admin',
+    'Health of an instance: fail2ban reachable, its database and log readable by BanviewR, how long history is kept, bantime.increment per jail, a recidive jail, firewall tools readable. Each check has an id, a status (ok, info, warn, fail), a variant and values. Read-only.',
+    { hostId },
+    async ({ hostId }) => {
+      const row = getHost(db, hostId);
+      return runDiagnostics(connect(row), row.mode === 'agent');
+    },
   );
 
   tool(

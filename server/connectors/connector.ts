@@ -1,5 +1,6 @@
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
 import type { ConfigDir, ConfigFile } from '../../shared/config.ts';
+import type { MachineFacts } from '../../shared/diagnostics.ts';
 import type {
   BanRow,
   FilterTestResult,
@@ -48,6 +49,8 @@ export interface Fail2banConnector {
   // One setting of a jail action as fail2ban holds it, <tags> included. null when it has no such setting.
   actionProperty(jail: string, action: string, property: string): Promise<string | null>;
   firewall(): Promise<FirewallDump>;
+  // fail2ban's database and log settings, and whether BanviewR can read them, for the diagnostics
+  machineFacts(): Promise<MachineFacts>;
   // Fills the ipsets `set` (IPv4) and `set-6` (IPv6), swapped in at once, and blocks them in the
   // direction asked. An IPv6 part that cannot load leaves the IPv4 one in force: ipv6Error says why.
   loadBlocklist(
