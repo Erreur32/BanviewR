@@ -37,6 +37,12 @@ export const users = sqliteTable(
     mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
     // A disabled account cannot sign in; its sessions and tokens are gone
     disabledAt: integer('disabled_at', { mode: 'timestamp' }),
+    // Two-factor sign-in (TOTP, RFC 6238). The secret is set when the user starts the setup and only
+    // counts once totpEnabledAt is set, after they typed a first code. Base32, as authenticator apps take it.
+    totpSecret: text('totp_secret'),
+    totpEnabledAt: integer('totp_enabled_at', { mode: 'timestamp' }),
+    // Last 30 s step accepted: a code read over a shoulder cannot be used a second time
+    totpLastStep: integer('totp_last_step'),
   },
   // 'admin' and 'Admin' are the same account
   (t) => [uniqueIndex('users_username_nocase').on(sql`lower(${t.username})`)],
@@ -64,6 +70,26 @@ export const sessions = sqliteTable('sessions', {
   // Last time the password was typed in this session: sensitive admin actions need it recent
   confirmedAt: integer('confirmed_at', { mode: 'timestamp' }),
   createdAt: createdAt(),
+});
+
+// One-time recovery codes for a lost authenticator, only their SHA-256; a used one is deleted
+export const recoveryCodes = sqliteTable('recovery_codes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+});
+
+// Between the password and the code: the right password opens a short challenge, not a session.
+// id is the SHA-256 of what the browser holds, as for sessions.
+export const loginChallenges = sqliteTable('login_challenges', {
+  id: text('id').primaryKey(),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  attempts: integer('attempts').notNull().default(0),
 });
 
 // Failed login tracking, keyed by 'user:<name>' or 'ip:<address>'

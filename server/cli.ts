@@ -22,4 +22,5 @@ if (!done) {
 }
 process.stdout.write(`One-time password for ${done.username}: ${done.password}\n`);
 process.stdout.write('It must be changed at the next sign-in. Other sessions of this account are signed out.\n');
+if (done.hadTwoFactor) process.stdout.write('Two-factor sign-in is turned off: set it up again in Preferences.\n');
 if (done.disabled) process.stdout.write('This account is disabled: an admin must enable it first.\n');

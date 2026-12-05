@@ -58,7 +58,13 @@
     "setupTitle": "Bienvenue dans BanviewR",
     "setupIntro": "Créez le compte administrateur. Il n'existe aucun mot de passe par défaut : ce compte sera le seul à pouvoir en créer d'autres.",
     "setupSubmit": "Créer le compte administrateur",
-    "sessionExpired": "Session expirée, reconnectez-vous."
+    "sessionExpired": "Session expirée, reconnectez-vous.",
+    "codeTitle": "Code de vérification",
+    "codeIntro": "La double authentification est activée : tapez le code à 6 chiffres affiché par votre application.",
+    "code": "Code",
+    "codeHint": "Téléphone perdu : tapez un de vos codes de secours (xxxx-xxxx-xx).",
+    "codeSubmit": "Vérifier",
+    "codeBack": "Retour"
   },
   "dashboard": {
     "partial": "Données en direct partielles : {{names}} ne répond pas.",
@@ -198,7 +204,11 @@
     "enable": "Réactiver",
     "disable": "Désactiver",
     "disabledDone": "{{username}} est désactivé : ses sessions et ses jetons sont coupés.",
-    "enabledDone": "{{username}} peut de nouveau se connecter."
+    "enabledDone": "{{username}} peut de nouveau se connecter.",
+    "totp": "2FA",
+    "totpResetButton": "Retirer la 2FA",
+    "totpResetHint": "Téléphone et codes de secours perdus : la personne se connecte avec son mot de passe seul et réactive la double authentification.",
+    "totpReset": "Double authentification retirée pour {{username}}."
   },
   "tokens": {
     "title": "Jetons d'API",
@@ -440,7 +450,8 @@
     "INTERNAL": "Erreur du serveur, réessayez plus tard.",
     "REAUTH_REQUIRED": "Confirmez votre mot de passe pour cette action.",
     "PASSWORD_CHANGE_REQUIRED": "Choisissez d'abord un nouveau mot de passe.",
-    "ACCOUNT_DISABLED": "Ce compte est désactivé. Demandez à un admin de le réactiver."
+    "ACCOUNT_DISABLED": "Ce compte est désactivé. Demandez à un admin de le réactiver.",
+    "INVALID_CODE": "Code faux ou déjà utilisé."
   },
   "stats": {
     "title": "Statistiques",
@@ -698,5 +709,30 @@
     "placeholder": "Une page, ou une adresse IP",
     "openIp": "Ouvrir l'adresse {{ip}}",
     "none": "Rien ne correspond."
+  },
+  "totp": {
+    "title": "Double authentification",
+    "on": "Activée",
+    "off": "Désactivée",
+    "offIntro": "Après le mot de passe, un code à 6 chiffres d'une application (Aegis, Google Authenticator, Bitwarden…) est demandé. Un mot de passe volé ne suffit plus pour se connecter.",
+    "enable": "Activer",
+    "scan": "Scannez ce QR code avec votre application, puis tapez le code qu'elle affiche.",
+    "qrAlt": "QR code à scanner avec l'application d'authentification",
+    "manual": "Ou entrez cette clé à la main :",
+    "firstCode": "Code affiché par l'application",
+    "confirm": "Confirmer et activer",
+    "enabled": "Double authentification activée. Vos autres sessions sont déconnectées.",
+    "codesIntro": "Vos codes de secours, chacun utilisable une fois si vous perdez votre téléphone. Notez-les maintenant : ils ne seront plus affichés.",
+    "copyCodes": "Copier les codes",
+    "codesCopied": "Codes copiés.",
+    "codesSaved": "C'est noté",
+    "codesLeft_one": "{{count}} code de secours restant.",
+    "codesLeft_other": "{{count}} codes de secours restants.",
+    "onIntro": "Pour changer quelque chose, tapez un code de l'application ou un code de secours.",
+    "codeToChange": "Code de l'application ou code de secours",
+    "newCodes": "Nouveaux codes de secours",
+    "disable": "Désactiver",
+    "disableConfirm": "Confirmer la désactivation",
+    "disabled": "Double authentification désactivée."
   }
 }

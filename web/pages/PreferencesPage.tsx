@@ -7,6 +7,7 @@ import { ApiError, api } from '../api.ts';
 import { authStatusQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { squarePicture } from '../avatar.ts';
 import { Avatar } from '../components/Avatar.tsx';
+import { TwoFactorCard } from '../components/TwoFactorCard.tsx';
 import { Badge, Button, Card, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
 import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
@@ -282,6 +283,7 @@ export function PreferencesPage() {
       <AvatarCard />
       <DisplayCard />
       <PasswordCard />
+      <TwoFactorCard />
       <SessionsCard />
     </div>
   );

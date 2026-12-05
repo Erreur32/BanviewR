@@ -39,7 +39,7 @@ BanviewR drives the firewall of the machines it manages. Every design choice fol
 
 ## Status
 
-v0.11: everything from v0.1 (instances, jails, ban and unban, history, map, notifications, firewall audit, blocklists, MCP, Docker), the embedded mode for machines without fail2ban and its lockout guards, accounts with roles, agents for remote machines (read-only unless the machine allows bans), one view across all instances, and a read-only mode. In daily use on a two-machine setup (central BanviewR plus one agent).
+v0.12: everything from v0.1 (instances, jails, ban and unban, history, map, notifications, firewall audit, blocklists, MCP, Docker), the embedded mode for machines without fail2ban and its lockout guards, accounts with roles, agents for remote machines (read-only unless the machine allows bans), one view across all instances, and a read-only mode. In daily use on a two-machine setup (central BanviewR plus one agent).
 BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.16.0, where the fail2ban part lived before.
 
 ## Features
@@ -55,7 +55,7 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - Embedded mode: BanviewR runs its own fail2ban where none is installed, in the host firewall and Docker's `DOCKER-USER`
 - Agents: the fail2ban of other machines in the same UI, through an agent that connects out to BanviewR, read-only unless that machine allows bans (see [Agent mode](#agent-mode))
 - All instances: one view across every machine (dashboard, statistics, addresses, live), jails named `<instance>/<jail>`, an address banned on several machines shown once; the other pages list each instance in turn. A main instance, chosen by an admin, comes first and opens by default
-- Multi-user auth with three roles (viewer, operator, admin), password confirmation for sensitive changes, disabled accounts, session list, profile pictures, brute force protection, API tokens, audit log, English and French UI (see [Accounts](#accounts))
+- Multi-user auth with three roles (viewer, operator, admin), two-factor sign-in (TOTP) with recovery codes, password confirmation for sensitive changes, disabled accounts, session list, profile pictures, brute force protection, API tokens, audit log, English and French UI (see [Accounts](#accounts))
 - Sidebar menu with foldable groups, badges for what waits (critical addresses, firewall issues, fresh bans), a compact icon rail, and Ctrl K to go to a page or an address
 
 ## Roadmap
@@ -71,12 +71,13 @@ Done:
 - [x] **v0.9, multi-host step 2:** one view across all instances, and a main instance chosen by an admin
 - [x] **v0.10, read-only mode:** `READ_ONLY=true` to look before letting BanviewR manage fail2ban
 - [x] **v0.11, multi-host step 3:** ban, unban and jail actions through an agent, switched on from the agent's own machine (`AGENT_WRITE=true`), audited on both sides
+- [x] **v0.12, two-factor sign-in:** TOTP with recovery codes, admin reset, command-line reset
 
 Next:
 
 - [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, MCP tools, a local copy to start without network
 - [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
-- [ ] **Security:** two-factor sign-in (TOTP), human approval for MCP write tools
+- [ ] **Security:** human approval for MCP write tools
 - [ ] **Configuration:** editing `jail.local` from the UI
 
 ## Stack
@@ -122,7 +123,8 @@ The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft 
 - **Passwords chosen by an admin** (new account, reset) must be replaced at the first sign-in; nothing else works until then.
 - **Disabling** an account signs it out, revokes the tokens it created, and refuses its sign-in until an admin enables it again. Nobody can disable or demote their own account, nor the last enabled admin.
 - **Sessions:** each user sees the browsers signed in to their account in Preferences, and signs out the ones they do not recognise.
-- **Forgotten password:** there is no mail to send a link. Whoever has a shell on the server sets a one-time password, printed once, to be replaced at the next sign-in:
+- **Two-factor sign-in:** each user can turn it on in Preferences: scan the QR code with an authenticator app (Aegis, Google Authenticator, Bitwarden...), type a first code, and keep the ten recovery codes shown once. After that, signing in asks the password, then a 6 digit code (or a recovery code, each usable once). Wrong codes count like wrong passwords for the lockout, a code works only once, other sessions are signed out when it is turned on, and turning it off or getting new recovery codes needs a code. The QR code is drawn by BanviewR itself: the secret never leaves the server. An admin can remove it from someone else's account (lost phone and recovery codes); API tokens do not use it.
+- **Forgotten password:** there is no mail to send a link. Whoever has a shell on the server sets a one-time password, printed once, to be replaced at the next sign-in. It also turns two-factor sign-in off, the way back in for an admin who lost both phone and recovery codes:
 
 ```bash
 docker exec -it banviewr node --import tsx server/cli.ts reset-password <username>

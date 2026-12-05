@@ -1,8 +1,19 @@
 import { and, count, desc, eq } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { apiResponse, okResponse } from '../../shared/api.ts';
-import { authStatus, credentials, password, sessionId, sessionRow, timezone, userInfo } from '../../shared/auth.ts';
+import {
+  authStatus,
+  credentials,
+  loginCode,
+  loginResult,
+  password,
+  sessionId,
+  sessionRow,
+  timezone,
+  userInfo,
+} from '../../shared/auth.ts';
 import { audit } from '../audit.ts';
 import { clearSessionCookie, setSessionCookie } from '../auth/access.ts';
 import { type AttemptKey, clearFailures, lockedUntil, MAX_FAILURES, recordFailure } from '../auth/bruteForce.ts';
@@ -14,7 +25,15 @@ import {
   deleteUserSessions,
   purgeExpiredSessions,
 } from '../auth/sessions.ts';
-import { toIso } from '../dates.ts';
+import {
+  checkSecondFactor,
+  createChallenge,
+  endChallenge,
+  failChallenge,
+  findChallenge,
+  hasTwoFactor,
+} from '../auth/twoFactor.ts';
+import { toUserInfo } from '../auth/userInfo.ts';
 import { usernameIs } from '../db/queries.ts';
 import { sessions, users } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
@@ -25,17 +44,30 @@ const AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
 
 const signedIn = okResponse({ user: userInfo });
 
-const toUserInfo = (u: typeof users.$inferSelect) => ({
-  id: u.id,
-  username: u.username,
-  role: u.role,
-  timezone: u.timezone,
-  avatarAt: toIso(u.avatarAt),
-  mustChangePassword: u.mustChangePassword,
-});
-
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
+
+  // Both factors proven (or the password alone, without two-factor): a session, the old one replaced
+  function openSession(req: FastifyRequest, reply: FastifyReply, user: typeof users.$inferSelect, detail?: string) {
+    db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id)).run();
+    purgeExpiredSessions(db);
+    if (req.principal?.kind === 'user') deleteSession(db, req.principal.sessionId);
+    setSessionCookie(req, reply, createSession(db, user.id, req.ip, req.headers['user-agent'] ?? ''));
+    audit(req, { action: 'auth.login', ok: true, detail, actor: { type: 'user', id: user.id, name: user.username } });
+  }
+
+  // Locked by too many wrong passwords or codes, on the account or from this address
+  function assertNotLocked(req: FastifyRequest, keys: [AttemptKey, number][], name: string, id: number | null) {
+    const locked = keys.map(([key]) => lockedUntil(db, key)).find(Boolean);
+    if (!locked) return;
+    audit(req, { action: 'auth.login', ok: false, detail: 'locked', actor: { type: 'user', id, name } });
+    const minutes = Math.ceil((locked.getTime() - Date.now()) / 60000);
+    throw new AppError('LOCKED', `Too many failed attempts, retry in ${minutes} min`);
+  }
+  const loginKeys = (req: FastifyRequest, username: string): [AttemptKey, number][] => [
+    [`user:${username.toLowerCase()}`, MAX_FAILURES.user],
+    [`ip:${req.ip}`, MAX_FAILURES.ip],
+  ];
   const userCount = () => db.select({ n: count() }).from(users).get()?.n ?? 0;
 
   app.get(
@@ -75,23 +107,14 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       config: { access: 'public', rateLimit: AUTH_RATE_LIMIT },
       schema: {
         body: z.object({ username: z.string().max(64), password: z.string().max(256) }),
-        response: { 200: signedIn },
+        response: { 200: okResponse(loginResult.shape) },
       },
     },
     async (req, reply) => {
       const { username } = req.body;
-      const keys: [AttemptKey, number][] = [
-        [`user:${username.toLowerCase()}`, MAX_FAILURES.user],
-        [`ip:${req.ip}`, MAX_FAILURES.ip],
-      ];
+      const keys = loginKeys(req, username);
       const actor = { type: 'user' as const, id: null, name: username };
-
-      const locked = keys.map(([key]) => lockedUntil(db, key)).find(Boolean);
-      if (locked) {
-        audit(req, { action: 'auth.login', ok: false, detail: 'locked', actor });
-        const minutes = Math.ceil((locked.getTime() - Date.now()) / 60000);
-        throw new AppError('LOCKED', `Too many failed attempts, retry in ${minutes} min`);
-      }
+      assertNotLocked(req, keys, username, null);
 
       const user = db.select().from(users).where(usernameIs(username)).get();
       const valid = await verifyPassword(user?.passwordHash, req.body.password);
@@ -107,12 +130,50 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         audit(req, { action: 'auth.login', ok: false, detail: 'disabled', actor: { ...actor, id: user.id } });
         throw new AppError('ACCOUNT_DISABLED', 'This account is disabled');
       }
-      db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id)).run();
-      purgeExpiredSessions(db);
-      // The session presented with the request (if any) is replaced, not kept alive next to the new one
-      if (req.principal?.kind === 'user') deleteSession(db, req.principal.sessionId);
-      setSessionCookie(req, reply, createSession(db, user.id, req.ip, req.headers['user-agent'] ?? ''));
-      audit(req, { action: 'auth.login', ok: true, actor: { ...actor, id: user.id } });
+      // Two-factor: the password alone opens nothing, the code comes next with this challenge
+      if (hasTwoFactor(user)) {
+        audit(req, {
+          action: 'auth.login',
+          ok: true,
+          detail: 'password, code pending',
+          actor: { ...actor, id: user.id },
+        });
+        return ok({ user: null, challenge: createChallenge(db, user.id) });
+      }
+      openSession(req, reply, user);
+      return ok({ user: toUserInfo(user), challenge: null });
+    },
+  );
+
+  // Second step: the code from the app, or a recovery code. Wrong codes count like wrong passwords.
+  app.post(
+    '/auth/login/code',
+    {
+      config: { access: 'public', rateLimit: AUTH_RATE_LIMIT },
+      schema: { body: loginCode, response: { 200: signedIn } },
+    },
+    async (req, reply) => {
+      const challenge = findChallenge(db, req.body.challenge);
+      const user = challenge && db.select().from(users).where(eq(users.id, challenge.userId)).get();
+      if (!challenge || !user) throw new AppError('INVALID_CREDENTIALS', 'Sign-in expired, type your password again');
+      const keys = loginKeys(req, user.username);
+      assertNotLocked(req, keys, user.username, user.id);
+      if (user.disabledAt) {
+        endChallenge(db, challenge.id);
+        throw new AppError('ACCOUNT_DISABLED', 'This account is disabled');
+      }
+
+      const proof = checkSecondFactor(db, user, req.body.code);
+      if (!proof) {
+        failChallenge(db, challenge);
+        for (const [key, max] of keys) recordFailure(db, key, max);
+        const actor = { type: 'user' as const, id: user.id, name: user.username };
+        audit(req, { action: 'auth.login', ok: false, detail: 'wrong code', actor });
+        throw new AppError('INVALID_CODE', 'Wrong or expired code');
+      }
+      endChallenge(db, challenge.id);
+      for (const [key] of keys) clearFailures(db, key);
+      openSession(req, reply, user, proof === 'recovery' ? 'recovery code' : 'code');
       return ok({ user: toUserInfo(user) });
     },
   );

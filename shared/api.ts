@@ -20,6 +20,8 @@ export const apiErrorCode = z.enum([
   'UNAUTHORIZED',
   'FORBIDDEN',
   'INVALID_CREDENTIALS',
+  // Two-factor: the code from the app (or the recovery code) is wrong or already used
+  'INVALID_CODE',
   'LOCKED',
   // The password must be typed again before this action (sensitive admin changes)
   'REAUTH_REQUIRED',

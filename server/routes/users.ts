@@ -6,6 +6,8 @@ import { password, role, username, userRow } from '../../shared/auth.ts';
 import { audit } from '../audit.ts';
 import { hashPassword } from '../auth/password.ts';
 import { deleteUserSessions } from '../auth/sessions.ts';
+import { removeTwoFactor } from '../auth/twoFactor.ts';
+import { toUserInfo } from '../auth/userInfo.ts';
 import { toIso } from '../dates.ts';
 import type { Db } from '../db/index.ts';
 import { revokeTokensCreatedBy, usernameIs } from '../db/queries.ts';
@@ -21,12 +23,7 @@ const isSelf = (req: { principal: { kind: string; id: number } | null }, id: num
   req.principal?.kind === 'user' && req.principal.id === id;
 
 const toUserRow = (u: typeof users.$inferSelect) => ({
-  id: u.id,
-  username: u.username,
-  role: u.role,
-  timezone: u.timezone,
-  avatarAt: toIso(u.avatarAt),
-  mustChangePassword: u.mustChangePassword,
+  ...toUserInfo(u),
   disabledAt: toIso(u.disabledAt),
   createdAt: u.createdAt.toISOString(),
   lastLoginAt: toIso(u.lastLoginAt),
@@ -126,6 +123,23 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
         detail: Object.keys(req.body).join(',') + (revoked ? `, ${revoked} token(s) revoked` : ''),
       });
       return ok({ user: toUserRow(updated) });
+    },
+  );
+
+  // Lost phone and recovery codes: an admin turns two-factor off, the user signs in with the password
+  // alone and sets it up again. Not for their own account (that takes a code, from Preferences).
+  app.delete(
+    '/users/:id/totp',
+    { config: SENSITIVE, schema: { params: idParams, response: { 200: oneUser } } },
+    async (req) => {
+      const user = getUser(db, req.params.id);
+      if (isSelf(req, user.id)) {
+        throw new AppError('CONFLICT', 'Turn off your own two-factor sign-in from Preferences');
+      }
+      removeTwoFactor(db, user.id);
+      deleteUserSessions(db, user.id);
+      audit(req, { action: 'user.totp.reset', ok: true, target: user.username });
+      return ok({ user: toUserRow(getUser(db, user.id)) });
     },
   );
 

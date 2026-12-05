@@ -152,6 +152,14 @@ function UserRowView({ user, isSelf }: { user: UserRow; isSelf: boolean }) {
     },
     onError,
   });
+  const resetTotp = useMutation({
+    mutationFn: () => api.delete(`/users/${user.id}/totp`),
+    onSuccess: () => {
+      refresh();
+      notify('success', t('users.totpReset', { username: user.username }));
+    },
+    onError,
+  });
   const remove = useMutation({
     mutationFn: () => api.delete(`/users/${user.id}`),
     onSuccess: () => {
@@ -170,6 +178,7 @@ function UserRowView({ user, isSelf }: { user: UserRow; isSelf: boolean }) {
             {user.username} {isSelf && <Badge tone="accent">{t('users.you')}</Badge>}
             {user.disabledAt && <Badge tone="danger">{t('users.disabled')}</Badge>}
             {user.mustChangePassword && !user.disabledAt && <Badge>{t('users.mustChange')}</Badge>}
+            {user.totp && <Badge tone="ok">{t('users.totp')}</Badge>}
           </span>
         </td>
         <td>
@@ -212,6 +221,17 @@ function UserRowView({ user, isSelf }: { user: UserRow; isSelf: boolean }) {
                   disabled={setDisabled.isPending}
                 >
                   {t('users.disable')}
+                </ConfirmButton>
+              )}
+              {user.totp && (
+                <ConfirmButton
+                  size="sm"
+                  confirmLabel={t('common.confirm')}
+                  onConfirm={() => resetTotp.mutate()}
+                  disabled={resetTotp.isPending}
+                  title={t('users.totpResetHint')}
+                >
+                  {t('users.totpResetButton')}
                 </ConfirmButton>
               )}
               {user.avatarAt && (
