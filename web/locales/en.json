@@ -182,7 +182,11 @@
     "sessionSince": "Opened",
     "sessionCurrent": "this session",
     "sessionRevoke": "Sign out",
-    "sessionRevokeOthers": "Sign out the other sessions"
+    "sessionRevokeOthers": "Sign out the other sessions",
+    "avatarSaved": "Profile picture saved.",
+    "avatarRemoved": "Profile picture removed.",
+    "sessionRevoked": "Session closed.",
+    "sessionsRevoked": "All your other sessions are closed."
   },
   "users": {
     "title": "Users",
@@ -257,7 +261,8 @@
     "mcpChanges": "Changes through MCP",
     "mcpDirect": "Run without approval",
     "mcpDirectHint": "Unchecked (advised): each ban, unban or jail action an AI asks waits for a person to accept it in Approvals. Check it only for a trusted script.",
-    "mcpDirectBadge": "MCP without approval"
+    "mcpDirectBadge": "MCP without approval",
+    "copyNow": "Token {{name}} created: copy it now, it will not be shown again."
   },
   "audit": {
     "title": "Audit log",
@@ -390,7 +395,8 @@
       "lastSeen": "Seen {{time}}",
       "codeUntil": "Code valid until {{time}}",
       "newCode": "New code"
-    }
+    },
+    "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes."
   },
   "jails": {
     "title": "Jails",
@@ -596,7 +602,11 @@
     "enable": "Enable",
     "disable": "Disable",
     "test": "Test",
-    "testSent": "Test message sent to {{name}}."
+    "testSent": "Test message sent to {{name}}.",
+    "enabled": "{{name}} turned on.",
+    "disabledToast": "{{name}} turned off.",
+    "updated": "{{name}} updated.",
+    "deleted": "{{name}} deleted."
   },
   "firewall": {
     "title": "Firewall audit",
@@ -663,7 +673,11 @@
     "url": "URL",
     "urlHint": "Plain text, one address or network per line. Comments and IPv6 entries are ignored.",
     "add": "Add (off)",
-    "added": "{{name}} added, turn it on to load it"
+    "added": "{{name}} added, turn it on to load it",
+    "turnedOn": "{{name}} turned on.",
+    "turnedOff": "{{name}} turned off.",
+    "reloaded": "{{name}} reloaded.",
+    "deleted": "{{name}} deleted."
   },
   "addresses": {
     "title": "Addresses",
@@ -878,5 +892,11 @@
     "newName": "New .local file",
     "create": "Create",
     "notWritable": "To change the config, mount /etc/fail2ban/jail.d and /etc/fail2ban/filter.d read-write in docker-compose.yml (see the README, Config editor)."
+  },
+  "toast": {
+    "success": "Done",
+    "error": "Failed",
+    "info": "Information",
+    "warning": "Warning"
   }
 }

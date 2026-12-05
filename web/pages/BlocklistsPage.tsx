@@ -76,9 +76,23 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
     onSettled: () => queryClient.invalidateQueries({ queryKey: listsKey(hostId) }),
     onError: (err: Error) => notify('error', errorText(t, err)),
   };
-  const toggle = useMutation({ mutationFn: (enabled: boolean) => api.patch(base, { enabled }), ...options });
-  const reload = useMutation({ mutationFn: () => api.post(`${base}/refresh`), ...options });
-  const remove = useMutation({ mutationFn: () => api.delete(base), ...options });
+  const name = list.kind === 'manual' ? t('manual.title') : list.name;
+  const toggle = useMutation({
+    mutationFn: (enabled: boolean) => api.patch(base, { enabled }),
+    onSuccess: (_done: unknown, enabled: boolean) =>
+      notify('success', t(enabled ? 'blocklists.turnedOn' : 'blocklists.turnedOff', { name })),
+    ...options,
+  });
+  const reload = useMutation({
+    mutationFn: () => api.post(`${base}/refresh`),
+    onSuccess: () => notify('success', t('blocklists.reloaded', { name })),
+    ...options,
+  });
+  const remove = useMutation({
+    mutationFn: () => api.delete(base),
+    onSuccess: () => notify('success', t('blocklists.deleted', { name })),
+    ...options,
+  });
   const busy = toggle.isPending || reload.isPending || remove.isPending;
 
   return (

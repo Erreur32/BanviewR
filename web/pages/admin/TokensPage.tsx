@@ -93,6 +93,7 @@ function CreateTokenCard({ onCreated }: { onCreated: (name: string, secret: stri
     onSuccess: ({ token, secret }) => {
       queryClient.invalidateQueries({ queryKey: tokensKey });
       onCreated(token.name, secret);
+      notify('warning', t('tokens.copyNow', { name: token.name }));
       setName('');
       setHostIds([]);
       setDirect(false);

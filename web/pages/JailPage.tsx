@@ -118,7 +118,7 @@ function SettingsCard({
     onSuccess: ({ settings, persisted }) => {
       queryClient.setQueryData(settingsKey(hostId, jail), { ...data, settings });
       queryClient.invalidateQueries({ queryKey: ['hosts', hostId, 'jails'], exact: true });
-      notify(persisted ? 'success' : 'info', t(persisted ? 'jail.saved' : 'jail.appliedOnly'));
+      notify(persisted ? 'success' : 'warning', t(persisted ? 'jail.saved' : 'jail.appliedOnly'));
     },
   });
   function submit(e: FormEvent) {
@@ -178,7 +178,7 @@ function IgnoreCard({
     onSuccess: ({ settings, persisted }, body) => {
       queryClient.setQueryData(settingsKey(hostId, jail), { ...data, settings });
       if (body.ignoreipAdd) setEntry('');
-      notify(persisted ? 'success' : 'info', t(persisted ? 'jail.saved' : 'jail.appliedOnly'));
+      notify(persisted ? 'success' : 'warning', t(persisted ? 'jail.saved' : 'jail.appliedOnly'));
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
   });

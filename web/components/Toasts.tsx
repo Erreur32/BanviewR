@@ -1,32 +1,100 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ToastKind, useNotificationStore } from '../stores/notificationStore.ts';
+import { type Toast, type ToastKind, useNotificationStore } from '../stores/notificationStore.ts';
 
-const KIND_CLASS: Record<ToastKind, string> = {
-  success: 'border-ok/50',
-  error: 'border-danger/60',
-  info: 'border-border',
+// One look for every message of the app: colour, icon and title by kind, a bar showing the time left
+const LOOK: Record<ToastKind, { tone: string; bar: string; icon: string }> = {
+  success: { tone: 'text-ok', bar: 'bg-ok', icon: 'M8 12.5l2.5 2.5L16 9.5' },
+  error: { tone: 'text-danger', bar: 'bg-danger', icon: 'M9 9l6 6M15 9l-6 6' },
+  info: { tone: 'text-accent', bar: 'bg-accent', icon: 'M12 11v5M12 8h.01' },
+  warning: { tone: 'text-warn', bar: 'bg-warn', icon: 'M12 8v4.5M12 16h.01' },
 };
 
-export function Toasts() {
+function ToastItem({ toast }: { toast: Toast }) {
   const { t } = useTranslation();
-  const { toasts, dismiss } = useNotificationStore();
+  const dismiss = useNotificationStore((s) => s.dismiss);
+  const look = LOOK[toast.kind];
+  // Paused while the pointer or the keyboard is on it: time to read a long error
+  const [paused, setPaused] = useState(false);
+  const left = useRef(toast.duration);
+  useEffect(() => {
+    if (paused) return;
+    const started = Date.now();
+    const timer = setTimeout(() => dismiss(toast.id), left.current);
+    return () => {
+      clearTimeout(timer);
+      left.current -= Date.now() - started;
+    };
+  }, [paused, dismiss, toast.id]);
+
   return (
-    <div aria-live="polite" className="fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
-      {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          className={`flex items-start gap-3 rounded-md border bg-bg2 px-4 py-3 text-sm shadow-lg ${KIND_CLASS[toast.kind]}`}
+    // biome-ignore lint/a11y/noStaticElementInteractions: hovering only pauses the timer, the close button is the control
+    <div
+      role={toast.kind === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className="toast-in pointer-events-auto relative overflow-hidden rounded-lg border border-border bg-bg1 shadow-xl shadow-black/40"
+    >
+      <span className={`absolute inset-y-0 left-0 w-1 ${look.bar}`} />
+      <div className="flex items-start gap-3 py-3 pr-3 pl-4">
+        <svg
+          viewBox="0 0 24 24"
+          className={`mt-0.5 h-5 w-5 shrink-0 ${look.tone}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          <p className="flex-1">{toast.message}</p>
-          <button
-            type="button"
-            onClick={() => dismiss(toast.id)}
-            className="text-muted hover:text-text"
-            aria-label={t('common.close')}
-          >
-            ×
-          </button>
+          {toast.kind === 'warning' ? <path d="M12 3.5l9.5 16.5h-19z" /> : <circle cx="12" cy="12" r="9.5" />}
+          <path d={look.icon} />
+        </svg>
+        <div className="min-w-0 flex-1">
+          <p className={`text-sm font-semibold ${look.tone}`}>
+            {toast.title ?? t(`toast.${toast.kind}`)}
+            {toast.repeat > 1 && <span className="ml-2 font-normal text-muted">×{toast.repeat}</span>}
+          </p>
+          <p className="mt-0.5 break-words text-sm text-text">{toast.message}</p>
         </div>
+        <button
+          type="button"
+          onClick={() => dismiss(toast.id)}
+          className="-mt-1 -mr-1 rounded p-1 text-muted hover:bg-bg2 hover:text-text"
+          aria-label={t('common.close')}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+      <span
+        className={`toast-timer absolute bottom-0 left-0 h-0.5 w-full origin-left opacity-70 ${look.bar}`}
+        style={{ animationDuration: `${toast.duration}ms`, animationPlayState: paused ? 'paused' : 'running' }}
+      />
+    </div>
+  );
+}
+
+export function Toasts() {
+  const toasts = useNotificationStore((s) => s.toasts);
+  return (
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2"
+    >
+      {toasts.map((toast) => (
+        // A repeat starts the time again
+        <ToastItem key={`${toast.id}-${toast.repeat}`} toast={toast} />
       ))}
     </div>
   );

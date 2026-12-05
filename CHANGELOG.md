@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-05
+
+### For users
+
+- **One look for every message of the app:** an icon, a title and a colour per kind (done, failed, information, warning), a bar showing the time left that stops while the pointer or the keyboard is on the message, errors kept longer (10 s) than successes (4 s), the same message counted (×2) instead of stacked, five at most on screen.
+- Every action now says it worked: blocklists turned on, off, reloaded or deleted, notification channels turned on, off or deleted, profile picture saved or removed, sessions closed. A new API token or agent code warns to copy it now. A jail setting applied live only (not kept across reloads) is a warning, no longer an information.
+- "Close all other sessions" asks for a second click, like the other irreversible buttons.
+
 ## [0.17.0] - 2026-12-05
 
 ### For users
