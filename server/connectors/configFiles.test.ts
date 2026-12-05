@@ -1,0 +1,177 @@
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { checkConfigContent, listConfigFiles, readConfigFile } from './configFiles.ts';
+import { localConnector } from './local.ts';
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'bvr-config-'));
+  mkdirSync(join(dir, 'jail.d'));
+  mkdirSync(join(dir, 'filter.d'));
+  writeFileSync(join(dir, 'jail.conf'), '[sshd]\nenabled = true\n\n[nginx]\nenabled = true\n');
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+function script(name: string, body: string) {
+  const path = join(dir, name);
+  writeFileSync(path, `#!/bin/sh\n${body}\n`);
+  chmodSync(path, 0o755);
+  return path;
+}
+
+const refused = (dirName: 'jail.d' | 'filter.d', content: string) => {
+  try {
+    checkConfigContent(dirName, content);
+    return null;
+  } catch (err) {
+    return (err as Error).message;
+  }
+};
+
+describe('config content check', () => {
+  it('lets jail.d set what bans, never what runs', () => {
+    expect(
+      refused('jail.d', '[sshd]\n  logpath = /var/log/a\n      /var/log/b\n\n      # note\n      /var/log/c\n'),
+    ).toBeNull();
+    const ok =
+      '# mine\n[sshd]\nenabled = true\nbantime = 1h\nlogpath = %(sshd_log)s\n  /var/log/other.log\nignoreip = 127.0.0.1/8 ::1\nfilter = sshd[mode=aggressive]\n';
+    expect(refused('jail.d', ok)).toBeNull();
+    for (const bad of [
+      '[sshd]\naction = iptables[actionban="touch /tmp/x"]',
+      '[sshd]\nbanaction = nftables',
+      '[sshd]\nignorecommand = /bin/true',
+      '[sshd]\nbantime.formula = __import__("os").system("x")',
+      '[sshd]\nport = 22; touch /tmp/x',
+      '[DEFAULT]\ndestemail = a@b',
+      '[sshd]\nlogpath = /var/log/x; touch /tmp/x',
+      '[sshd]\nlogpath = %(action_)s',
+      // configparser: same indent as the key above is a new key, not the rest of its value
+      '[sshd]\n  bantime = 1\n  action = iptables',
+      '[sshd]\nlogpath = /var/log/a\n  /var/log/b\n  [x]\naction = y',
+      '[sshd]\njust a line',
+      '[INCLUDES]\nbefore = x.conf',
+      'bantime = 1',
+    ]) {
+      expect(refused('jail.d', bad), bad).toMatch(/^Not saved: line \d/);
+    }
+  });
+
+  it('lets filter.d hold regexes, and include files of filter.d only', () => {
+    const ok =
+      '[INCLUDES]\nbefore = common.conf\n[Definition]\nfailregex = ^Failed .* from <HOST>$\n            ^Invalid user .* <HOST>\nignoreregex =\n[Init]\njournalmatch = _COMM=sshd\n';
+    expect(refused('filter.d', ok)).toBeNull();
+    expect(refused('filter.d', '[INCLUDES]\nbefore = ../../shadow')).toMatch(/file names of filter.d/);
+    expect(refused('filter.d', '[Foo]\nx = 1')).toMatch(/unknown section/);
+  });
+});
+
+describe('config files', () => {
+  it('lists regular files only and says which can be edited', async () => {
+    writeFileSync(join(dir, 'jail.d', 'mine.local'), '[sshd]\n');
+    writeFileSync(join(dir, 'jail.d', 'defaults-debian.conf'), '[sshd]\n');
+    writeFileSync(join(dir, 'filter.d', 'sshd.conf'), '[Definition]\n');
+    symlinkSync('/etc/passwd', join(dir, 'filter.d', 'evil.local'));
+    const { files, writable } = await listConfigFiles(dir);
+    expect(writable).toEqual(['jail.d', 'filter.d']);
+    expect(files.map((f) => [f.dir, f.name, f.editable])).toEqual([
+      ['', 'jail.conf', false],
+      ['jail.d', 'defaults-debian.conf', false],
+      ['jail.d', 'mine.local', true],
+      ['filter.d', 'sshd.conf', false],
+    ]);
+    await expect(readConfigFile(dir, 'filter.d', 'evil.local')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(readConfigFile(dir, 'jail.d', '../jail.conf')).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(readConfigFile(dir, '', 'paths-common.conf')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('config file writes', () => {
+  // fail2ban's test fails on BROKEN; a reload with DROP in jail.d loses nginx
+  const host = () =>
+    localConnector(
+      { socketPath: '/run/x.sock', dbPath: join(dir, 'none.sqlite3'), confPath: dir },
+      script(
+        'client',
+        `echo "$*" >> ${dir}/calls
+case "$*" in
+  *" -t") if grep -rqs BROKEN ${dir}/jail.d ${dir}/filter.d; then echo "ERROR   Errors in jail 'sshd'. ERROR: test configuration failed"; else echo "OK: configuration test is successful"; fi;;
+  *" status") if grep -rqs DROP ${dir}/jail.d; then printf 'Status\\n\`- Jail list:\\tsshd\\n'; else printf 'Status\\n\`- Jail list:\\tsshd, nginx\\n'; fi;;
+esac`,
+      ),
+      script(
+        'regex',
+        `grep -qs 'bad(' ${dir}/filter.d/mine.local && echo "ERROR: Unable to compile regular expression 'bad('"; exit 0`,
+      ),
+    );
+  const file = (d: string, n: string) => join(dir, d, n);
+  const reloads = () =>
+    readFileSync(join(dir, 'calls'), 'utf8')
+      .split('\n')
+      .filter((l) => l.endsWith(' reload')).length;
+
+  it('writes, tests, reloads, and sets a removed file aside', async () => {
+    await host().writeConfigFile('jail.d', 'mine.local', '[sshd]\nmaxretry = 3\n');
+    expect(readFileSync(file('jail.d', 'mine.local'), 'utf8')).toBe('[sshd]\nmaxretry = 3\n');
+    expect(reloads()).toBe(1);
+    await host().writeConfigFile('jail.d', 'mine.local', null);
+    expect(readdirSync(join(dir, 'jail.d'))).toEqual([expect.stringMatching(/^mine\.local\.removed-\d+$/)]);
+  });
+
+  it('puts the old file back when fail2ban refuses the new one', async () => {
+    writeFileSync(file('jail.d', 'mine.local'), '[sshd]\nmaxretry = 3\n');
+    await expect(host().writeConfigFile('jail.d', 'mine.local', '[sshd]\nfilter = BROKEN\n')).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('fail2ban refused the config'),
+    });
+    expect(readFileSync(file('jail.d', 'mine.local'), 'utf8')).toBe('[sshd]\nmaxretry = 3\n');
+    // The new file never reached fail2ban
+    expect(reloads()).toBe(0);
+  });
+
+  it('removes a new filter that does not compile, and a file that loses a jail', async () => {
+    await expect(
+      host().writeConfigFile('filter.d', 'mine.local', '[Definition]\nfailregex = bad(\n'),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('The filter does not load'),
+    });
+    expect(existsSync(file('filter.d', 'mine.local'))).toBe(false);
+
+    await expect(host().writeConfigFile('jail.d', 'drop.local', '[nginx]\nfilter = DROP\n')).rejects.toMatchObject({
+      message: 'fail2ban dropped nginx on reload',
+    });
+    expect(existsSync(file('jail.d', 'drop.local'))).toBe(false);
+    // Reloaded once with the file, once more without it
+    expect(reloads()).toBe(2);
+  });
+
+  it('never writes through a link', async () => {
+    symlinkSync(join(dir, 'jail.conf'), file('jail.d', 'link.local'));
+    await expect(host().writeConfigFile('jail.d', 'link.local', '[sshd]\n')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    symlinkSync(join(dir, 'jail.conf'), file('jail.d', 'mine.local.bvr-tmp'));
+    await host().writeConfigFile('jail.d', 'mine.local', '[sshd]\nmaxretry = 3\n');
+    expect(readFileSync(join(dir, 'jail.conf'), 'utf8')).toContain('[nginx]');
+  });
+
+  it('refuses .conf files and folders mounted read-only', async () => {
+    await expect(host().writeConfigFile('jail.d', 'x.conf', '[sshd]\n')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    chmodSync(join(dir, 'filter.d'), 0o555);
+    const writable = (await listConfigFiles(dir)).writable;
+    chmodSync(join(dir, 'filter.d'), 0o755);
+    // root ignores the mode bits: only a read-only mount says no there
+    if (process.getuid?.() !== 0) expect(writable).toEqual(['jail.d']);
+  });
+});

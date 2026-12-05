@@ -27,6 +27,7 @@ import { auditRoutes } from './routes/audit.ts';
 import { authRoutes } from './routes/auth.ts';
 import { avatarRoutes } from './routes/avatars.ts';
 import { blocklistRoutes } from './routes/blocklists.ts';
+import { configRoutes } from './routes/config.ts';
 import { embeddedRoutes } from './routes/embedded.ts';
 import { geoipRoutes } from './routes/geoip.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -95,6 +96,10 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
         await app.embedded.enforceIgnoreip();
         return done;
       },
+      async writeConfigFile(dir, name, content) {
+        await connector.writeConfigFile(dir, name, content);
+        await app.embedded.enforceIgnoreip();
+      },
     };
   }
   app.decorate('detection', deps.detection);
@@ -147,6 +152,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(authRoutes);
       await api.register(twoFactorRoutes);
       await api.register(approvalRoutes);
+      await api.register(configRoutes);
       await api.register(userRoutes);
       await api.register(avatarRoutes);
       await api.register(tokenRoutes);

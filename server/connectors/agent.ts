@@ -46,6 +46,12 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       throw noSettings();
     },
     configWritable: async () => false,
+    configFiles: async () => {
+      throw noSettings();
+    },
+    readConfigFile: async () => {
+      throw noSettings();
+    },
     testFilter: async () => {
       throw noSettings();
     },
@@ -72,6 +78,9 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       for (const target of targets) await hub.call(id, 'unban', [jail, target, who(by)]);
     },
     setJailSettings: async () => {
+      throw noSettings();
+    },
+    writeConfigFile: async () => {
       throw noSettings();
     },
   };

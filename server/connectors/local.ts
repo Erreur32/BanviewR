@@ -1,11 +1,21 @@
 import { execFile } from 'node:child_process';
 import { constants, existsSync } from 'node:fs';
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { AppError } from '../errors.ts';
+import {
+  checkConfigContent,
+  configPath,
+  isEditable,
+  listConfigFiles,
+  readConfigFile,
+  snapshot,
+  writableDirs,
+  writeAtomic,
+} from './configFiles.ts';
 import type { Fail2banConnector } from './connector.ts';
 import { parseFilterTest, parseIgnoreList, readJailConfigs, writeJailOverrides } from './jailConfig.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
@@ -160,6 +170,27 @@ async function dropBlocklist(set: string) {
   for (const name of [set, `${set}-new`]) await attempt('ipset', ['destroy', name]);
 }
 
+// The ERROR lines of fail2ban's output, without their timestamps, for the person who changed the file
+const errorLines = (text: string) =>
+  text
+    .split('\n')
+    .filter((l) => /ERROR|Error|error/.test(l))
+    .map((l) => l.replace(/^.*?ERROR\s+/, '').trim())
+    .filter(Boolean)
+    .slice(0, 5)
+    .join(' / ')
+    .slice(0, 500) || 'test failed';
+
+// fail2ban's client could not read the config: says why, and what to mount when it is a log file
+// the container does not see (the client checks every jail's logpath exists)
+function configFailure(text: string) {
+  if (!/Failed during configuration|test configuration failed/.test(text)) return;
+  const hint = text.includes('Have not found any log file')
+    ? " (BanviewR's container must see the jails' log files: mount their folder read-only at the same path, see the README)"
+    : '';
+  throw new AppError('VALIDATION', `fail2ban refused the config: ${errorLines(text)}${hint}`);
+}
+
 // Talks to a fail2ban on this machine through its own client, its instance socket and its database
 export function localConnector(
   host: { socketPath: string; dbPath: string; confPath: string },
@@ -170,20 +201,65 @@ export function localConnector(
     limited(() => run(client, ['-s', host.socketPath, ...args], { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT }));
 
   // The client's error text stays out of the response, it can hold server paths
-  async function command(args: string[]) {
+  async function runClient(args: string[]) {
     try {
-      const { stdout } = await exec(args);
-      return stdout.trim();
+      return await exec(args);
     } catch (err) {
+      const { stdout, stderr } = err as { stdout?: string; stderr?: string };
       // Printed on stdout, the exit code is the generic 255
-      if (String((err as { stdout?: string }).stdout).includes('does not exist')) {
-        throw new AppError('NOT_FOUND', 'Jail not found');
-      }
+      if (String(stdout).includes('does not exist')) throw new AppError('NOT_FOUND', 'Jail not found');
+      configFailure(`${stdout}\n${stderr}`);
       throw new AppError('UNAVAILABLE', 'fail2ban did not answer');
     }
   }
+  const command = async (args: string[]) => (await runClient(args)).stdout.trim();
+
+  // Commands that make the client read the jail files (reload, start). It can fail there and still
+  // exit 0, saying so on stderr: then nothing was reloaded.
+  async function configCommand(args: string[]) {
+    const { stdout, stderr } = await runClient(['-c', host.confPath, ...args]);
+    configFailure(`${stdout}\n${stderr}`);
+    return stdout.trim();
+  }
 
   const jail = async (name: string) => parseJailStatus(name, await command(['status', name]));
+
+  // fail2ban-regex on some lines; its report, also when it ends in error
+  async function runRegex(filter: string, lines: string) {
+    const dir = await mkdtemp(join(tmpdir(), 'bvr-regex-'));
+    try {
+      const log = join(dir, 'lines.log');
+      await writeFile(log, lines);
+      // -- ends the options: a regex starting with - stays a regex
+      const args = ['--print-all-matched', '--print-all-missed', '-c', host.confPath, '--', log, filter];
+      const { stdout } = await limited(() =>
+        run(regexTool, args, { timeout: REGEX_TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
+      ).catch((err: { stdout?: string; killed?: boolean }) => {
+        if (err.killed) throw new AppError('UNAVAILABLE', 'fail2ban-regex took too long');
+        return { stdout: err.stdout ?? '' };
+      });
+      return stdout;
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  // fail2ban's own test, which answers 0 even when it fails: its text says. It does not compile the
+  // regexes, fail2ban-regex does that for a changed filter.
+  async function checkConfig(filter: string | null) {
+    const { stdout, stderr } = await limited(() =>
+      run(client, ['-c', host.confPath, '-t'], { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
+    ).catch((err: { stdout?: string; stderr?: string }) => ({ stdout: err.stdout ?? '', stderr: err.stderr ?? '' }));
+    const text = `${stdout}\n${stderr}`;
+    configFailure(text);
+    if (!text.includes('configuration test is successful')) {
+      throw new AppError('VALIDATION', `fail2ban refused the config: ${errorLines(text)}`);
+    }
+    if (filter) {
+      const report = parseFilterTest(filter, await runRegex(filter, ''));
+      if (report.error) throw new AppError('VALIDATION', `The filter does not load: ${report.error}`);
+    }
+  }
 
   async function jailSettings(name: string) {
     const [bantime, findtime, maxretry, ignored] = await Promise.all(
@@ -237,21 +313,49 @@ export function localConnector(
     async testFilter(name, lines, failregex) {
       const filter = failregex ?? readJailConfigs(host.confPath).find((c) => c.name === name)?.filter;
       if (!filter) throw new AppError('NOT_FOUND', 'This jail has no filter in its config');
-      const dir = await mkdtemp(join(tmpdir(), 'bvr-regex-'));
+      return parseFilterTest(filter, await runRegex(filter, lines));
+    },
+    configFiles: () => listConfigFiles(host.confPath),
+    readConfigFile: (dir, name) => readConfigFile(host.confPath, dir, name),
+    async writeConfigFile(dir, name, content) {
+      if (!isEditable(dir, name)) throw new AppError('FORBIDDEN', 'Only .local files in jail.d and filter.d');
+      if (!(await writableDirs(host.confPath)).includes(dir)) {
+        throw new AppError('FORBIDDEN', `${dir} is not writable: mount it read-write`);
+      }
+      if (content !== null) checkConfigContent(dir, content);
+      const file = configPath(host.confPath, dir, name);
+      const before = await snapshot(file);
+      if (content === null && before === null) throw new AppError('NOT_FOUND', 'File not found');
+      const running = parseJailList(await command(['status']));
+      // Set aside rather than deleted: fail2ban reads only .conf and .local, the copy stays on disk
+      const aside = `${file}.removed-${Date.now()}`;
+      const putBack = async () => {
+        if (content === null) await rename(aside, file);
+        else if (before === null) await rm(file, { force: true });
+        else await writeAtomic(file, before);
+      };
+      if (content === null) await rename(file, aside);
+      else await writeAtomic(file, content);
+      let reloaded = false;
       try {
-        const log = join(dir, 'lines.log');
-        await writeFile(log, lines);
-        // -- ends the options: a regex starting with - stays a regex
-        const args = ['--print-all-matched', '--print-all-missed', '-c', host.confPath, '--', log, filter];
-        const { stdout } = await limited(() =>
-          run(regexTool, args, { timeout: REGEX_TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
-        ).catch((err: { stdout?: string; killed?: boolean }) => {
-          if (err.killed) throw new AppError('UNAVAILABLE', 'fail2ban-regex took too long');
-          return { stdout: err.stdout ?? '' };
-        });
-        return parseFilterTest(filter, stdout);
-      } finally {
-        await rm(dir, { recursive: true, force: true });
+        // A removed filter is not loaded: fail2ban's test says if a jail still needs it
+        await checkConfig(dir === 'filter.d' && content !== null ? name.replace(/\.local$/, '') : null);
+        reloaded = true;
+        await configCommand(['reload']);
+        // A filter that does not compile makes fail2ban drop its jail on reload, without an error
+        const wanted = new Set(
+          readJailConfigs(host.confPath)
+            .filter((c) => c.enabled)
+            .map((c) => c.name),
+        );
+        const now = parseJailList(await command(['status']));
+        const lost = running.filter((j) => wanted.has(j) && !now.includes(j));
+        if (lost.length) throw new AppError('VALIDATION', `fail2ban dropped ${lost.join(', ')} on reload`);
+      } catch (err) {
+        await putBack();
+        // Only if fail2ban read the new file: otherwise it still runs the old one
+        if (reloaded) await configCommand(['reload']).catch(() => {});
+        throw err;
       }
     },
     async setJailSettings(name, change) {
@@ -280,14 +384,13 @@ export function localConnector(
     async jailAction(name, action) {
       // These read the jail files on the client side: from the instance's folder, not /etc/fail2ban
       // (an embedded instance has its own)
-      const withConf = (args: string[]) => command(['-c', host.confPath, ...args]);
       if (action !== 'start') {
-        await withConf([action, name]);
+        await configCommand([action, name]);
         return;
       }
       // A stopped jail is gone from the server: `start <jail>` and `reload <jail>` both
       // answer "does not exist", only a full reload brings it back from the config
-      await withConf(['reload']);
+      await configCommand(['reload']);
       await jail(name);
     },
     activeBans: async () => activeBans(host.dbPath),

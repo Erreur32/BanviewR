@@ -80,7 +80,8 @@ Next:
 - [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, a local copy to start without network
 - [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
 - [x] **Security:** human approval for MCP write tools
-- [ ] **Configuration:** editing `jail.local` from the UI
+- [x] **Configuration:** a page per jail (settings, allow list, unban all, filter test), config editor for the `.local` files of `jail.d` and `filter.d`
+- [ ] **Configuration through agents:** jail settings, filter test and config editor on remote instances
 
 ## Stack
 
@@ -114,7 +115,25 @@ The container runs as root, because fail2ban's socket is root-only. Without `EMB
 
 Each jail has its page (click its name on the Jails page): bans now and **Unban all**, `bantime`, `findtime` and `maxretry`, the allow list (`ignoreip`), and a filter test that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`. Settings and the allow list are for admins, the rest for operators too; every change goes to the audit log.
 
-Changes apply at once through fail2ban's socket. To keep them when fail2ban reloads or restarts, BanviewR also writes them to its own drop-in, `jail.d/zz-banviewr.local`, read last by fail2ban; it never touches `jail.conf`, `jail.local` or your other files. With the default `/etc/fail2ban:ro` mount it cannot, and the jail page says the change is live only. Uncomment `/etc/fail2ban/jail.d:/etc/fail2ban/jail.d` in `docker-compose.yml` to allow it (only that folder becomes writable). Remove a line from the file, or the file, to go back to your own settings. Not available through an agent yet.
+Changes apply at once through fail2ban's socket. To keep them when fail2ban reloads or restarts, BanviewR also writes them to its own drop-in, `jail.d/zz-banviewr.local`, read last by fail2ban; it never touches `jail.conf`, `jail.local` or your other files. Remove a line from the file, or the file, to go back to your own settings. Not available through an agent yet.
+
+**Writable folders.** The default `docker-compose.yml` mounts `/etc/fail2ban` read-only, then `/etc/fail2ban/jail.d` and `/etc/fail2ban/filter.d` read-write on top of it, so these changes are kept. Without those two lines (or with `:ro` on them) everything still works, but a change made in BanviewR lasts only until fail2ban reloads or restarts, and the jail page says so. In [read-only mode](#read-only-mode-to-try-it-first), add `:ro` to both lines: BanviewR refuses every change anyway, and the folders stay closed even to the container.
+
+### Config editor
+
+**Configuration** in the menu (admins, in a signed-in session, never with an API token) lists fail2ban's files of the instance: `jail.conf`, `jail.local`, `jail.d/` and `filter.d/`. The `.conf` files and `jail.local` are shown read-only; your changes go in `.local` files of `jail.d` and `filter.d`, which fail2ban reads after them. Create one, edit it, or remove it (it is renamed `.removed-<time>` next to it, never deleted).
+
+Each save asks your password again if your sign-in is not recent, then BanviewR:
+
+1. checks the file: in `jail.d`, only keys that decide what gets banned (`enabled`, `filter`, `logpath`, `backend`, `maxretry`, `findtime`, `bantime` and `bantime.*` but `formula`, `ignoreip`, `ignoreself`, `usedns`, `logencoding`, `journalmatch`, `maxlines`, `maxmatches`, `mode`), with no shell character in their values; in `filter.d`, the `[INCLUDES]`, `[Definition]` and `[Init]` sections, includes of `filter.d` files only;
+2. writes it, runs `fail2ban-client -t`, and for a filter loads it with `fail2ban-regex` (fail2ban's test does not compile regexes);
+3. reloads fail2ban, and checks no running jail was lost.
+
+fail2ban's client checks that each jail's log files exist when it reads the config, for this test and for any reload (starting a stopped jail too). The default compose files mount `/var/log` read-only for that; if a jail reads logs elsewhere (for example `/home/docker/nginx/logs`), mount that folder read-only at the same path too, or the page shows "Have not found any log file".
+
+If any step fails, the old file is put back (and fail2ban reloaded again if it had read the new one), and the page shows fail2ban's error. Every save and removal goes to the audit log.
+
+`action.d/` and the action keys of a jail (`action`, `banaction`, `ignorecommand`, `port`, `destemail`...) are left out on purpose: fail2ban runs actions as root, often through a shell with these values in the command, so editing them from the web would mean running anything on the machine. Change those on the machine itself. Not available through an agent yet.
 
 A manual ban can also be shorter than the jail's `bantime` (10 minutes to 7 days): fail2ban has no per-ban length, so BanviewR unbans it on time. For longer, use **My list** on the Blocklists page with an expiry.
 

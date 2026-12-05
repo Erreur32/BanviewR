@@ -27,5 +27,11 @@ services:
       - /var/run/fail2ban:/var/run/fail2ban
       - /var/lib/fail2ban:/var/lib/fail2ban:ro
       - /etc/fail2ban:/etc/fail2ban:ro
-      # Keeps jail settings changed in BanviewR across fail2ban reloads: it writes only jail.d/zz-banviewr.local
-      # - /etc/fail2ban/jail.d:/etc/fail2ban/jail.d
+      # fail2ban's client checks that every jail's log file exists when it reads the config (reload,
+      # start, config test): mount the folders your jails read, read-only, at the same path.
+      - /var/log:/var/log:ro
+      # Writable so jail settings and the config editor survive fail2ban reloads and restarts: BanviewR
+      # only writes .local files there, never jail.conf, jail.local or the .conf files.
+      # With READ_ONLY: "true", add :ro at the end of these two lines.
+      - /etc/fail2ban/jail.d:/etc/fail2ban/jail.d
+      - /etc/fail2ban/filter.d:/etc/fail2ban/filter.d

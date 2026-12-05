@@ -65,6 +65,7 @@ const PATHS = {
       <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
     </>
   ),
+  config: <path d="M4 4h10l6 6v10H4zM14 4v6h6M8 14l-2 2 2 2M12 14l2 2-2 2" />,
   audit: <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5" />,
   geoip: (
     <>
