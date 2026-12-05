@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-05
+
+### Under the hood
+
+- Same code as 0.20.0, released again: the `v0.20.0` tag was put on the 0.19.0 commit by mistake, and no 0.20.0 image was built. Use 0.20.1.
+
 ## [0.20.0] - 2026-12-05
 
 ### For users
