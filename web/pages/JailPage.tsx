@@ -294,6 +294,7 @@ export function JailPage() {
   const isAdmin = useCanChangeFail2ban('admin');
   const isOperator = useCanChangeFail2ban();
   const banWritable = useHostWritable(hostId);
+  const configWritable = useHostWritable(hostId, 'config');
   const status = useQuery({
     queryKey: ['hosts', hostId, 'jails', jail, 'status'],
     queryFn: () => api.get<{ jail: JailStatus }>(`/hosts/${hostId}/jails/${jail}`),
@@ -303,7 +304,8 @@ export function JailPage() {
     queryKey: settingsKey(hostId, jail),
     queryFn: () => api.get<SettingsResult>(`/hosts/${hostId}/jails/${jail}/settings`),
   });
-  const canEdit = isAdmin;
+  // An agent changes settings only with AGENT_WRITE=true on its machine
+  const canEdit = isAdmin && configWritable;
 
   return (
     <div className="page space-y-4">

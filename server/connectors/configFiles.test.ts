@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkConfigContent, listConfigFiles, readConfigFile } from './configFiles.ts';
+import { checkConfigContent, listConfigFiles, MASKED, maskSecrets, readConfigFile } from './configFiles.ts';
 import { localConnector } from './local.ts';
 
 let dir: string;
@@ -74,6 +74,43 @@ describe('config content check', () => {
     expect(refused('filter.d', ok)).toBeNull();
     expect(refused('filter.d', '[INCLUDES]\nbefore = ../../shadow')).toMatch(/file names of filter.d/);
     expect(refused('filter.d', '[Foo]\nx = 1')).toMatch(/unknown section/);
+  });
+});
+
+describe('secrets in config files', () => {
+  it('hides API keys and passwords, never the keys the editor writes nor a filter', () => {
+    const jail = [
+      '[DEFAULT]',
+      'abuseipdb_apikey = 0123secret',
+      'destemail = admin@example.org',
+      'action = %(action_)s',
+      '         abuseipdb[abuseipdb_apikey="0123secret", abuseipdb_category="18"]',
+      'smtp_password: hunter2',
+      '[sshd]',
+      'logpath = /var/log/passwords-app.log',
+      'bantime = 1h',
+    ].join('\n');
+    const shown = maskSecrets('', jail);
+    expect(shown).not.toContain('0123secret');
+    expect(shown).not.toContain('hunter2');
+    expect(shown).toContain(`abuseipdb_apikey = ${MASKED}`);
+    expect(shown).toContain(`smtp_password: ${MASKED}`);
+    expect(shown).toContain('destemail = admin@example.org');
+    expect(shown).toContain('logpath = /var/log/passwords-app.log');
+    expect(shown.split('\n')).toHaveLength(9);
+    const filter = '[Definition]\nfailregex = ^Failed password for .* from <HOST>\n';
+    expect(maskSecrets('filter.d', filter)).toBe(filter);
+    // Saving it back would write the mask
+    expect(refused('jail.d', `[sshd]\nbantime = ${MASKED}\n`)).toMatch(/hidden by BanviewR/);
+  });
+
+  it('reads a long line in one pass', () => {
+    const long = `[sshd]\nlogpath = ${'a'.repeat(200_000)}${'.'.repeat(50_000)}!\n[INCLUDES]\nbefore = ${'a.'.repeat(100_000)}!`;
+    const start = Date.now();
+    refused('jail.d', long);
+    refused('filter.d', long);
+    maskSecrets('', long);
+    expect(Date.now() - start).toBeLessThan(500);
   });
 });
 

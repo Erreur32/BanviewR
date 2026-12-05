@@ -250,6 +250,17 @@ describe('localConnector commands', () => {
     });
   });
 
+  it('gives fail2ban-regex every pasted line, the last one too', async () => {
+    const regex = script('regex', 'echo "Lines: $(wc -l < "$6") lines, 0 ignored, 0 matched, 1 missed"');
+    const host = localConnector(
+      { socketPath: '/run/x.sock', dbPath: '/none', confPath: dir },
+      script('client', ''),
+      regex,
+    );
+    expect(await host.testFilter('sshd', 'one line, no newline', 'x from <HOST>')).toMatchObject({ lines: 1 });
+    expect(await host.testFilter('sshd', 'a\nb\n', 'x from <HOST>')).toMatchObject({ lines: 2 });
+  });
+
   it('hides client errors behind UNAVAILABLE', async () => {
     const failing = 'echo "/secret/path: denied" >&2; exit 255';
     await expect(connector(failing).ban('x', '203.0.113.7')).rejects.toMatchObject({

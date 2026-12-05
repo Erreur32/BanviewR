@@ -23,6 +23,10 @@ services:
       # Lets the central ban, unban and start, stop or reload jails here, each change written in this
       # agent's log (docker logs banviewr-agent). Only this machine decides it, never the central.
       # AGENT_WRITE: "true"
+      # Lets the central read fail2ban's files here (secrets masked) and, with AGENT_WRITE, change jail
+      # settings and the .local files of jail.d and filter.d (then uncomment the two volumes below).
+      # Off by default: a saved change lasts, and these files decide what gets banned.
+      # AGENT_CONFIG: "true"
     volumes:
       # The agent's secret, kept after enrolment (mode 600)
       - ./data:/data
@@ -33,3 +37,6 @@ services:
       # fail2ban's client checks that every jail's log file exists when it reads the config (reload,
       # start, config test): mount the folders your jails read, read-only, at the same path.
       - /var/log:/var/log:ro
+      # With AGENT_WRITE and AGENT_CONFIG: jail settings and edited files kept across fail2ban reloads
+      # - /etc/fail2ban/jail.d:/etc/fail2ban/jail.d
+      # - /etc/fail2ban/filter.d:/etc/fail2ban/filter.d

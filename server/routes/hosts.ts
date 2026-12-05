@@ -34,6 +34,7 @@ function agentInfo(app: FastifyInstance, hostId: number): AgentInfo | null {
     online: presence !== null,
     version: presence?.version ?? row.version,
     write: presence?.write ?? row.writeEnabled,
+    config: presence?.config ?? false,
     lastSeenAt: presence ? new Date().toISOString() : (row.lastSeenAt?.toISOString() ?? null),
     codeExpiresAt: codeExpires && codeExpires.getTime() > Date.now() ? codeExpires.toISOString() : null,
   };

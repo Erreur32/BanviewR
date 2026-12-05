@@ -66,12 +66,43 @@ export async function listConfigFiles(confDir: string) {
   return { files, writable };
 }
 
+// What stands for a hidden value: a file still holding it cannot be saved
+export const MASKED = '********(hidden by BanviewR)';
+const SECRET_WORDS = ['pass', 'secret', 'token', 'apikey', 'api_key', 'credential', 'webhook'];
+const looksSecret = (key: string, value: string) => {
+  const text = `${key} ${value}`.toLowerCase();
+  return key.endsWith('key') || SECRET_WORDS.some((word) => text.includes(word));
+};
+
+// fail2ban's jail files can hold API keys and mail passwords, often as action parameters
+// (action = abuseipdb[abuseipdb_apikey="..."]): such values never leave the machine. The keys
+// the editor may write never hold one, and filters hold regexes only.
+export function maskSecrets(dir: ConfigDir, content: string) {
+  if (dir === 'filter.d') return content;
+  let hiding = false;
+  let keyAllowed = false;
+  return scanIni(content)
+    .map((line) => {
+      if (line.kind === 'key') {
+        keyAllowed = JAIL_KEYS.has(line.key);
+        hiding = !keyAllowed && looksSecret(line.key, line.value);
+      } else if (line.kind === 'header') hiding = false;
+      // A secret on a following line hides it, and the rest of that value
+      else if (line.kind === 'more' && !keyAllowed && looksSecret('', line.value)) hiding = true;
+      if (!hiding || (line.kind !== 'key' && line.kind !== 'more')) return line.raw;
+      return line.kind === 'key'
+        ? `${line.raw.slice(0, line.valueAt)}${MASKED}`
+        : `${' '.repeat(line.indent)}${MASKED}`;
+    })
+    .join('\n');
+}
+
 export async function readConfigFile(confDir: string, dir: ConfigDir, name: string) {
   const file = configPath(confDir, dir, name);
   const size = await regularSize(file);
   if (size === null) throw new AppError('NOT_FOUND', 'File not found');
   if (size > CONFIG_FILE_MAX) throw new AppError('VALIDATION', 'File too large to show');
-  return readFile(file, 'utf8');
+  return maskSecrets(dir, await readFile(file, 'utf8'));
 }
 
 // Written aside then renamed: fail2ban never reads half a file
@@ -120,47 +151,82 @@ const JAIL_KEYS = new Set([
 ]);
 // Shell characters, quotes and tags have no place in these values; %(x_log)s from paths-*.conf is fine
 const UNSAFE_VALUE = /[;|&$`<>"'\\]|%\((?!\w+_(log|logs|backend)\)s)/;
-const INCLUDE_FILES = /^[\w.-]+\.(conf|local)(\s+[\w.-]+\.(conf|local))*$/;
+// Names of filter.d files, one by one: no path, no way out of the folder
+const includesFiles = (value: string) =>
+  value
+    .trim()
+    .split(/\s+/)
+    .every((name) => /^[\w-][\w.-]*$/.test(name) && (name.endsWith('.conf') || name.endsWith('.local')));
 const FILTER_SECTIONS = new Set(['includes', 'definition', 'init']);
 
-type Line = { n: number; section: string; key: string | null; value: string };
+type Scanned =
+  | { kind: 'skip' | 'header'; raw: string; n: number; section: string; key: ''; value: ''; indent: number; valueAt: 0 }
+  | {
+      kind: 'key' | 'more';
+      raw: string;
+      n: number;
+      section: string;
+      key: string;
+      value: string;
+      indent: number;
+      valueAt: number;
+    };
 
 // The lines of an ini file as fail2ban's parser (Python's configparser) reads them: a line is the
 // rest of a value only when indented deeper than the key it follows; otherwise, indented or not,
-// it is a new key or a section. Comments and blank lines leave the value open.
-function iniLines(content: string) {
-  const lines: Line[] = [];
+// it is a new key or a section. Comments and blank lines leave the value open. No regex: a long
+// line costs one pass.
+function scanIni(content: string): Scanned[] {
   let section = '';
   let keyIndent: number | null = null;
-  content.split('\n').forEach((raw, i) => {
-    const line = raw.replace(/\r$/, '');
+  return content.split('\n').map((raw, i) => {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
     const text = line.trim();
-    if (!text || text.startsWith('#') || text.startsWith(';')) return;
     const indent = line.length - line.trimStart().length;
+    const base = { raw, n: i + 1, indent };
+    if (!text || text.startsWith('#') || text.startsWith(';')) {
+      return { ...base, kind: 'skip', section, key: '', value: '', valueAt: 0 };
+    }
     if (keyIndent !== null && indent > keyIndent) {
-      lines.push({ n: i + 1, section, key: null, value: text });
-      return;
+      return { ...base, kind: 'more', section, key: '', value: text, valueAt: indent };
     }
-    const header = /^\[([^\]]*)\]/.exec(text);
-    if (header) {
-      section = (header[1] ?? '').trim().toLowerCase();
+    if (text.startsWith('[') && text.includes(']')) {
+      section = text.slice(1, text.indexOf(']')).trim().toLowerCase();
       keyIndent = null;
-      return;
+      return { ...base, kind: 'header', section, key: '', value: '', valueAt: 0 };
     }
-    const pair = /^([^=:]+?)\s*[=:]\s*(.*)$/.exec(text);
     keyIndent = indent;
-    lines.push({
-      n: i + 1,
+    // configparser splits on the first = or :
+    const cut = [line.indexOf('='), line.indexOf(':')].filter((at) => at >= 0);
+    if (cut.length === 0) return { ...base, kind: 'key', section, key: '', value: text, valueAt: line.length };
+    const at = Math.min(...cut);
+    const rest = line.slice(at + 1);
+    return {
+      ...base,
+      kind: 'key',
       section,
-      key: pair ? (pair[1] ?? '').toLowerCase() : '',
-      value: pair ? (pair[2] ?? '') : text,
-    });
+      key: line.slice(0, at).trim().toLowerCase(),
+      value: rest.trim(),
+      valueAt: at + 1 + (rest.length - rest.trimStart().length),
+    };
   });
-  return lines;
 }
+
+type Line = { n: number; section: string; key: string | null; value: string };
+
+const iniLines = (content: string): Line[] =>
+  scanIni(content)
+    .filter((l) => l.kind === 'key' || l.kind === 'more')
+    .map((l) => ({ n: l.n, section: l.section, key: l.kind === 'key' ? l.key : null, value: l.value }));
 
 // Refuses a file the editor must not write, saying which line and why
 export function checkConfigContent(dir: EditableDir, content: string) {
+  if (content.includes(MASKED)) {
+    throw new AppError(
+      'VALIDATION',
+      'Not saved: the file still holds a value hidden by BanviewR, change it on the machine',
+    );
+  }
   const problems: string[] = [];
   let lastKey: string | null = null;
   for (const line of iniLines(content)) {
@@ -173,7 +239,7 @@ export function checkConfigContent(dir: EditableDir, content: string) {
       else if (UNSAFE_VALUE.test(line.value)) problems.push(`line ${line.n}: characters not allowed in ${key}`);
     } else if (!FILTER_SECTIONS.has(line.section)) {
       problems.push(`line ${line.n}: unknown section [${line.section}]`);
-    } else if (line.section === 'includes' && !INCLUDE_FILES.test(line.value.trim())) {
+    } else if (line.section === 'includes' && !includesFiles(line.value)) {
       problems.push(`line ${line.n}: includes take file names of filter.d only`);
     }
   }

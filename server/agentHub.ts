@@ -11,7 +11,7 @@ const PING_MS = 30_000;
 const MAX_PENDING = 64;
 
 type Pending = { resolve: (value: unknown) => void; reject: (err: Error) => void; timer: NodeJS.Timeout };
-export type AgentPresence = { version: string; write: boolean };
+export type AgentPresence = { version: string; write: boolean; config: boolean };
 type Link = { socket: WebSocket; pending: Map<number, Pending>; presence: AgentPresence; alive: boolean };
 
 type Params<M extends AgentMethod> = z.input<(typeof agentMethods)[M]['params']>;
@@ -81,7 +81,7 @@ export function createAgentHub(
         const link: Link = {
           socket,
           pending: new Map(),
-          presence: { version: hello.data.version, write: hello.data.write },
+          presence: { version: hello.data.version, write: hello.data.write, config: hello.data.config },
           alive: true,
         };
         links.set(hostId, link);
@@ -98,7 +98,12 @@ export function createAgentHub(
 
     online: (hostId: number): AgentPresence | null => links.get(hostId)?.presence ?? null,
 
-    async call<M extends AgentMethod>(hostId: number, method: M, params: Params<M>): Promise<Result<M>> {
+    async call<M extends AgentMethod>(
+      hostId: number,
+      method: M,
+      params: Params<M>,
+      timeoutMs = CALL_TIMEOUT_MS,
+    ): Promise<Result<M>> {
       const link = links.get(hostId);
       if (!link) throw new AppError('UNAVAILABLE', 'Agent not connected');
       if (link.pending.size >= MAX_PENDING) throw new AppError('RATE_LIMITED', 'Agent busy, retry later');
@@ -107,7 +112,7 @@ export function createAgentHub(
         const timer = setTimeout(() => {
           link.pending.delete(id);
           reject(new AppError('UNAVAILABLE', 'Agent did not answer in time'));
-        }, CALL_TIMEOUT_MS);
+        }, timeoutMs);
         link.pending.set(id, { resolve, reject, timer });
         link.socket.send(JSON.stringify({ type: 'call', id, method, params }));
       });

@@ -96,8 +96,8 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
         await app.embedded.enforceIgnoreip();
         return done;
       },
-      async writeConfigFile(dir, name, content) {
-        await connector.writeConfigFile(dir, name, content);
+      async writeConfigFile(dir, name, content, by) {
+        await connector.writeConfigFile(dir, name, content, by);
         await app.embedded.enforceIgnoreip();
       },
     };

@@ -15,9 +15,11 @@ export const placeOf = (host: Pick<HostRow, 'mode'>) => (host.mode === 'agent' ?
 
 // Whether BanviewR may change this instance's fail2ban, role and read-only mode aside. An agent only
 // bans, unbans and runs jail actions with AGENT_WRITE=true on its machine, and never loads blocklists.
-export function useHostWritable(hostId: number, what: 'bans' | 'blocklists' = 'bans') {
+// Config: jail settings and fail2ban's files, also AGENT_CONFIG=true there.
+export function useHostWritable(hostId: number, what: 'bans' | 'blocklists' | 'config' = 'bans') {
   const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
   if (host?.mode !== 'agent') return true;
+  if (what === 'config') return host.agent?.write === true && host.agent.config;
   return what === 'bans' && host.agent?.write === true;
 }
 
