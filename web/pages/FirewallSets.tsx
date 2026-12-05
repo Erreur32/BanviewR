@@ -1,15 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ManualAddResult } from '../../shared/blocklists.ts';
 import {
+  canCopySet,
   type FirewallSet,
   type FirewallSetsResult,
   SET_ENTRIES_PAGE,
   type SetEntriesResult,
 } from '../../shared/firewallSets.ts';
 import { api } from '../api.ts';
-import { Badge, Button, ErrorText, Modal, Table, TextField } from '../components/ui.tsx';
+import { Badge, Button, ConfirmButton, ErrorText, Modal, Notice, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
+import { notify } from '../stores/notificationStore.ts';
 
 // Read-only views of the address sets on an instance's machine: the sets, and the entries of one
 
@@ -117,6 +120,7 @@ const FAMILY_LABELS = { ipv4: 'IPv4', ipv6: 'IPv6' } as const;
 // The chains matching an ipset, or whether a rule uses an nftables set
 function RulesCell({ set }: Readonly<{ set: FirewallSet }>) {
   const { t } = useTranslation();
+  if (set.allows) return <span className="text-ok">{t('firewallSets.allows', { chains: set.chains.join(', ') })}</span>;
   if (set.chains.length > 0) return <span className="font-mono">{set.chains.join(', ')}</span>;
   if (set.hooked) return <span className="text-muted">{t('firewallSets.used')}</span>;
   return <span className="text-warn">{t('firewallSets.unused')}</span>;
@@ -136,11 +140,46 @@ function OwnerBadge({ owner, listName }: Readonly<{ owner: FirewallSet['owner'];
   );
 }
 
+// Another tool's set into the instance's own list: a copy, the set stays as it is
+function CopyButton({ hostId, set }: Readonly<{ hostId: number; set: FirewallSet }>) {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const n = (value: number) => value.toLocaleString(i18n.language);
+  const copy = useMutation({
+    mutationFn: () => api.post<ManualAddResult>(`/hosts/${hostId}/firewall/sets/copy`, { id: set.id }),
+    onSuccess: (done) => {
+      notify(
+        done.refusedTotal ? 'warning' : 'success',
+        t('firewallSets.copied', {
+          name: set.name,
+          added: n(done.added),
+          already: n(done.already),
+          refused: n(done.refusedTotal),
+        }),
+      );
+      queryClient.invalidateQueries({ queryKey: ['hosts', hostId] });
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
+  return (
+    <ConfirmButton
+      size="sm"
+      disabled={copy.isPending}
+      confirmLabel={t('firewallSets.copyConfirm', { count: set.entries, formatted: n(set.entries) })}
+      onConfirm={() => copy.mutate()}
+      title={t('firewallSets.copyHint')}
+    >
+      {copy.isPending ? t('common.loading') : t('firewallSets.copy')}
+    </ConfirmButton>
+  );
+}
+
 // Every set of the machine, whoever made it, with what blocks through it
 export function FirewallSets({
   hostId,
   listName,
-}: Readonly<{ hostId: number; listName: (blocklistId: number | null) => string | null }>) {
+  canCopy,
+}: Readonly<{ hostId: number; listName: (blocklistId: number | null) => string | null; canCopy: boolean }>) {
   const { t, i18n } = useTranslation();
   const sets = useQuery(firewallSetsQuery(hostId));
   const [filter, setFilter] = useState('');
@@ -166,11 +205,7 @@ export function FirewallSets({
     <div className="space-y-3">
       <p className="max-w-4xl text-sm text-muted">{t('firewallSets.intro')}</p>
       <ErrorText>{sets.error && errorText(t, sets.error)}</ErrorText>
-      {unreadable.length > 0 && (
-        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
-          {t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}
-        </p>
-      )}
+      {unreadable.length > 0 && <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="w-full max-w-xs">
           <TextField label={t('firewallSets.filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -202,7 +237,12 @@ export function FirewallSets({
               <td className="text-xs">
                 <RulesCell set={s} />
               </td>
-              <td className="text-right">
+              <td className="whitespace-nowrap text-right">
+                {canCopy && canCopySet(s) && (
+                  <>
+                    <CopyButton hostId={hostId} set={s} />{' '}
+                  </>
+                )}
                 <Button size="sm" variant="secondary" disabled={s.entries === 0} onClick={() => setOpen(s)}>
                   {t('firewallSets.addresses')}
                 </Button>

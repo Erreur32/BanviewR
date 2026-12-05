@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { type AsnResponse, type CountryResponse, Reader } from 'mmdb-lib';
 import type { CountryCount, GeoDbStatus, IpGeo, OrgCount } from '../shared/geoip.ts';
 import { AppError } from './errors.ts';
+import { safeRangeOf } from './safeRanges.ts';
 
 const KINDS = ['country', 'asn'] as const;
 type Kind = (typeof KINDS)[number];
@@ -20,8 +21,9 @@ const MAX_UNPACKED = 200 * 1024 * 1024;
 
 export type Locate = (ip: string) => IpGeo;
 export const noGeo: Locate = () => null;
+// With the published range it falls in (CDN, public DNS, crawler), so a ban there gets noticed
 export const located = <T extends { ip: string }>(locate: Locate, rows: T[]) =>
-  rows.map((row) => ({ ...row, geo: locate(row.ip) }));
+  rows.map((row) => ({ ...row, geo: locate(row.ip), safe: safeRangeOf(row.ip) }));
 
 // DB-IP publishes early in the month: the current file may not be out yet
 async function fetchDbIp(kind: Kind, now: Date) {

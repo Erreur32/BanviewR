@@ -209,3 +209,31 @@ describe('jail.d overrides', () => {
     );
   });
 });
+
+describe('ignoreip overview', () => {
+  it('lists each entry with the jails ignoring it, and whether the caller is covered', async () => {
+    const own: Record<string, string[]> = {
+      sshd: ['127.0.0.0/8', '::1'],
+      nginx: ['127.0.0.0/8', '::1', '203.0.113.0/24'],
+    };
+    await start({
+      listJails: async () => [
+        { name: 'sshd', ...idle, bannedIps: [] },
+        { name: 'nginx', ...idle, bannedIps: [] },
+      ],
+      jailSettings: async (jail) => ({ ...SETTINGS, ignoreip: own[jail] ?? [] }),
+    });
+    expect(await send('GET', '/hosts/1/ignoreip')).toMatchObject({
+      overview: {
+        jails: ['nginx', 'sshd'],
+        entries: [
+          { entry: '127.0.0.0/8', jails: ['nginx', 'sshd'] },
+          { entry: '::1', jails: ['nginx', 'sshd'] },
+          { entry: '203.0.113.0/24', jails: ['nginx'] },
+        ],
+        // app.inject comes from 127.0.0.1
+        you: { ip: '127.0.0.1', coveredBy: ['127.0.0.0/8'] },
+      },
+    });
+  });
+});

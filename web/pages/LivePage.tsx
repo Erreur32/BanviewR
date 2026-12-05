@@ -132,7 +132,7 @@ function HostLive({ hostId }: { hostId: number }) {
                   <IpLink hostId={hostId} ip={ban.ip} />
                 </td>
                 <td>
-                  <IpOrigin geo={ban.geo} />
+                  <IpOrigin geo={ban.geo} safe={ban.safe} />
                 </td>
                 <td className="whitespace-nowrap text-xs text-muted">{formatDuration(t, ban.bantime)}</td>
                 <td className="text-xs">

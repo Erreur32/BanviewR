@@ -457,7 +457,8 @@
     "show": "Show",
     "tabs": {
       "jails": "Jails",
-      "bans": "Current bans"
+      "bans": "Current bans",
+      "ignore": "Allow list"
     },
     "banButton": "+ Ban an address"
   },
@@ -781,7 +782,43 @@
     "missing": "This set is not in the firewall right now (list off or not loaded yet).",
     "previous": "Previous",
     "next": "Next",
-    "range": "{{first}} to {{last}} of {{matched}}"
+    "range": "{{first}} to {{last}} of {{matched}}",
+    "copy": "Take into My list",
+    "copyHint": "Copies its addresses into this instance's My list, checked as if typed by hand. The original set stays in place: remove it yourself later if you want.",
+    "copyConfirm_one": "Copy {{formatted}} entry?",
+    "copyConfirm_other": "Copy {{formatted}} entries?",
+    "copied": "{{name}}: {{added}} added to My list, {{already}} already there, {{refused}} refused (private, too wide, signed-in users or list full). The original set stays in place.",
+    "allows": "lets through ({{chains}}): allow list"
+  },
+  "safeRanges": {
+    "names": {
+      "cloudflare": "Cloudflare",
+      "cloudflareDns": "Cloudflare DNS",
+      "googleDns": "Google DNS",
+      "quad9": "Quad9 DNS",
+      "googlebot": "Googlebot",
+      "bingbot": "Bingbot"
+    },
+    "why": {
+      "cloudflare": "Cloudflare's network: if your site is behind Cloudflare, banning this address cuts off every visitor coming through it. Look at the CF-Connecting-IP header instead.",
+      "cloudflareDns": "Cloudflare's public DNS resolver (1.1.1.1): banning it can break name resolution on this machine.",
+      "googleDns": "Google's public DNS resolver (8.8.8.8): banning it can break name resolution on this machine.",
+      "quad9": "Quad9 public DNS resolver (9.9.9.9): banning it can break name resolution on this machine.",
+      "googlebot": "Google's crawler: banning it drops the site from search results.",
+      "bingbot": "Microsoft Bing's crawler: banning it drops the site from Bing's results."
+    },
+    "bannedWarning_one": "{{count}} active ban falls in a range not to ban:",
+    "bannedWarning_other": "{{count}} active bans fall in ranges not to ban:"
+  },
+  "ignore": {
+    "intro": "The addresses and networks fail2ban never bans on this instance (ignoreip), across all jails. An entry in every jail usually comes from [DEFAULT]. To add or remove one, open the jail.",
+    "youCovered": "Your address ({{ip}}) is protected: {{by}}. You cannot ban yourself.",
+    "youNotCovered": "Your address ({{ip}}) is in no allow list: a typo could ban yourself. Add your network to ignoreip ([DEFAULT] in jail.local).",
+    "empty": "No allow list on this instance.",
+    "entry": "Address or network",
+    "jails": "Jails",
+    "allJails_one": "the jail",
+    "allJails_other": "all jails ({{count}})"
   },
   "addresses": {
     "title": "Addresses",
@@ -920,7 +957,7 @@
       "invalid": "not an IPv4 or IPv6 address or network",
       "tooWide": "network wider than a /8 (IPv4) or a /20 (IPv6)",
       "protected": "private or local range, your address or a signed-in user's",
-      "full": "the list is full (50,000 entries)"
+      "full": "the list is full (100,000 entries)"
     },
     "search": "Search (address or comment)",
     "empty": "The list is empty.",

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { countryCount, ipGeo, orgCount } from './geoip.ts';
+import { safeRangeId } from './safeRanges.ts';
 
 // Passed to fail2ban-client as an argument: the first character rules out option-like names
 export const jailName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/, 'Invalid jail name');
@@ -140,7 +141,12 @@ export type UnreachableHost = z.infer<typeof unreachableHost>;
 
 // A ban as the API answers it, with where the address comes from.
 // hostId: set by the global view (/api/all), where rows of several instances mix
-export const locatedBan = banRow.extend({ geo: ipGeo, hostId: z.number().int().optional() });
+export const locatedBan = banRow.extend({
+  geo: ipGeo,
+  hostId: z.number().int().optional(),
+  // A published CDN, public DNS or crawler range: banning it is rarely what was meant
+  safe: safeRangeId.nullable().optional(),
+});
 export type LocatedBan = z.infer<typeof locatedBan>;
 
 export const banStats = z.object({
@@ -172,3 +178,18 @@ export const threatRow = z.object({
   hostIds: z.array(z.number().int()).optional(),
 });
 export type ThreatRow = z.infer<typeof threatRow>;
+
+// Every address and network fail2ban never bans on an instance, across its running jails
+export const ignoreOverview = z.object({
+  jails: z.array(z.string()),
+  entries: z.array(
+    z.object({
+      entry: z.string(),
+      // The jails ignoring it; all of them when it comes from [DEFAULT] or is set everywhere
+      jails: z.array(z.string()),
+    }),
+  ),
+  // The address the request came from, and the entries covering it: am I safe from my own bans?
+  you: z.object({ ip: z.string(), coveredBy: z.array(z.string()) }),
+});
+export type IgnoreOverview = z.infer<typeof ignoreOverview>;

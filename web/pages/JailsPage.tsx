@@ -14,6 +14,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
+  Notice,
   Segmented,
   SelectField,
   Table,
@@ -25,6 +26,7 @@ import { ALL_HOSTS, hostParam, plainJail, useHostWritable } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { IgnoreOverview } from './IgnoreOverview.tsx';
 
 const REFRESH_MS = 15_000;
 // fail2ban applies a ban at once but writes its database shortly after
@@ -34,7 +36,7 @@ const jailsKey = (hostId: number) => ['hosts', hostId, 'jails'];
 // Shorter bans than the jail's bantime: 10 min to 7 days
 const BAN_DURATIONS = [600, 3600, 6 * 3600, 86400, 7 * 86400];
 const VIEWS = ['cards', 'table'] as const;
-const TABS = ['jails', 'bans'] as const;
+const TABS = ['jails', 'bans', 'ignore'] as const;
 export const bansKey = (hostId: number) => ['hosts', hostId, 'bans'];
 
 // The global view shows the same jails and bans: refreshed along with the instance
@@ -337,7 +339,7 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
         <IpLink hostId={hostId} ip={ban.ip} />
       </td>
       <td>
-        <IpOrigin geo={ban.geo} />
+        <IpOrigin geo={ban.geo} safe={ban.safe} />
       </td>
       <td>{ban.jail}</td>
       <td className="whitespace-nowrap text-muted">{formatDate(ban.bannedAt)}</td>
@@ -390,6 +392,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     refetchInterval: REFRESH_MS,
   });
   const running = jails.data?.jails.filter((j) => j.running) ?? [];
+  const safeBans = bans.data?.bans.filter((b) => b.safe) ?? [];
   const list = jails.data?.jails ?? [];
   const colors = useJailColors(
     list.map((j) => j.name),
@@ -402,6 +405,13 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     lang: i18n.language,
     colorOf: () => '',
   });
+  // The jails and bans tabs show how many they hold
+  const tabLabel = (v: (typeof TABS)[number]) => {
+    const name = t(`jails.tabs.${v}`);
+    if (v === 'ignore') return name;
+    const count = v === 'jails' ? list.length : bans.data?.bans.length;
+    return `${name} (${count ?? '…'})`;
+  };
   const hoursOf = (jail: string) =>
     columns.map((c) => ({ key: c.key, label: c.label, bans: c.parts.find((p) => p.name === jail)?.value ?? 0 }));
 
@@ -415,7 +425,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
             label={t('jails.show')}
             options={TABS.map((v) => ({
               value: v,
-              label: `${t(`jails.tabs.${v}`)} (${(v === 'jails' ? list.length : bans.data?.bans.length) ?? '…'})`,
+              label: tabLabel(v),
             }))}
             value={tab}
             onChange={setTab}
@@ -435,6 +445,16 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           </Button>
         )}
       </div>
+      {safeBans.length > 0 && (
+        <Notice>
+          {t('safeRanges.bannedWarning', { count: safeBans.length })}{' '}
+          {safeBans.map((b) => (
+            <span key={`${b.jail}-${b.ip}`} className="mr-2 inline-block font-mono text-xs">
+              {b.ip} ({t(`safeRanges.names.${b.safe}`)}, {b.jail})
+            </span>
+          ))}
+        </Notice>
+      )}
       <Modal open={banning} title={t('jails.banTitle')} onClose={() => setBanning(false)}>
         <BanForm hostId={hostId} jails={running} onDone={() => setBanning(false)} />
       </Modal>
@@ -470,6 +490,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           ))}
         </Table>
       )}
+      {tab === 'ignore' && <IgnoreOverview hostId={hostId} />}
       {tab === 'bans' && <ErrorText>{bans.error && errorText(t, bans.error)}</ErrorText>}
       {tab === 'bans' &&
         bans.data &&

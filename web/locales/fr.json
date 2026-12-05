@@ -457,7 +457,8 @@
     "show": "Afficher",
     "tabs": {
       "jails": "Jails",
-      "bans": "Bans en cours"
+      "bans": "Bans en cours",
+      "ignore": "Liste blanche"
     },
     "banButton": "+ Bannir une adresse"
   },
@@ -781,7 +782,43 @@
     "missing": "Ce set n'est pas dans le firewall en ce moment (liste désactivée ou pas encore chargée).",
     "previous": "Précédentes",
     "next": "Suivantes",
-    "range": "{{first}} à {{last}} sur {{matched}}"
+    "range": "{{first}} à {{last}} sur {{matched}}",
+    "copy": "Reprendre dans Ma liste",
+    "copyHint": "Copie ses adresses dans Ma liste de cette instance, vérifiées comme une saisie à la main. Le set d'origine reste en place : supprime-le toi-même ensuite si tu veux.",
+    "copyConfirm_one": "Copier {{formatted}} entrée ?",
+    "copyConfirm_other": "Copier {{formatted}} entrées ?",
+    "copied": "{{name}} : {{added}} ajoutée(s) à Ma liste, {{already}} déjà présente(s), {{refused}} refusée(s) (privées, trop larges, utilisateurs connectés ou liste pleine). Le set d'origine reste en place.",
+    "allows": "laisse passer ({{chains}}) : liste d’autorisation"
+  },
+  "safeRanges": {
+    "names": {
+      "cloudflare": "Cloudflare",
+      "cloudflareDns": "DNS Cloudflare",
+      "googleDns": "DNS Google",
+      "quad9": "DNS Quad9",
+      "googlebot": "Googlebot",
+      "bingbot": "Bingbot"
+    },
+    "why": {
+      "cloudflare": "Réseau de Cloudflare : si ton site passe par Cloudflare, bannir cette adresse coupe tous les visiteurs qui arrivent par elle. Regarde plutôt l'en-tête CF-Connecting-IP.",
+      "cloudflareDns": "Résolveur DNS public de Cloudflare (1.1.1.1) : le bannir peut couper la résolution de noms de cette machine.",
+      "googleDns": "Résolveur DNS public de Google (8.8.8.8) : le bannir peut couper la résolution de noms de cette machine.",
+      "quad9": "Résolveur DNS public Quad9 (9.9.9.9) : le bannir peut couper la résolution de noms de cette machine.",
+      "googlebot": "Robot d'indexation de Google : le bannir fait disparaître le site des résultats de recherche.",
+      "bingbot": "Robot d'indexation de Microsoft Bing : le bannir fait disparaître le site des résultats de Bing."
+    },
+    "bannedWarning_one": "{{count}} ban actif touche une plage à ne pas bannir :",
+    "bannedWarning_other": "{{count}} bans actifs touchent des plages à ne pas bannir :"
+  },
+  "ignore": {
+    "intro": "Les adresses et réseaux que fail2ban ne bannit jamais sur cette instance (ignoreip), toutes jails confondues. Une entrée présente dans toutes les jails vient en général de [DEFAULT]. Pour en ajouter ou en retirer, ouvre la jail concernée.",
+    "youCovered": "Ton adresse ({{ip}}) est protégée : {{by}}. Tu ne peux pas te bannir toi-même.",
+    "youNotCovered": "Ton adresse ({{ip}}) n'est dans aucune liste blanche : une erreur de saisie pourrait te bannir toi-même. Ajoute ton réseau dans ignoreip ([DEFAULT] de jail.local).",
+    "empty": "Aucune liste blanche sur cette instance.",
+    "entry": "Adresse ou réseau",
+    "jails": "Jails",
+    "allJails_one": "la jail",
+    "allJails_other": "toutes les jails ({{count}})"
   },
   "addresses": {
     "title": "Adresses",
@@ -920,7 +957,7 @@
       "invalid": "n'est pas une adresse ou un réseau IPv4 ou IPv6",
       "tooWide": "réseau plus large qu'un /8 (IPv4) ou un /20 (IPv6)",
       "protected": "plage privée ou locale, votre adresse ou celle d'un utilisateur connecté",
-      "full": "la liste est pleine (50 000 entrées)"
+      "full": "la liste est pleine (100 000 entrées)"
     },
     "search": "Chercher (adresse ou commentaire)",
     "empty": "La liste est vide.",

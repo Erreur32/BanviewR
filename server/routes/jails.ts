@@ -6,6 +6,7 @@ import {
   banStats,
   filterTestBody,
   filterTestResult,
+  ignoreOverview,
   jailAction,
   jailName,
   jailRow,
@@ -24,7 +25,7 @@ import { readFirewallAudit } from '../firewallAudit.ts';
 import { located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { changeBan, listJailRows, runJailAction } from '../jailOps.ts';
-import { changeJailSettings, timedBan, unbanAll } from '../jailSettings.ts';
+import { changeJailSettings, ignoreOverview as readIgnoreOverview, timedBan, unbanAll } from '../jailSettings.ts';
 
 const jailParams = hostParams.extend({ jail: jailName });
 const WRITE = { access: 'write', rateLimit: CLIENT_RATE_LIMIT, changesFail2ban: true } as const;
@@ -81,6 +82,13 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
       const { hostId, jail } = req.params;
       return ok({ unbanned: await unbanAll(app.db, req, connector(hostId), hostId, jail) });
     },
+  );
+
+  // One read per jail: on an agent, only with AGENT_CONFIG set on its machine
+  app.get(
+    '/hosts/:hostId/ignoreip',
+    { config: READ, schema: { params: hostParams, response: { 200: okResponse({ overview: ignoreOverview }) } } },
+    async (req) => ok({ overview: await readIgnoreOverview(connector(req.params.hostId), req.ip) }),
   );
 
   app.get(

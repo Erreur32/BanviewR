@@ -17,6 +17,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
+  Notice,
   Segmented,
   SelectField,
   Table,
@@ -392,7 +393,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
     return (
       <div className="space-y-3">
         {tabs}
-        <FirewallSets hostId={hostId} listName={listName} />
+        <FirewallSets hostId={hostId} listName={listName} canCopy={canWrite} />
       </div>
     );
   }
@@ -401,11 +402,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
     <div className="space-y-3">
       {tabs}
       <ErrorText>{lists.error && errorText(t, lists.error)}</ErrorText>
-      {noIpset && (
-        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
-          {t('firewallSets.noIpset')}
-        </p>
-      )}
+      {noIpset && <Notice>{t('firewallSets.noIpset')}</Notice>}
       {isAgent && !hostWritable && (
         <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('blocklists.agentOff')}</p>
       )}

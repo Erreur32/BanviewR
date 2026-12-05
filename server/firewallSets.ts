@@ -6,13 +6,17 @@ import type {
   SetEntriesQuery,
   SetEntriesResult,
 } from '../shared/firewallSets.ts';
+import { canCopySet } from '../shared/firewallSets.ts';
+import type { Caller } from './audit.ts';
 import { toBlocklistRow } from './blocklists.ts';
 import type { Fail2banConnector, FirewallDump } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
 import { getHost } from './db/queries.ts';
 import { blocklists } from './db/schema.ts';
+import { AppError } from './errors.ts';
 import { parseIpsetSave, parseIptablesSave, parseNft } from './firewallAudit.ts';
 import { type IpRange, ipRange, overlaps } from './ipRange.ts';
+import { addManualCandidates } from './manualBlocklist.ts';
 
 // Read-only view of the address sets on an instance's machine: ipsets and nftables sets, whoever
 // made them. Nothing here changes the firewall.
@@ -94,7 +98,8 @@ export function parseFirewallSets(dump: FirewallDump, lists: KnownList[]): Parse
     const headers = ipsetHeaders(dump.ipset);
     for (const [name, members] of parseIpsetSave(dump.ipset)) {
       const id = `ipset:${name}`;
-      const chains = [...new Set(ipt?.rules.filter((r) => r.matchSet === name).map((r) => r.chain) ?? [])];
+      const rules = ipt?.rules.filter((r) => r.matchSet === name) ?? [];
+      const chains = [...new Set(rules.map((r) => r.chain))];
       const header = headers.get(name);
       entries.set(id, [...members]);
       sets.push({
@@ -108,6 +113,7 @@ export function parseFirewallSets(dump: FirewallDump, lists: KnownList[]): Parse
         chains,
         // Unknown without iptables: not reported as unused then
         hooked: ipt === null || chains.length > 0,
+        allows: rules.some((r) => r.jump === 'ACCEPT' || r.jump === 'RETURN'),
         owner: ownerOf(name, null, lists),
       });
     }
@@ -131,6 +137,8 @@ export function parseFirewallSets(dump: FirewallDump, lists: KnownList[]): Parse
         entries: members.size,
         chains: [],
         hooked: (nft.rules.get(table) ?? '').includes(`"@${name}"`),
+        // nftables verdicts are not read: such sets are not offered for copy (fail2ban's own)
+        allows: false,
         owner: ownerOf(name, tableName, lists),
       });
     }
@@ -197,3 +205,25 @@ export function readHostSets(db: Db, connector: Fail2banConnector, hostId: numbe
 
 // A list turned on, off or reloaded: its sets changed, the next read must see it
 export const forgetFirewallSets = (hostId: number) => cache.delete(hostId);
+
+// Another tool's set copied into the instance's own list, read afresh: each entry is checked as if
+// typed by hand (private ranges, signed-in users refused). The set itself is never touched.
+export async function copySetToManual(
+  db: Db,
+  connector: Fail2banConnector,
+  caller: Caller,
+  hostId: number,
+  id: string,
+) {
+  forgetFirewallSets(hostId);
+  const parsed = await readHostSets(db, connector, hostId);
+  const set = parsed.sets.find((s) => s.id === id);
+  if (!set) throw new AppError('NOT_FOUND', 'This set is not in the firewall');
+  if (!canCopySet(set)) throw new AppError('VALIDATION', 'Only a set of another tool that blocks can be copied');
+  const result = await addManualCandidates(db, connector, caller, hostId, parsed.entries.get(id) ?? [], {
+    comment: `copied from ${set.name}`,
+    expiresInDays: null,
+  });
+  forgetFirewallSets(hostId);
+  return result;
+}

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IpGeo } from '../../shared/geoip.ts';
+import type { SafeRangeId } from '../../shared/safeRanges.ts';
 
 // Country flags as SVG files (flag-icons, MIT), bundled and served by BanviewR: nothing is fetched elsewhere.
 // Only their URLs end up in the code (no-inline: never as data: in the bundle), each is downloaded when shown.
@@ -52,13 +53,27 @@ export function CountryLabel({ code }: { code: string }) {
   );
 }
 
-// Country, then the network operator. Empty when the address is not located.
-export function IpOrigin({ geo }: { geo: IpGeo }) {
-  if (!geo) return null;
+// A published CDN, public DNS or crawler range: a ban there is rarely what was meant
+export function SafeBadge({ id }: Readonly<{ id: SafeRangeId }>) {
+  const { t } = useTranslation();
   return (
-    <span className="flex flex-col">
-      {geo.country && <CountryLabel code={geo.country} />}
-      {geo.org && (
+    <span
+      className="inline-block w-fit whitespace-nowrap rounded-full border border-warn/50 px-2 py-0.5 text-xs text-warn"
+      title={t(`safeRanges.why.${id}`)}
+    >
+      ⚠ {t(`safeRanges.names.${id}`)}
+    </span>
+  );
+}
+
+// Country, then the network operator, then a published range it falls in. Empty when none is known.
+export function IpOrigin({ geo, safe }: Readonly<{ geo: IpGeo; safe?: SafeRangeId | null }>) {
+  if (!geo && !safe) return null;
+  return (
+    <span className="flex flex-col gap-0.5">
+      {safe && <SafeBadge id={safe} />}
+      {geo?.country && <CountryLabel code={geo.country} />}
+      {geo?.org && (
         <span className="max-w-56 truncate text-xs text-muted" title={geo.asn ? `AS${geo.asn} ${geo.org}` : geo.org}>
           {geo.org}
         </span>

@@ -26,6 +26,8 @@ export const firewallSet = z.object({
   chains: z.array(z.string()),
   // A rule uses it: an unused set blocks nothing
   hooked: z.boolean(),
+  // An iptables rule lets its addresses through (ACCEPT, RETURN): an allow list, never copied to a blocklist
+  allows: z.boolean(),
   owner: firewallSetOwner,
 });
 export type FirewallSet = z.infer<typeof firewallSet>;
@@ -38,6 +40,9 @@ export const firewallSetsResult = z.object({
 export type FirewallSetsResult = z.infer<typeof firewallSetsResult>;
 
 export const SET_ENTRIES_PAGE = 200;
+
+// Copies a set made by another tool into the instance's own list; the set itself is left as it is
+export const setCopyBody = z.object({ id: z.string().min(1).max(300) });
 
 export const setEntriesQuery = z.object({
   // One set, or a list's IPv4 and IPv6 twins together
@@ -62,3 +67,8 @@ export const setEntriesResult = z.object({
   readable: z.boolean(),
 });
 export type SetEntriesResult = z.infer<typeof setEntriesResult>;
+
+// Only another tool's ipset, with entries, that no rule lets through: fail2ban's and Docker's sets
+// change on their own, BanviewR's are already its lists, nftables verdicts are not read
+export const canCopySet = (set: FirewallSet) =>
+  set.source === 'ipset' && set.owner.kind === 'other' && !set.allows && set.entries > 0;
