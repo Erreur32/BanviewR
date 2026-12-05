@@ -1,5 +1,5 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -132,8 +132,14 @@ const manualSource = (db: Db, id: number) =>
 
 // The last download of each list, kept on disk: a restart loads it without the network (the
 // kernel forgets the sets on reboot) and does not ask the list's site again before it is due
-const copyDir = () => join(config.dataDir, 'blocklists');
-const copyFile = (id: number) => join(copyDir(), `bl-${id}.txt.gz`);
+const copyDir = () => resolve(config.dataDir, 'blocklists');
+// A list id only, and a path that stays in the folder whatever the caller passed
+function copyFile(id: number) {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new AppError('VALIDATION', 'Invalid list id');
+  const file = resolve(copyDir(), `bl-${id}.txt.gz`);
+  if (!file.startsWith(`${copyDir()}${sep}`)) throw new AppError('VALIDATION', 'Invalid list id');
+  return file;
+}
 
 export function copyAt(id: number) {
   try {
