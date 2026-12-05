@@ -16,6 +16,7 @@ import {
   TextField,
 } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
+import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
 
 type Listing = { files: ConfigFile[]; writable: ('jail.d' | 'filter.d')[] };
@@ -153,9 +154,13 @@ function NewFile({ writable, onCreate }: { writable: Listing['writable']; onCrea
 function HostConfig({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
   const canWrite = useCanChangeFail2ban('admin');
+  const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
+  // An agent without AGENT_CONFIG refuses to show the files: say so instead of asking
+  const agentOff = host?.mode === 'agent' && host.agent?.config !== true;
   const listing = useQuery({
     queryKey: filesKey(hostId),
     queryFn: () => api.get<Listing>(`/hosts/${hostId}/config/files`),
+    enabled: host !== undefined && !agentOff,
   });
   const [open, setOpen] = useState<(Ref & { isNew: boolean }) | null>(null);
   const files = listing.data?.files ?? [];
@@ -164,6 +169,9 @@ function HostConfig({ hostId }: { hostId: number }) {
 
   return (
     <div className="space-y-4">
+      {agentOff && (
+        <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('config.agentOff')}</p>
+      )}
       <ErrorText>{listing.error && errorText(t, listing.error)}</ErrorText>
       {listing.data && writable.length < 2 && canWrite && (
         <p className="text-sm text-muted">{t('config.notWritable')}</p>

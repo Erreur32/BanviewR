@@ -41,7 +41,6 @@
     "expand": "Expand the menu",
     "changelog": "What changed in each version (CHANGELOG on GitHub)",
     "approvals": "Approvals",
-    "github": "GitHub",
     "config": "Configuration"
   },
   "roles": {
@@ -947,7 +946,8 @@
     "folder": "Folder",
     "newName": "New .local file",
     "create": "Create",
-    "notWritable": "To change the config, mount /etc/fail2ban/jail.d and /etc/fail2ban/filter.d read-write in docker-compose.yml (see the README, Config editor)."
+    "notWritable": "To change the config, mount /etc/fail2ban/jail.d and /etc/fail2ban/filter.d read-write in docker-compose.yml (see the README, Config editor).",
+    "agentOff": "This instance is reached through an agent that does not show fail2ban's files: they can hold secrets (API keys, mail passwords). Its machine decides to open them: AGENT_CONFIG=true in its docker-compose.yml, then restart the agent. Secrets stay masked; changes also need AGENT_WRITE and jail.d or filter.d mounted writable."
   },
   "toast": {
     "success": "Done",

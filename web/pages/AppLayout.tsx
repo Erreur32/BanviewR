@@ -214,29 +214,17 @@ export function AppLayout() {
             <NavIcon name="apiDocs" />
             <span className={rail ? 'md:sr-only' : ''}>{t('nav.apiDocs')}</span>
           </a>
-          {/* The project page: a link the user follows, nothing fetched */}
+          {/* The running version, opening the changelog on GitHub (a link the user follows, nothing fetched) */}
           <a
-            href={REPO_URL}
+            href={CHANGELOG_URL}
             target="_blank"
             rel="noreferrer"
-            title={rail ? t('nav.github') : undefined}
-            className={`${linkClass} ${rail ? 'md:justify-center md:px-0' : ''}`}
+            title={`${t('nav.changelog')}${version ? ` (v${version})` : ''}`}
+            className={`flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-1.5 font-mono text-xs text-muted hover:bg-bg2 hover:text-text ${rail ? 'md:justify-center md:px-0' : ''}`}
           >
-            <NavIcon name="github" />
-            <span className={rail ? 'md:sr-only' : ''}>{t('nav.github')}</span>
+            <NavIcon name="github" size={14} />
+            <span className={rail ? 'md:sr-only' : ''}>BanviewR{version && ` v${version}`}</span>
           </a>
-          {/* The running version, opening the changelog on GitHub (a link the user follows, nothing fetched) */}
-          {version && (
-            <a
-              href={CHANGELOG_URL}
-              target="_blank"
-              rel="noreferrer"
-              title={t('nav.changelog')}
-              className={`px-3 font-mono text-xs text-muted hover:text-text ${rail ? 'md:px-0 md:text-center md:text-[10px]' : ''}`}
-            >
-              <span className={rail ? 'md:hidden' : ''}>BanviewR </span>v{version}
-            </a>
-          )}
         </nav>
         <UserBlock rail={rail} toggleRail={() => setSize(rail ? 'full' : 'rail')} />
       </aside>

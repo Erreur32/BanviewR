@@ -41,7 +41,6 @@
     "expand": "Déplier le menu",
     "changelog": "Nouveautés de chaque version (CHANGELOG sur GitHub)",
     "approvals": "À valider",
-    "github": "GitHub",
     "config": "Configuration"
   },
   "roles": {
@@ -947,7 +946,8 @@
     "folder": "Dossier",
     "newName": "Nouveau fichier .local",
     "create": "Créer",
-    "notWritable": "Pour modifier la configuration, montez /etc/fail2ban/jail.d et /etc/fail2ban/filter.d en écriture dans docker-compose.yml (voir le README, section Config editor)."
+    "notWritable": "Pour modifier la configuration, montez /etc/fail2ban/jail.d et /etc/fail2ban/filter.d en écriture dans docker-compose.yml (voir le README, section Config editor).",
+    "agentOff": "Cette instance passe par un agent qui ne montre pas les fichiers de fail2ban : ils peuvent contenir des secrets (clés d'API, mots de passe de mail). C'est sa machine qui décide de les ouvrir : AGENT_CONFIG=true dans son docker-compose.yml, puis redémarrer l'agent. Les secrets restent masqués ; les modifications demandent en plus AGENT_WRITE et jail.d ou filter.d montés en écriture."
   },
   "toast": {
     "success": "C'est fait",
