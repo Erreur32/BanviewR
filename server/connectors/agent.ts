@@ -58,6 +58,15 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     }
     return presence;
   };
+  // AGENT_CONFIG=read shows the files but refuses any change: say so without asking it
+  const changesConfig = () => {
+    if (!knowsConfig().configWrite) {
+      throw new AppError(
+        'FORBIDDEN',
+        "AGENT_CONFIG is read on the agent's machine: set it to true to change jail settings and files",
+      );
+    }
+  };
   // Lists can be loaded there: changes allowed, a recent agent, AGENT_BLOCKLISTS=true
   const blocklistsOn = (presence = hub.online(id)) =>
     presence?.write === true && presence.blocklists && !olderThan(presence.version, AGENT_BLOCKLISTS_VERSION);
@@ -105,13 +114,13 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     // Kept across reloads only if the agent may change anything and can write its jail.d
     configWritable: async () => {
       const presence = hub.online(id);
-      if (!presence?.write || !presence.config || olderThan(presence.version, AGENT_CONFIG_VERSION)) return false;
+      if (!presence?.write || !presence.configWrite || olderThan(presence.version, AGENT_CONFIG_VERSION)) return false;
       return hub.call(id, 'configWritable', []).catch(() => false);
     },
     configFiles: async () => {
-      const { write } = knowsConfig();
+      const { write, configWrite } = knowsConfig();
       const listing = await hub.call(id, 'configFiles', []);
-      if (write) return listing;
+      if (write && configWrite) return listing;
       return { files: listing.files.map((f) => ({ ...f, editable: false })), writable: [] };
     },
     readConfigFile: async (dir, name) => {
@@ -174,12 +183,12 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     },
     setJailSettings: async (jail, change, by) => {
       writable();
-      knowsConfig();
+      changesConfig();
       return hub.call(id, 'setJailSettings', [jail, change, who(by)], CONFIG_TIMEOUT_MS);
     },
     writeConfigFile: async (dir, name, content, by) => {
       writable();
-      knowsConfig();
+      changesConfig();
       await hub.call(id, 'writeConfigFile', [dir, name, content, who(by)], CONFIG_TIMEOUT_MS);
     },
   };

@@ -5,7 +5,7 @@
 //   ENROLL_CODE   one-time code from the central's Instances page, needed for the first start
 //   AGENT_WRITE   true lets the central change this fail2ban (default false: read-only)
 //   AGENT_CONFIG  true lets the central read fail2ban's files here and, with AGENT_WRITE, change jail
-//                 settings and .local files (default false)
+//                 settings and .local files; read: the files only, secrets masked, no change (default false)
 //   AGENT_BLOCKLISTS true, with AGENT_WRITE, lets the central load its blocklists into this machine's
 //                 firewall (ipsets bvr-ag-*, default false). Off, the ones left from before are removed.
 // The secret it gets for that code is kept in DATA_DIR/agent-secret. A self-signed central:
@@ -28,13 +28,14 @@ const env = z
     ENROLL_CODE: z.string().trim().min(1).optional(),
     AGENT_ALLOW_INSECURE: z.stringbool().default(false),
     AGENT_WRITE: z.stringbool().default(false),
-    AGENT_CONFIG: z.stringbool().default(false),
+    AGENT_CONFIG: z.union([z.literal('read'), z.stringbool()]).default(false),
     AGENT_BLOCKLISTS: z.stringbool().default(false),
   })
   .parse(process.env);
 // Decided on this machine only: the central cannot turn it on. READ_ONLY=true wins.
 const write = env.AGENT_WRITE && !config.readOnly;
-const configAccess = env.AGENT_CONFIG;
+const configAccess = env.AGENT_CONFIG !== false;
+const configWrite = env.AGENT_CONFIG === true;
 // Loading a list writes the firewall: only with changes allowed too
 const blocklistAccess = env.AGENT_BLOCKLISTS && write;
 
@@ -98,7 +99,14 @@ function connect(secret: string) {
     backoff = 1000;
     alive();
     ws.send(
-      JSON.stringify({ type: 'hello', version: pkg.version, write, config: configAccess, blocklists: blocklistAccess }),
+      JSON.stringify({
+        type: 'hello',
+        version: pkg.version,
+        write,
+        config: configAccess,
+        configWrite,
+        blocklists: blocklistAccess,
+      }),
     );
     log.info({ central: central.origin }, 'Connected to the central');
   });
@@ -108,6 +116,7 @@ function connect(secret: string) {
     const reply = await answerCall(connector, data, {
       write,
       config: configAccess,
+      configWrite,
       blocklists,
       onWrite: ({ method, params, ok, error }) =>
         log.info({ method, params, ok, error }, ok ? 'Change made for the central' : 'Change refused or failed'),
@@ -165,7 +174,13 @@ async function main() {
     if (dropped) log.info({ dropped }, 'AGENT_BLOCKLISTS is off: blocklists left from before removed');
   }
   log.info(
-    { version: pkg.version, socket: config.f2bSocket, write, config: configAccess, blocklists: blocklistAccess },
+    {
+      version: pkg.version,
+      socket: config.f2bSocket,
+      write,
+      config: env.AGENT_CONFIG,
+      blocklists: blocklistAccess,
+    },
     write ? 'BanviewR agent starting (AGENT_WRITE: changes allowed)' : 'BanviewR agent starting (read-only)',
   );
   connect(secret);

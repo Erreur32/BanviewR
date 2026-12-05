@@ -11,7 +11,13 @@ const PING_MS = 30_000;
 const MAX_PENDING = 64;
 
 type Pending = { resolve: (value: unknown) => void; reject: (err: Error) => void; timer: NodeJS.Timeout };
-export type AgentPresence = { version: string; write: boolean; config: boolean; blocklists: boolean };
+export type AgentPresence = {
+  version: string;
+  write: boolean;
+  config: boolean;
+  configWrite: boolean;
+  blocklists: boolean;
+};
 type Link = { socket: WebSocket; pending: Map<number, Pending>; presence: AgentPresence; alive: boolean };
 
 type Params<M extends AgentMethod> = z.input<(typeof agentMethods)[M]['params']>;
@@ -86,6 +92,7 @@ export function createAgentHub(
             version: hello.data.version,
             write: hello.data.write,
             config: hello.data.config,
+            configWrite: hello.data.configWrite ?? hello.data.config,
             blocklists: hello.data.blocklists,
           },
           alive: true,

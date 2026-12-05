@@ -156,13 +156,15 @@ export const agentBlocklistMethods: readonly AgentMethod[] = [
 ];
 export const AGENT_BLOCKLISTS_VERSION = '0.22.0';
 // Served only with AGENT_CONFIG=true on the agent's machine, on top of AGENT_WRITE for the changes:
-// fail2ban's files can hold secrets (API keys, mail passwords), and a saved change lasts
+// fail2ban's files can hold secrets (API keys, mail passwords), and a saved change lasts.
+// AGENT_CONFIG=read serves the reads only (agentConfigChanges refused).
 export const agentConfigMethods: readonly AgentMethod[] = [
   'configFiles',
   'readConfigFile',
   'writeConfigFile',
   'setJailSettings',
 ];
+export const agentConfigChanges: readonly AgentMethod[] = ['writeConfigFile', 'setJailSettings'];
 // Older agents do not know the methods above jailSettings: they would not answer them
 export const AGENT_CONFIG_VERSION = '0.17.0';
 export type AgentMethod = keyof typeof agentMethods;
@@ -174,6 +176,8 @@ export const agentHello = z.object({
   write: z.boolean(),
   // Older agents do not say: no config access, no blocklists
   config: z.boolean().default(false),
+  // AGENT_CONFIG=read says false; older agents do not say: changes as config says
+  configWrite: z.boolean().optional(),
   blocklists: z.boolean().default(false),
 });
 

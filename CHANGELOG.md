@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-05
+
+### For users
+
+- **`AGENT_CONFIG: "read"`** on an agent's machine: the Configuration page shows fail2ban's files (secrets masked) and the jail pages their settings, but nothing can be changed there, even with `AGENT_WRITE`. The agent refuses changes itself; the central says what to set to allow them.
+
+### Under the hood
+
+- Agent hello carries `configWrite` (false for `read`, older agents: as `config`); `agentInfo.configWrite` in `/api/hosts`.
+
 ## [0.22.1] - 2026-12-05
 
 ### For users

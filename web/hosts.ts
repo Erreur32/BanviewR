@@ -20,7 +20,7 @@ export function useHostWritable(hostId: number, what: 'bans' | 'blocklists' | 'c
   const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
   if (host?.mode !== 'agent') return true;
   if (host.agent?.write !== true) return false;
-  if (what === 'config') return host.agent.config;
+  if (what === 'config') return host.agent.configWrite;
   return what === 'bans' || host.agent.blocklists;
 }
 

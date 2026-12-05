@@ -2,6 +2,7 @@ import {
   type AgentReply,
   agentBlocklistMethods,
   agentCall,
+  agentConfigChanges,
   agentConfigMethods,
   agentMethods,
   agentWrites,
@@ -17,8 +18,10 @@ export type AgentWriteLog = { method: string; params: readonly unknown[]; ok: bo
 type Options = {
   // AGENT_WRITE=true on this machine: changes are served, otherwise refused before fail2ban is asked
   write: boolean;
-  // AGENT_CONFIG=true on this machine: fail2ban's files and jail settings are served
+  // AGENT_CONFIG=true or read on this machine: fail2ban's files and jail settings are served
   config?: boolean;
+  // AGENT_CONFIG=read: read only, the config changes refused even with AGENT_WRITE
+  configWrite?: boolean;
   // AGENT_BLOCKLISTS=true on this machine: the central's blocklists are loaded into its firewall
   blocklists?: AgentBlocklists | null;
   onWrite?: (entry: AgentWriteLog) => void;
@@ -31,7 +34,7 @@ type Served = Record<string, (...args: unknown[]) => Promise<unknown>>;
 export async function answerCall(
   connector: Fail2banConnector,
   data: unknown,
-  { write, config = false, blocklists = null, onWrite }: Options,
+  { write, config = false, configWrite = config, blocklists = null, onWrite }: Options,
 ): Promise<AgentReply | null> {
   const call = agentCall.safeParse(parseJson(data));
   if (!call.success) return null;
@@ -53,6 +56,10 @@ export async function answerCall(
   if (agentConfigMethods.includes(method) && !config) {
     trace(false, 'AGENT_CONFIG is off');
     return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_CONFIG is off on the agent' };
+  }
+  if (agentConfigChanges.includes(method) && !configWrite) {
+    trace(false, 'AGENT_CONFIG is read');
+    return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_CONFIG is read-only on the agent' };
   }
   if (isBlocklist && !blocklists) {
     trace(false, 'AGENT_BLOCKLISTS is off');
