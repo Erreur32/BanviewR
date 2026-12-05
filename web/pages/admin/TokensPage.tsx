@@ -7,10 +7,10 @@ import { useFormatDateTime } from '../../auth.ts';
 import {
   Badge,
   Button,
-  Card,
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Modal,
   Table,
   TextField,
 } from '../../components/ui.tsx';
@@ -30,7 +30,7 @@ function tokenStatus(token: TokenRow): TokenStatus {
 }
 
 // Shown once after creation: only the hash is stored server side
-function SecretCard({ name, secret, onClose }: { name: string; secret: string; onClose: () => void }) {
+function SecretView({ secret, onClose }: Readonly<{ secret: string; onClose: () => void }>) {
   const { t } = useTranslation();
   // The clipboard API only exists on HTTPS or localhost, the field stays selectable otherwise
   const canCopy = window.isSecureContext && 'clipboard' in navigator;
@@ -41,9 +41,8 @@ function SecretCard({ name, secret, onClose }: { name: string; secret: string; o
   }
 
   return (
-    <section className="rounded-md border border-ok/50 bg-ok/10 p-5">
-      <h2 className="mb-2 text-base font-semibold">{t('tokens.secretTitle', { name })}</h2>
-      <p className="mb-3 text-sm">{t('tokens.secretWarning')}</p>
+    <div>
+      <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 px-3 py-2 text-sm">{t('tokens.secretWarning')}</p>
       <div className="mb-3 flex gap-2">
         <input
           readOnly
@@ -61,14 +60,17 @@ function SecretCard({ name, secret, onClose }: { name: string; secret: string; o
       <p className="mb-3 text-xs text-muted">
         {t('tokens.usage')} <code className="font-mono">Authorization: Bearer {'<token>'}</code>
       </p>
-      <Button variant="secondary" onClick={onClose}>
-        {t('tokens.secretSaved')}
-      </Button>
-    </section>
+      <div className="flex justify-end">
+        <Button onClick={onClose}>{t('tokens.secretSaved')}</Button>
+      </div>
+    </div>
   );
 }
 
-function CreateTokenCard({ onCreated }: { onCreated: (name: string, secret: string) => void }) {
+function CreateTokenForm({
+  onCreated,
+  onCancel,
+}: Readonly<{ onCreated: (name: string, secret: string) => void; onCancel: () => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
@@ -94,9 +96,6 @@ function CreateTokenCard({ onCreated }: { onCreated: (name: string, secret: stri
       queryClient.invalidateQueries({ queryKey: tokensKey });
       onCreated(token.name, secret);
       notify('warning', t('tokens.copyNow', { name: token.name }));
-      setName('');
-      setHostIds([]);
-      setDirect(false);
     },
   });
 
@@ -110,75 +109,76 @@ function CreateTokenCard({ onCreated }: { onCreated: (name: string, secret: stri
   }
 
   return (
-    <Card title={t('tokens.createTitle')}>
-      <form onSubmit={submit}>
-        <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
-        <div className="grid gap-x-4 sm:grid-cols-2">
-          <TextField
-            label={t('tokens.name')}
-            hint={t('tokens.nameHint')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={64}
-            required
-          />
-          <TextField
-            label={t('tokens.expiresInDays')}
-            hint={t('tokens.expiresHint')}
-            type="number"
-            min={1}
-            max={3650}
-            value={expiresInDays}
-            onChange={(e) => setExpiresInDays(e.target.value)}
-          />
+    <form onSubmit={submit}>
+      <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        <TextField
+          label={t('tokens.name')}
+          hint={t('tokens.nameHint')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={64}
+          required
+        />
+        <TextField
+          label={t('tokens.expiresInDays')}
+          hint={t('tokens.expiresHint')}
+          type="number"
+          min={1}
+          max={3650}
+          value={expiresInDays}
+          onChange={(e) => setExpiresInDays(e.target.value)}
+        />
+      </div>
+      <fieldset className="mb-4">
+        <legend className="mb-1 text-sm text-muted">{t('tokens.scopes')}</legend>
+        <div className="flex flex-wrap gap-4">
+          {SCOPES.map((scope) => (
+            <CheckboxField
+              key={scope}
+              label={t(`tokens.scope.${scope}`)}
+              checked={scopes.includes(scope)}
+              onChange={(e) => toggleScope(scope, e.target.checked)}
+            />
+          ))}
         </div>
-        <fieldset className="mb-4">
-          <legend className="mb-1 text-sm text-muted">{t('tokens.scopes')}</legend>
-          <div className="flex flex-wrap gap-4">
-            {SCOPES.map((scope) => (
-              <CheckboxField
-                key={scope}
-                label={t(`tokens.scope.${scope}`)}
-                checked={scopes.includes(scope)}
-                onChange={(e) => toggleScope(scope, e.target.checked)}
-              />
-            ))}
-          </div>
-          <p className="mt-1 text-xs text-muted">{t('tokens.scopesHint')}</p>
-        </fieldset>
-        <fieldset className="mb-4" disabled={!limitable}>
-          <legend className="mb-1 text-sm text-muted">{t('tokens.instances')}</legend>
-          <div className="flex flex-wrap gap-4">
-            {hosts.data?.hosts.map((host) => (
-              <CheckboxField
-                key={host.id}
-                label={host.name}
-                checked={limitable && hostIds.includes(host.id)}
-                onChange={(e) =>
-                  setHostIds((prev) => (e.target.checked ? [...prev, host.id] : prev.filter((id) => id !== host.id)))
-                }
-              />
-            ))}
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            {t(limitable ? 'tokens.instancesHint' : 'tokens.instancesAdminHint')}
-          </p>
-        </fieldset>
-        {/* Off by default: each MCP change waits for a person on the approvals page */}
-        <fieldset className="mb-4" disabled={!writes}>
-          <legend className="mb-1 text-sm text-muted">{t('tokens.mcpChanges')}</legend>
-          <CheckboxField
-            label={t('tokens.mcpDirect')}
-            checked={writes && direct}
-            onChange={(e) => setDirect(e.target.checked)}
-          />
-          <p className="mt-1 text-xs text-muted">{t('tokens.mcpDirectHint')}</p>
-        </fieldset>
+        <p className="mt-1 text-xs text-muted">{t('tokens.scopesHint')}</p>
+      </fieldset>
+      <fieldset className="mb-4" disabled={!limitable}>
+        <legend className="mb-1 text-sm text-muted">{t('tokens.instances')}</legend>
+        <div className="flex flex-wrap gap-4">
+          {hosts.data?.hosts.map((host) => (
+            <CheckboxField
+              key={host.id}
+              label={host.name}
+              checked={limitable && hostIds.includes(host.id)}
+              onChange={(e) =>
+                setHostIds((prev) => (e.target.checked ? [...prev, host.id] : prev.filter((id) => id !== host.id)))
+              }
+            />
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-muted">{t(limitable ? 'tokens.instancesHint' : 'tokens.instancesAdminHint')}</p>
+      </fieldset>
+      {/* Off by default: each MCP change waits for a person on the approvals page */}
+      <fieldset className="mb-4" disabled={!writes}>
+        <legend className="mb-1 text-sm text-muted">{t('tokens.mcpChanges')}</legend>
+        <CheckboxField
+          label={t('tokens.mcpDirect')}
+          checked={writes && direct}
+          onChange={(e) => setDirect(e.target.checked)}
+        />
+        <p className="mt-1 text-xs text-muted">{t('tokens.mcpDirectHint')}</p>
+      </fieldset>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
         <Button type="submit" disabled={create.isPending || scopes.length === 0}>
           {t('tokens.createSubmit')}
         </Button>
-      </form>
-    </Card>
+      </div>
+    </form>
   );
 }
 
@@ -248,13 +248,16 @@ function TokenRowView({ token }: { token: TokenRow }) {
 export function TokensPage() {
   const { t } = useTranslation();
   const [created, setCreated] = useState<{ name: string; secret: string } | null>(null);
+  const [creating, setCreating] = useState(false);
   const tokens = useQuery({ queryKey: tokensKey, queryFn: () => api.get<{ tokens: TokenRow[] }>('/tokens') });
 
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('tokens.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{t('tokens.title')}</h1>
+        <Button onClick={() => setCreating(true)}>{t('tokens.addButton')}</Button>
+      </div>
       <p className="text-sm text-muted">{t('tokens.intro')}</p>
-      {created && <SecretCard {...created} onClose={() => setCreated(null)} />}
       <ErrorText>{tokens.error && errorText(t, tokens.error)}</ErrorText>
       {tokens.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {tokens.data &&
@@ -277,7 +280,26 @@ export function TokensPage() {
             ))}
           </Table>
         ))}
-      <CreateTokenCard onCreated={(name, secret) => setCreated({ name, secret })} />
+      <Modal open={creating} title={t('tokens.createTitle')} size="lg" onClose={() => setCreating(false)}>
+        {creating && (
+          <CreateTokenForm
+            onCancel={() => setCreating(false)}
+            onCreated={(name, secret) => {
+              setCreating(false);
+              setCreated({ name, secret });
+            }}
+          />
+        )}
+      </Modal>
+      {/* Shown once: only the hash is kept, closing it is saying the secret is saved */}
+      <Modal
+        open={created !== null}
+        title={created ? t('tokens.secretTitle', { name: created.name }) : ''}
+        size="lg"
+        onClose={() => setCreated(null)}
+      >
+        {created && <SecretView secret={created.secret} onClose={() => setCreated(null)} />}
+      </Modal>
     </div>
   );
 }

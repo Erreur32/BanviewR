@@ -7,7 +7,6 @@ import { useFormatDateTime } from '../../auth.ts';
 import {
   Badge,
   Button,
-  Card,
   CheckboxField,
   ConfirmButton,
   ErrorText,
@@ -23,7 +22,7 @@ import { type Filters, FiltersFields, filtersSummary, NO_FILTERS, SecretView, us
 const KINDS: WebhookKind[] = ['generic', 'discord', 'telegram', 'mqtt'];
 const webhooksKey = ['webhooks'];
 
-function CreateCard() {
+function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecret: (secret: string) => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
@@ -34,7 +33,6 @@ function CreateCard() {
   const [onActions, setOnActions] = useState(false);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [signed, setSigned] = useState(false);
-  const [secret, setSecret] = useState<string | null>(null);
   const timezone = useTimeZone();
 
   const create = useMutation({
@@ -53,12 +51,8 @@ function CreateCard() {
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: webhooksKey });
       notify('success', t('notifications.created', { name }));
-      if (res.secret) setSecret(res.secret);
-      setName('');
-      setTarget('');
-      setChatId('');
-      setFilters(NO_FILTERS);
-      setSigned(false);
+      onDone();
+      if (res.secret) onSecret(res.secret);
     },
   });
 
@@ -68,69 +62,69 @@ function CreateCard() {
   }
 
   return (
-    <Card title={t('notifications.createTitle')}>
-      <form onSubmit={submit}>
-        <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
-        <TextField label={t('notifications.name')} value={name} onChange={(e) => setName(e.target.value)} required />
-        <SelectField
-          label={t('notifications.kind')}
-          value={kind}
-          onChange={(e) => setKind(e.target.value as WebhookKind)}
-        >
-          {KINDS.map((k) => (
-            <option key={k} value={k}>
-              {t(`notifications.kinds.${k}`)}
-            </option>
-          ))}
-        </SelectField>
+    <form onSubmit={submit}>
+      <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
+      <TextField label={t('notifications.name')} value={name} onChange={(e) => setName(e.target.value)} required />
+      <SelectField
+        label={t('notifications.kind')}
+        value={kind}
+        onChange={(e) => setKind(e.target.value as WebhookKind)}
+      >
+        {KINDS.map((k) => (
+          <option key={k} value={k}>
+            {t(`notifications.kinds.${k}`)}
+          </option>
+        ))}
+      </SelectField>
+      <TextField
+        label={t(kind === 'telegram' ? 'notifications.botToken' : 'notifications.url')}
+        hint={t(`notifications.targetHint.${kind}`)}
+        value={target}
+        onChange={(e) => setTarget(e.target.value)}
+        type={kind === 'telegram' ? 'password' : 'url'}
+        autoComplete="off"
+        required
+      />
+      {kind === 'telegram' && (
         <TextField
-          label={t(kind === 'telegram' ? 'notifications.botToken' : 'notifications.url')}
-          hint={t(`notifications.targetHint.${kind}`)}
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-          type={kind === 'telegram' ? 'password' : 'url'}
-          autoComplete="off"
+          label={t('notifications.chatId')}
+          value={chatId}
+          onChange={(e) => setChatId(e.target.value)}
           required
         />
-        {kind === 'telegram' && (
-          <TextField
-            label={t('notifications.chatId')}
-            value={chatId}
-            onChange={(e) => setChatId(e.target.value)}
-            required
-          />
-        )}
-        <div className="mb-4 space-y-2">
+      )}
+      <div className="mb-4 space-y-2">
+        <CheckboxField
+          label={t('notifications.onBans')}
+          checked={onBans}
+          onChange={(e) => setOnBans(e.target.checked)}
+        />
+        <CheckboxField
+          label={t('notifications.onActions')}
+          checked={onActions}
+          onChange={(e) => setOnActions(e.target.checked)}
+        />
+      </div>
+      <FiltersFields value={filters} onChange={setFilters} />
+      {kind === 'generic' && (
+        <div className="mb-4">
           <CheckboxField
-            label={t('notifications.onBans')}
-            checked={onBans}
-            onChange={(e) => setOnBans(e.target.checked)}
+            label={t('notifications.signing.sign')}
+            checked={signed}
+            onChange={(e) => setSigned(e.target.checked)}
           />
-          <CheckboxField
-            label={t('notifications.onActions')}
-            checked={onActions}
-            onChange={(e) => setOnActions(e.target.checked)}
-          />
+          <p className="text-xs text-muted">{t('notifications.signing.hint')}</p>
         </div>
-        <FiltersFields value={filters} onChange={setFilters} />
-        {kind === 'generic' && (
-          <div className="mb-4">
-            <CheckboxField
-              label={t('notifications.signing.sign')}
-              checked={signed}
-              onChange={(e) => setSigned(e.target.checked)}
-            />
-            <p className="text-xs text-muted">{t('notifications.signing.hint')}</p>
-          </div>
-        )}
+      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
         <Button type="submit" disabled={create.isPending}>
           {t('notifications.create')}
         </Button>
-      </form>
-      <Modal open={secret !== null} title={t('notifications.signing.title')} onClose={() => setSecret(null)}>
-        {secret && <SecretView secret={secret} onDone={() => setSecret(null)} />}
-      </Modal>
-    </Card>
+      </div>
+    </form>
   );
 }
 
@@ -307,10 +301,15 @@ export function NotificationsPage() {
     queryKey: webhooksKey,
     queryFn: () => api.get<{ webhooks: WebhookRow[] }>('/webhooks'),
   });
+  const [creating, setCreating] = useState(false);
+  const [secret, setSecret] = useState<string | null>(null);
 
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('notifications.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{t('notifications.title')}</h1>
+        <Button onClick={() => setCreating(true)}>{t('notifications.addButton')}</Button>
+      </div>
       <p className="text-sm text-muted">{t('notifications.intro')}</p>
       <p className="rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm">{t('notifications.privacy')}</p>
       <ErrorText>{list.error && errorText(t, list.error)}</ErrorText>
@@ -332,7 +331,12 @@ export function NotificationsPage() {
             ))}
           </Table>
         ))}
-      <CreateCard />
+      <Modal open={creating} title={t('notifications.createTitle')} size="lg" onClose={() => setCreating(false)}>
+        {creating && <CreateForm onDone={() => setCreating(false)} onSecret={setSecret} />}
+      </Modal>
+      <Modal open={secret !== null} title={t('notifications.signing.title')} onClose={() => setSecret(null)}>
+        {secret && <SecretView secret={secret} onDone={() => setSecret(null)} />}
+      </Modal>
     </div>
   );
 }

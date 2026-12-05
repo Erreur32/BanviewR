@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-05
+
+### For users
+
+- **Every add form opens in a window**, from a **+** button in the page header, as on the Blocklists page: **+ New user** and the password reset (Users), **+ New token** with the one-time secret in its own window (API tokens), **+ New destination** (Notifications), and **+ Add** for an address in a jail's `ignoreip` list.
+
 ## [0.25.1] - 2026-12-05
 
 ### Fixed

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { JailSettings, JailStatus } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
-import { Badge, Button, Card, ConfirmButton, ErrorText, TextField } from '../components/ui.tsx';
+import { Badge, Button, Card, ConfirmButton, ErrorText, Modal, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery, useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -172,12 +172,16 @@ function IgnoreCard({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [entry, setEntry] = useState('');
+  const [adding, setAdding] = useState(false);
   const change = useMutation({
     mutationFn: (body: { ignoreipAdd?: string[]; ignoreipRemove?: string[] }) =>
       api.patch<{ settings: JailSettings; persisted: boolean }>(`/hosts/${hostId}/jails/${jail}/settings`, body),
     onSuccess: ({ settings, persisted }, body) => {
       queryClient.setQueryData(settingsKey(hostId, jail), { ...data, settings });
-      if (body.ignoreipAdd) setEntry('');
+      if (body.ignoreipAdd) {
+        setEntry('');
+        setAdding(false);
+      }
       notify(persisted ? 'success' : 'warning', t(persisted ? 'jail.saved' : 'jail.appliedOnly'));
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
@@ -212,24 +216,31 @@ function IgnoreCard({
         </ul>
       )}
       {canEdit && (
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <TextField
-              label={t('jail.ignoreAdd')}
-              value={entry}
-              onChange={(e) => setEntry(e.target.value)}
-              placeholder="192.168.1.0/24"
-              maxLength={64}
-              required
-            />
-          </div>
-          <div className="mb-4">
+        <Button size="sm" onClick={() => setAdding(true)}>
+          {t('jail.ignoreAddButton')}
+        </Button>
+      )}
+      <Modal open={adding} title={t('jail.ignoreAdd')} onClose={() => setAdding(false)}>
+        <form onSubmit={submit}>
+          <TextField
+            label={t('jail.ignoreEntry')}
+            hint={t('jail.ignoreEntryHint')}
+            value={entry}
+            onChange={(e) => setEntry(e.target.value)}
+            placeholder="192.168.1.0/24"
+            maxLength={64}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setAdding(false)}>
+              {t('common.cancel')}
+            </Button>
             <Button type="submit" disabled={change.isPending || !entry.trim()}>
               {t('manual.add')}
             </Button>
           </div>
         </form>
-      )}
+      </Modal>
     </Card>
   );
 }
