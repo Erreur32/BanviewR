@@ -1,3 +1,5 @@
+// Must run before any zod schema is parsed, see zodConfig.ts
+import './zodConfig.ts';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';

@@ -741,6 +741,7 @@
     "details": "Details",
     "state": "State",
     "summary": "{{active}} of {{total}} lists on · {{blocked}} addresses blocked",
+    "autoRefresh": "Lists that are on update by themselves: at start, then every 6 hours from their site. \"Reload now\" does it at once.",
     "addOn": "Add and turn on"
   },
   "addresses": {
