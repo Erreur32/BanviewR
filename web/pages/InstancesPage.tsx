@@ -6,7 +6,17 @@ import { agentCompose } from '../agentSetup.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { useHost } from '../components/HostSwitch.tsx';
-import { Badge, Button, Card, CheckboxField, ConfirmButton, ErrorText, Table, TextField } from '../components/ui.tsx';
+import {
+  Badge,
+  Button,
+  Card,
+  CheckboxField,
+  ConfirmButton,
+  ErrorText,
+  Modal,
+  Table,
+  TextField,
+} from '../components/ui.tsx';
 import { conflictText, errorText } from '../errors.ts';
 import { hostsQuery, placeOf } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -209,9 +219,10 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   }
 
   return (
-    <section className="rounded-md border border-ok/50 bg-ok/10 p-5">
-      <h2 className="mb-2 text-base font-semibold">{t('instances.agent.codeTitle', { name: agent.name })}</h2>
-      <p className="mb-3 text-sm">{t('instances.agent.codeWarning', { time: formatDateTime(agent.expiresAt) })}</p>
+    <section>
+      <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 p-3 text-sm">
+        {t('instances.agent.codeWarning', { time: formatDateTime(agent.expiresAt) })}
+      </p>
       <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm">
         <li>{t('instances.agent.step1')}</li>
         <li>
@@ -247,7 +258,7 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   );
 }
 
-function AgentForm({ onCreated }: { onCreated: (agent: AgentCode) => void }) {
+function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => void; onCancel: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
@@ -267,7 +278,7 @@ function AgentForm({ onCreated }: { onCreated: (agent: AgentCode) => void }) {
   }
 
   return (
-    <Card title={t('instances.agent.title')}>
+    <>
       <p className="mb-3 text-sm text-muted">{t('instances.agent.intro')}</p>
       <form onSubmit={submit}>
         <ErrorText>{create.error && conflictText(t, create.error, 'instances.conflict')}</ErrorText>
@@ -279,11 +290,36 @@ function AgentForm({ onCreated }: { onCreated: (agent: AgentCode) => void }) {
           maxLength={64}
           required
         />
-        <Button type="submit" disabled={create.isPending}>
-          {t('instances.agent.create')}
-        </Button>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={create.isPending}>
+            {t('instances.agent.create')}
+          </Button>
+          <Button variant="secondary" onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+        </div>
       </form>
-    </Card>
+    </>
+  );
+}
+
+// Name first, then the code and its compose file, shown once in the same window
+function AgentDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [agent, setAgent] = useState<AgentCode | null>(null);
+  function close() {
+    setAgent(null);
+    onClose();
+  }
+  return (
+    <Modal
+      open={open}
+      size={agent ? 'lg' : 'md'}
+      title={agent ? t('instances.agent.codeTitle', { name: agent.name }) : t('instances.agent.title')}
+      onClose={close}
+    >
+      {agent ? <AgentCodeCard agent={agent} onClose={close} /> : <AgentForm onCreated={setAgent} onCancel={close} />}
+    </Modal>
   );
 }
 
@@ -315,64 +351,60 @@ function InstanceForm({ host, onDone }: { host: HostRow | null; onDone: () => vo
   }
 
   return (
-    <Card title={host ? t('instances.editTitle', { name: host.name }) : t('instances.createTitle')}>
-      <form onSubmit={submit}>
-        <ErrorText>{save.error && conflictText(t, save.error, 'instances.conflict')}</ErrorText>
-        <TextField
-          label={t('instances.name')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={64}
-          required
-        />
-        {!isAgent && (
-          <>
-            <div className="grid gap-x-4 sm:grid-cols-2">
-              <TextField
-                label={t('instances.socketPath')}
-                hint={t('instances.socketHint')}
-                value={socketPath}
-                onChange={(e) => setSocketPath(e.target.value)}
-                maxLength={512}
-                pattern="/.+"
-                title={t('instances.socketHint')}
-                required
-              />
-              <TextField
-                label={t('instances.dbPath')}
-                hint={t('instances.dbHint')}
-                value={dbPath}
-                onChange={(e) => setDbPath(e.target.value)}
-                maxLength={512}
-                pattern="/.+"
-                title={t('instances.dbHint')}
-                required
-              />
-            </div>
+    <form onSubmit={submit}>
+      <ErrorText>{save.error && conflictText(t, save.error, 'instances.conflict')}</ErrorText>
+      <TextField
+        label={t('instances.name')}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={64}
+        required
+      />
+      {!isAgent && (
+        <>
+          <div className="grid gap-x-4 sm:grid-cols-2">
             <TextField
-              label={t('instances.confPath')}
-              hint={t('instances.confHint')}
-              value={confPath}
-              onChange={(e) => setConfPath(e.target.value)}
+              label={t('instances.socketPath')}
+              hint={t('instances.socketHint')}
+              value={socketPath}
+              onChange={(e) => setSocketPath(e.target.value)}
               maxLength={512}
               pattern="/.+"
-              title={t('instances.confHint')}
+              title={t('instances.socketHint')}
               required
             />
-          </>
-        )}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={save.isPending}>
-            {t('common.save')}
-          </Button>
-          {host && (
-            <Button variant="secondary" onClick={onDone}>
-              {t('common.cancel')}
-            </Button>
-          )}
-        </div>
-      </form>
-    </Card>
+            <TextField
+              label={t('instances.dbPath')}
+              hint={t('instances.dbHint')}
+              value={dbPath}
+              onChange={(e) => setDbPath(e.target.value)}
+              maxLength={512}
+              pattern="/.+"
+              title={t('instances.dbHint')}
+              required
+            />
+          </div>
+          <TextField
+            label={t('instances.confPath')}
+            hint={t('instances.confHint')}
+            value={confPath}
+            onChange={(e) => setConfPath(e.target.value)}
+            maxLength={512}
+            pattern="/.+"
+            title={t('instances.confHint')}
+            required
+          />
+        </>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={save.isPending}>
+          {t('common.save')}
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -520,16 +552,31 @@ export function InstancesPage() {
   const { t } = useTranslation();
   const isAdmin = useCurrentUser().role === 'admin';
   const hosts = useQuery(hostsQuery);
-  const [editing, setEditing] = useState<HostRow | null>(null);
+  // The instance being changed, 'new' for a new one, null when the window is closed
+  const [editing, setEditing] = useState<HostRow | 'new' | null>(null);
+  const [agentOpen, setAgentOpen] = useState(false);
   const [agentCode, setAgentCode] = useState<AgentCode | null>(null);
+  const edited = editing === 'new' ? null : editing;
 
   return (
     <div className="page space-y-4">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-xl font-semibold">{t('instances.title')}</h1>
-        <Button variant="secondary" size="sm" onClick={() => hosts.refetch()} disabled={hosts.isFetching}>
-          {t('common.refresh')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {isAdmin && (
+            <>
+              <Button size="sm" onClick={() => setEditing('new')}>
+                {t('instances.newButton')}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setAgentOpen(true)}>
+                {t('instances.agentButton')}
+              </Button>
+            </>
+          )}
+          <Button variant="secondary" size="sm" onClick={() => hosts.refetch()} disabled={hosts.isFetching}>
+            {t('common.refresh')}
+          </Button>
+        </div>
       </div>
       <p className="text-sm text-muted">{t('instances.intro')}</p>
       <DetectionCard />
@@ -544,16 +591,33 @@ export function InstancesPage() {
               host={host}
               isAdmin={isAdmin}
               onEdit={() => setEditing(host)}
-              onDeleted={() => setEditing((current) => (current?.id === host.id ? null : current))}
+              onDeleted={() => setEditing((current) => (current !== 'new' && current?.id === host.id ? null : current))}
               onCode={setAgentCode}
             />
           ))}
         </Table>
       )}
-      {agentCode && <AgentCodeCard agent={agentCode} onClose={() => setAgentCode(null)} />}
-      {/* key resets the fields when switching between create and edit */}
-      {isAdmin && <InstanceForm key={editing?.id ?? 'new'} host={editing} onDone={() => setEditing(null)} />}
-      {isAdmin && !editing && <AgentForm onCreated={setAgentCode} />}
+      {isAdmin && (
+        <>
+          <Modal
+            open={editing !== null}
+            title={edited ? t('instances.editTitle', { name: edited.name }) : t('instances.createTitle')}
+            onClose={() => setEditing(null)}
+          >
+            {/* key resets the fields when switching between create and edit */}
+            <InstanceForm key={edited?.id ?? 'new'} host={edited} onDone={() => setEditing(null)} />
+          </Modal>
+          <AgentDialog open={agentOpen} onClose={() => setAgentOpen(false)} />
+          <Modal
+            open={agentCode !== null}
+            size="lg"
+            title={agentCode ? t('instances.agent.codeTitle', { name: agentCode.name }) : ''}
+            onClose={() => setAgentCode(null)}
+          >
+            {agentCode && <AgentCodeCard agent={agentCode} onClose={() => setAgentCode(null)} />}
+          </Modal>
+        </>
+      )}
     </div>
   );
 }

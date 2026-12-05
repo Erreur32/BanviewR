@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-05
+
+### For users
+
+- **Instances:** "+ New instance" and "+ Add an agent" buttons at the top open a window, as does changing an instance; the page keeps only the list. The agent's code and compose file show in the same window right after it is created.
+- **Jails:** "Jails" and "Current bans" are two views, chosen at the top with their counts and remembered. "+ Ban an address" opens the ban form in a window.
+- **GeoIP:** once a database is there, the button reads "Update". A new **Update automatically** box (off by default) keeps the DB-IP databases current: checked once a day, DB-IP asked only when a newer file is out (monthly), at most once a week, written to the audit log as an automatic download. A database from elsewhere (MaxMind) is never replaced.
+- **Dashboard, simple view:** the worst addresses now sit next to the alerts, with bans per day and health below, so three columns fill evenly.
+
+### Under the hood
+
+- A shared `Modal` component (native `<dialog>`: focus kept inside, Escape closes, content mounted only while open).
+- `PUT /api/geoip/auto-update` (admin session only), and `autoUpdate` in `GET /api/geoip`.
+
 ## [0.19.0] - 2026-12-05
 
 ### For users

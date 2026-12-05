@@ -9,6 +9,7 @@ import { localConnector } from './connectors/local.ts';
 import { openDb } from './db/index.ts';
 import { detectFirewall } from './embedded.ts';
 import { openGeoIp } from './geoip.ts';
+import { startGeoIpUpdates } from './geoipUpdates.ts';
 import { startTimedUnbans } from './jailSettings.ts';
 import { startManualExpiry } from './manualBlocklist.ts';
 
@@ -52,6 +53,7 @@ startBanSync(app, config.banHistoryDays);
 startBlocklistRefresh(app);
 startManualExpiry(app);
 startTimedUnbans(app);
+startGeoIpUpdates(app);
 app.embedded.startWatch();
 void app.embedded.resume();
 

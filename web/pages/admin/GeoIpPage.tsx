@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 import type { GeoDbStatus } from '../../../shared/geoip.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
-import { Badge, Button, Card, ErrorText, Table } from '../../components/ui.tsx';
+import { Badge, Button, Card, CheckboxField, ErrorText, Table } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
 const geoipKey = ['geoip'];
+type GeoIpStatus = { databases: GeoDbStatus[]; autoUpdate: boolean };
 
 export function GeoIpPage() {
   const { t } = useTranslation();
@@ -15,18 +16,28 @@ export function GeoIpPage() {
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: geoipKey,
-    queryFn: () => api.get<{ databases: GeoDbStatus[] }>('/geoip'),
+    queryFn: () => api.get<GeoIpStatus>('/geoip'),
   });
   const download = useMutation({
-    mutationFn: () => api.post<{ databases: GeoDbStatus[] }>('/geoip/download'),
+    mutationFn: () => api.post<GeoIpStatus>('/geoip/download'),
     onSuccess: (result) => {
       queryClient.setQueryData(geoipKey, result);
       // Bans and stats now carry countries
       queryClient.invalidateQueries({ queryKey: ['hosts'] });
-      notify('success', t('geoip.downloaded'));
+      notify('success', t(installed ? 'geoip.updated' : 'geoip.downloaded'));
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
+  const auto = useMutation({
+    mutationFn: (enabled: boolean) => api.put<GeoIpStatus>('/geoip/auto-update', { enabled }),
+    onSuccess: (result) => {
+      queryClient.setQueryData(geoipKey, result);
+      notify('success', t(result.autoUpdate ? 'geoip.autoOn' : 'geoip.autoOff'));
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
+  // Something to update: the button says so
+  const installed = status.data?.databases.some((db) => db.loaded) ?? false;
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -62,8 +73,19 @@ export function GeoIpPage() {
           </a>
         </p>
         <Button onClick={() => download.mutate()} disabled={download.isPending}>
-          {download.isPending ? t('geoip.downloading') : t('geoip.download')}
+          {download.isPending ? t('geoip.downloading') : t(installed ? 'geoip.update' : 'geoip.download')}
         </Button>
+        {status.data && (
+          <div className="mt-4">
+            <CheckboxField
+              label={t('geoip.autoLabel')}
+              checked={status.data.autoUpdate}
+              disabled={auto.isPending}
+              onChange={(e) => auto.mutate(e.target.checked)}
+            />
+            <p className="text-xs text-muted">{t('geoip.autoHint')}</p>
+          </div>
+        )}
       </Card>
       <Card title={t('geoip.manualTitle')}>
         <p className="text-sm text-muted">{t('geoip.manualInfo')}</p>

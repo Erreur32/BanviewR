@@ -396,7 +396,9 @@
       "codeUntil": "Code valid until {{time}}",
       "newCode": "New code"
     },
-    "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes."
+    "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
+    "newButton": "+ New instance",
+    "agentButton": "+ Add an agent"
   },
   "jails": {
     "title": "Jails",
@@ -450,7 +452,13 @@
     "sparkCaption": "{{count}} bans of {{name}} over 24 hours, hour by hour",
     "duration": "Duration",
     "durationHint": "Shorter than the bantime: BanviewR unbans it on time. Longer: use My list (Blocklists) with an expiry.",
-    "jailBantime": "The jail's ({{bantime}})"
+    "jailBantime": "The jail's ({{bantime}})",
+    "show": "Show",
+    "tabs": {
+      "jails": "Jails",
+      "bans": "Current bans"
+    },
+    "banButton": "+ Ban an address"
   },
   "errors": {
     "READ_ONLY": "BanviewR runs read-only: it does not change fail2ban or the firewall.",
@@ -553,7 +561,13 @@
     "downloading": "Downloading...",
     "downloaded": "Geolocation databases up to date.",
     "manualTitle": "Manual install",
-    "manualInfo": "You can also drop country.mmdb and asn.mmdb (DB-IP Lite or MaxMind GeoLite2) yourself in the geoip folder of the BanviewR data directory (data/geoip by default). They are picked up within a minute, no restart needed."
+    "manualInfo": "You can also drop country.mmdb and asn.mmdb (DB-IP Lite or MaxMind GeoLite2) yourself in the geoip folder of the BanviewR data directory (data/geoip by default). They are picked up within a minute, no restart needed.",
+    "update": "Update",
+    "updated": "GeoIP databases updated.",
+    "autoLabel": "Update automatically",
+    "autoHint": "Checked once a day: DB-IP is only asked when a newer database is out (one a month), at most once a week. Only the download request is sent, no ban data. A MaxMind database put there by hand is never replaced.",
+    "autoOn": "Automatic update turned on.",
+    "autoOff": "Automatic update turned off."
   },
   "ip": {
     "onInstance": "Instance {{name}}",
