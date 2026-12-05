@@ -212,3 +212,10 @@ esac`,
     if (process.getuid?.() !== 0) expect(writable).toEqual(['jail.d']);
   });
 });
+
+describe('port in jail.d', () => {
+  it('takes names, numbers and ranges, not a second argument', () => {
+    expect(() => checkConfigContent('jail.d', '[web]\nport = http,https,8000:8100\n')).not.toThrow();
+    expect(() => checkConfigContent('jail.d', '[web]\nport = 22 -j ACCEPT\n')).toThrow(/a port is a name/);
+  });
+});

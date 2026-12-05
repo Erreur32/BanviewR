@@ -130,6 +130,7 @@ const JAIL_KEYS = new Set([
   'enabled',
   'filter',
   'logpath',
+  'port',
   'backend',
   'maxretry',
   'findtime',
@@ -151,6 +152,8 @@ const JAIL_KEYS = new Set([
 ]);
 // Shell characters, quotes and tags have no place in these values; %(x_log)s from paths-*.conf is fine
 const UNSAFE_VALUE = /[;|&$`<>"'\\]|%\((?!\w+_(log|logs|backend)\)s)/;
+// Ports go into the firewall commands of the actions: names, numbers, ranges and commas only, no space
+const PORT_VALUE = /^[\w,:-]+$/;
 // Names of filter.d files, one by one: no path, no way out of the folder
 const includesFiles = (value: string) =>
   value
@@ -237,6 +240,9 @@ export function checkConfigContent(dir: EditableDir, content: string) {
       if (line.section === 'includes') problems.push(`line ${line.n}: [INCLUDES] is not allowed in jail.d`);
       else if (!key || !JAIL_KEYS.has(key)) problems.push(`line ${line.n}: "${key || line.value}" cannot be set here`);
       else if (UNSAFE_VALUE.test(line.value)) problems.push(`line ${line.n}: characters not allowed in ${key}`);
+      else if (key === 'port' && !PORT_VALUE.test(line.value.trim())) {
+        problems.push(`line ${line.n}: a port is a name, a number or a range, separated by commas`);
+      }
     } else if (!FILTER_SECTIONS.has(line.section)) {
       problems.push(`line ${line.n}: unknown section [${line.section}]`);
     } else if (line.section === 'includes' && !includesFiles(line.value)) {

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { detectLocalFail2ban } from './detect.ts';
-import { jailExtraChanges, parseDuration, parseJailExtras, readJailConfigs } from './jailConfig.ts';
+import { jailExtraChanges, parseDuration, parseJailExtras, readJailConfigs, setIniKeys } from './jailConfig.ts';
 import { localConnector, parseJailList, parseJailStatus } from './local.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
@@ -348,8 +348,26 @@ describe('jail config', () => {
       'jail.d/z.local': '[sshd]\nbantime = 1d\n',
     });
     expect(jails).toEqual([
-      { name: 'sshd', enabled: true, filter: null, bantime: 86400, findtime: null, maxretry: 3 },
-      { name: 'nginx', enabled: false, filter: 'web', bantime: 600, findtime: null, maxretry: 5 },
+      {
+        name: 'sshd',
+        enabled: true,
+        filter: null,
+        bantime: 86400,
+        findtime: null,
+        maxretry: 3,
+        logpath: null,
+        port: 'ssh',
+      },
+      {
+        name: 'nginx',
+        enabled: false,
+        filter: 'web',
+        bantime: 600,
+        findtime: null,
+        maxretry: 5,
+        logpath: null,
+        port: null,
+      },
     ]);
   });
 
@@ -414,5 +432,23 @@ describe('jail extras', () => {
       ['bantime.maxtime', '86400'],
       ['usedns', 'no'],
     ]);
+  });
+});
+
+describe('setIniKeys', () => {
+  const text =
+    '# header\n\n[sshd]\nbantime = 600\nlogpath = /var/log/a.log\n          /var/log/b.log\n\n[web]\nmaxretry = 3\n';
+
+  it('replaces the keys of one section, continued lines included, and leaves the rest', () => {
+    expect(setIniKeys(text, 'sshd', { logpath: '/var/log/auth.log', port: 'ssh' })).toBe(
+      '# header\n\n[sshd]\nbantime = 600\nlogpath = /var/log/auth.log\nport = ssh\n\n[web]\nmaxretry = 3\n',
+    );
+  });
+
+  it('adds a section, or starts the file with its header', () => {
+    expect(setIniKeys(text, 'app', { filter: 'app' })).toBe(`${text.trimEnd()}\n\n[app]\nfilter = app\n`);
+    const fresh = setIniKeys('', 'app', { filter: 'app' });
+    expect(fresh.startsWith('# Written by BanviewR')).toBe(true);
+    expect(fresh.endsWith('[app]\nfilter = app\n')).toBe(true);
   });
 });

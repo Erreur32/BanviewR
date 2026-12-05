@@ -90,7 +90,7 @@ Next:
 - [x] **Taken from LogviewR, part 3:** richer jail cards, repeat offenders and ban timeline on the address page, clickable stats legend, firewall audit with the command to fix each issue
 - [x] **Map in points:** a dot per country (or per town with the optional DB-IP City database), bans of the last hour pulsing
 - [x] **Taken from LogviewR, part 4:** ban a pasted list of addresses, ban from the address page (recidive first), incremental bans and usedns in the jail settings, fail2ban's log level
-- [ ] **Guided jail and filter creation**
+- [x] **Guided jail and filter creation:** a new jail (and its filter) from the Jails page, filter, log and ports of a jail from its page
 
 ## Stack
 
@@ -125,6 +125,8 @@ The container runs as root, because fail2ban's socket is root-only. Without `EMB
 Each jail has its page (click its name on the Jails page): bans now and **Unban all**, `bantime`, `findtime` and `maxretry`, incremental bans (`bantime.increment`, `bantime.factor`, `bantime.maxtime`, shown when fail2ban knows them) and `usedns`, the allow list (`ignoreip`), and a filter test that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`. Settings and the allow list are for admins, the rest for operators too; every change goes to the audit log.
 
 Changes apply at once through fail2ban's socket. To keep them when fail2ban reloads or restarts, BanviewR also writes them to its own drop-in, `jail.d/zz-banviewr.local`, read last by fail2ban; it never touches `jail.conf`, `jail.local` or your other files. Remove a line from the file, or the file, to go back to your own settings. Through an agent, see [Agent mode](#agent-mode) (`AGENT_CONFIG`).
+
+**New jails** are created from the Jails page (**+ New jail**, admins): BanviewR writes `jail.d/<name>.local`, and `filter.d/<name>.local` for a new failregex, then fail2ban tests and reloads; a jail that does not start leaves nothing behind. The filter, log path and ports of a jail change on its page, in `jail.d/zz-banviewr.local`.
 
 **fail2ban's log level** (`loglevel`) is chosen on the Log page, by an admin, and goes to the audit log. It is kept across fail2ban restarts only when `fail2ban.d` is writable (optional line in the compose files): BanviewR then writes `fail2ban.d/zz-banviewr.local`.
 

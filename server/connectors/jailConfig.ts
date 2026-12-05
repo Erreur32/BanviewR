@@ -92,6 +92,8 @@ export function readJailConfigs(confDir: string): JailConfig[] {
         bantime: parseDuration(value('bantime')),
         findtime: parseDuration(value('findtime')),
         maxretry: Number.isNaN(maxretry) ? null : maxretry,
+        logpath: value('logpath') ?? null,
+        port: value('port') ?? null,
       };
     });
 }
@@ -133,6 +135,33 @@ export function writeJailOverrides(
   const temp = `${file}.tmp`;
   writeFileSync(temp, OVERRIDES_HEADER[folder] + body, { mode: 0o644 });
   renameSync(temp, file);
+}
+
+// The text of BanviewR's jail.d drop-in with some keys of one jail set: the other lines stay as they are
+export function setIniKeys(text: string, section: string, values: Record<string, string>) {
+  const lines = text === '' ? OVERRIDES_HEADER['jail.d'].split('\n') : text.split('\n');
+  const start = lines.findIndex((l) => l.trim() === `[${section}]`);
+  if (start === -1) {
+    while (lines.length && lines.at(-1) === '') lines.pop();
+    const added = Object.entries(values).map(([k, v]) => `${k} = ${v}`);
+    const header = `[${section}]`;
+    return `${[...lines, '', header, ...added].join('\n')}\n`;
+  }
+  let end = lines.findIndex((l, i) => i > start && /^\[[^\]]+\]\s*$/.test(l));
+  if (end === -1) end = lines.length;
+  const body: string[] = [];
+  let skipping = false;
+  for (const line of lines.slice(start + 1, end)) {
+    const key = /^([\w.]+)\s*=/.exec(line)?.[1];
+    // A key set here goes, with the indented lines that continue its value
+    if (key) skipping = key in values;
+    else if (!/^\s+\S/.test(line)) skipping = false;
+    if (!skipping) body.push(line);
+  }
+  while (body.length && body.at(-1) === '') body.pop();
+  const added = Object.entries(values).map(([k, v]) => `${k} = ${v}`);
+  const tail = lines.slice(end);
+  return [...lines.slice(0, start + 1), ...body, ...added, ...(tail.length ? ['', ...tail] : [''])].join('\n');
 }
 
 // "Current logging level is 'INFO'", or the bare level
