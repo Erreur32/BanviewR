@@ -51,7 +51,7 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - Jails: cards with bans now, 24 hour sparkline and settings (or a table), start/stop/reload
 - Bans: current and historical bans, manual ban/unban, address page with local GeoIP
 - Firewall audit: iptables, ipset and nftables rules set by fail2ban
-- Blocklists: public lists downloaded every 6 hours, and your own list per instance (one address, a pasted list or a text file, with a comment and an optional expiry), kept in BanviewR and put back on each start; the address page says which lists hold an address and adds or removes it in one click
+- Blocklists: public IPv4 and IPv6 lists downloaded every 6 hours, blocking inbound, outbound or both, published container ports included (`DOCKER-USER`), and kept on disk so a restart without network still loads them; your own list per instance (one address, a pasted list or a text file, with a comment and an optional expiry), kept in BanviewR and put back on each start; the address page says which lists hold an address and adds or removes it in one click
 - Notifications (webhook, Discord, Telegram, MQTT), MCP server for AI agents
 - Embedded mode: BanviewR runs its own fail2ban where none is installed, in the host firewall and Docker's `DOCKER-USER`
 - Agents: the fail2ban of other machines in the same UI, through an agent that connects out to BanviewR, read-only unless that machine allows bans (see [Agent mode](#agent-mode))
@@ -77,7 +77,7 @@ Done:
 Next:
 
 - [x] **Blocklists:** your own list (by hand, pasted or imported, expiry), address check, MCP tools
-- [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, a local copy to start without network
+- [x] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, a local copy to start without network
 - [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
 - [x] **Security:** human approval for MCP write tools
 - [x] **Configuration:** a page per jail (settings, allow list, unban all, filter test), config editor for the `.local` files of `jail.d` and `filter.d`
@@ -145,7 +145,7 @@ Set `READ_ONLY: "true"` in `docker-compose.yml` to look without touching anythin
 
 Switching to read-only removes nothing either: blocklist rules already in the firewall stay as they are, they are just no longer reloaded. Only the environment lifts it, never the web UI, so a stolen admin account cannot: remove the line and run `docker compose up -d` when you are ready to manage fail2ban with BanviewR. On a central, it also stops changes through its agents, whatever they allow (see [Agent mode](#agent-mode)).
 
-The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft list ruleset`), which needs the `NET_ADMIN` capability set in `docker-compose.yml`. That capability would also let the container change the host firewall; access to fail2ban's socket already allows as much, since fail2ban runs its actions as root. Blocklists use the same capability to write their ipset and iptables DROP rule on the host. Remove `cap_add` to drop the audit and blocklists, the rest keeps working.
+The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft list ruleset`), which needs the `NET_ADMIN` capability set in `docker-compose.yml`. That capability would also let the container change the host firewall; access to fail2ban's socket already allows as much, since fail2ban runs its actions as root. Blocklists use the same capability to write their ipsets (one per family, `bvr-bl-<id>` and `bvr-bl-<id>-6`) and their iptables and ip6tables rules on the host: `INPUT` drops what comes from a list, `OUTPUT` refuses what goes to it, and when Docker's `DOCKER-USER` chain exists the same rules go there too, since published container ports and containers' own traffic never pass through `INPUT` or `OUTPUT`. Each list has a direction (inbound, outbound or both), changed in one click; the rules move at once. Besides private ranges and signed-in users, a list never holds the machine's DNS servers, so outbound blocking cannot cut name resolution. The last download of each list is kept in `data/blocklists/` (compressed, readable by the container's user only): on start a list loads from it when it is less than 6 hours old, without asking its site, and from it as a last resort when the site does not answer, which the list then says. Remove `cap_add` to drop the audit and blocklists, the rest keeps working.
 
 ## Accounts
 
@@ -309,7 +309,7 @@ Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the
 
 ## Privacy
 
-BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional and started by hand. Blocklists an admin turns on are downloaded from their URL then and every 6 hours: the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
+BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional and started by hand. Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
 
 ## Security note
 

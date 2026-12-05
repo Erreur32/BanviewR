@@ -6,7 +6,7 @@ import { okResponse } from '../../shared/api.ts';
 import { type AgentInfo, type HostRow, hostBody, hostPatch, hostRow } from '../../shared/hosts.ts';
 import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
-import { setName } from '../blocklists.ts';
+import { removeCopy, setName } from '../blocklists.ts';
 import type { Db } from '../db/index.ts';
 import { getHost, listHosts, primaryHostId, setPrimaryHost } from '../db/queries.ts';
 import { agents, blocklists, hosts } from '../db/schema.ts';
@@ -144,7 +144,10 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
       // shortcut: read-only agents hold no blocklist, drop them through the agent once it can write
       const lists =
         host.mode === 'agent' ? [] : db.select().from(blocklists).where(eq(blocklists.hostId, host.id)).all();
-      for (const list of lists) await app.connect(host).dropBlocklist(setName(list.id));
+      for (const list of lists) {
+        await app.connect(host).dropBlocklist(setName(list.id));
+        removeCopy(list.id);
+      }
       // Its agent row and secret go with it
       db.delete(hosts).where(eq(hosts.id, host.id)).run();
       app.agents.disconnect(host.id);

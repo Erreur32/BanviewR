@@ -4,8 +4,10 @@ import { access, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import type { BlocklistDirection } from '../../shared/blocklists.ts';
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { AppError } from '../errors.ts';
+import { formatRange, ipRange } from '../ipRange.ts';
 import {
   checkConfigContent,
   configPath,
@@ -113,61 +115,140 @@ const attempt = (cmd: string, args: string[]) =>
     () => true,
     () => false,
   );
-const dropRule = (set: string) => ['INPUT', '-m', 'set', '--match-set', set, 'src', '-j', 'DROP'];
+// One ipset per family: set for IPv4, set-6 for IPv6, each with its own rules
+const FAMILIES = [
+  { suffix: '', family: 'inet', tables: 'iptables', label: 'IPv4' },
+  { suffix: '-6', family: 'inet6', tables: 'ip6tables', label: 'IPv6' },
+] as const;
+type Family = (typeof FAMILIES)[number];
+const familyOf = (entry: string): Family => (entry.includes(':') ? FAMILIES[1] : FAMILIES[0]);
+const byFamily = (entries: string[]) => FAMILIES.map((f) => ({ f, mine: entries.filter((e) => familyOf(e) === f) }));
 
-async function loadBlocklist(set: string, entries: string[]) {
-  const next = `${set}-new`;
-  const create = (name: string) => [
-    'create',
-    name,
-    'hash:net',
-    'family',
-    'inet',
-    'maxelem',
-    String(Math.max(65536, entries.length)),
-  ];
-  await attempt('ipset', ['destroy', next]);
-  // Exists already when refreshing: swap below brings the new size along
-  await attempt('ipset', create(set));
-  await change('ipset', create(next));
-  await change('ipset', ['restore'], entries.map((e) => `add ${next} ${e}\n`).join(''));
-  await change('ipset', ['swap', next, set]);
-  await attempt('ipset', ['destroy', next]);
-  await ensureDropRule(set);
+// Where a list blocks. Published container ports and containers' own traffic go through FORWARD,
+// where Docker leaves DOCKER-USER to the admin: INPUT and OUTPUT alone would miss them. Outbound
+// is refused rather than dropped, so a program trying to reach a listed address fails at once.
+const RULES = [
+  { chain: 'INPUT', match: 'src', target: 'DROP', direction: 'in' },
+  { chain: 'DOCKER-USER', match: 'src', target: 'DROP', direction: 'in' },
+  { chain: 'OUTPUT', match: 'dst', target: 'REJECT', direction: 'out' },
+  { chain: 'DOCKER-USER', match: 'dst', target: 'REJECT', direction: 'out' },
+] as const;
+const ruleArgs = (set: string, r: (typeof RULES)[number]) => [
+  r.chain,
+  '-m',
+  'set',
+  '--match-set',
+  set,
+  r.match,
+  '-j',
+  r.target,
+];
+
+// First in each chain, ahead of the accept rules: the private ranges were left out of the list.
+// Rules of the other direction go, so a change of direction leaves nothing behind.
+async function applyRules(f: Family, set: string, direction: BlocklistDirection | null) {
+  const docker = await attempt(f.tables, ['-n', '-L', 'DOCKER-USER']);
+  for (const r of RULES) {
+    if (r.chain === 'DOCKER-USER' && !docker) continue;
+    const args = ruleArgs(set, r);
+    const wanted = direction !== null && (direction === 'both' || direction === r.direction);
+    if (wanted) {
+      if (!(await attempt(f.tables, ['-C', ...args]))) await change(f.tables, ['-I', ...args]);
+    } else {
+      while (await attempt(f.tables, ['-D', ...args])) {
+        // a rule added twice goes too
+      }
+    }
+  }
 }
 
-// First in INPUT: ahead of the accept rules, the private ranges were left out of the list
-async function ensureDropRule(set: string) {
-  if (!(await attempt('iptables', ['-C', ...dropRule(set)]))) await change('iptables', ['-I', ...dropRule(set)]);
-}
+const createSet = (f: Family, name: string, size: number) => [
+  'create',
+  name,
+  'hash:net',
+  'family',
+  f.family,
+  'maxelem',
+  String(Math.max(65536, size)),
+];
 
-// Entries are checked IPv4 addresses and networks, one per line: nothing else reaches ipset restore
+// Entries are checked addresses and networks, one per line: nothing else reaches ipset restore
 const restoreLines = (verb: 'add' | 'del', set: string, entries: string[]) =>
   entries.map((e) => `${verb} ${set} ${e}\n`).join('');
 
-async function addToBlocklist(set: string, entries: string[]) {
-  // Fails when the set exists already, as after a load: what matters is that it exists
-  await attempt('ipset', ['create', set, 'hash:net', 'family', 'inet', 'maxelem', '65536']);
-  await change('ipset', ['restore', '-exist'], restoreLines('add', set, entries));
-  await ensureDropRule(set);
+async function dropFamily(f: Family, set: string) {
+  const name = `${set}${f.suffix}`;
+  await applyRules(f, name, null);
+  for (const n of [name, `${name}-new`]) await attempt('ipset', ['destroy', n]);
+}
+
+// Swapped in whole: the old content stays in force until the new one is ready. IPv4 first; an IPv6
+// part that fails (no ip6tables, IPv6 off in the kernel) leaves the IPv4 one in force and says why.
+async function loadBlocklist(set: string, entries: string[], direction: BlocklistDirection) {
+  let ipv6Error: string | null = null;
+  for (const { f, mine } of byFamily(entries)) {
+    try {
+      if (mine.length === 0) {
+        await dropFamily(f, set);
+        continue;
+      }
+      const name = `${set}${f.suffix}`;
+      const next = `${name}-new`;
+      await attempt('ipset', ['destroy', next]);
+      // Exists already when refreshing: swap below brings the new size along
+      await attempt('ipset', createSet(f, name, mine.length));
+      await change('ipset', createSet(f, next, mine.length));
+      await change('ipset', ['restore'], restoreLines('add', next, mine));
+      await change('ipset', ['swap', next, name]);
+      await attempt('ipset', ['destroy', next]);
+      await applyRules(f, name, direction);
+    } catch (err) {
+      if (f.suffix === '') throw err;
+      ipv6Error = `IPv6 part not loaded: ${err instanceof Error ? err.message : 'error'}`;
+    }
+  }
+  return { ipv6Error };
+}
+
+async function addToBlocklist(set: string, entries: string[], direction: BlocklistDirection) {
+  for (const { f, mine } of byFamily(entries)) {
+    if (mine.length === 0) continue;
+    const name = `${set}${f.suffix}`;
+    // Fails when the set exists already, as after a load: what matters is that it exists
+    await attempt('ipset', createSet(f, name, 0));
+    await change('ipset', ['restore', '-exist'], restoreLines('add', name, mine));
+    await applyRules(f, name, direction);
+  }
 }
 
 async function removeFromBlocklist(set: string, entries: string[]) {
-  // A list turned off has no set: nothing to remove
-  if (!(await attempt('ipset', ['list', '-n', set]))) return;
-  await change('ipset', ['restore', '-exist'], restoreLines('del', set, entries));
+  for (const { f, mine } of byFamily(entries)) {
+    const name = `${set}${f.suffix}`;
+    // A list turned off has no set: nothing to remove
+    if (mine.length === 0 || !(await attempt('ipset', ['list', '-n', name]))) continue;
+    await change('ipset', ['restore', '-exist'], restoreLines('del', name, mine));
+  }
+}
+
+// Only the families the list has a set for
+async function setBlocklistDirection(set: string, direction: BlocklistDirection) {
+  for (const f of FAMILIES) {
+    const name = `${set}${f.suffix}`;
+    if (await attempt('ipset', ['list', '-n', name])) await applyRules(f, name, direction);
+  }
 }
 
 async function blocklistsHolding(sets: string[], ip: string) {
-  const held = await Promise.all(sets.map((set) => attempt('ipset', ['test', set, ip])));
+  const range = ipRange(ip);
+  if (!range) return [];
+  const address = formatRange(range);
+  const suffix = range.version === 6 ? '-6' : '';
+  const held = await Promise.all(sets.map((set) => attempt('ipset', ['test', `${set}${suffix}`, address])));
   return sets.filter((_, i) => held[i]);
 }
 
 async function dropBlocklist(set: string) {
-  while (await attempt('iptables', ['-D', ...dropRule(set)])) {
-    // a rule added twice by hand goes too
-  }
-  for (const name of [set, `${set}-new`]) await attempt('ipset', ['destroy', name]);
+  for (const f of FAMILIES) await dropFamily(f, set);
 }
 
 // The ERROR lines of fail2ban's output, without their timestamps, for the person who changed the file
@@ -418,6 +499,7 @@ export function localConnector(
     dropBlocklist,
     addToBlocklist,
     removeFromBlocklist,
+    setBlocklistDirection,
     blocklistsHolding,
   };
 }

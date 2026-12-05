@@ -2,13 +2,14 @@ import { and, count, desc, eq, inArray, like, lte, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { EntryProblem, HoldingResult, ManualAddResult, ManualEntryRow } from '../shared/blocklists.ts';
 import { audited, type Caller, recordAudit } from './audit.ts';
-import { checkEntry, guardedRanges, ipv4Range, setName } from './blocklists.ts';
+import { checkEntry, guardedRanges, setName } from './blocklists.ts';
 import type { ConnectorFactory, Fail2banConnector } from './connectors/connector.ts';
 import { toIso } from './dates.ts';
 import type { Db } from './db/index.ts';
 import { getHost } from './db/queries.ts';
 import { blocklistEntries, blocklists } from './db/schema.ts';
 import { AppError } from './errors.ts';
+import { ipRange, overlaps } from './ipRange.ts';
 import { signedInIps } from './jailOps.ts';
 
 // The instance's own list, filled by hand (web, API, or MCP once a person approved it).
@@ -61,8 +62,12 @@ export function assertLocal(db: Db, hostId: number) {
 }
 
 function recount(db: Db, id: number) {
-  const n = db.select({ n: count() }).from(blocklistEntries).where(eq(blocklistEntries.blocklistId, id)).get()?.n ?? 0;
-  db.update(blocklists).set({ entries: n }).where(eq(blocklists.id, id)).run();
+  const mine = eq(blocklistEntries.blocklistId, id);
+  const n = db.select({ n: count() }).from(blocklistEntries).where(mine).get()?.n ?? 0;
+  // Entries are kept as the firewall writes them: only IPv6 holds a colon
+  const ipv6 = like(blocklistEntries.entry, '%:%');
+  const n6 = db.select({ n: count() }).from(blocklistEntries).where(and(mine, ipv6)).get()?.n ?? 0;
+  db.update(blocklists).set({ entries: n, entries6: n6 }).where(eq(blocklists.id, id)).run();
 }
 
 // Pasted text: one entry per line, or separated by spaces, commas or semicolons; # starts a comment
@@ -82,8 +87,8 @@ export function checkManualTarget(db: Db, caller: Caller, target: string) {
 }
 
 export const problemText: Record<EntryProblem, string> = {
-  invalid: 'Not an IPv4 address or network',
-  tooWide: 'Networks wider than /8 are refused',
+  invalid: 'Not an IPv4 or IPv6 address or network',
+  tooWide: 'Networks wider than /8 (IPv4) or /20 (IPv6) are refused',
   protected: 'A private or local range, your own address or a signed-in user',
   full: `The manual list holds ${MANUAL_MAX} entries at most`,
 };
@@ -132,7 +137,7 @@ export async function addManualEntries(
     const target = added.length === 1 ? (added[0] as string) : `${added.length} entries`;
     const detail = [list.name, comment].filter(Boolean).join(': ');
     await audited(db, caller, { action: 'blocklist.add', hostId, target, detail }, async () => {
-      if (list.enabled) await host.addToBlocklist(setName(list.id), added);
+      if (list.enabled) await host.addToBlocklist(setName(list.id), added, list.direction);
       const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86400_000) : null;
       const addedBy = caller.principal?.name ?? 'system';
       for (let i = 0; i < added.length; i += INSERT_CHUNK) {
@@ -204,7 +209,7 @@ export async function listsHolding(
         ip,
       )
     : [];
-  const point = ipv4Range(ip.replace(/^::ffff:/i, ''));
+  const point = ipRange(ip);
   const manual = findManualList(db, hostId);
   const entries =
     manual && point
@@ -214,8 +219,8 @@ export async function listsHolding(
           .where(eq(blocklistEntries.blocklistId, manual.id))
           .all()
           .filter((e) => {
-            const range = ipv4Range(e.entry);
-            return range !== null && range[0] <= point[0] && point[0] <= range[1];
+            const range = ipRange(e.entry);
+            return range !== null && overlaps(range, point);
           })
       : [];
   return {

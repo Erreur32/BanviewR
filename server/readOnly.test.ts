@@ -21,7 +21,7 @@ afterEach(() => app.close());
 
 const ban = vi.fn(async () => {});
 const jailAction = vi.fn(async () => {});
-const loadBlocklist = vi.fn(async () => {});
+const loadBlocklist = vi.fn(async () => ({ ipv6Error: null }));
 
 async function start(readOnly: boolean) {
   ban.mockClear();
@@ -72,7 +72,7 @@ describe('read-only mode', () => {
     const host = app.db.select().from(hosts).get() as typeof hosts.$inferSelect;
     const connector = app.connect(host);
     await expect(connector.ban('sshd', '203.0.113.7')).rejects.toMatchObject({ code: 'READ_ONLY' });
-    await expect(connector.loadBlocklist('bvr-bl-1', [])).rejects.toMatchObject({ code: 'READ_ONLY' });
+    await expect(connector.loadBlocklist('bvr-bl-1', [], 'in')).rejects.toMatchObject({ code: 'READ_ONLY' });
     expect(loadBlocklist).not.toHaveBeenCalled();
     expect(await connector.listJails()).toHaveLength(1);
   });

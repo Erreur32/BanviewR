@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BLOCKLIST_PRESETS, type BlocklistRow } from '../../shared/blocklists.ts';
+import {
+  BLOCKLIST_PRESETS,
+  type BlocklistDirection,
+  type BlocklistRow,
+  blocklistDirection,
+} from '../../shared/blocklists.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
@@ -13,18 +18,50 @@ import { ManualBlocklistCard } from './ManualBlocklist.tsx';
 
 const listsKey = (hostId: number) => ['hosts', hostId, 'blocklists'];
 
+// in, out or both, with what each one blocks
+function DirectionSelect({
+  value,
+  onChange,
+  disabled,
+  label,
+}: {
+  value: BlocklistDirection;
+  onChange: (direction: BlocklistDirection) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <SelectField
+      label={label}
+      hint={t(`blocklists.directionHints.${value}`)}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(blocklistDirection.parse(e.target.value))}
+    >
+      {blocklistDirection.options.map((d) => (
+        <option key={d} value={d}>
+          {t(`blocklists.directions.${d}`)}
+        </option>
+      ))}
+    </SelectField>
+  );
+}
+
 function AddCard({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
+  const [direction, setDirection] = useState<BlocklistDirection>('in');
   const create = useMutation({
-    mutationFn: () => api.post(`/hosts/${hostId}/blocklists`, { name, url }),
+    mutationFn: () => api.post(`/hosts/${hostId}/blocklists`, { name, url, direction }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: listsKey(hostId) });
       notify('success', t('blocklists.added', { name }));
       setName('');
       setUrl('');
+      setDirection('in');
     },
   });
   function submit(e: FormEvent) {
@@ -59,6 +96,7 @@ function AddCard({ hostId }: { hostId: number }) {
           onChange={(e) => setUrl(e.target.value)}
           required
         />
+        <DirectionSelect label={t('blocklists.direction')} value={direction} onChange={setDirection} />
         <Button type="submit" disabled={create.isPending}>
           {t('blocklists.add')}
         </Button>
@@ -83,6 +121,12 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
       notify('success', t(enabled ? 'blocklists.turnedOn' : 'blocklists.turnedOff', { name })),
     ...options,
   });
+  const turn = useMutation({
+    mutationFn: (direction: BlocklistDirection) => api.patch(base, { direction }),
+    onSuccess: (_done: unknown, direction: BlocklistDirection) =>
+      notify('success', t('blocklists.directionChanged', { name, direction: t(`blocklists.directions.${direction}`) })),
+    ...options,
+  });
   const reload = useMutation({
     mutationFn: () => api.post(`${base}/refresh`),
     onSuccess: () => notify('success', t('blocklists.reloaded', { name })),
@@ -93,7 +137,7 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
     onSuccess: () => notify('success', t('blocklists.deleted', { name })),
     ...options,
   });
-  const busy = toggle.isPending || reload.isPending || remove.isPending;
+  const busy = toggle.isPending || turn.isPending || reload.isPending || remove.isPending;
 
   return (
     <tr>
@@ -106,12 +150,33 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
       </td>
       <td className="whitespace-nowrap">
         {list.entries.toLocaleString(i18n.language)}
+        {list.entries6 > 0 && (
+          <p className="text-xs text-muted">
+            {t('blocklists.ofIpv6', { formatted: list.entries6.toLocaleString(i18n.language) })}
+          </p>
+        )}
         {list.skipped > 0 && <p className="text-xs text-muted">{t('blocklists.skipped', { count: list.skipped })}</p>}
       </td>
       <td className="text-xs">
         {list.loadedAt ? formatDate(list.loadedAt) : <span className="text-muted">{t('blocklists.never')}</span>}
         {list.lastError && <p className="text-danger">{list.lastError}</p>}
-        <p className="font-mono text-muted">{list.set}</p>
+        {list.copyAt && <p className="text-muted">{t('blocklists.copyAt', { date: formatDate(list.copyAt) })}</p>}
+        <p className="font-mono text-muted">
+          {list.set}
+          {list.entries6 > 0 && `, ${list.set}-6`}
+        </p>
+      </td>
+      <td className="text-xs">
+        {canWrite ? (
+          <DirectionSelect
+            label={t('blocklists.direction')}
+            value={list.direction}
+            disabled={busy}
+            onChange={(d) => turn.mutate(d)}
+          />
+        ) : (
+          t(`blocklists.directions.${list.direction}`)
+        )}
       </td>
       {canWrite && (
         <td>
@@ -151,7 +216,7 @@ function HostBlocklists({ hostId }: { hostId: number }) {
     queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),
   });
   const rows = lists.data?.blocklists ?? [];
-  const columns = [t('blocklists.list'), t('blocklists.entries'), t('blocklists.loadedAt')];
+  const columns = [t('blocklists.list'), t('blocklists.entries'), t('blocklists.loadedAt'), t('blocklists.direction')];
 
   return (
     <>

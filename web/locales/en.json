@@ -648,8 +648,8 @@
   },
   "blocklists": {
     "title": "Blocklists",
-    "intro": "Public lists of IPv4 addresses and networks, dropped on input by the firewall of this instance's machine (an ipset and an iptables DROP rule). Private ranges, addresses users are signed in from and networks wider than a /8 are left out.",
-    "privacy": "Off by default. A list that is on is downloaded from its URL when turned on and every 6 hours: the site serving it sees this server's address. Nothing else is sent.",
+    "intro": "Public lists of IPv4 and IPv6 addresses and networks, blocked by the firewall of this instance's machine (one ipset per family, iptables and ip6tables rules, also in the DOCKER-USER chain when Docker is there, for published container ports). Private and local ranges, addresses users are signed in from and networks wider than a /8 in IPv4 or a /20 in IPv6 are left out.",
+    "privacy": "Off by default. A list turned on is downloaded from its URL then and every 6 hours: the site serving it sees this server's address. Nothing else is sent. The last download is kept on disk: on restart, the list comes back from that copy when it is less than 6 hours old, or when the site does not answer.",
     "listsTitle": "Lists",
     "none": "No list yet.",
     "list": "List",
@@ -671,13 +671,27 @@
     "custom": "Other (enter the URL)",
     "name": "Name",
     "url": "URL",
-    "urlHint": "Plain text, one address or network per line. Comments and IPv6 entries are ignored.",
+    "urlHint": "Plain text, one IPv4 or IPv6 address or network per line. Comments are ignored.",
     "add": "Add (off)",
     "added": "{{name}} added, turn it on to load it",
     "turnedOn": "{{name}} turned on.",
     "turnedOff": "{{name}} turned off.",
     "reloaded": "{{name}} reloaded.",
-    "deleted": "{{name}} deleted."
+    "deleted": "{{name}} deleted.",
+    "direction": "Direction",
+    "directions": {
+      "in": "Inbound",
+      "out": "Outbound",
+      "both": "Both"
+    },
+    "directionHints": {
+      "in": "Traffic from these addresses is dropped.",
+      "out": "This machine and its containers can no longer reach these addresses.",
+      "both": "Blocked both ways."
+    },
+    "directionChanged": "{{name}}: direction {{direction}}.",
+    "ofIpv6": "of which {{formatted}} IPv6",
+    "copyAt": "Local copy of {{date}}"
   },
   "addresses": {
     "title": "Addresses",
@@ -798,9 +812,9 @@
   "manual": {
     "title": "My list",
     "byHand": "Filled by hand",
-    "intro": "Your own IPv4 addresses and networks to block on this instance. They are stored in BanviewR, applied to the firewall at once and put back on each start. Private ranges, your own address, those of signed-in users and networks wider than a /8 are refused.",
+    "intro": "Your own IPv4 and IPv6 addresses and networks to block on this instance. They are stored in BanviewR, applied to the firewall at once and put back on each start. Private ranges, your own address, those of signed-in users and networks wider than a /8 (IPv4) or a /20 (IPv6) are refused.",
     "entries": "Addresses or networks",
-    "entriesHint": "One or more: one per line, or separated by spaces, commas or semicolons. # starts a comment. IPv4 only for now.",
+    "entriesHint": "One or more: one per line, or separated by spaces, commas or semicolons. # starts a comment.",
     "comment": "Comment",
     "expiry": "Expires",
     "never": "Never",
@@ -813,8 +827,8 @@
     "refusedTitle_one": "{{count}} entry refused:",
     "refusedTitle_other": "{{count}} entries refused (the first 100):",
     "problem": {
-      "invalid": "not an IPv4 address or network",
-      "tooWide": "network wider than a /8",
+      "invalid": "not an IPv4 or IPv6 address or network",
+      "tooWide": "network wider than a /8 (IPv4) or a /20 (IPv6)",
       "protected": "private or local range, your address or a signed-in user's",
       "full": "the list is full (50,000 entries)"
     },

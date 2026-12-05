@@ -1,3 +1,4 @@
+import type { BlocklistDirection } from '../../shared/blocklists.ts';
 import type { ConfigDir, ConfigFile } from '../../shared/config.ts';
 import type {
   BanRow,
@@ -47,14 +48,17 @@ export interface Fail2banConnector {
   // One setting of a jail action as fail2ban holds it, <tags> included. null when it has no such setting.
   actionProperty(jail: string, action: string, property: string): Promise<string | null>;
   firewall(): Promise<FirewallDump>;
-  // Fills the ipset `set` with IPv4 addresses and networks, swapped in at once, and drops it on input
-  loadBlocklist(set: string, entries: string[]): Promise<void>;
-  // Removes the rule and the ipset, nothing to do when they are gone
+  // Fills the ipsets `set` (IPv4) and `set-6` (IPv6), swapped in at once, and blocks them in the
+  // direction asked. An IPv6 part that cannot load leaves the IPv4 one in force: ipv6Error says why.
+  loadBlocklist(set: string, entries: string[], direction: BlocklistDirection): Promise<{ ipv6Error: string | null }>;
+  // Removes the rules and the ipsets, nothing to do when they are gone
   dropBlocklist(set: string): Promise<void>;
-  // A few IPv4 entries in or out of the ipset `set`, the rest kept. Adding creates the set and its rule
-  // when missing; entries already there, or already gone, are fine.
-  addToBlocklist(set: string, entries: string[]): Promise<void>;
+  // A few entries in or out of the list, the rest kept. Adding creates the set and its rules when
+  // missing; entries already there, or already gone, are fine.
+  addToBlocklist(set: string, entries: string[], direction: BlocklistDirection): Promise<void>;
   removeFromBlocklist(set: string, entries: string[]): Promise<void>;
+  // The rules of a loaded list moved to another direction
+  setBlocklistDirection(set: string, direction: BlocklistDirection): Promise<void>;
   // The sets among `sets` holding ip, as the firewall has them now
   blocklistsHolding(sets: string[], ip: string): Promise<string[]>;
 }

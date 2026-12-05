@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
 import {
   blocklistBody,
+  blocklistPatch,
   blocklistRow,
   holdingResult,
   manualAddBody,
@@ -11,7 +12,7 @@ import {
   manualListResult,
 } from '../../shared/blocklists.ts';
 import { audit, audited } from '../audit.ts';
-import { isLoading, loadBlocklist, setName, toBlocklistRow } from '../blocklists.ts';
+import { isLoading, loadBlocklist, removeCopy, setName, toBlocklistRow } from '../blocklists.ts';
 import { getHost } from '../db/queries.ts';
 import { blocklists } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
@@ -77,24 +78,32 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   // On: downloads the list and loads it into the firewall now, then every 6 hours. Off: removes it.
+  // Direction: the rules of a loaded list move at once, an unloaded one keeps it for later.
   app.patch(
     '/hosts/:hostId/blocklists/:id',
-    {
-      config: CHANGE,
-      schema: { params: listParams, body: z.object({ enabled: z.boolean() }), response: { 200: rowResponse } },
-    },
+    { config: CHANGE, schema: { params: listParams, body: blocklistPatch, response: { 200: rowResponse } } },
     async (req) => {
       const { hostId, id } = req.params;
-      const list = find(hostId, id);
+      let list = find(hostId, id);
       idle(id);
-      const { enabled } = req.body;
-      const entry = { action: enabled ? 'blocklist.enable' : 'blocklist.disable', hostId, target: list.name };
-      await audited(db, req, entry, async () => {
-        if (enabled) await loadBlocklist(db, connector(hostId), list, [...signedInIps(db), req.ip]);
-        else await connector(hostId).dropBlocklist(setName(id));
-      });
-      const updated = db.update(blocklists).set({ enabled }).where(eq(blocklists.id, id)).returning().get();
-      return ok({ blocklist: toBlocklistRow(updated as typeof list) });
+      const { enabled, direction } = req.body;
+      if (direction !== undefined && direction !== list.direction) {
+        const entry = { action: 'blocklist.direction', hostId, target: list.name, detail: direction };
+        await audited(db, req, entry, async () => {
+          if (list.enabled && enabled !== false) await connector(hostId).setBlocklistDirection(setName(id), direction);
+        });
+        list = db.update(blocklists).set({ direction }).where(eq(blocklists.id, id)).returning().get() as typeof list;
+      }
+      if (enabled !== undefined && enabled !== list.enabled) {
+        const entry = { action: enabled ? 'blocklist.enable' : 'blocklist.disable', hostId, target: list.name };
+        const current = list;
+        await audited(db, req, entry, async () => {
+          if (enabled) await loadBlocklist(db, connector(hostId), current, [...signedInIps(db), req.ip]);
+          else await connector(hostId).dropBlocklist(setName(id));
+        });
+        list = db.update(blocklists).set({ enabled }).where(eq(blocklists.id, id)).returning().get() as typeof list;
+      }
+      return ok({ blocklist: toBlocklistRow(list) });
     },
   );
 
@@ -123,6 +132,7 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
       await audited(db, req, { action: 'blocklist.delete', hostId, target: list.name }, async () => {
         await connector(hostId).dropBlocklist(setName(id));
         db.delete(blocklists).where(eq(blocklists.id, id)).run();
+        removeCopy(id);
       });
       return ok();
     },

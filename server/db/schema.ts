@@ -242,8 +242,14 @@ export const blocklists = sqliteTable('blocklists', {
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
   createdAt: createdAt(),
   loadedAt: integer('loaded_at', { mode: 'timestamp' }),
-  // Entries in the firewall, and those left out (private ranges, signed-in users, too wide)
+  // Traffic the list blocks: in (from these addresses), out (to them), or both
+  direction: text('direction', { enum: ['in', 'out', 'both'] })
+    .notNull()
+    .default('in'),
+  // Entries in the firewall (IPv4 and IPv6, of which entries6 IPv6), and those left out
+  // (private ranges, signed-in users, too wide)
   entries: integer('entries').notNull().default(0),
+  entries6: integer('entries6').notNull().default(0),
   skipped: integer('skipped').notNull().default(0),
   // NULL: never loaded, '': last load worked, otherwise the error
   lastError: text('last_error'),

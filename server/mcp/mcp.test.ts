@@ -176,7 +176,7 @@ describe('MCP over HTTP', () => {
       headers: { ...ORIGIN, cookie },
     });
     expect(approve.json().result.ok).toBe(true);
-    expect(addToBlocklist).toHaveBeenCalledWith(expect.stringMatching(/^bvr-bl-/), ['203.0.113.0/24']);
+    expect(addToBlocklist).toHaveBeenCalledWith(expect.stringMatching(/^bvr-bl-/), ['203.0.113.0/24'], 'in');
     expect(await call('blocklist_check', { hostId: 1, ip: '203.0.113.50' })).toMatchObject({
       lists: [{ kind: 'manual' }],
       entries: [{ entry: '203.0.113.0/24', comment: 'agent (MCP)', addedBy: 'admin' }],
