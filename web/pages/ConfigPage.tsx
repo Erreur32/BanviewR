@@ -157,6 +157,8 @@ function HostConfig({ hostId }: { hostId: number }) {
   const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
   // An agent without AGENT_CONFIG refuses to show the files: say so instead of asking
   const agentOff = host?.mode === 'agent' && host.agent?.config !== true;
+  // AGENT_CONFIG=read: the files are shown, changes are decided on the agent's machine
+  const agentReadOnly = host?.mode === 'agent' && host.agent?.config === true && !host.agent.configWrite;
   const listing = useQuery({
     queryKey: filesKey(hostId),
     queryFn: () => api.get<Listing>(`/hosts/${hostId}/config/files`),
@@ -174,7 +176,7 @@ function HostConfig({ hostId }: { hostId: number }) {
       )}
       <ErrorText>{listing.error && errorText(t, listing.error)}</ErrorText>
       {listing.data && writable.length < 2 && canWrite && (
-        <p className="text-sm text-muted">{t('config.notWritable')}</p>
+        <p className="text-sm text-muted">{t(agentReadOnly ? 'config.agentRead' : 'config.notWritable')}</p>
       )}
       {listing.data && (
         <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">

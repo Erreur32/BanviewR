@@ -58,14 +58,28 @@ function runAgent(
   connector: Fail2banConnector,
   write = false,
   onWrite?: (e: AgentWriteLog) => void,
-  { version = '9.9.9', config = false, blocklists = false, ownSets = async () => [] as string[] } = {},
+  {
+    version = '9.9.9',
+    config = false,
+    configWrite = undefined as boolean | undefined,
+    blocklists = false,
+    ownSets = async () => [] as string[],
+  } = {},
 ) {
   const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
   sockets.push(ws);
   const lists = blocklists ? agentBlocklists(connector, '127.0.0.1', ownSets) : null;
-  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version, write, config, blocklists })));
+  ws.on('open', () =>
+    ws.send(JSON.stringify({ type: 'hello', version, write, config, configWrite: configWrite ?? config, blocklists })),
+  );
   ws.on('message', async (data) => {
-    const reply = await answerCall(connector, data, { write, config, blocklists: lists, onWrite });
+    const reply = await answerCall(connector, data, {
+      write,
+      config,
+      configWrite: configWrite ?? config,
+      blocklists: lists,
+      onWrite,
+    });
     if (reply) ws.send(JSON.stringify(reply));
   });
   return ws;
@@ -255,6 +269,37 @@ describe('agent connection', () => {
       files: [{ name: 'mine.local', editable: false }],
       writable: [],
     });
+
+    // AGENT_CONFIG=read with AGENT_WRITE: files shown, secrets masked by the agent, no change at all
+    const readOnly = await addAgent('read');
+    runAgent(readOnly.secret, connector, true, undefined, { config: true, configWrite: false });
+    await waitOnline(readOnly.hostId);
+    expect((await asAdmin('GET', `/api/hosts/${readOnly.hostId}`)).host.agent).toMatchObject({
+      config: true,
+      configWrite: false,
+    });
+    expect(await asAdmin('GET', files(readOnly.hostId))).toMatchObject({
+      files: [{ name: 'mine.local', editable: false }],
+      writable: [],
+    });
+    expect(await asAdmin('GET', settingsUrl(readOnly.hostId))).toMatchObject({ settings, persistable: false });
+    expect(await asAdmin('PATCH', settingsUrl(readOnly.hostId), { maxretry: 3 })).toMatchObject({
+      code: 'FORBIDDEN',
+      error: expect.stringContaining('AGENT_CONFIG is read'),
+    });
+    expect(setJailSettings).not.toHaveBeenCalled();
+    // The agent refuses on its own too, whatever a central asks
+    const asked = JSON.stringify({
+      type: 'call',
+      id: 1,
+      method: 'writeConfigFile',
+      params: ['jail.d', 'x.local', '', 'a'],
+    });
+    expect(await answerCall(connector, asked, { write: true, config: true, configWrite: false })).toMatchObject({
+      ok: false,
+      error: 'AGENT_CONFIG is read-only on the agent',
+    });
+    expect(writeConfigFile).not.toHaveBeenCalled();
 
     // Both: the whole of it, the agent's log telling who asked, without a file's content
     const full = await addAgent('full');

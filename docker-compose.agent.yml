@@ -26,6 +26,7 @@ services:
       # Lets the central read fail2ban's files here (secrets masked) and, with AGENT_WRITE, change jail
       # settings and the .local files of jail.d and filter.d (then uncomment the two volumes below).
       # Off by default: a saved change lasts, and these files decide what gets banned.
+      # "read" shows the files only (secrets masked), never a change, even with AGENT_WRITE.
       # AGENT_CONFIG: "true"
       # Lets the central load its blocklists into this machine's firewall (ipsets bvr-ag-*), with
       # AGENT_WRITE. Every entry is checked again here: never this machine's LAN, its DNS servers or
