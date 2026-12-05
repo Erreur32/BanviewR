@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { CountryLabel } from '../components/IpOrigin.tsx';
-import { Button, Card, ErrorText, Notice, Table } from '../components/ui.tsx';
+import { Badge, Button, Card, ErrorText, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
+import { repeatOffence, stripPosition } from '../ipHistory.ts';
+import { useJailColors } from '../jailColors.ts';
 import { BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
 import { IpLog } from './LogPage.tsx';
 import { IpBlocklistsCard } from './ManualBlocklist.tsx';
@@ -18,6 +21,39 @@ const HISTORY_LIMIT = 1000;
 const REFRESH_MS = 15_000;
 const PAGE = 50;
 const route = getRouteApi('/app/hosts/$hostId/ips/$ip');
+
+// Every ban of the address on one line, from the first to the last, coloured by jail
+function BanStrip({ bans, first, last }: Readonly<{ bans: LocatedBan[]; first: number; last: number }>) {
+  const { t } = useTranslation();
+  const formatDate = useFormatDateTime();
+  const colorOf = useJailColors(bans.map((b) => b.jail));
+  return (
+    <Card title={t('ip.strip')}>
+      <div className="relative h-6">
+        <span aria-hidden="true" className="absolute top-1/2 right-0 left-0 h-0.5 -translate-y-1/2 bg-border" />
+        {bans.map((b) => {
+          const time = new Date(b.bannedAt).getTime();
+          return (
+            <span
+              key={`${b.jail}-${b.bannedAt}`}
+              title={`${formatDate(b.bannedAt)} · ${b.jail}`}
+              className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-bg1"
+              style={{ left: `${1 + stripPosition(time, first, last) * 98}%`, background: colorOf(b.jail) }}
+            />
+          );
+        })}
+      </div>
+      <div className="mt-1 flex justify-between text-[11px] text-muted">
+        <span>{formatDate(new Date(first).toISOString())}</span>
+        <span>{formatDate(new Date(last).toISOString())}</span>
+      </div>
+    </Card>
+  );
+}
+
+// Under a day, in hours: "every 0.2 days" reads badly
+const frequencyText = (t: TFunction, days: number) =>
+  days >= 1 ? t('ip.everyDays', { count: days }) : t('ip.everyHours', { count: Math.max(1, Math.round(days * 24)) });
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -58,11 +94,15 @@ export function IpPage() {
   const safe = past[0]?.safe ?? current[0]?.safe ?? null;
   const jails = [...new Set(past.map((b) => b.jail))];
   const total = past.length >= HISTORY_LIMIT ? `${HISTORY_LIMIT}+` : String(past.length);
+  const offence = repeatOffence(past);
 
   return (
     <div className="page space-y-4">
       <div>
-        <h1 className="break-all font-mono text-xl font-semibold">{ip}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 break-all font-mono text-xl font-semibold">
+          {ip}
+          {offence.repeat && <Badge tone="danger">{t('ip.repeat')}</Badge>}
+        </h1>
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
         {hostId === ALL_HOSTS && <p className="text-sm text-muted">{t('ip.onAllInstances')}</p>}
       </div>
@@ -88,13 +128,15 @@ export function IpPage() {
       <ErrorText>{history.error && errorText(t, history.error)}</ErrorText>
       {history.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {history.data && past.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Fact label={t('ip.totalBans')} value={total} />
           <Fact label={t('ip.jails')} value={jails.join(', ')} />
           <Fact label={t('ip.firstBan')} value={formatDate(past.at(-1)?.bannedAt ?? null)} />
           <Fact label={t('ip.lastBan')} value={formatDate(past[0]?.bannedAt ?? null)} />
+          {offence.everyDays !== null && <Fact label={t('ip.frequency')} value={frequencyText(t, offence.everyDays)} />}
         </div>
       )}
+      {past.length > 1 && <BanStrip bans={past} first={offence.first} last={offence.last} />}
 
       <h2 className="pt-2 text-base font-semibold">{t('jails.bansTitle')}</h2>
       <ErrorText>{active.error && errorText(t, active.error)}</ErrorText>

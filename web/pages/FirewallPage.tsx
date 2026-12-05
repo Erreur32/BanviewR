@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { Badge, Button, Card, ErrorText, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
+import { notify } from '../stores/notificationStore.ts';
 import { IpLink } from './JailsPage.tsx';
 
 const BACKENDS = ['iptables', 'ipset', 'nftables'] as const;
@@ -51,7 +52,10 @@ function HostFirewall({ hostId }: { hostId: number }) {
                       {t(`firewall.severities.${issue.severity}`)}
                     </Badge>
                   </td>
-                  <td>{t(`firewall.kinds.${issue.kind}`, { target: issue.target })}</td>
+                  <td>
+                    {t(`firewall.kinds.${issue.kind}`, { target: issue.target })}
+                    {issue.fix && <FixCommand command={issue.fix} />}
+                  </td>
                   <td className="font-mono text-xs">
                     {issue.ip?.includes('/') ? issue.ip : issue.ip && <IpLink hostId={hostId} ip={issue.ip} />}
                   </td>
@@ -97,6 +101,23 @@ function HostFirewall({ hostId }: { hostId: number }) {
         </Card>
       )}
     </>
+  );
+}
+
+// The command that sets an issue right, run by hand on the machine: BanviewR never runs it
+function FixCommand({ command }: Readonly<{ command: string }>) {
+  const { t } = useTranslation();
+  const copy = async () => {
+    await navigator.clipboard.writeText(command);
+    notify('success', t('firewall.fixCopied'));
+  };
+  return (
+    <div className="mt-1 flex items-start gap-2">
+      <code className="min-w-0 flex-1 rounded bg-bg2 px-2 py-1 font-mono text-xs break-all">{command}</code>
+      <Button variant="secondary" size="sm" onClick={copy}>
+        {t('firewall.copyFix')}
+      </Button>
+    </div>
   );
 }
 

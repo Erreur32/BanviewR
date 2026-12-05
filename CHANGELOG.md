@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-05
+
+### For users
+
+- **Jail cards:** each running jail's card shows fail2ban's own counters (failing now, failures and bans since it started) and how many files it watches (their paths on hover).
+- **Address page:** a **Repeat offender** badge (three bans or more, or one by `recidive`), how often it gets banned (every N days or hours) and a timeline of its bans coloured by jail.
+- **Stats legend:** click a jail in the legend of the bans-over-time chart to hide it, click again to bring it back.
+- **Firewall audit with fixes:** each issue comes with the command that sets it right on the machine (reload the jail with its actions, ban a missing address again, remove an address left in a set or chain), with a **Copy** button. BanviewR never runs them. For another tool's set or a rule pointing to a missing set, the command only shows what is there. Names that are not plain (a set named to break out of a shell line) get no command. The MCP `firewall_audit` tool gives the same `fix`.
+
 ## [0.28.0] - 2026-12-05
 
 ### For users

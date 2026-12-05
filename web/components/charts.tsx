@@ -22,15 +22,43 @@ export function Swatch({ color }: { color: string }) {
   );
 }
 
-export function Legend({ items }: { items: { name: string; color: string }[] }) {
+// onToggle: each name a button that hides or shows its series
+export function Legend({
+  items,
+  hidden,
+  onToggle,
+}: Readonly<{
+  items: { name: string; color: string }[];
+  hidden?: ReadonlySet<string>;
+  onToggle?: (name: string) => void;
+}>) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-      {items.map((item) => (
-        <li key={item.name} className="inline-flex items-center gap-1.5">
-          <Swatch color={item.color} />
-          {item.name}
-        </li>
-      ))}
+      {items.map((item) => {
+        const off = hidden?.has(item.name) ?? false;
+        const label = (
+          <>
+            <Swatch color={item.color} />
+            {item.name}
+          </>
+        );
+        return (
+          <li key={item.name} className="inline-flex items-center gap-1.5">
+            {onToggle ? (
+              <button
+                type="button"
+                aria-pressed={!off}
+                onClick={() => onToggle(item.name)}
+                className={`inline-flex items-center gap-1.5 hover:text-text ${off ? 'line-through opacity-50' : ''}`}
+              >
+                {label}
+              </button>
+            ) : (
+              label
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

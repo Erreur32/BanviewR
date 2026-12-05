@@ -462,7 +462,14 @@
       "ignore": "Liste blanche",
       "attempts": "Tentatives"
     },
-    "banButton": "+ Bannir une adresse"
+    "banButton": "+ Bannir une adresse",
+    "pills": {
+      "failing": "Échecs en cours",
+      "totalFailed": "Échecs depuis le démarrage",
+      "totalBanned": "Bans depuis le démarrage",
+      "files_one": "{{count}} fichier surveillé",
+      "files_other": "{{count}} fichiers surveillés"
+    }
   },
   "errors": {
     "READ_ONLY": "BanviewR est en lecture seule : il ne modifie ni fail2ban ni le pare-feu.",
@@ -582,7 +589,14 @@
     "lastBan": "Dernier ban",
     "notBanned": "Cette adresse n'est pas bannie en ce moment.",
     "history": "Historique des bans",
-    "noHistory": "Aucun ban de cette adresse dans l'historique."
+    "noHistory": "Aucun ban de cette adresse dans l'historique.",
+    "repeat": "Récidiviste",
+    "frequency": "Fréquence des bans",
+    "everyDays_one": "tous les jours",
+    "everyDays_other": "tous les {{count}} jours",
+    "strip": "Frise des bans",
+    "everyHours_one": "toutes les heures",
+    "everyHours_other": "toutes les {{count}} heures"
   },
   "notifications": {
     "title": "Notifications",
@@ -690,7 +704,9 @@
       "ip-orphan": "Présent dans {{target}} mais pas banni par fail2ban : toujours bloqué.",
       "orphan-set": "L'ipset {{target}} contient des entrées mais aucune règle ne l'utilise.",
       "dangling-rule": "Une règle utilise l'ipset {{target}}, qui n'existe pas."
-    }
+    },
+    "copyFix": "Copier",
+    "fixCopied": "Commande copiée : à lancer sur la machine."
   },
   "blocklists": {
     "title": "Blocklists",

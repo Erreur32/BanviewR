@@ -110,6 +110,52 @@ export async function resolveTags(text: string, jail: string, property: (tag: st
   return /<\w+>/.test(out) ? null : out;
 }
 
+// An address left in a jail's chain or set: removed there, fail2ban never knew it
+function orphanFix(target: string, ip: string, mechanism: BanMechanism['kind']) {
+  const v6 = ip.includes(':');
+  if (mechanism === 'ipset') {
+    const set = v6 ? `${target}6` : target;
+    return `sudo ipset del ${set} ${ip}`;
+  }
+  if (mechanism === 'nftables') {
+    const [family, table, set] = target.split(' ');
+    return `sudo nft delete element ${family} ${table} ${v6 ? set?.replace(/^addr-/, 'addr6-') : set} { ${ip} }`;
+  }
+  if (mechanism === 'iptables') {
+    const tool = v6 ? 'ip6tables' : 'iptables';
+    return `sudo ${tool} -S ${target} | grep -F -- '-s ${ip}' | sed 's/^-A/-D/' | xargs -L1 sudo ${tool}`;
+  }
+  return null;
+}
+
+// Commands only fail2ban, ipset, nft or iptables run: shown to copy, never run by BanviewR
+// Names from the firewall go into a shell line someone will paste: anything but plain names gets none
+const SHELL_SAFE = /^[\w.:/@-]+$/;
+const shellSafe = (...values: (string | null)[]) =>
+  values.every((v) => v === null || v.split(' ').every((part) => SHELL_SAFE.test(part)));
+
+export function fixFor(issue: Omit<FirewallIssue, 'fix'>, mechanism: BanMechanism['kind']): string | null {
+  const { kind, jail, target, ip } = issue;
+  if (!shellSafe(jail, target, ip)) return null;
+  switch (kind) {
+    case 'target-missing':
+    case 'not-hooked':
+      // Runs the jail's actionstop and actionstart again: the chain or set and its hook come back
+      return jail ? `sudo fail2ban-client reload --restart ${jail}` : null;
+    case 'ip-missing':
+      return jail && ip
+        ? `sudo fail2ban-client set ${jail} unbanip ${ip} && sudo fail2ban-client set ${jail} banip ${ip}`
+        : null;
+    case 'ip-orphan':
+      return target && ip ? orphanFix(target, ip, mechanism) : null;
+    case 'orphan-set':
+      // Maybe another tool's: look before removing anything
+      return target ? `sudo ipset list -t ${target}` : null;
+    case 'dangling-rule':
+      return target ? `sudo iptables -S | grep -F -- '--match-set ${target} '` : null;
+  }
+}
+
 export type AuditedJail = { jail: string; bannedIps: string[]; actions: BanMechanism[] };
 
 const union = (...sets: (Set<string> | undefined)[]) => new Set(sets.flatMap((s) => (s ? [...s] : [])));
@@ -119,8 +165,15 @@ export function auditFirewall(dump: FirewallDump, jails: AuditedJail[]): Firewal
   const ipsets = dump.ipset === null ? null : parseIpsetSave(dump.ipset);
   const nft = dump.nft === null ? null : parseNft(dump.nft);
   const issues: FirewallIssue[] = [];
-  const add = (severity: FirewallIssue['severity'], kind: FirewallIssue['kind'], fields: Partial<FirewallIssue>) =>
-    issues.push({ severity, kind, jail: null, target: null, ip: null, ...fields });
+  const add = (
+    severity: FirewallIssue['severity'],
+    kind: FirewallIssue['kind'],
+    fields: Partial<FirewallIssue>,
+    mechanism: BanMechanism['kind'] = 'other',
+  ) => {
+    const issue = { severity, kind, jail: null, target: null, ip: null, ...fields };
+    issues.push({ ...issue, fix: fixFor(issue, mechanism) });
+  };
   const jailSets = new Set<string>();
 
   for (const { jail, bannedIps, actions } of jails) {
@@ -156,12 +209,12 @@ export function auditFirewall(dump: FirewallDump, jails: AuditedJail[]): Firewal
 
       // Chains and sets are created on the first ban: none yet is fine
       if (!found.exists) {
-        if (banned.size) add('critical', 'target-missing', { jail, target });
+        if (banned.size) add('critical', 'target-missing', { jail, target }, kind);
         continue;
       }
-      if (!found.hooked) add('critical', 'not-hooked', { jail, target });
-      for (const ip of banned) if (!found.entries.has(ip)) add('critical', 'ip-missing', { jail, target, ip });
-      for (const ip of found.entries) if (!banned.has(ip)) add('warning', 'ip-orphan', { jail, target, ip });
+      if (!found.hooked) add('critical', 'not-hooked', { jail, target }, kind);
+      for (const ip of banned) if (!found.entries.has(ip)) add('critical', 'ip-missing', { jail, target, ip }, kind);
+      for (const ip of found.entries) if (!banned.has(ip)) add('warning', 'ip-orphan', { jail, target, ip }, kind);
     }
   }
 

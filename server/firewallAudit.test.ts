@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type AuditedJail,
   auditFirewall,
+  fixFor,
   parseBanCommand,
   parseIpsetSave,
   readFirewallAudit,
@@ -96,11 +97,47 @@ describe('auditFirewall', () => {
     const list = jails();
     const audit = auditFirewall({ iptables: '', ipset: null, nft: null }, list);
     expect(audit.issues).toEqual([
-      { severity: 'critical', kind: 'target-missing', jail: 'sshd', target: 'f2b-sshd', ip: null },
+      {
+        severity: 'critical',
+        kind: 'target-missing',
+        jail: 'sshd',
+        target: 'f2b-sshd',
+        ip: null,
+        fix: 'sudo fail2ban-client reload --restart sshd',
+      },
     ]);
     expect(audit.readable).toEqual({ iptables: true, ipset: false, nftables: false });
     if (list[0]) list[0].bannedIps = [];
     expect(auditFirewall({ iptables: '', ipset: null, nft: null }, list).issues).toEqual([]);
+  });
+});
+
+describe('fix commands', () => {
+  const orphan = { severity: 'warning', kind: 'ip-orphan', jail: 'sshd', ip: '203.0.113.5' } as const;
+  it('removes an orphan the way its set or chain holds it', () => {
+    expect(fixFor({ ...orphan, target: 'f2b-sshd' }, 'ipset')).toBe('sudo ipset del f2b-sshd 203.0.113.5');
+    expect(fixFor({ ...orphan, target: 'f2b-sshd', ip: '2001:db8::1' }, 'ipset')).toBe(
+      'sudo ipset del f2b-sshd6 2001:db8::1',
+    );
+    expect(fixFor({ ...orphan, target: 'inet f2b-table addr-set-sshd', ip: '2001:db8::1' }, 'nftables')).toBe(
+      'sudo nft delete element inet f2b-table addr6-set-sshd { 2001:db8::1 }',
+    );
+    expect(fixFor({ ...orphan, target: 'f2b-sshd' }, 'iptables')).toContain(
+      "sudo iptables -S f2b-sshd | grep -F -- '-s 203.0.113.5'",
+    );
+    expect(fixFor({ ...orphan, target: 'x' }, 'other')).toBeNull();
+    // A set named by another tool to break out of the command
+    expect(fixFor({ ...orphan, target: 'x;reboot' }, 'ipset')).toBeNull();
+    expect(fixFor({ ...orphan, target: '$(id)' }, 'ipset')).toBeNull();
+  });
+
+  it("bans a missing address again, looks before touching another tool's set", () => {
+    expect(fixFor({ ...orphan, kind: 'ip-missing', target: 'f2b-sshd' }, 'ipset')).toBe(
+      'sudo fail2ban-client set sshd unbanip 203.0.113.5 && sudo fail2ban-client set sshd banip 203.0.113.5',
+    );
+    expect(fixFor({ ...orphan, kind: 'orphan-set', jail: null, ip: null, target: 'blacklist' }, 'other')).toBe(
+      'sudo ipset list -t blacklist',
+    );
   });
 });
 

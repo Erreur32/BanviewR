@@ -235,6 +235,36 @@ function JailRowView({ hostId, jail, canWrite }: { hostId: number; jail: JailRow
 type SparkHour = { key: string; label: string; bans: number };
 
 // Card of the mockup: colour of the jail, bans now and over 24 h, hourly sparkline, settings, actions
+// fail2ban's own counters since it started, and the files the jail watches
+function JailPills({ jail }: Readonly<{ jail: JailRow }>) {
+  const { t } = useTranslation();
+  const files = jail.fileList.split(/\s+/).filter(Boolean);
+  const pill = (label: string, value: number, tone = 'border-border text-muted') => (
+    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] ${tone}`}>
+      {label} <strong className="tabular-nums text-text">{value}</strong>
+    </span>
+  );
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {pill(
+        t('jails.pills.failing'),
+        jail.currentlyFailed,
+        jail.currentlyFailed ? 'border-warn/50 text-warn' : undefined,
+      )}
+      {pill(t('jails.pills.totalFailed'), jail.totalFailed)}
+      {pill(t('jails.pills.totalBanned'), jail.totalBanned)}
+      {files.length > 0 && (
+        <span
+          title={files.join('\n')}
+          className="inline-flex items-center rounded border border-border px-1.5 py-0.5 text-[11px] text-muted"
+        >
+          {t('jails.pills.files', { count: files.length })}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function JailCard({
   hostId,
   jail,
@@ -302,6 +332,7 @@ function JailCard({
         </div>
         <span className="mt-1 block text-[11px] text-muted">{t('jails.last24h')}</span>
       </figure>
+      {jail.running && <JailPills jail={jail} />}
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         {setting('maxretry', jail.config?.maxretry)}
         {setting('findtime', formatDuration(t, jail.config?.findtime))}

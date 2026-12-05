@@ -28,6 +28,8 @@ export const firewallIssue = z.object({
   jail: z.string().nullable(),
   target: z.string().nullable(),
   ip: z.string().nullable(),
+  // The command to run on the machine to set it right, or to look closer; null when none is safe
+  fix: z.string().nullable(),
 });
 export type FirewallIssue = z.infer<typeof firewallIssue>;
 
