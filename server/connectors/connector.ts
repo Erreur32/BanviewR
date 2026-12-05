@@ -50,7 +50,11 @@ export interface Fail2banConnector {
   firewall(): Promise<FirewallDump>;
   // Fills the ipsets `set` (IPv4) and `set-6` (IPv6), swapped in at once, and blocks them in the
   // direction asked. An IPv6 part that cannot load leaves the IPv4 one in force: ipv6Error says why.
-  loadBlocklist(set: string, entries: string[], direction: BlocklistDirection): Promise<{ ipv6Error: string | null }>;
+  loadBlocklist(
+    set: string,
+    entries: string[],
+    direction: BlocklistDirection,
+  ): Promise<{ ipv6Error: string | null; refused?: number; refused6?: number }>;
   // Removes the rules and the ipsets, nothing to do when they are gone
   dropBlocklist(set: string): Promise<void>;
   // A few entries in or out of the list, the rest kept. Adding creates the set and its rules when
@@ -61,6 +65,8 @@ export interface Fail2banConnector {
   setBlocklistDirection(set: string, direction: BlocklistDirection): Promise<void>;
   // The sets among `sets` holding ip, as the firewall has them now
   blocklistsHolding(sets: string[], ip: string): Promise<string[]>;
+  // Throws, saying why, when lists cannot be loaded on this instance (an agent without AGENT_BLOCKLISTS)
+  assertBlocklists(): void;
 }
 
 // Raw output of the firewall tools, null when one could not be read (missing, no permission)

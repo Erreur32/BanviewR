@@ -27,6 +27,10 @@ services:
       # settings and the .local files of jail.d and filter.d (then uncomment the two volumes below).
       # Off by default: a saved change lasts, and these files decide what gets banned.
       # AGENT_CONFIG: "true"
+      # Lets the central load its blocklists into this machine's firewall (ipsets bvr-ag-*), with
+      # AGENT_WRITE. Every entry is checked again here: never this machine's LAN, its DNS servers or
+      # the central. Off again, the agent removes them at its next start.
+      # AGENT_BLOCKLISTS: "true"
     volumes:
       # The agent's secret, kept after enrolment (mode 600)
       - ./data:/data

@@ -1,16 +1,25 @@
-import { AGENT_CONFIG_VERSION } from '../../shared/agents.ts';
+import { AGENT_BLOCKLISTS_VERSION, AGENT_CONFIG_VERSION, BLOCKLIST_CHUNK } from '../../shared/agents.ts';
 import type { AgentHub } from '../agentHub.ts';
 import type { hosts } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import type { Fail2banConnector } from './connector.ts';
-import { type ConnectorReads, refuseWrites } from './readOnly.ts';
+import type { ConnectorReads } from './readOnly.ts';
 
 // An instance reached through its agent's connection. Changes go through only when the agent said
 // AGENT_WRITE=true in its hello; otherwise they are refused here, and the agent refuses them too.
-// Blocklists are refused whatever it says: they stay on the central's own machine for now.
-// fail2ban-regex has 15 s on the agent; a config save tests, reloads and checks the jails
+// Blocklists need AGENT_BLOCKLISTS=true on top: they write that machine's firewall.
+// fail2ban-regex has 15 s on the agent; a config save tests, reloads and checks the jails;
+// a list of 500,000 entries is checked and swapped in on the agent
 const FILTER_TEST_TIMEOUT_MS = 30_000;
 const CONFIG_TIMEOUT_MS = 90_000;
+const BLOCKLIST_TIMEOUT_MS = 120_000;
+
+// A list in messages well under the 1 MiB one frame may carry
+const chunks = (entries: string[]) => {
+  const parts: string[][] = [];
+  for (let at = 0; at < entries.length; at += BLOCKLIST_CHUNK) parts.push(entries.slice(at, at + BLOCKLIST_CHUNK));
+  return parts;
+};
 
 // "0.11.1" before "0.17.0": numbers compared one by one
 export function olderThan(version: string, wanted: string) {
@@ -49,6 +58,25 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     }
     return presence;
   };
+  // Lists can be loaded there: changes allowed, a recent agent, AGENT_BLOCKLISTS=true
+  const blocklistsOn = (presence = hub.online(id)) =>
+    presence?.write === true && presence.blocklists && !olderThan(presence.version, AGENT_BLOCKLISTS_VERSION);
+  const withBlocklists = () => {
+    const presence = hub.online(id);
+    if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+    if (olderThan(presence.version, AGENT_BLOCKLISTS_VERSION)) {
+      throw new AppError(
+        'FORBIDDEN',
+        `Update this agent to ${AGENT_BLOCKLISTS_VERSION} or later for blocklists (it runs ${presence.version})`,
+      );
+    }
+    if (!blocklistsOn(presence)) {
+      throw new AppError(
+        'FORBIDDEN',
+        "Set AGENT_WRITE=true and AGENT_BLOCKLISTS=true on the agent's machine to load blocklists there",
+      );
+    }
+  };
   const reads: ConnectorReads = {
     status: async () => {
       if (!hub.online(id)) return { reachable: false, version: null, error: 'AGENT_OFFLINE' };
@@ -67,8 +95,9 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     jailActions: (jail) => hub.call(id, 'jailActions', [jail]),
     actionProperty: (jail, action, property) => hub.call(id, 'actionProperty', [jail, action, property]),
     firewall: () => hub.call(id, 'firewall', []),
-    // No blocklist on an agent's machine, so none can hold it
-    blocklistsHolding: async () => [],
+    assertBlocklists: withBlocklists,
+    // Lists only exist there when the agent serves them
+    blocklistsHolding: async (sets, ip) => (blocklistsOn() ? hub.call(id, 'blocklistsHolding', [sets, ip]) : []),
     jailSettings: async (jail) => {
       knowsConfig(false);
       return hub.call(id, 'jailSettings', [jail]);
@@ -94,10 +123,38 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       return hub.call(id, 'testFilter', [jail, lines, failregex ?? null], FILTER_TEST_TIMEOUT_MS);
     },
   };
-  const noBlocklists = () =>
-    new AppError('FORBIDDEN', 'Blocklists are not available on an instance reached through an agent');
   return {
-    ...refuseWrites(reads, noBlocklists),
+    ...reads,
+    // Sent in chunks, then swapped in whole by the agent once it has them all
+    loadBlocklist: async (set, entries, direction) => {
+      withBlocklists();
+      const parts = chunks(entries);
+      if (parts.length === 0) parts.push([]);
+      let offset = 0;
+      for (const part of parts) {
+        await hub.call(id, 'blocklistStage', [set, offset, part]);
+        offset += part.length;
+      }
+      return hub.call(id, 'blocklistLoad', [set, direction, entries.length], BLOCKLIST_TIMEOUT_MS);
+    },
+    addToBlocklist: async (set, entries, direction) => {
+      withBlocklists();
+      for (const part of chunks(entries)) await hub.call(id, 'blocklistAdd', [set, part, direction]);
+    },
+    removeFromBlocklist: async (set, entries) => {
+      withBlocklists();
+      for (const part of chunks(entries)) await hub.call(id, 'blocklistRemove', [set, part]);
+    },
+    setBlocklistDirection: async (set, direction) => {
+      withBlocklists();
+      await hub.call(id, 'blocklistDirection', [set, direction]);
+    },
+    // An agent away drops it when it comes back (blocklistKeep): the list can go here now
+    dropBlocklist: async (set) => {
+      if (!hub.online(id)) return;
+      withBlocklists();
+      await hub.call(id, 'blocklistDrop', [set], BLOCKLIST_TIMEOUT_MS);
+    },
     ban: async (jail, target, by) => {
       writable();
       await hub.call(id, 'ban', [jail, target, who(by)]);

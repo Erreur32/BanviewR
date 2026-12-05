@@ -16,7 +16,7 @@ import { AppError } from '../errors.ts';
 import { readFirewallAudit } from '../firewallAudit.ts';
 import { type Locate, located } from '../geoip.ts';
 import { changeBan, checkAgentBan, listJailRows, runJailAction } from '../jailOps.ts';
-import { addManualEntries, assertLocal, checkManualTarget, listsHolding, problemText } from '../manualBlocklist.ts';
+import { addManualEntries, checkManualTarget, listsHolding, problemText } from '../manualBlocklist.ts';
 
 export type McpContext = {
   db: Db;
@@ -234,7 +234,7 @@ export function buildMcpServer(ctx: McpContext) {
         reason,
       },
       async ({ hostId, target, reason: why }, caller) => {
-        assertLocal(db, hostId);
+        host(hostId).assertBlocklists();
         // Refused at once when it can never be approved
         const checked = checkManualTarget(db, caller, target);
         if ('problem' in checked) throw new AppError('FORBIDDEN', problemText[checked.problem]);

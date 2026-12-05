@@ -12,7 +12,7 @@ import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
-import { useHostWritable } from '../hosts.ts';
+import { hostsQuery, useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { ManualBlocklistCard } from './ManualBlocklist.tsx';
 
@@ -211,6 +211,7 @@ function HostBlocklists({ hostId }: { hostId: number }) {
   const roleCanWrite = useCanChangeFail2ban('admin');
   const hostWritable = useHostWritable(hostId, 'blocklists');
   const canWrite = roleCanWrite && hostWritable;
+  const isAgent = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId)?.mode === 'agent';
   const lists = useQuery({
     queryKey: listsKey(hostId),
     queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),
@@ -221,6 +222,9 @@ function HostBlocklists({ hostId }: { hostId: number }) {
   return (
     <>
       <ErrorText>{lists.error && errorText(t, lists.error)}</ErrorText>
+      {isAgent && !hostWritable && (
+        <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('blocklists.agentOff')}</p>
+      )}
       <Card title={t('blocklists.listsTitle')}>
         {rows.length === 0 ? (
           <p className="text-sm text-muted">{t('blocklists.none')}</p>

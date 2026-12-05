@@ -55,12 +55,6 @@ function manualList(db: Db, hostId: number) {
 }
 
 // The firewall is changed on the instance's own machine: not through an agent, for now
-export function assertLocal(db: Db, hostId: number) {
-  if (getHost(db, hostId).mode === 'agent') {
-    throw new AppError('FORBIDDEN', 'Blocklists are not available on an instance reached through an agent');
-  }
-}
-
 function recount(db: Db, id: number) {
   const mine = eq(blocklistEntries.blocklistId, id);
   const n = db.select({ n: count() }).from(blocklistEntries).where(mine).get()?.n ?? 0;
@@ -102,7 +96,7 @@ export async function addManualEntries(
   text: string,
   { comment, expiresInDays }: { comment: string | null; expiresInDays: number | null },
 ): Promise<ManualAddResult> {
-  assertLocal(db, hostId);
+  host.assertBlocklists();
   const candidates = tokens(text);
   if (candidates.length > TOKENS_MAX) throw new AppError('VALIDATION', `At most ${TOKENS_MAX} entries at once`);
   const guarded = guardedRanges([...signedInIps(db), caller.ip]);
@@ -158,7 +152,7 @@ export async function addManualEntries(
 }
 
 export async function removeManualEntry(db: Db, host: Fail2banConnector, caller: Caller, hostId: number, id: number) {
-  assertLocal(db, hostId);
+  host.assertBlocklists();
   const list = findManualList(db, hostId);
   const row =
     list &&

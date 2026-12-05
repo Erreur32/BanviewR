@@ -11,7 +11,7 @@ const PING_MS = 30_000;
 const MAX_PENDING = 64;
 
 type Pending = { resolve: (value: unknown) => void; reject: (err: Error) => void; timer: NodeJS.Timeout };
-export type AgentPresence = { version: string; write: boolean; config: boolean };
+export type AgentPresence = { version: string; write: boolean; config: boolean; blocklists: boolean };
 type Link = { socket: WebSocket; pending: Map<number, Pending>; presence: AgentPresence; alive: boolean };
 
 type Params<M extends AgentMethod> = z.input<(typeof agentMethods)[M]['params']>;
@@ -24,6 +24,7 @@ export function createAgentHub(
   onChange: (hostId: number, presence: AgentPresence | null) => void,
 ) {
   const links = new Map<number, Link>();
+  const connected = new Set<(hostId: number) => void>();
   let nextId = 1;
 
   // A silent agent (network cut without a close) is dropped after one missed pong
@@ -81,7 +82,12 @@ export function createAgentHub(
         const link: Link = {
           socket,
           pending: new Map(),
-          presence: { version: hello.data.version, write: hello.data.write, config: hello.data.config },
+          presence: {
+            version: hello.data.version,
+            write: hello.data.write,
+            config: hello.data.config,
+            blocklists: hello.data.blocklists,
+          },
           alive: true,
         };
         links.set(hostId, link);
@@ -92,6 +98,7 @@ export function createAgentHub(
         socket.on('close', () => drop(hostId, link));
         onChange(hostId, link.presence);
         log.info({ hostId, version: link.presence.version }, 'Agent connected');
+        for (const listener of connected) listener(hostId);
       });
       socket.on('error', (err) => log.warn({ hostId, err }, 'Agent socket error'));
     },
@@ -119,6 +126,11 @@ export function createAgentHub(
       const result = agentMethods[method].result.safeParse(raw);
       if (!result.success) throw new AppError('UNAVAILABLE', 'Agent sent an invalid answer');
       return result.data as Result<M>;
+    },
+
+    // Called once an agent's hello is in: its calls can go
+    onConnect(listener: (hostId: number) => void) {
+      connected.add(listener);
     },
 
     // Its secret was replaced or its instance removed

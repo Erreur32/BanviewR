@@ -732,7 +732,8 @@
     },
     "directionChanged": "{{name}}: direction {{direction}}.",
     "ofIpv6": "of which {{formatted}} IPv6",
-    "copyAt": "Local copy of {{date}}"
+    "copyAt": "Local copy of {{date}}",
+    "agentOff": "This instance is reached through an agent that does not load blocklists. Its machine decides: AGENT_WRITE=true and AGENT_BLOCKLISTS=true in its docker-compose.yml, then restart the agent. Lists are then checked a second time there (local network, the machine's DNS servers, this server's address)."
   },
   "addresses": {
     "title": "Addresses",

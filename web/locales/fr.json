@@ -732,7 +732,8 @@
     },
     "directionChanged": "{{name}} : sens {{direction}}.",
     "ofIpv6": "dont {{formatted}} IPv6",
-    "copyAt": "Copie locale du {{date}}"
+    "copyAt": "Copie locale du {{date}}",
+    "agentOff": "Cette instance passe par un agent qui ne charge pas les blocklists. Pour les autoriser, sa machine doit le décider : AGENT_WRITE=true et AGENT_BLOCKLISTS=true dans son docker-compose.yml, puis redémarrer l'agent. Les listes y sont alors vérifiées une seconde fois (réseau local, DNS de la machine, adresse de ce serveur)."
   },
   "addresses": {
     "title": "Adresses",

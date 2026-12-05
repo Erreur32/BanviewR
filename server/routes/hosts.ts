@@ -35,6 +35,7 @@ function agentInfo(app: FastifyInstance, hostId: number): AgentInfo | null {
     version: presence?.version ?? row.version,
     write: presence?.write ?? row.writeEnabled,
     config: presence?.config ?? false,
+    blocklists: presence?.blocklists ?? false,
     lastSeenAt: presence ? new Date().toISOString() : (row.lastSeenAt?.toISOString() ?? null),
     codeExpiresAt: codeExpires && codeExpires.getTime() > Date.now() ? codeExpires.toISOString() : null,
   };
@@ -141,11 +142,12 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
       const host = getHost(db, req.params.hostId);
       const total = db.select({ n: count() }).from(hosts).get()?.n ?? 0;
       if (total <= 1) throw new AppError('CONFLICT', 'The last instance cannot be removed');
-      // shortcut: read-only agents hold no blocklist, drop them through the agent once it can write
-      const lists =
-        host.mode === 'agent' ? [] : db.select().from(blocklists).where(eq(blocklists.hostId, host.id)).all();
+      const lists = db.select().from(blocklists).where(eq(blocklists.hostId, host.id)).all();
       for (const list of lists) {
-        await app.connect(host).dropBlocklist(setName(list.id));
+        const drop = app.connect(host).dropBlocklist(setName(list.id));
+        // An agent away or without AGENT_BLOCKLISTS: it drops them itself once the central refuses it
+        if (host.mode === 'agent') await drop.catch(() => undefined);
+        else await drop;
         removeCopy(list.id);
       }
       // Its agent row and secret go with it

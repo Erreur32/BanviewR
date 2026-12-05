@@ -34,6 +34,8 @@ export const agentInfo = z.object({
   write: z.boolean(),
   // AGENT_CONFIG=true on its machine: fail2ban's files and jail settings reachable (when connected)
   config: z.boolean(),
+  // AGENT_BLOCKLISTS=true (with AGENT_WRITE) on its machine: blocklists loaded there (when connected)
+  blocklists: z.boolean(),
   lastSeenAt: z.string().nullable(),
   // A pending enrolment code is valid until then
   codeExpiresAt: z.string().nullable(),

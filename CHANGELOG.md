@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-05
+
+### For users
+
+- **Blocklists through an agent:** with `AGENT_BLOCKLISTS: "true"` next to `AGENT_WRITE` on the agent's machine, the Blocklists page of that instance works as for a local one (download lists, manual list, direction in, out or both). Lists are checked on the central, sent to the agent in chunks and swapped in whole into its firewall, in its own ipsets `bvr-ag-<id>`: a central on the same machine keeps its lists.
+- The agent checks every entry again against its own machine: its LAN, its DNS servers, its own addresses and the central's are never blocked. A manual entry protected there is refused with the reason.
+- When an agent comes back (restart, reboot, network cut), its lists are loaded again from the local copy and the ones removed meanwhile go. With the switch off again, or the agent refused by the central (instance removed), the agent removes its lists instead of leaving them unmaintained.
+- Without the switch, the Blocklists page of an agent instance says what to set on its machine.
+- Windows open with the first field focused, not the close button.
+- The GeoIP automatic update box follows the click at once.
+- The agent text on the Instances page tells about `AGENT_WRITE`, `AGENT_CONFIG` and `AGENT_BLOCKLISTS`.
+
+### Under the hood
+
+- Agent protocol 0.22.0: methods `blocklistStage`, `blocklistLoad`, `blocklistAdd`, `blocklistRemove`, `blocklistDirection`, `blocklistDrop`, `blocklistKeep`, `blocklistsHolding`, refused by the agent without `AGENT_BLOCKLISTS`, and the changes without `AGENT_WRITE`. Set names are checked on both sides (`bvr-bl-<id>` only), at most 500,000 entries waiting on the agent at once.
+- An older agent is told to update to 0.22.0 for blocklists.
+
 ## [0.21.0] - 2026-12-05
 
 ### For users
