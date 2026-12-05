@@ -16,6 +16,7 @@ import { isLoading, loadBlocklist, removeCopy, setName, toBlocklistRow } from '.
 import { getHost } from '../db/queries.ts';
 import { blocklists } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
+import { forgetFirewallSets } from '../firewallSets.ts';
 import { ADMIN_SESSION, CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { signedInIps } from '../jailOps.ts';
 import { addManualEntries, listsHolding, manualEntries, removeManualEntry } from '../manualBlocklist.ts';
@@ -48,6 +49,12 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
   const connector = (hostId: number) => app.connect(getHost(db, hostId));
   const toRow = (list: typeof blocklists.$inferSelect) =>
     toBlocklistRow(list, getHost(db, list.hostId).mode === 'agent');
+  // A change loads or drops sets: the sets view must not show the firewall as it was
+  app.addHook('onSend', (req, _reply, payload, done) => {
+    const { hostId } = req.params as { hostId?: string };
+    if (req.method !== 'GET' && hostId) forgetFirewallSets(Number(hostId));
+    done(null, payload);
+  });
 
   app.get(
     '/hosts/:hostId/blocklists',

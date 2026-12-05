@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-05
+
+### For users
+
+- **Addresses of a list:** an **Addresses** button on each list that is on opens a window with its IPv4 and IPv6 entries, as the firewall has them now, in numeric order, 200 per page, with a search: an address or a network finds the entries covering it (`1.2.3.4` finds `1.2.3.0/24`), any other text is searched as text.
+- **Firewall sets view** on the Blocklists page: every ipset and nftables set of the machine, whoever made it (a BanviewR list, a fail2ban jail, Docker, other), with its type, family, entry count and the iptables chains using it, or a warning when no rule uses it. Each set opens in the same address window. Read-only: sets made by others are shown, never changed.
+- **ipset missing:** the Blocklists page says so before anyone turns a list on, when ipset is not on the machine or BanviewR may not run it.
+- New MCP read tools `firewall_sets` and `firewall_set_entries`.
+
+### Fixed
+
+- **Firewall audit:** an IPv6 `/32` network in an ipset was read as a single address (the IPv4 host mask was stripped from it).
+
+### Under the hood
+
+- `GET /api/hosts/:hostId/firewall/sets` and `/firewall/sets/entries` (`read` scope). The firewall is read at most once every 15 seconds per instance for both, and read again at once after a list changes.
+
 ## [0.24.1] - 2026-12-05
 
 ### For users

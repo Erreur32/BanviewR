@@ -17,6 +17,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
+  Segmented,
   SelectField,
   Table,
   TextField,
@@ -24,6 +25,7 @@ import {
 import { errorText } from '../errors.ts';
 import { hostsQuery, useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { FirewallSets, firewallSetsQuery, SetEntries } from './FirewallSets.tsx';
 import { ManualBlocklist } from './ManualBlocklist.tsx';
 
 const listsKey = (hostId: number) => ['hosts', hostId, 'blocklists'];
@@ -251,7 +253,14 @@ function ListRow({
   list,
   canWrite,
   onDetails,
-}: Readonly<{ hostId: number; list: BlocklistRow; canWrite: boolean; onDetails: () => void }>) {
+  onAddresses,
+}: Readonly<{
+  hostId: number;
+  list: BlocklistRow;
+  canWrite: boolean;
+  onDetails: () => void;
+  onAddresses: () => void;
+}>) {
   const { t, i18n } = useTranslation();
   const formatDate = useFormatDateTime();
   const name = list.kind === 'manual' ? t('manual.title') : list.name;
@@ -314,6 +323,13 @@ function ListRow({
             {reload.isPending ? t('blocklists.loading') : t('blocklists.refresh')}
           </Button>
         )}{' '}
+        {list.enabled && list.entries > 0 && (
+          <>
+            <Button size="sm" variant="secondary" onClick={onAddresses}>
+              {t('firewallSets.addresses')}
+            </Button>{' '}
+          </>
+        )}
         <Button size="sm" variant="secondary" onClick={onDetails}>
           {t('blocklists.details')}
         </Button>
@@ -335,9 +351,19 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
   const [adding, setAdding] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<number | null>(null);
+  const [addressesOf, setAddressesOf] = useState<BlocklistRow | null>(null);
+  const [view, setView] = useState<'lists' | 'sets'>('lists');
+  // Without ipset on the machine no list can load: said before anyone tries
+  const sets = useQuery(firewallSetsQuery(hostId));
+  const noIpset = sets.data?.readable.ipset === false;
   const rows = lists.data?.blocklists ?? [];
   const details = rows.find((l) => l.id === detailsId);
   const manual = rows.find((l) => l.kind === 'manual');
+  const listName = (id: number | null) => {
+    const list = rows.find((l) => l.id === id);
+    if (!list) return null;
+    return list.kind === 'manual' ? t('manual.title') : list.name;
+  };
   const active = rows.filter((l) => l.enabled);
   const blocked = active.reduce((n, l) => n + l.entries, 0);
   const columns = [
@@ -351,9 +377,35 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
     '',
   ];
 
+  const tabs = (
+    <Segmented
+      label={t('firewallSets.view')}
+      value={view}
+      onChange={setView}
+      options={[
+        { value: 'lists', label: t('firewallSets.tabLists') },
+        { value: 'sets', label: t('firewallSets.tabSets') },
+      ]}
+    />
+  );
+  if (view === 'sets') {
+    return (
+      <div className="space-y-3">
+        {tabs}
+        <FirewallSets hostId={hostId} listName={listName} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
+      {tabs}
       <ErrorText>{lists.error && errorText(t, lists.error)}</ErrorText>
+      {noIpset && (
+        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
+          {t('firewallSets.noIpset')}
+        </p>
+      )}
       {isAgent && !hostWritable && (
         <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('blocklists.agentOff')}</p>
       )}
@@ -387,6 +439,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
               list={list}
               canWrite={canWrite}
               onDetails={() => setDetailsId(list.id)}
+              onAddresses={() => setAddressesOf(list)}
             />
           ))}
         </Table>
@@ -396,6 +449,14 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
       </Modal>
       <Modal open={manualOpen} title={t('manual.title')} size="xl" onClose={() => setManualOpen(false)}>
         <ManualBlocklist hostId={hostId} />
+      </Modal>
+      <Modal
+        open={addressesOf !== null}
+        title={addressesOf ? t('firewallSets.addressesOf', { name: listName(addressesOf.id) }) : ''}
+        size="lg"
+        onClose={() => setAddressesOf(null)}
+      >
+        {addressesOf && <SetEntries hostId={hostId} ids={[`ipset:${addressesOf.set}`, `ipset:${addressesOf.set}-6`]} />}
       </Modal>
       <Modal
         open={details !== undefined}

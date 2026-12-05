@@ -6,8 +6,8 @@ import type { Fail2banConnector, FirewallDump } from './connectors/connector.ts'
 
 type Rule = { chain: string; source?: string; matchSet?: string; jump?: string };
 
-// iptables prints 1.2.3.4/32, fail2ban 1.2.3.4
-const normalize = (ip: string) => ip.replace(/\/(32|128)$/, '');
+// iptables prints 1.2.3.4/32, fail2ban 1.2.3.4. An IPv6 /32 is a real network, only /128 is one address.
+const normalize = (ip: string) => ip.replace(ip.includes(':') ? /\/128$/ : /\/32$/, '');
 
 export function parseIptablesSave(text: string) {
   const chains = new Set<string>();
@@ -43,7 +43,7 @@ export function parseIpsetSave(text: string) {
 
 type NftElem = string | { prefix?: { addr: string; len: number }; elem?: { val: NftElem } };
 type NftItem = {
-  set?: { family: string; table: string; name: string; elem?: NftElem[] };
+  set?: { family: string; table: string; name: string; type?: string | string[]; elem?: NftElem[] };
   rule?: { family: string; table: string; expr: unknown };
 };
 
@@ -63,18 +63,22 @@ export function parseNft(text: string) {
     return null;
   }
   const sets = new Map<string, Set<string>>();
+  // ipv4_addr, ipv6_addr, or a concatenation ("ipv4_addr . inet_service")
+  const types = new Map<string, string>();
   const rules = new Map<string, string>();
   for (const { set, rule } of items) {
     if (set) {
       const entries = (set.elem ?? []).map(nftElem).filter((e) => e !== null);
-      sets.set(`${set.family} ${set.table} ${set.name}`, new Set(entries));
+      const key = `${set.family} ${set.table} ${set.name}`;
+      sets.set(key, new Set(entries));
+      types.set(key, [set.type ?? ''].flat().join(' . '));
     }
     if (rule) {
       const table = `${rule.family} ${rule.table}`;
       rules.set(table, `${rules.get(table) ?? ''}${JSON.stringify(rule.expr)}\n`);
     }
   }
-  return { sets, rules };
+  return { sets, types, rules };
 }
 
 // Where an action's ban command puts the address, tags still unresolved
