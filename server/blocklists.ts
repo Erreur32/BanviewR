@@ -75,7 +75,9 @@ export function parseBlocklist(text: string, protectedIps: string[]) {
   const entries = new Set<string>();
   let skipped = 0;
   for (const line of text.split('\n')) {
-    const found = line.replace(/[#;].*$/, '').match(IPV4)?.[0];
+    // Comments start at # or ;, cut without a regex (a line of many # would make one slow)
+    const cut = line.search(/[#;]/);
+    const found = (cut === -1 ? line : line.slice(0, cut)).match(IPV4)?.[0];
     if (!found) continue;
     const checked = checkEntry(found, guarded);
     if ('problem' in checked) skipped++;

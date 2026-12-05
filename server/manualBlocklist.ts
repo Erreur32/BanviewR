@@ -66,10 +66,14 @@ function recount(db: Db, id: number) {
 }
 
 // Pasted text: one entry per line, or separated by spaces, commas or semicolons; # starts a comment
+// (cut at the first #, no regex: a line of many # would make one slow)
 const tokens = (text: string) =>
   text
     .split('\n')
-    .flatMap((line) => line.replace(/#.*$/, '').split(/[\s,;]+/))
+    .flatMap((line) => {
+      const hash = line.indexOf('#');
+      return (hash === -1 ? line : line.slice(0, hash)).split(/[\s,;]+/);
+    })
     .filter(Boolean);
 
 // The protected addresses are the same as for downloaded lists, plus the caller's own
