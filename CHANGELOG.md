@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-05
+
+### For users
+
+- **Take another tool's set into My list:** in the Firewall sets view, an ipset made by another tool that blocks (no `ACCEPT` or `RETURN` rule) has a **Take into My list** button. Its addresses are copied into the instance's own list, each one checked as if typed by hand (private ranges, too wide networks and signed-in users refused), and written to the audit log. The original set stays as it is: remove it yourself when you are ready. Allow lists are marked as such and never offered. My list now holds up to 100 000 entries (was 50 000).
+- **Ranges not to ban:** a ban falling in a published Cloudflare, public DNS (Cloudflare, Google, Quad9) or crawler (Googlebot, Bingbot) range gets a warning badge in the ban tables, a banner on the address page and a warning on the Jails page, saying what banning it breaks. The ranges are the ones their owners publish, checked locally.
+- **Allow list overview:** a new **Allow list** tab on the Jails page lists every `ignoreip` entry of the instance with the jails ignoring it, and says whether your own address is covered (so a typo cannot ban you).
+
+### Under the hood
+
+- `POST /api/hosts/:hostId/firewall/sets/copy` (`write`), `GET /api/hosts/:hostId/ignoreip` (`read`; on an agent, needs `AGENT_CONFIG`). Located ban rows carry `safe`.
+
 ## [0.25.2] - 2026-12-05
 
 ### For users

@@ -84,6 +84,7 @@ Next:
 - [x] **Configuration through agents:** jail settings, filter test and config editor on remote instances, behind `AGENT_CONFIG` on the agent's machine
 - [x] **Blocklists through agents:** every list on remote instances too, checked again on the agent's machine, behind `AGENT_BLOCKLISTS`
 - [x] **Firewall sets:** the addresses of each list with search, and every ipset and nftables set of the machine, read-only
+- [x] **Taken from LogviewR (part 1):** another tool's ipset copied into My list, bans in CDN, public DNS and crawler ranges flagged, allow list overview
 
 ## Stack
 
