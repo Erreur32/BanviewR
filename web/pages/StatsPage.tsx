@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BanStats, JailRow } from '../../shared/fail2ban.ts';
+import type { BanStats, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCurrentUser } from '../auth.ts';
 import {
@@ -320,8 +320,21 @@ function When({ fold }: { fold: ReturnType<typeof foldSlots> }) {
   );
 }
 
-function Where({ stats }: { stats: BanStats }) {
+// Bans of the last hour, pulsing on the map: the same list as the Live page's feed
+const RECENT_MS = 60 * 60 * 1000;
+function useRecentGeos(hostId: number) {
+  const history = useQuery({
+    queryKey: ['hosts', hostId, 'history', 'live'],
+    queryFn: () => api.get<{ bans: LocatedBan[] }>(`${hostBase(hostId)}/history?limit=100`),
+    refetchInterval: 60_000,
+  });
+  const since = Date.now() - RECENT_MS;
+  return (history.data?.bans ?? []).filter((b) => new Date(b.bannedAt).getTime() >= since).map((b) => b.geo);
+}
+
+function Where({ stats, hostId }: Readonly<{ stats: BanStats; hostId: number }>) {
   const { t } = useTranslation();
+  const recent = useRecentGeos(hostId);
   const located = sum(stats.countries.map((c) => c.bans));
   return (
     <ChartCard chart="where" title={t('stats.where')} formats={WHERE_FORMATS}>
@@ -355,7 +368,7 @@ function Where({ stats }: { stats: BanStats }) {
         return (
           <>
             <Suspense fallback={<p className="text-sm text-muted">{t('common.loading')}</p>}>
-              <WorldMap countries={stats.countries} />
+              <WorldMap countries={stats.countries} places={stats.places} recent={recent} />
             </Suspense>
             {located < stats.totalBans && (
               <p className="mt-2 text-xs text-muted">{t('stats.unlocated', { count: stats.totalBans - located })}</p>
@@ -503,7 +516,7 @@ function HostStats({ hostId }: { hostId: number }) {
               <When fold={fold} />
             </div>
             <AttackTypes stats={data} hostId={hostId} />
-            <Where stats={data} />
+            <Where stats={data} hostId={hostId} />
             <Year hostId={hostId} days={days} current={data} />
             <div className="grid gap-4 lg:grid-cols-2">
               <Card title={t('stats.topIps')}>

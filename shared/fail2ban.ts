@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { countryCount, ipGeo, orgCount } from './geoip.ts';
+import { countryCount, ipGeo, orgCount, placeCount } from './geoip.ts';
 import { safeRangeId } from './safeRanges.ts';
 
 // Passed to fail2ban-client as an argument: the first character rules out option-like names
@@ -155,6 +155,8 @@ export const banStats = z.object({
   topIps: z.array(z.object({ ip: z.string(), count: z.number(), geo: ipGeo })),
   // Sorted by bans, addresses with no known country left out
   countries: z.array(countryCount),
+  // Places of the banned addresses, busiest first; empty without the city database
+  places: z.array(placeCount).default([]),
   // Top network operators, same rule as countries
   orgs: z.array(orgCount),
   topJails: z.array(z.object({ jail: z.string(), bans: z.number(), failures: z.number() })),

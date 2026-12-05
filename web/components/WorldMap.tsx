@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CountryCount } from '../../shared/geoip.ts';
+import type { CountryCount, IpGeo, PlaceCount } from '../../shared/geoip.ts';
+import { countryCentres, dotRadius, project } from '../mapPoints.ts';
 import world from '../world.json';
 import { SEQ_EMPTY as EMPTY, SEQ_RAMP as RAMP } from './charts.tsx';
 import { useCountryName } from './IpOrigin.tsx';
+import { Segmented } from './ui.tsx';
 
 // Small countries (Singapore, Hong Kong...) have no outline at this scale
 const ON_MAP = new Set(world.countries.map((c) => c.code));
@@ -13,12 +15,59 @@ const level = (bans: number, max: number) =>
   max <= 1 ? RAMP.length - 1 : Math.min(RAMP.length - 1, Math.floor((Math.log(bans) / Math.log(max)) * RAMP.length));
 
 type Hovered = { code: string | null; row: CountryCount | undefined };
+type Dot = { key: string; x: number; y: number; bans: number; label: string };
+const MODES = ['areas', 'points'] as const;
+const DOT_COLOR = RAMP.at(-1);
+
+// "Paris, France", or the country alone when the database has no city there
+function placeName(p: PlaceCount, countryName: (code: string) => string) {
+  const country = p.country ? countryName(p.country) : '?';
+  return p.city ? `${p.city}, ${country}` : country;
+}
+
+// Where a geo lands: its city with the city database, else the middle of its country
+function placeOf(geo: IpGeo): [number, number] | null {
+  if (geo?.lat != null && geo.lon != null) return project(geo.lat, geo.lon);
+  return geo?.country ? (countryCentres(world.countries).get(geo.country) ?? null) : null;
+}
 
 // Lazy-loaded with its outlines (Natural Earth, public domain), built by scripts/world-map.mjs
-export default function WorldMap({ countries }: { countries: CountryCount[] }) {
+// places: from the optional city database, points at the city; recent: bans of the last hour, pulsing
+export default function WorldMap({
+  countries,
+  places = [],
+  recent = [],
+}: Readonly<{ countries: CountryCount[]; places?: PlaceCount[]; recent?: IpGeo[] }>) {
   const { t, i18n } = useTranslation();
   const countryName = useCountryName();
   const [hovered, setHovered] = useState<Hovered | null>(null);
+  const [mode, setMode] = useState<(typeof MODES)[number]>('areas');
+  const [pointed, setPointed] = useState<Dot | null>(null);
+  const centres = countryCentres(world.countries);
+  const dots: Dot[] =
+    places.length > 0
+      ? places.map((p) => {
+          const [x, y] = project(p.lat, p.lon);
+          const where = placeName(p, countryName);
+          return {
+            key: `${p.lat},${p.lon}`,
+            x,
+            y,
+            bans: p.bans,
+            label: t('stats.placeValue', { place: where, count: p.bans, ips: p.ips }),
+          };
+        })
+      : countries.flatMap((c) => {
+          const centre = centres.get(c.country);
+          if (!centre) return [];
+          const label = t('stats.countryValue', { country: countryName(c.country), count: c.bans, ips: c.ips });
+          return [{ key: c.country, x: centre[0], y: centre[1], bans: c.bans, label }];
+        });
+  const dotMax = Math.max(1, ...dots.map((d) => d.bans));
+  const pulses = recent.flatMap((geo, i) => {
+    const at = placeOf(geo);
+    return at ? [{ key: String(i), x: at[0], y: at[1] }] : [];
+  });
   const byCode = new Map(countries.map((c) => [c.country, c]));
   const max = countries[0]?.bans ?? 1;
   const top = countries[0];
@@ -30,9 +79,18 @@ export default function WorldMap({ countries }: { countries: CountryCount[] }) {
 
   return (
     <div>
-      <p className="h-5 text-xs text-muted">
-        {hovered ? describe(hovered) : top && describe({ code: top.country, row: top })}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="h-5 text-xs text-muted">
+          {mode === 'points' && pointed?.label}
+          {mode === 'areas' && (hovered ? describe(hovered) : top && describe({ code: top.country, row: top }))}
+        </p>
+        <Segmented
+          label={t('stats.mapMode')}
+          options={MODES.map((m) => ({ value: m, label: t(`stats.mapModes.${m}`) }))}
+          value={mode}
+          onChange={setMode}
+        />
+      </div>
       <svg
         viewBox={`0 0 ${world.width} ${world.height}`}
         className="mt-2 w-full"
@@ -47,7 +105,7 @@ export default function WorldMap({ countries }: { countries: CountryCount[] }) {
             <path
               key={code ?? `none-${i}`}
               d={d}
-              fill={row ? RAMP[level(row.bans, max)] : EMPTY}
+              fill={row && mode === 'areas' ? RAMP[level(row.bans, max)] : EMPTY}
               stroke={hovered?.code === code && code ? '#e6edf3' : '#0d1117'}
               strokeWidth={0.5}
               strokeLinejoin="round"
@@ -55,7 +113,37 @@ export default function WorldMap({ countries }: { countries: CountryCount[] }) {
             />
           );
         })}
+        {mode === 'points' &&
+          dots.map((dot) => (
+            // biome-ignore lint/a11y/noStaticElementInteractions: hover detail only, the table carries the data
+            <circle
+              key={dot.key}
+              cx={dot.x}
+              cy={dot.y}
+              r={dotRadius(dot.bans, dotMax)}
+              fill={DOT_COLOR}
+              fillOpacity={0.75}
+              stroke="#0d1117"
+              strokeWidth={0.4}
+              onMouseEnter={() => setPointed(dot)}
+            />
+          ))}
+        {pulses.map((p) => (
+          <circle
+            key={p.key}
+            cx={p.x}
+            cy={p.y}
+            r={3}
+            fill="none"
+            stroke="#f85149"
+            strokeWidth={0.8}
+            className="origin-center animate-ping [transform-box:fill-box] motion-reduce:animate-none"
+          />
+        ))}
       </svg>
+      {pulses.length > 0 && (
+        <p className="mt-1 text-xs text-muted">{t('stats.recentPulse', { count: pulses.length })}</p>
+      )}
       <div className="mt-2 flex items-center gap-2 text-xs text-muted">
         <span>1</span>
         <span className="flex">

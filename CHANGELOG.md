@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-05
+
+### For users
+
+- **Map in points:** the countries map of the Stats page has a **Countries / Points** switch. In points, each country with bans gets a dot at its centre, sized by its bans. Bans of the last hour pulse on the map (no animation when the system asks for less motion).
+- **City database, optional:** the Geolocation page (admins) can download DB-IP City Lite (about 60 MB, 130 MB of memory). With it, the points sit at the banned addresses' towns, and the address page knows the city. Nothing is downloaded unasked; once there, it is updated with the others when automatic updates are on. **Set aside** moves it to `city.mmdb.off` and the map goes back to countries. A GeoLite2-City file dropped as `city.mmdb` works too.
+
+### Under the hood
+
+- `POST /api/geoip/city` and `DELETE /api/geoip/city` (admin session). Stats carry `places` (up to 300, grouped to about 10 km), located rows carry `city`, `lat`, `lon` when the city database is there. One GeoIP lookup per address for a stats computation.
+
 ## [0.29.0] - 2026-12-05
 
 ### For users

@@ -3,12 +3,18 @@ import { useTranslation } from 'react-i18next';
 import type { GeoDbStatus } from '../../../shared/geoip.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
-import { Badge, Button, Card, CheckboxField, ErrorText, Table } from '../../components/ui.tsx';
+import { Badge, Button, Card, CheckboxField, ConfirmButton, ErrorText, Table } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
 const geoipKey = ['geoip'];
 type GeoIpStatus = { databases: GeoDbStatus[]; autoUpdate: boolean };
+
+// A file there but not readable, the optional city file not downloaded, or a base one missing
+function missingKey(db: GeoDbStatus) {
+  if (db.error) return 'geoip.unreadable';
+  return db.kind === 'city' ? 'geoip.optional' : 'geoip.missing';
+}
 
 export function GeoIpPage() {
   const { t } = useTranslation();
@@ -25,6 +31,16 @@ export function GeoIpPage() {
       // Bans and stats now carry countries
       queryClient.invalidateQueries({ queryKey: ['hosts'] });
       notify('success', t(installed ? 'geoip.updated' : 'geoip.downloaded'));
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
+  const city = useMutation({
+    mutationFn: (on: boolean) => (on ? api.post<GeoIpStatus>('/geoip/city') : api.delete<GeoIpStatus>('/geoip/city')),
+    onSuccess: (result, on) => {
+      queryClient.setQueryData(geoipKey, result);
+      // Stats now carry places, or no longer do
+      queryClient.invalidateQueries({ queryKey: ['hosts'] });
+      notify('success', t(on ? 'geoip.city.downloaded' : 'geoip.city.off'));
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
@@ -46,7 +62,10 @@ export function GeoIpPage() {
     },
   });
   // Something to update: the button says so
-  const installed = status.data?.databases.some((db) => db.loaded) ?? false;
+  const installed = status.data?.databases.some((db) => db.loaded && db.kind !== 'city') ?? false;
+  const cityLoaded = status.data?.databases.some((db) => db.kind === 'city' && db.loaded) ?? false;
+  let cityButtonKey = cityLoaded ? 'geoip.update' : 'geoip.city.download';
+  if (city.isPending) cityButtonKey = 'geoip.downloading';
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -62,9 +81,7 @@ export function GeoIpPage() {
                 {db.loaded ? (
                   <Badge tone="ok">{t('geoip.loaded')}</Badge>
                 ) : (
-                  <Badge tone={db.error ? 'danger' : 'neutral'}>
-                    {t(db.error ? 'geoip.unreadable' : 'geoip.missing')}
-                  </Badge>
+                  <Badge tone={db.error ? 'danger' : 'neutral'}>{t(missingKey(db))}</Badge>
                 )}
               </td>
               <td className="font-mono text-xs text-muted">{db.type ?? db.error}</td>
@@ -95,6 +112,24 @@ export function GeoIpPage() {
             <p className="text-xs text-muted">{t('geoip.autoHint')}</p>
           </div>
         )}
+      </Card>
+      <Card title={t('geoip.city.title')}>
+        <p className="mb-4 text-sm text-muted">{t('geoip.city.info')}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => city.mutate(true)} disabled={city.isPending}>
+            {t(cityButtonKey)}
+          </Button>
+          {cityLoaded && (
+            <ConfirmButton
+              size="md"
+              confirmLabel={t('common.confirm')}
+              onConfirm={() => city.mutate(false)}
+              disabled={city.isPending}
+            >
+              {t('geoip.city.remove')}
+            </ConfirmButton>
+          )}
+        </div>
       </Card>
       <Card title={t('geoip.manualTitle')}>
         <p className="text-sm text-muted">{t('geoip.manualInfo')}</p>

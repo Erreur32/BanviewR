@@ -7,11 +7,16 @@ export const ipGeo = z
     country: z.string().nullable(),
     asn: z.number().nullable(),
     org: z.string().nullable(),
+    // Only with the optional city database: where the address is placed, rounded to about 1 km
+    city: z.string().nullable().optional(),
+    lat: z.number().nullable().optional(),
+    lon: z.number().nullable().optional(),
   })
   .nullable();
 export type IpGeo = z.infer<typeof ipGeo>;
 
-export const geoDbKind = z.enum(['country', 'asn']);
+// city: optional, only when an admin downloads it (or drops a GeoLite2-City file)
+export const geoDbKind = z.enum(['country', 'asn', 'city']);
 
 export const geoDbStatus = z.object({
   kind: geoDbKind,
@@ -25,6 +30,17 @@ export const geoDbStatus = z.object({
 export type GeoDbStatus = z.infer<typeof geoDbStatus>;
 
 export const countryCount = z.object({ country: z.string(), bans: z.number(), ips: z.number() });
+
+// Bans per place on the map, from the city database (empty without it)
+export const placeCount = z.object({
+  lat: z.number(),
+  lon: z.number(),
+  city: z.string().nullable(),
+  country: z.string().nullable(),
+  bans: z.number(),
+  ips: z.number(),
+});
+export type PlaceCount = z.infer<typeof placeCount>;
 export type CountryCount = z.infer<typeof countryCount>;
 
 // Network operator (ASN name), from the same local database

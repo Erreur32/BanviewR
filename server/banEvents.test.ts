@@ -143,6 +143,7 @@ describe('ban stats', () => {
       uniqueIps: 0,
       topIps: [],
       countries: [],
+      places: [],
       orgs: [],
       topJails: [],
       slots: [],
