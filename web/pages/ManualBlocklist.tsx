@@ -136,8 +136,8 @@ function EntryRow({ hostId, row, canWrite }: { hostId: number; row: ManualEntryR
   );
 }
 
-// The instance's own list: what people block by hand, kept in BanviewR's database
-export function ManualBlocklistCard({ hostId }: { hostId: number }) {
+// The instance's own list: what people block by hand, kept in BanviewR's database (shown in a window)
+export function ManualBlocklist({ hostId }: Readonly<{ hostId: number }>) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState('');
   const roleCanWrite = useCanChangeFail2ban();
@@ -160,18 +160,14 @@ export function ManualBlocklistCard({ hostId }: { hostId: number }) {
   ];
 
   return (
-    <Card
-      title={
-        <span className="flex flex-wrap items-center gap-2">
-          {t('manual.title')}
-          {list && (
-            <Badge tone={list.enabled ? 'ok' : 'neutral'}>{t(list.enabled ? 'blocklists.on' : 'blocklists.off')}</Badge>
-          )}
-          {list && <span className="font-mono text-xs text-muted">{list.set}</span>}
-        </span>
-      }
-    >
+    <>
       <p className="mb-3 text-sm text-muted">{t('manual.intro')}</p>
+      {list && (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+          <Badge tone={list.enabled ? 'ok' : 'neutral'}>{t(list.enabled ? 'blocklists.on' : 'blocklists.off')}</Badge>
+          <span className="font-mono text-muted">{list.set}</span>
+        </p>
+      )}
       <ErrorText>{manual.error && errorText(t, manual.error)}</ErrorText>
       {canWrite && <AddForm hostId={hostId} />}
       {list && (
@@ -205,7 +201,7 @@ export function ManualBlocklistCard({ hostId }: { hostId: number }) {
           )}
         </div>
       )}
-    </Card>
+    </>
   );
 }
 

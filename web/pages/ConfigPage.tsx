@@ -11,6 +11,7 @@ import {
   Card,
   ConfirmButton,
   ErrorText,
+  Modal,
   SelectField,
   TextAreaField,
   TextField,
@@ -83,7 +84,7 @@ function Editor({ hostId, file, isNew, onDone }: { hostId: number; file: Ref; is
       <TextAreaField
         label={t('config.content')}
         hint={editable ? t(file.dir === 'jail.d' ? 'config.jailHint' : 'config.filterHint') : t('config.readOnlyHint')}
-        rows={20}
+        rows={28}
         spellCheck={false}
         value={value}
         readOnly={!editable}
@@ -115,7 +116,7 @@ function Editor({ hostId, file, isNew, onDone }: { hostId: number; file: Ref; is
   );
 }
 
-function NewFile({ writable, onCreate }: { writable: Listing['writable']; onCreate: (file: Ref) => void }) {
+function NewFile({ writable, onCreate }: Readonly<{ writable: Listing['writable']; onCreate: (file: Ref) => void }>) {
   const { t } = useTranslation();
   const [dir, setDir] = useState(writable[0] ?? 'jail.d');
   const [name, setName] = useState('');
@@ -123,10 +124,9 @@ function NewFile({ writable, onCreate }: { writable: Listing['writable']; onCrea
     e.preventDefault();
     const base = name.trim().replace(/\.(local|conf)$/, '');
     onCreate({ dir, name: `${base}.local` });
-    setName('');
   }
   return (
-    <form onSubmit={submit} className="grid gap-x-3 sm:grid-cols-[auto_1fr_auto] sm:items-end">
+    <form onSubmit={submit}>
       <SelectField label={t('config.folder')} value={dir} onChange={(e) => setDir(e.target.value as typeof dir)}>
         {writable.map((d) => (
           <option key={d} value={d}>
@@ -136,23 +136,93 @@ function NewFile({ writable, onCreate }: { writable: Listing['writable']; onCrea
       </SelectField>
       <TextField
         label={t('config.newName')}
+        hint={t('config.newHint')}
         value={name}
         onChange={(e) => setName(e.target.value)}
         pattern="[A-Za-z0-9][\w.\-]{0,70}"
         placeholder="sshd"
         required
       />
-      <div className="mb-4">
-        <Button type="submit" variant="secondary">
-          {t('config.create')}
-        </Button>
-      </div>
+      <Button type="submit">{t('config.create')}</Button>
     </form>
   );
 }
 
-function HostConfig({ hostId }: { hostId: number }) {
+const GROUPS = [
+  { dir: '', label: 'config.groupMain', open: true },
+  { dir: 'jail.d', label: 'jail.d/', open: true },
+  { dir: 'filter.d', label: 'filter.d/', open: false },
+] as const;
+
+// One folder of the file panel, folded or not; a search shows every match whatever the fold
+function FileGroup({
+  label,
+  files,
+  startOpen,
+  searching,
+  current,
+  onPick,
+}: Readonly<{
+  label: string;
+  files: ConfigFile[];
+  startOpen: boolean;
+  searching: boolean;
+  current: Ref | null;
+  onPick: (file: ConfigFile) => void;
+}>) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(startOpen);
+  const shown = open || searching;
+  const editable = files.filter((f) => f.editable).length;
+  return (
+    <div className="border-border border-t first:border-t-0">
+      <button
+        type="button"
+        aria-expanded={shown}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-bg2"
+      >
+        <span className="flex items-center gap-2 font-mono">
+          <span
+            aria-hidden="true"
+            className={`inline-block text-muted transition-transform ${shown ? 'rotate-90' : ''}`}
+          >
+            ›
+          </span>
+          {label}
+        </span>
+        <span className="text-xs text-muted">
+          {editable > 0 ? t('config.countEditable', { count: files.length, editable }) : files.length}
+        </span>
+      </button>
+      {shown && (
+        <ul className="pb-2">
+          {files.map((f) => {
+            const active = current?.dir === f.dir && current.name === f.name;
+            return (
+              <li key={f.name}>
+                <button
+                  type="button"
+                  onClick={() => onPick(f)}
+                  aria-current={active ? 'true' : undefined}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-1 pl-7 text-left font-mono text-xs hover:bg-bg2 ${
+                    active ? 'bg-bg2 text-accent' : f.editable ? 'text-text' : 'text-muted'
+                  }`}
+                >
+                  <span className="truncate">{f.name}</span>
+                  {f.editable && <span className="shrink-0 font-sans text-[10px] text-ok">{t('config.editable')}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
+  const { t, i18n } = useTranslation();
   const canWrite = useCanChangeFail2ban('admin');
   const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
   // An agent without AGENT_CONFIG refuses to show the files: say so instead of asking
@@ -165,48 +235,71 @@ function HostConfig({ hostId }: { hostId: number }) {
     enabled: host !== undefined && !agentOff,
   });
   const [open, setOpen] = useState<(Ref & { isNew: boolean }) | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState('');
   const files = listing.data?.files ?? [];
   const writable = canWrite ? (listing.data?.writable ?? []) : [];
-  const groups = ['', 'jail.d', 'filter.d'] as const;
+  const needle = search.trim().toLowerCase();
+  const matching = needle ? files.filter((f) => pathOf(f).toLowerCase().includes(needle)) : files;
+  const count = (n: number) => n.toLocaleString(i18n.language);
 
+  if (agentOff) {
+    return <p className="rounded-md border border-border bg-bg1 p-4 text-sm text-muted">{t('config.agentOff')}</p>;
+  }
   return (
     <div className="space-y-4">
-      {agentOff && (
-        <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('config.agentOff')}</p>
-      )}
       <ErrorText>{listing.error && errorText(t, listing.error)}</ErrorText>
       {listing.data && writable.length < 2 && canWrite && (
-        <p className="text-sm text-muted">{t(agentReadOnly ? 'config.agentRead' : 'config.notWritable')}</p>
+        <p className="rounded-md border border-border bg-bg1 px-4 py-3 text-sm text-muted">
+          {t(agentReadOnly ? 'config.agentRead' : 'config.notWritable')}
+        </p>
       )}
       {listing.data && (
-        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-          <Card title={t('config.files')}>
-            {groups.map((dir) => {
-              const inDir = files.filter((f) => f.dir === dir);
-              if (inDir.length === 0) return null;
-              return (
-                <div key={dir || 'top'} className="mb-3">
-                  {dir && <p className="mb-1 font-mono text-xs text-muted">{dir}/</p>}
-                  <ul className="space-y-0.5 text-sm">
-                    {inDir.map((f) => (
-                      <li key={f.name}>
-                        <button
-                          type="button"
-                          onClick={() => setOpen({ dir: f.dir, name: f.name, isNew: false })}
-                          className={`w-full truncate rounded px-1 text-left font-mono hover:bg-bg2 ${
-                            open?.dir === f.dir && open.name === f.name ? 'text-accent' : f.editable ? '' : 'text-muted'
-                          }`}
-                        >
-                          {f.name}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-            {writable.length > 0 && <NewFile writable={writable} onCreate={(f) => setOpen({ ...f, isNew: true })} />}
-          </Card>
+        <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+          <aside
+            aria-label={t('config.files')}
+            className="overflow-hidden rounded-lg border border-border bg-bg1 lg:sticky lg:top-4"
+          >
+            <div className="space-y-2 border-border border-b p-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t('config.files')}</h2>
+                <span className="text-xs text-muted">{count(files.length)}</span>
+              </div>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('config.searchFiles')}
+                aria-label={t('config.searchFiles')}
+                className="w-full rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+              />
+              {writable.length > 0 && (
+                <Button size="sm" className="w-full" onClick={() => setCreating(true)}>
+                  {t('config.newButton')}
+                </Button>
+              )}
+            </div>
+            <div className="max-h-[calc(100vh-14rem)] overflow-y-auto">
+              {GROUPS.map((g) => {
+                const inDir = matching.filter((f) => f.dir === g.dir);
+                if (inDir.length === 0) return null;
+                return (
+                  <FileGroup
+                    key={g.dir || 'main'}
+                    label={g.dir ? g.label : t(g.label)}
+                    files={inDir}
+                    startOpen={g.open}
+                    searching={needle !== ''}
+                    current={open}
+                    onPick={(f) => setOpen({ dir: f.dir, name: f.name, isNew: false })}
+                  />
+                );
+              })}
+              {matching.length === 0 && (
+                <p className="p-3 text-sm text-muted">{t(needle ? 'config.noMatch' : 'config.noFiles')}</p>
+              )}
+            </div>
+          </aside>
           {open ? (
             <Editor
               key={`${open.dir}/${open.name}/${open.isNew}`}
@@ -216,10 +309,27 @@ function HostConfig({ hostId }: { hostId: number }) {
               onDone={() => setOpen(null)}
             />
           ) : (
-            <p className="text-sm text-muted">{t('config.pick')}</p>
+            <div className="rounded-lg border border-border border-dashed p-8 text-center">
+              <p className="text-sm">{t('config.pick')}</p>
+              <p className="mt-2 text-xs text-muted">
+                {t('config.summary', {
+                  jail: count(files.filter((f) => f.dir === 'jail.d').length),
+                  filter: count(files.filter((f) => f.dir === 'filter.d').length),
+                })}
+              </p>
+            </div>
           )}
         </div>
       )}
+      <Modal open={creating} title={t('config.newTitle')} onClose={() => setCreating(false)}>
+        <NewFile
+          writable={writable}
+          onCreate={(f) => {
+            setOpen({ ...f, isNew: true });
+            setCreating(false);
+          }}
+        />
+      </Modal>
     </div>
   );
 }
@@ -230,7 +340,7 @@ export function ConfigPage() {
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('config.title')}</h1>
       <p className="text-sm text-muted">{t('config.intro')}</p>
-      <HostSwitch>{(hostId) => <HostConfig key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch tabs>{(hostId) => <HostConfig key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

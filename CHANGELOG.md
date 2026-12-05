@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-05
+
+### For users
+
+- **Blocklists page redone:** one compact table per instance (list and source, entries, direction, last load, on/off box, reload, details), a summary line, and windows instead of forms at the bottom of the page: **+ Add a list** (known list or URL, direction, turn on at once), **My list** (the hand-made list of the instance) and **Details** (URL, ipset sets, copy in use, last error, direction, delete).
+- **Configuration page redone:** a file panel with search, folded folders (`filter.d` folded by default, with counts and editable files marked), a larger editor next to it, a new `.local` file created from a window, and in the global view one tab per instance instead of every instance's files one under the other.
+
 ## [0.23.0] - 2026-12-05
 
 ### For users
