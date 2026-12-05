@@ -13,7 +13,7 @@ export function lastValue(output: string) {
 
 // "86400seconds", or a bare number on older versions
 export function parsePurgeAge(output: string) {
-  const match = /(-?\d+)\s*(?:seconds)?\s*$/.exec(output.trim());
+  const match = /(-?\d+)(?:seconds)?$/.exec(output.trim());
   return match ? Number(match[1]) : null;
 }
 
