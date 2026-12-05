@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-05
+
+### For users
+
+- **Blocklists:** the direction reads with an arrow (↓ Inbound, ↑ Outbound, ⇅ Both) in the table, the direction menu and the details, and a line under the summary says that lists that are on update by themselves (at start, then every 6 hours).
+
+### Fixed
+
+- **Browser console:** no more Content Security Policy report about `eval`. zod 4 probed `new Function` on its first parse to choose its fast path; the web app now runs zod `jitless`, so the probe is gone and the CSP stays strict (no `unsafe-eval`).
+
 ## [0.24.0] - 2026-12-05
 
 ### For users

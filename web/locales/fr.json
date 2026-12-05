@@ -741,6 +741,7 @@
     "details": "Détails",
     "state": "État",
     "summary": "{{active}} listes actives sur {{total}} · {{blocked}} adresses bloquées",
+    "autoRefresh": "Les listes actives se mettent à jour seules : au démarrage, puis toutes les 6 heures depuis leur site. « Recharger » le fait tout de suite.",
     "addOn": "Ajouter et activer"
   },
   "addresses": {

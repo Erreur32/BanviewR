@@ -28,6 +28,11 @@ import { ManualBlocklist } from './ManualBlocklist.tsx';
 
 const listsKey = (hostId: number) => ['hosts', hostId, 'blocklists'];
 
+// Down into the machine, up out of it: the arrow reads before the word
+const DIRECTION_ARROWS: Record<BlocklistDirection, string> = { in: '↓', out: '↑', both: '⇅' };
+const directionLabel = (t: (key: string) => string, d: BlocklistDirection) =>
+  `${DIRECTION_ARROWS[d]} ${t(`blocklists.directions.${d}`)}`;
+
 // in, out or both, with what each one blocks
 function DirectionSelect({
   value,
@@ -51,7 +56,7 @@ function DirectionSelect({
     >
       {blocklistDirection.options.map((d) => (
         <option key={d} value={d}>
-          {t(`blocklists.directions.${d}`)}
+          {directionLabel(t, d)}
         </option>
       ))}
     </SelectField>
@@ -152,7 +157,7 @@ function useListActions(hostId: number, list: BlocklistRow, name: string) {
   const turn = useMutation({
     mutationFn: (direction: BlocklistDirection) => api.patch(base, { direction }),
     onSuccess: (_done: unknown, direction: BlocklistDirection) =>
-      notify('success', t('blocklists.directionChanged', { name, direction: t(`blocklists.directions.${direction}`) })),
+      notify('success', t('blocklists.directionChanged', { name, direction: directionLabel(t, direction) })),
     ...options,
   });
   const reload = useMutation({
@@ -218,7 +223,7 @@ function ListDetails({
       ) : (
         <p>
           <span className="text-muted">{t('blocklists.direction')} : </span>
-          {t(`blocklists.directions.${list.direction}`)}
+          {directionLabel(t, list.direction)}
         </p>
       )}
       <div className="flex flex-wrap justify-between gap-2">
@@ -274,7 +279,7 @@ function ListRow({
         )}
       </td>
       <td>
-        <Badge>{t(`blocklists.directions.${list.direction}`)}</Badge>
+        <Badge tone={list.direction === 'in' ? 'accent' : 'danger'}>{directionLabel(t, list.direction)}</Badge>
       </td>
       <td className="whitespace-nowrap text-xs text-muted">
         {list.loadedAt ? formatDate(list.loadedAt) : t('blocklists.never')}
@@ -359,6 +364,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
             total: rows.length,
             blocked: blocked.toLocaleString(i18n.language),
           })}
+          <span className="block text-xs">{t('blocklists.autoRefresh')}</span>
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setManualOpen(true)}>
