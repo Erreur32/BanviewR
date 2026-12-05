@@ -8,7 +8,7 @@
 ![Fastify](https://img.shields.io/badge/Fastify-5-111827?style=for-the-badge&logo=fastify&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-111827?style=for-the-badge&logo=typescript&logoColor=60a5fa)
 
-**Web UI for fail2ban: jails, bans, stats, map, firewall audit and MCP server**
+**See and control fail2ban from your browser, on one machine or many: live bans, statistics, attack map and firewall audit, with an API and MCP server for scripts and AI agents.**
 
 </div>
 

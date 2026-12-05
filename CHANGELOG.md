@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-05
+
+### Documentation
+
+- README: a clearer opening line, saying what BanviewR does and for whom.
+
 ## [0.9.1] - 2026-12-05
 
 ### Changed
