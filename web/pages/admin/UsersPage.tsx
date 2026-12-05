@@ -5,7 +5,7 @@ import type { Role, UserRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../../auth.ts';
 import { Avatar } from '../../components/Avatar.tsx';
-import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, TextField } from '../../components/ui.tsx';
+import { Badge, Button, ConfirmButton, ErrorText, Modal, SelectField, Table, TextField } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
@@ -21,7 +21,7 @@ function RoleOptions() {
   ));
 }
 
-function CreateUserCard() {
+function CreateUserForm({ onDone }: Readonly<{ onDone: () => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState('');
@@ -33,8 +33,7 @@ function CreateUserCard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: usersKey });
       notify('success', t('users.created', { username }));
-      setUsername('');
-      setPassword('');
+      onDone();
     },
   });
 
@@ -44,37 +43,40 @@ function CreateUserCard() {
   }
 
   return (
-    <Card title={t('users.createTitle')}>
-      <form onSubmit={submit}>
-        <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
-        <div className="grid gap-x-4 sm:grid-cols-3">
-          <TextField
-            label={t('auth.username')}
-            hint={t('auth.usernameHint')}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="off"
-            required
-          />
-          <TextField
-            label={t('auth.password')}
-            hint={t('auth.passwordHint')}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            minLength={10}
-            required
-          />
-          <SelectField label={t('users.role')} value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            <RoleOptions />
-          </SelectField>
-        </div>
+    <form onSubmit={submit}>
+      <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        <TextField
+          label={t('auth.username')}
+          hint={t('auth.usernameHint')}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="off"
+          required
+        />
+        <TextField
+          label={t('auth.password')}
+          hint={t('auth.passwordHint')}
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          minLength={10}
+          required
+        />
+      </div>
+      <SelectField label={t('users.role')} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+        <RoleOptions />
+      </SelectField>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
         <Button type="submit" disabled={create.isPending}>
           {t('users.createSubmit')}
         </Button>
-      </form>
-    </Card>
+      </div>
+    </form>
   );
 }
 
@@ -95,7 +97,7 @@ function PasswordReset({ user, onDone }: { user: UserRow; onDone: () => void }) 
   }
 
   return (
-    <form onSubmit={submit} className="max-w-md">
+    <form onSubmit={submit}>
       <ErrorText>{reset.error && errorText(t, reset.error)}</ErrorText>
       <TextField
         label={t('users.newPasswordFor', { username: user.username })}
@@ -108,12 +110,12 @@ function PasswordReset({ user, onDone }: { user: UserRow; onDone: () => void }) 
         required
         autoFocus
       />
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={reset.isPending}>
-          {t('common.save')}
-        </Button>
-        <Button size="sm" variant="secondary" onClick={onDone}>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onDone}>
           {t('common.cancel')}
+        </Button>
+        <Button type="submit" disabled={reset.isPending}>
+          {t('common.save')}
         </Button>
       </div>
     </form>
@@ -201,7 +203,7 @@ function UserRowView({ user, isSelf }: { user: UserRow; isSelf: boolean }) {
         <td>
           {!isSelf && (
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setResetting(!resetting)}>
+              <Button size="sm" variant="secondary" onClick={() => setResetting(true)}>
                 {t('users.resetPassword')}
               </Button>
               {user.disabledAt ? (
@@ -256,13 +258,9 @@ function UserRowView({ user, isSelf }: { user: UserRow; isSelf: boolean }) {
           )}
         </td>
       </tr>
-      {resetting && (
-        <tr>
-          <td colSpan={5} className="bg-bg1">
-            <PasswordReset user={user} onDone={() => setResetting(false)} />
-          </td>
-        </tr>
-      )}
+      <Modal open={resetting} title={t('users.resetPassword')} onClose={() => setResetting(false)}>
+        {resetting && <PasswordReset user={user} onDone={() => setResetting(false)} />}
+      </Modal>
     </>
   );
 }
@@ -271,10 +269,14 @@ export function UsersPage() {
   const { t } = useTranslation();
   const me = useCurrentUser();
   const users = useQuery({ queryKey: usersKey, queryFn: () => api.get<{ users: UserRow[] }>('/users') });
+  const [creating, setCreating] = useState(false);
 
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('users.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{t('users.title')}</h1>
+        <Button onClick={() => setCreating(true)}>{t('users.addButton')}</Button>
+      </div>
       <p className="text-sm text-muted">{t('users.intro')}</p>
       <ErrorText>{users.error && errorText(t, users.error)}</ErrorText>
       {users.isPending && <p className="text-muted">{t('common.loading')}</p>}
@@ -285,7 +287,9 @@ export function UsersPage() {
           ))}
         </Table>
       )}
-      <CreateUserCard />
+      <Modal open={creating} title={t('users.createTitle')} onClose={() => setCreating(false)}>
+        {creating && <CreateUserForm onDone={() => setCreating(false)} />}
+      </Modal>
     </div>
   );
 }

@@ -215,7 +215,8 @@
     "totp": "2FA",
     "totpResetButton": "Retirer la 2FA",
     "totpResetHint": "Téléphone et codes de secours perdus : la personne se connecte avec son mot de passe seul et réactive la double authentification.",
-    "totpReset": "Double authentification retirée pour {{username}}."
+    "totpReset": "Double authentification retirée pour {{username}}.",
+    "addButton": "+ Nouvel utilisateur"
   },
   "tokens": {
     "title": "Jetons d'API",
@@ -261,7 +262,8 @@
     "mcpDirect": "Exécuter sans validation",
     "mcpDirectHint": "Décoché (conseillé) : chaque ban, déban ou action sur une jail demandé par une IA attend qu'une personne l'accepte dans « À valider ». Cochez seulement pour un script de confiance.",
     "mcpDirectBadge": "MCP sans validation",
-    "copyNow": "Jeton {{name}} créé : copiez-le maintenant, il ne sera plus affiché."
+    "copyNow": "Jeton {{name}} créé : copiez-le maintenant, il ne sera plus affiché.",
+    "addButton": "+ Nouveau jeton"
   },
   "audit": {
     "title": "Journal d'audit",
@@ -646,7 +648,8 @@
       "done": "C'est copié",
       "renew": "Nouveau secret",
       "stop": "Ne plus signer"
-    }
+    },
+    "addButton": "+ Nouvelle destination"
   },
   "firewall": {
     "title": "Audit du firewall",
@@ -957,7 +960,10 @@
     "unbanAll": "Débannir tout",
     "unbanAllConfirm": "Débannir les {{count}} adresses ?",
     "unbannedAll_one": "{{count}} adresse débannie.",
-    "unbannedAll_other": "{{count}} adresses débannies."
+    "unbannedAll_other": "{{count}} adresses débannies.",
+    "ignoreAddButton": "+ Ajouter",
+    "ignoreEntry": "Adresse ou réseau",
+    "ignoreEntryHint": "Une adresse IPv4 ou IPv6, ou un réseau en notation CIDR. fail2ban ne bannira jamais ce qui s'y trouve dans cette jail."
   },
   "filterTest": {
     "title": "Tester le filtre",

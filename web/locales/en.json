@@ -215,7 +215,8 @@
     "totp": "2FA",
     "totpResetButton": "Remove 2FA",
     "totpResetHint": "Lost phone and recovery codes: they sign in with the password alone and set two-factor up again.",
-    "totpReset": "Two-factor sign-in removed for {{username}}."
+    "totpReset": "Two-factor sign-in removed for {{username}}.",
+    "addButton": "+ New user"
   },
   "tokens": {
     "title": "API tokens",
@@ -261,7 +262,8 @@
     "mcpDirect": "Run without approval",
     "mcpDirectHint": "Unchecked (advised): each ban, unban or jail action an AI asks waits for a person to accept it in Approvals. Check it only for a trusted script.",
     "mcpDirectBadge": "MCP without approval",
-    "copyNow": "Token {{name}} created: copy it now, it will not be shown again."
+    "copyNow": "Token {{name}} created: copy it now, it will not be shown again.",
+    "addButton": "+ New token"
   },
   "audit": {
     "title": "Audit log",
@@ -646,7 +648,8 @@
       "done": "It's copied",
       "renew": "New secret",
       "stop": "Stop signing"
-    }
+    },
+    "addButton": "+ New destination"
   },
   "firewall": {
     "title": "Firewall audit",
@@ -957,7 +960,10 @@
     "unbanAll": "Unban all",
     "unbanAllConfirm": "Unban the {{count}} addresses?",
     "unbannedAll_one": "{{count}} address unbanned.",
-    "unbannedAll_other": "{{count}} addresses unbanned."
+    "unbannedAll_other": "{{count}} addresses unbanned.",
+    "ignoreAddButton": "+ Add",
+    "ignoreEntry": "Address or network",
+    "ignoreEntryHint": "An IPv4 or IPv6 address, or a network in CIDR notation. fail2ban never bans what it covers in this jail."
   },
   "filterTest": {
     "title": "Test the filter",
