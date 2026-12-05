@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { BlocklistRow } from '../shared/blocklists.ts';
+import type { BlocklistRow, EntryProblem } from '../shared/blocklists.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { toIso } from './dates.ts';
 import type { Db } from './db/index.ts';
 import { getHost } from './db/queries.ts';
-import { blocklists } from './db/schema.ts';
+import { blocklistEntries, blocklists } from './db/schema.ts';
 import { AppError } from './errors.ts';
 import { PRIVATE_RANGES, signedInIps } from './jailOps.ts';
 
@@ -19,12 +19,14 @@ export const MAX_ENTRIES = 500_000;
 // A network wider than a /8 in a list is a mistake, or a trap
 const MIN_PREFIX = 8;
 const IPV4 = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2})?(?![\d.])/;
+const IPV4_ENTRY = /^\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2})?$/;
 
 export const setName = (id: number) => `bvr-bl-${id}`;
 
 export const toBlocklistRow = (b: Blocklist): BlocklistRow => ({
   id: b.id,
   name: b.name,
+  kind: b.kind,
   url: b.url,
   enabled: b.enabled,
   set: setName(b.id),
@@ -35,7 +37,7 @@ export const toBlocklistRow = (b: Blocklist): BlocklistRow => ({
 });
 
 // An IPv4 address or network as its first and last address, as numbers
-function ipv4Range(cidr: string): [number, number] | null {
+export function ipv4Range(cidr: string): [number, number] | null {
   const [address = '', prefix = '32'] = cidr.split('/');
   const octets = address.split('.').map(Number);
   const bits = Number(prefix);
@@ -46,24 +48,40 @@ function ipv4Range(cidr: string): [number, number] | null {
   return [first, first + size - 1];
 }
 
+type Range = [number, number];
+
+// What no list may hold: the LAN, the machine itself, signed-in users and the person adding
+export const guardedRanges = (protectedIps: string[]) =>
+  [...PRIVATE_RANGES, ...protectedIps.map((ip) => ip.replace(/^::ffff:/i, ''))]
+    .map(ipv4Range)
+    .filter((r) => r !== null);
+
+const dotted = (n: number) => [24, 16, 8, 0].map((shift) => Math.floor(n / 2 ** shift) % 256).join('.');
+
+// The entry as the firewall writes it (network address, no /32), or why it cannot go in
+export function checkEntry(text: string, guarded: Range[]): { entry: string } | { problem: EntryProblem } {
+  const range = IPV4_ENTRY.test(text) ? ipv4Range(text) : null;
+  if (!range) return { problem: 'invalid' };
+  const bits = Number(text.split('/')[1] ?? 32);
+  if (bits < MIN_PREFIX) return { problem: 'tooWide' };
+  if (guarded.some(([a, b]) => range[0] <= b && a <= range[1])) return { problem: 'protected' };
+  return { entry: bits === 32 ? dotted(range[0]) : `${dotted(range[0])}/${bits}` };
+}
+
 // Keeps the IPv4 addresses and networks of a downloaded list. Leaves out what would cut off
 // the LAN, the machine itself or a signed-in user, and networks too wide to be meant.
 export function parseBlocklist(text: string, protectedIps: string[]) {
-  const guarded = [...PRIVATE_RANGES, ...protectedIps.map((ip) => ip.replace(/^::ffff:/i, ''))]
-    .map(ipv4Range)
-    .filter((r) => r !== null);
+  const guarded = guardedRanges(protectedIps);
   const entries = new Set<string>();
   let skipped = 0;
   for (const line of text.split('\n')) {
-    const found = line.replace(/[#;].*$/, '').match(IPV4)?.[0];
+    // Comments start at # or ;, cut without a regex (a line of many # would make one slow)
+    const cut = line.search(/[#;]/);
+    const found = (cut === -1 ? line : line.slice(0, cut)).match(IPV4)?.[0];
     if (!found) continue;
-    const range = ipv4Range(found);
-    const tooWide = Number(found.split('/')[1] ?? 32) < MIN_PREFIX;
-    if (!range || tooWide || guarded.some(([a, b]) => range[0] <= b && a <= range[1])) {
-      skipped++;
-      continue;
-    }
-    entries.add(found.replace(/\/32$/, ''));
+    const checked = checkEntry(found, guarded);
+    if ('problem' in checked) skipped++;
+    else entries.add(checked.entry);
   }
   return { entries: [...entries], skipped };
 }
@@ -87,6 +105,16 @@ async function download(url: string) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+const manualSource = (db: Db, id: number) =>
+  db
+    .select({ entry: blocklistEntries.entry })
+    .from(blocklistEntries)
+    .where(eq(blocklistEntries.blocklistId, id))
+    .orderBy(blocklistEntries.id)
+    .all()
+    .map((e) => e.entry)
+    .join('\n');
+
 const loading = new Set<number>();
 // Turning a list off while it loads would see its rule come back
 export const isLoading = (id: number) => loading.has(id);
@@ -98,8 +126,12 @@ export async function loadBlocklist(db: Db, connector: Fail2banConnector, list: 
   const save = (fields: Partial<Blocklist>) =>
     db.update(blocklists).set(fields).where(eq(blocklists.id, list.id)).returning().get();
   try {
-    const { entries, skipped } = parseBlocklist(await download(list.url), protectedIps);
-    if (!entries.length) throw new AppError('UNAVAILABLE', 'No IPv4 address or network found in the list');
+    // A manual list is rebuilt from its entries, checked again: someone may have signed in from one since
+    const source = list.kind === 'manual' ? manualSource(db, list.id) : await download(list.url);
+    const { entries, skipped } = parseBlocklist(source, protectedIps);
+    if (!entries.length && list.kind === 'url') {
+      throw new AppError('UNAVAILABLE', 'No IPv4 address or network found in the list');
+    }
     if (entries.length > MAX_ENTRIES) throw new AppError('UNAVAILABLE', `More than ${MAX_ENTRIES} entries`);
     await connector.loadBlocklist(setName(list.id), entries);
     return save({ loadedAt: new Date(), entries: entries.length, skipped, lastError: '' }) as Blocklist;

@@ -9,6 +9,7 @@ import { localConnector } from './connectors/local.ts';
 import { openDb } from './db/index.ts';
 import { detectFirewall } from './embedded.ts';
 import { openGeoIp } from './geoip.ts';
+import { startManualExpiry } from './manualBlocklist.ts';
 
 const db = openDb(join(config.dataDir, 'banviewr.db'), {
   socketPath: config.f2bSocket,
@@ -48,6 +49,7 @@ const app = await buildApp(
 app.log.info(detection, 'Local fail2ban detection');
 startBanSync(app, config.banHistoryDays);
 startBlocklistRefresh(app);
+startManualExpiry(app);
 app.embedded.startWatch();
 void app.embedded.resume();
 

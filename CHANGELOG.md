@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-05
+
+### For users
+
+- **My list**, a blocklist of your own on each instance (Blocklists page): add one address or network, paste a list (one per line, or separated by spaces, commas or semicolons, `#` for comments) or import a text file, with a comment and an expiry (1 day to 1 year, or never). Entries reach the firewall at once, are stored in BanviewR and put back on each start; search and remove them one by one. Private ranges, your own address, signed-in users and networks wider than /8 are refused, each with its reason. Operators can use it, like a ban.
+- Address page: which blocklists of the instance hold the address, and **Add to my list** or **Remove** in one click.
+- MCP: `blocklist_check` (read) and `block` (write, through the Approvals page unless the token runs changes directly).
+
+### For developers
+
+- `blocklist_entries` table and `blocklists.kind` (`url` or `manual`), migration 0013. Routes `GET /api/hosts/:hostId/blocklists/manual`, `POST .../manual/entries`, `DELETE .../manual/entries/:id` (`write`, tokens allowed), `GET /api/hosts/:hostId/ips/:ip/blocklists` (`read`). Connector methods `addToBlocklist`, `removeFromBlocklist` (`ipset restore -exist`) and `blocklistsHolding` (`ipset test`). Expired entries are swept every minute (audit action `blocklist.expire`). Approval action `block`.
+- Checked on the test VM: entries in the ipset with one DROP rule, the set rebuilt on start after being lost, removed with the list.
+
 ## [0.13.0] - 2026-12-05
 
 ### For users

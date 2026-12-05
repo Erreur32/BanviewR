@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
 import { useEffect, useId, useState } from 'react';
 
 export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
@@ -172,6 +178,19 @@ export function SelectField({
       <select id={id} className={fieldClass} {...props}>
         {children}
       </select>
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+export function TextAreaField({ label, hint, ...props }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  return (
+    <div className="mb-4">
+      <label htmlFor={id} className="mb-1 block text-sm text-muted">
+        {label}
+      </label>
+      <textarea id={id} className={`${fieldClass} font-mono`} {...props} />
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );

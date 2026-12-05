@@ -36,6 +36,8 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     jailActions: (jail) => hub.call(id, 'jailActions', [jail]),
     actionProperty: (jail, action, property) => hub.call(id, 'actionProperty', [jail, action, property]),
     firewall: () => hub.call(id, 'firewall', []),
+    // No blocklist on an agent's machine, so none can hold it
+    blocklistsHolding: async () => [],
   };
   const noBlocklists = () =>
     new AppError('FORBIDDEN', 'Blocklists are not available on an instance reached through an agent');

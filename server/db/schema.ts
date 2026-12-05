@@ -153,7 +153,7 @@ export const approvals = sqliteTable(
     tokenId: integer('token_id').references(() => apiTokens.id, { onDelete: 'set null' }),
     // Kept as text: the token may be revoked or deleted by the time someone decides
     tokenName: text('token_name').notNull(),
-    action: text('action', { enum: ['ban', 'unban', 'start', 'stop', 'reload'] }).notNull(),
+    action: text('action', { enum: ['ban', 'unban', 'start', 'stop', 'reload', 'block'] }).notNull(),
     jail: text('jail').notNull(),
     // The address or network of a ban or unban, null for a jail action
     target: text('target'),
@@ -233,6 +233,11 @@ export const blocklists = sqliteTable('blocklists', {
     .notNull()
     .references(() => hosts.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
+  // url: downloaded every 6 hours. manual: one per instance, its entries in blocklist_entries.
+  kind: text('kind', { enum: ['url', 'manual'] })
+    .notNull()
+    .default('url'),
+  // '' for a manual list (kept NOT NULL: dropping it would rebuild the table)
   url: text('url').notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
   createdAt: createdAt(),
@@ -243,3 +248,25 @@ export const blocklists = sqliteTable('blocklists', {
   // NULL: never loaded, '': last load worked, otherwise the error
   lastError: text('last_error'),
 });
+
+// What people added to a manual list by hand. The list in the firewall is rebuilt from here.
+export const blocklistEntries = sqliteTable(
+  'blocklist_entries',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    blocklistId: integer('blocklist_id')
+      .notNull()
+      .references(() => blocklists.id, { onDelete: 'cascade' }),
+    // An IPv4 address or network, written as the firewall holds it (203.0.113.0/24, 198.51.100.7)
+    entry: text('entry').notNull(),
+    comment: text('comment'),
+    addedBy: text('added_by').notNull(),
+    createdAt: createdAt(),
+    // NULL: kept until removed
+    expiresAt: integer('expires_at', { mode: 'timestamp' }),
+  },
+  (t) => [
+    uniqueIndex('blocklist_entries_entry').on(t.blocklistId, t.entry),
+    index('blocklist_entries_expires').on(t.expiresAt),
+  ],
+);

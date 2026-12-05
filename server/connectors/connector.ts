@@ -26,6 +26,12 @@ export interface Fail2banConnector {
   loadBlocklist(set: string, entries: string[]): Promise<void>;
   // Removes the rule and the ipset, nothing to do when they are gone
   dropBlocklist(set: string): Promise<void>;
+  // A few IPv4 entries in or out of the ipset `set`, the rest kept. Adding creates the set and its rule
+  // when missing; entries already there, or already gone, are fine.
+  addToBlocklist(set: string, entries: string[]): Promise<void>;
+  removeFromBlocklist(set: string, entries: string[]): Promise<void>;
+  // The sets among `sets` holding ip, as the firewall has them now
+  blocklistsHolding(sets: string[], ip: string): Promise<string[]>;
 }
 
 // Raw output of the firewall tools, null when one could not be read (missing, no permission)

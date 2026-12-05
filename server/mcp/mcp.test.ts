@@ -161,6 +161,28 @@ describe('MCP over HTTP', () => {
     expect(late.json().result.code).toBe('CONFLICT');
   });
 
+  it('blocks through the manual list once approved, and tells which lists hold an address', async () => {
+    const addToBlocklist = vi.fn(async () => {});
+    await start({ addToBlocklist, blocklistsHolding: async (sets: string[]) => sets }, true);
+    await connect(await token({ scopes: ['write'] }));
+    expect((await call('block', { hostId: 1, target: '10.1.2.3' })).error).toContain('FORBIDDEN');
+    const asked = await call('block', { hostId: 1, target: '203.0.113.9/24', reason: 'botnet' });
+    expect(asked).toMatchObject({ status: 'pending' });
+    expect(addToBlocklist).not.toHaveBeenCalled();
+
+    const approve = await app.inject({
+      method: 'POST',
+      url: `/api/approvals/${asked.approvalId}/approve`,
+      headers: { ...ORIGIN, cookie },
+    });
+    expect(approve.json().result.ok).toBe(true);
+    expect(addToBlocklist).toHaveBeenCalledWith(expect.stringMatching(/^bvr-bl-/), ['203.0.113.0/24']);
+    expect(await call('blocklist_check', { hostId: 1, ip: '203.0.113.50' })).toMatchObject({
+      lists: [{ kind: 'manual' }],
+      entries: [{ entry: '203.0.113.0/24', comment: 'agent (MCP)', addedBy: 'admin' }],
+    });
+  });
+
   it('refuses local, private and signed-in addresses, with an audit entry', async () => {
     const ban = vi.fn(async () => {});
     await start({ ban }, true);

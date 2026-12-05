@@ -26,7 +26,8 @@ function Change({ row }: { row: ApprovalRow }) {
       <span className="font-semibold">{t(`approvals.action.${row.action}`)}</span>{' '}
       {row.target ? (
         <>
-          <span className="font-mono">{row.target}</span> {t('approvals.inJail', { jail: row.jail })}
+          <span className="font-mono">{row.target}</span>{' '}
+          {row.action === 'block' ? t('approvals.inManualList') : t('approvals.inJail', { jail: row.jail })}
         </>
       ) : (
         <span className="font-mono">{row.jail}</span>

@@ -1,8 +1,10 @@
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseBlocklist } from './blocklists.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
-import { auditLog, blocklists, sessions } from './db/schema.ts';
+import { auditLog, blocklistEntries, blocklists, sessions } from './db/schema.ts';
+import { expireManualEntries } from './manualBlocklist.ts';
 import { buildTestApp, fakeConnector, pw } from './test-utils.ts';
 
 const ORIGIN = { host: 'bvr.test', origin: 'http://bvr.test' };
@@ -125,5 +127,127 @@ describe('blocklist routes', () => {
       payload: { name: 'x', url: LIST_URL },
     });
     expect(res.json().result.code).toBe('FORBIDDEN');
+  });
+
+  describe('manual list', () => {
+    const add = (text: string, extra: object = {}) => call('POST', '/manual/entries', { text, ...extra });
+    const actions = () =>
+      app.db
+        .select()
+        .from(auditLog)
+        .all()
+        .map((a) => [a.action, a.target]);
+
+    it('adds checked entries to the firewall at once, then removes them one by one', async () => {
+      const addToBlocklist = vi.fn(async () => {});
+      const removeFromBlocklist = vi.fn(async () => {});
+      await start({ addToBlocklist, removeFromBlocklist });
+      expect((await call('GET', '/manual')).blocklist).toBeNull();
+
+      const first = await add('203.0.113.7', { comment: 'scanner' });
+      expect(first).toMatchObject({ added: 1, already: 0, refused: [], refusedTotal: 0 });
+      const { blocklist } = await call('GET', '/manual');
+      expect(blocklist).toMatchObject({ kind: 'manual', enabled: true, entries: 1, url: '' });
+      const set = `bvr-bl-${blocklist.id}`;
+      expect(addToBlocklist).toHaveBeenLastCalledWith(set, ['203.0.113.7']);
+
+      // A pasted list: normalized, deduplicated, the bad ones said why
+      const pasted = await add(
+        '# from a report\n203.0.113.7, 198.51.100.9/24; 198.51.100.0/24\n10.0.0.1 2001:db8::1 9.0.0.0/7 nope',
+      );
+      expect(pasted).toMatchObject({ added: 1, already: 1, refusedTotal: 4 });
+      expect(pasted.refused).toEqual([
+        { entry: '10.0.0.1', problem: 'protected' },
+        { entry: '2001:db8::1', problem: 'invalid' },
+        { entry: '9.0.0.0/7', problem: 'tooWide' },
+        { entry: 'nope', problem: 'invalid' },
+      ]);
+      expect(addToBlocklist).toHaveBeenLastCalledWith(set, ['198.51.100.0/24']);
+
+      const listed = await call('GET', '/manual');
+      expect(listed.entries).toMatchObject([
+        { entry: '198.51.100.0/24', comment: null, addedBy: 'admin' },
+        { entry: '203.0.113.7', comment: 'scanner' },
+      ]);
+      expect((await call('GET', '/manual?search=scann')).entries).toHaveLength(1);
+
+      const held = await app
+        .inject({ method: 'GET', url: '/api/hosts/1/ips/198.51.100.42/blocklists', headers: { ...ORIGIN, cookie } })
+        .then((r) => r.json().result);
+      expect(held.entries).toMatchObject([{ entry: '198.51.100.0/24' }]);
+
+      const id = listed.entries[0].id;
+      expect((await call('DELETE', `/manual/entries/${id}`)).ok).toBe(true);
+      expect(removeFromBlocklist).toHaveBeenCalledWith(set, ['198.51.100.0/24']);
+      expect((await call('DELETE', `/manual/entries/${id}`)).code).toBe('NOT_FOUND');
+      expect((await call('GET', '/manual')).blocklist.entries).toBe(1);
+      expect(actions().filter(([a]) => a?.startsWith('blocklist.'))).toEqual([
+        ['blocklist.add', '203.0.113.7'],
+        ['blocklist.add', '198.51.100.0/24'],
+        ['blocklist.remove', '198.51.100.0/24'],
+      ]);
+    });
+
+    it('keeps entries of a list turned off in the database, loaded when it is turned on', async () => {
+      const addToBlocklist = vi.fn(async () => {});
+      const loadBlocklist = vi.fn(async () => {});
+      const dropBlocklist = vi.fn(async () => {});
+      await start({ addToBlocklist, loadBlocklist, dropBlocklist });
+      await add('203.0.113.7');
+      const id = (await call('GET', '/manual')).blocklist.id;
+      await call('PATCH', `/${id}`, { enabled: false });
+      await add('198.51.100.9');
+      expect(addToBlocklist).toHaveBeenCalledTimes(1);
+      const on = await call('PATCH', `/${id}`, { enabled: true });
+      expect(on.blocklist).toMatchObject({ enabled: true, entries: 2, lastError: '' });
+      expect(loadBlocklist).toHaveBeenCalledWith(`bvr-bl-${id}`, ['203.0.113.7', '198.51.100.9']);
+    });
+
+    it('lets entries expire, out of the firewall and the database', async () => {
+      const addToBlocklist = vi.fn(async () => {});
+      const removeFromBlocklist = vi.fn(async () => {});
+      await start({ addToBlocklist, removeFromBlocklist });
+      await add('203.0.113.7 203.0.113.8', { expiresInDays: 1 });
+      await add('198.51.100.9');
+      const id = (await call('GET', '/manual')).blocklist.id;
+      app.db
+        .update(blocklistEntries)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(blocklistEntries.entry, '203.0.113.7'))
+        .run();
+      await expireManualEntries(app.db, app.connect);
+      expect(removeFromBlocklist).toHaveBeenCalledWith(`bvr-bl-${id}`, ['203.0.113.7']);
+      expect((await call('GET', '/manual')).entries.map((e: { entry: string }) => e.entry)).toEqual([
+        '198.51.100.9',
+        '203.0.113.8',
+      ]);
+      expect(actions().at(-1)).toEqual(['blocklist.expire', '203.0.113.7']);
+    });
+
+    it('is open to write tokens, not to read ones', async () => {
+      await start({ addToBlocklist: async () => {} });
+      const token = async (scopes: string[]) =>
+        (
+          await app
+            .inject({
+              method: 'POST',
+              url: '/api/tokens',
+              headers: { ...ORIGIN, cookie },
+              payload: { name: scopes[0], scopes },
+            })
+            .then((r) => r.json().result)
+        ).secret as string;
+      const as = (secret: string) =>
+        app
+          .inject({
+            method: 'POST',
+            url: '/api/hosts/1/blocklists/manual/entries',
+            headers: { authorization: `Bearer ${secret}` },
+            payload: { text: '203.0.113.7' },
+          })
+          .then((r) => r.json().result);
+      expect((await as(await token(['read']))).code).toBe('FORBIDDEN');
+      expect((await as(await token(['write']))).added).toBe(1);
+    });
   });
 });

@@ -2,7 +2,14 @@ import { AppError } from '../errors.ts';
 import type { Fail2banConnector } from './connector.ts';
 
 // The connector methods that change fail2ban or the firewall
-type WriteMethod = 'ban' | 'unban' | 'jailAction' | 'loadBlocklist' | 'dropBlocklist';
+type WriteMethod =
+  | 'ban'
+  | 'unban'
+  | 'jailAction'
+  | 'loadBlocklist'
+  | 'dropBlocklist'
+  | 'addToBlocklist'
+  | 'removeFromBlocklist';
 export type ConnectorReads = Omit<Fail2banConnector, WriteMethod>;
 
 // READ_ONLY=true: what every refused change answers
@@ -21,5 +28,7 @@ export function refuseWrites(connector: ConnectorReads, refusal: () => AppError)
     jailAction: refuse,
     loadBlocklist: refuse,
     dropBlocklist: refuse,
+    addToBlocklist: refuse,
+    removeFromBlocklist: refuse,
   };
 }

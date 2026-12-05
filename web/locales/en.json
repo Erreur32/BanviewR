@@ -765,7 +765,8 @@
       "unban": "Unban",
       "start": "Start",
       "stop": "Stop",
-      "reload": "Reload"
+      "reload": "Reload",
+      "block": "Block"
     },
     "statuses": {
       "pending": "Waiting",
@@ -773,6 +774,45 @@
       "refused": "Refused",
       "expired": "Expired",
       "failed": "Failed"
-    }
+    },
+    "inManualList": "in my list (blocklist)"
+  },
+  "manual": {
+    "title": "My list",
+    "byHand": "Filled by hand",
+    "intro": "Your own IPv4 addresses and networks to block on this instance. They are stored in BanviewR, applied to the firewall at once and put back on each start. Private ranges, your own address, those of signed-in users and networks wider than a /8 are refused.",
+    "entries": "Addresses or networks",
+    "entriesHint": "One or more: one per line, or separated by spaces, commas or semicolons. # starts a comment. IPv4 only for now.",
+    "comment": "Comment",
+    "expiry": "Expires",
+    "never": "Never",
+    "days_one": "In {{count}} day",
+    "days_other": "In {{count}} days",
+    "add": "Add",
+    "importFile": "Import a text file",
+    "fileTooBig": "File too large (200 KB at most).",
+    "addedToast": "{{added}} added, {{already}} already in the list.",
+    "refusedTitle_one": "{{count}} entry refused:",
+    "refusedTitle_other": "{{count}} entries refused (the first 100):",
+    "problem": {
+      "invalid": "not an IPv4 address or network",
+      "tooWide": "network wider than a /8",
+      "protected": "private or local range, your address or a signed-in user's",
+      "full": "the list is full (50,000 entries)"
+    },
+    "search": "Search (address or comment)",
+    "empty": "The list is empty.",
+    "noMatch": "No entry matches.",
+    "entry": "Entry",
+    "addedBy": "Added by",
+    "addedAt": "On",
+    "remove": "Remove",
+    "removed": "{{entry}} removed from the list.",
+    "firstOf": "First {{shown}} entries of {{total}}.",
+    "ipCardTitle": "Blocklists",
+    "inNoList": "In no active blocklist of this instance.",
+    "inLists": "Blocked by:",
+    "addThis": "Add to my list",
+    "blocked": "{{entry}} added to my list."
   }
 }
