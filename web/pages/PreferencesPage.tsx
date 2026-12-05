@@ -278,13 +278,16 @@ function SessionsCard() {
 export function PreferencesPage() {
   const { t } = useTranslation();
   return (
-    <div className="max-w-xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('prefs.title')}</h1>
-      <AvatarCard />
-      <DisplayCard />
-      <PasswordCard />
-      <TwoFactorCard />
-      <SessionsCard />
+      {/* Cards in columns, packed without gaps: the window's width, not one long column */}
+      <div className="masonry">
+        <AvatarCard />
+        <DisplayCard />
+        <PasswordCard />
+        <TwoFactorCard />
+        <SessionsCard />
+      </div>
     </div>
   );
 }

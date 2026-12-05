@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-05
+
+### For users
+
+- The menu shows the running version under API documentation, linked to this changelog on GitHub.
+- Preferences uses the window's width: its cards sit in columns instead of one long column.
+
 ## [0.12.0] - 2026-12-05
 
 ### For users

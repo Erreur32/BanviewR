@@ -1,9 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.ts';
-import { useCurrentUser, useReadOnly } from '../auth.ts';
+import { healthQuery, useCurrentUser, useReadOnly } from '../auth.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { CommandPalette } from '../components/CommandPalette.tsx';
 import { HostPicker } from '../components/HostSwitch.tsx';
@@ -160,9 +160,12 @@ function UserBlock({ rail, toggleRail }: { rail: boolean; toggleRail: () => void
   );
 }
 
+const CHANGELOG_URL = 'https://github.com/Erreur32/BanviewR/blob/main/CHANGELOG.md';
+
 export function AppLayout() {
   const { t } = useTranslation();
   const readOnly = useReadOnly();
+  const version = useQuery(healthQuery).data?.version;
   const isAdmin = useCurrentUser().role === 'admin';
   const [size, setSize] = usePersisted('bvr.nav.size', SIZES, 'full');
   const rail = size === 'rail';
@@ -210,6 +213,18 @@ export function AppLayout() {
             <NavIcon name="apiDocs" />
             <span className={rail ? 'md:sr-only' : ''}>{t('nav.apiDocs')}</span>
           </a>
+          {/* The running version, opening the changelog on GitHub (a link the user follows, nothing fetched) */}
+          {version && (
+            <a
+              href={CHANGELOG_URL}
+              target="_blank"
+              rel="noreferrer"
+              title={t('nav.changelog')}
+              className={`px-3 font-mono text-xs text-muted hover:text-text ${rail ? 'md:px-0 md:text-center md:text-[10px]' : ''}`}
+            >
+              <span className={rail ? 'md:hidden' : ''}>BanviewR </span>v{version}
+            </a>
+          )}
         </nav>
         <UserBlock rail={rail} toggleRail={() => setSize(rail ? 'full' : 'rail')} />
       </aside>
