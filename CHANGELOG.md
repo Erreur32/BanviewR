@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-05
+
+### For users
+
+- Human approval for MCP changes: a ban, unban or jail action asked by an AI through MCP now waits on a new **Approvals** page (badge in the menu, notification on the channels set for actions) until a person accepts or refuses it. Accepted, it runs as that person; with no decision it expires after 15 minutes. The AI's reason is shown quoted, as data.
+- GitHub link with its icon in the menu, under API documentation.
+- API tokens: new "Run without approval" option, off by default, for a trusted script that must act at once. Tokens with it show a red badge.
+
+### Upgrade note
+
+- Existing tokens get the default: their MCP changes now wait for approval. Create a new token with "Run without approval" for a script that must keep acting alone.
+
+### For developers
+
+- `approvals` table (migration 0012) and `api_tokens.mcp_direct_write`. Routes `GET /api/approvals`, `POST /api/approvals/:id/approve|refuse` (signed-in session, `write`, refused in read-only mode). MCP: write tools take an optional `reason` and answer `status: "pending"` with an `approvalId`; new `approval_status` tool. Audit actions `approval.request`, `approval.approve`, `approval.refuse`.
+
 ## [0.12.2] - 2026-12-05
 
 ### For users

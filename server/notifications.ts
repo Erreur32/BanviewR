@@ -25,12 +25,24 @@ type Notice =
     }
   | { event: 'action'; instance: string; action: string; target: string; jail: string | null; actor: string }
   | { event: 'embedded'; state: 'stopped'; reason: 'HOST_FAIL2BAN'; found: LocalDetection['reason'] }
+  | {
+      event: 'approval';
+      instance: string;
+      id: number;
+      action: string;
+      target: string | null;
+      jail: string;
+      actor: string;
+    }
   | { event: 'test' };
 
 function text(n: Notice) {
   if (n.event === 'test') return 'BanviewR: test notification';
   if (n.event === 'embedded')
     return `BanviewR: embedded fail2ban stopped, a fail2ban appeared on the machine (${n.found}). Never both at once.`;
+  // The model's reason stays out of chat messages: it is text a page could have planted
+  if (n.event === 'approval')
+    return `BanviewR ${n.instance}: ${n.actor} asks to ${n.action} ${n.target ?? n.jail}${n.target ? ` in ${n.jail}` : ''}. Approve or refuse it in BanviewR (request #${n.id}).`;
   if (n.event === 'action')
     return `BanviewR ${n.instance}: ${n.actor} ${n.action} ${n.target}${n.jail ? ` in ${n.jail}` : ''}`;
   const lines = n.bans.slice(0, MAX_LINES).map((b) => `${b.ip}${b.country ? ` (${b.country})` : ''} in ${b.jail}`);
@@ -138,6 +150,22 @@ export function notifyAction(
     target,
     jail,
     actor: caller.principal?.name ?? 'system',
+  });
+}
+
+// Sent with the manual actions: someone has to decide
+export function notifyApproval(
+  db: Db,
+  row: { id: number; hostId: number; action: string; target: string | null; jail: string; tokenName: string },
+) {
+  dispatch(db, 'onActions', {
+    event: 'approval',
+    instance: instanceName(db, row.hostId),
+    id: row.id,
+    action: row.action,
+    target: row.target,
+    jail: row.jail,
+    actor: row.tokenName,
   });
 }
 

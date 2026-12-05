@@ -3,7 +3,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Fail2banConnector } from '../connectors/connector.ts';
-import { auditLog, banEvents, sessions } from '../db/schema.ts';
+import { approvals, auditLog, banEvents, sessions } from '../db/schema.ts';
 import { buildTestApp, fakeConnector, pw } from '../test-utils.ts';
 
 const ORIGIN = { host: 'bvr.test', origin: 'http://bvr.test' };
@@ -75,10 +75,10 @@ describe('MCP over HTTP', () => {
     expect(await toolNames()).not.toContain('ban');
   });
 
-  it('bans through the same audit log as the API', async () => {
+  it('bans through the same audit log as the API, at once for a token allowed to', async () => {
     const ban = vi.fn(async () => {});
     await start({ ban }, true);
-    await connect(await token({ scopes: ['write'] }));
+    await connect(await token({ scopes: ['write'], mcpDirectWrite: true }));
     expect(await call('ban', { hostId: 1, jail: 'sshd', target: '203.0.113.7' })).toEqual({ ok: true });
     expect(ban).toHaveBeenCalledWith('sshd', '203.0.113.7', 'token agent from 127.0.0.1');
     expect(app.db.select().from(auditLog).all().at(-1)).toMatchObject({
@@ -88,6 +88,77 @@ describe('MCP over HTTP', () => {
       hostId: 1,
       ok: true,
     });
+  });
+
+  it('waits for a person to approve a change, who runs it as theirs', async () => {
+    const ban = vi.fn(async () => {});
+    const jailAction = vi.fn(async () => {});
+    await start({ ban, jailAction }, true);
+    const secret = await token({ scopes: ['write'] });
+    await connect(secret);
+    const asked = await call('ban', { hostId: 1, jail: 'sshd', target: '203.0.113.7', reason: 'brute force on ssh' });
+    expect(asked).toMatchObject({ ok: true, status: 'pending' });
+    expect(ban).not.toHaveBeenCalled();
+    const stop = await call('jail_action', { hostId: 1, jail: 'sshd', action: 'stop' });
+
+    // The token can follow it, never decide it
+    expect(await call('approval_status', { approvalId: asked.approvalId })).toMatchObject({ status: 'pending' });
+    const byToken = await app.inject({
+      method: 'POST',
+      url: `/api/approvals/${asked.approvalId}/approve`,
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    expect(byToken.json().result.code).toBe('FORBIDDEN');
+
+    const asAdmin = (method: 'GET' | 'POST', url: string) =>
+      app.inject({ method, url, headers: { ...ORIGIN, cookie } }).then((r) => r.json().result);
+    const { approvals } = await asAdmin('GET', '/api/approvals');
+    expect(approvals).toMatchObject([
+      { id: stop.approvalId, action: 'stop', jail: 'sshd', target: null, tokenName: 'agent' },
+      { id: asked.approvalId, action: 'ban', target: '203.0.113.7', reason: 'brute force on ssh', hostName: 'local' },
+    ]);
+    expect((await asAdmin('POST', `/api/approvals/${asked.approvalId}/approve`)).ok).toBe(true);
+    expect(ban).toHaveBeenCalledWith('sshd', '203.0.113.7', 'user admin from 127.0.0.1');
+    expect((await asAdmin('POST', `/api/approvals/${asked.approvalId}/approve`)).code).toBe('CONFLICT');
+    expect((await asAdmin('POST', `/api/approvals/${stop.approvalId}/refuse`)).ok).toBe(true);
+    expect(jailAction).not.toHaveBeenCalled();
+    expect(await call('approval_status', { approvalId: asked.approvalId })).toMatchObject({
+      status: 'approved',
+      decidedBy: 'admin',
+    });
+    expect(await call('approval_status', { approvalId: stop.approvalId })).toMatchObject({ status: 'refused' });
+    expect((await asAdmin('GET', '/api/approvals')).approvals).toEqual([]);
+
+    const actions = app.db
+      .select()
+      .from(auditLog)
+      .all()
+      .map((e) => [e.action, e.actorName]);
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        ['approval.request', 'agent'],
+        ['approval.approve', 'admin'],
+        ['jail.ban', 'admin'],
+        ['approval.refuse', 'admin'],
+      ]),
+    );
+  });
+
+  it('lets a request expire', async () => {
+    await start({}, true);
+    await connect(await token({ scopes: ['write'] }));
+    const asked = await call('unban', { hostId: 1, jail: 'sshd', target: '203.0.113.7' });
+    app.db
+      .update(approvals)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .run();
+    expect(await call('approval_status', { approvalId: asked.approvalId })).toMatchObject({ status: 'expired' });
+    const late = await app.inject({
+      method: 'POST',
+      url: `/api/approvals/${asked.approvalId}/approve`,
+      headers: { ...ORIGIN, cookie },
+    });
+    expect(late.json().result.code).toBe('CONFLICT');
   });
 
   it('refuses local, private and signed-in addresses, with an audit entry', async () => {

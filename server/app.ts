@@ -22,6 +22,7 @@ import { notifyEmbeddedStop } from './notifications.ts';
 import { registerOpenApi } from './openapi.ts';
 import { agentRoutes } from './routes/agents.ts';
 import { allRoutes } from './routes/all.ts';
+import { approvalRoutes } from './routes/approvals.ts';
 import { auditRoutes } from './routes/audit.ts';
 import { authRoutes } from './routes/auth.ts';
 import { avatarRoutes } from './routes/avatars.ts';
@@ -139,6 +140,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(healthRoutes);
       await api.register(authRoutes);
       await api.register(twoFactorRoutes);
+      await api.register(approvalRoutes);
       await api.register(userRoutes);
       await api.register(avatarRoutes);
       await api.register(tokenRoutes);

@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ApprovalRow } from '../shared/approvals.ts';
 import type { LocatedBan, ThreatRow } from '../shared/fail2ban.ts';
 import type { FirewallAudit } from '../shared/firewall.ts';
 import { api } from './api.ts';
 import { useHost } from './components/HostSwitch.tsx';
 import { severityOf } from './dashboard.ts';
 import { hostBase } from './hosts.ts';
+import { approvalsKey } from './pages/ApprovalsPage.tsx';
 import { bansKey } from './pages/JailsPage.tsx';
 
 export type NavBadge = { tone: 'danger' | 'warn' | 'ok'; count?: number };
@@ -37,6 +39,14 @@ export function useNavBadges(): Record<string, NavBadge | undefined> {
     enabled: false,
   });
 
+  // Changes an AI asked through MCP, on every instance: someone has to decide
+  const approvals = useQuery({
+    queryKey: approvalsKey(true),
+    queryFn: () => api.get<{ approvals: ApprovalRow[] }>('/approvals'),
+    refetchInterval: 15_000,
+  });
+  const waiting = approvals.data?.approvals.length ?? 0;
+
   const critical = threats.data?.threats.filter((r) => severityOf(r) === 'critical').length ?? 0;
   const issues = firewall.data?.audit.issues.length ?? 0;
   const fresh = bans.data?.bans.some((b) => Date.now() - Date.parse(b.bannedAt) < FRESH_MS) ?? false;
@@ -44,5 +54,6 @@ export function useNavBadges(): Record<string, NavBadge | undefined> {
     '/addresses': critical ? { tone: 'danger', count: critical } : undefined,
     '/firewall': issues ? { tone: 'warn', count: issues } : undefined,
     '/live': fresh ? { tone: 'ok' } : undefined,
+    '/approvals': waiting ? { tone: 'warn', count: waiting } : undefined,
   };
 }

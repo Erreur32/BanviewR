@@ -6,6 +6,7 @@ import { Toasts } from './components/Toasts.tsx';
 import i18n from './i18n.ts';
 import { AddressesPage } from './pages/AddressesPage.tsx';
 import { AppLayout } from './pages/AppLayout.tsx';
+import { ApprovalsPage } from './pages/ApprovalsPage.tsx';
 import { AuditPage } from './pages/admin/AuditPage.tsx';
 import { GeoIpPage } from './pages/admin/GeoIpPage.tsx';
 import { NotificationsPage } from './pages/admin/NotificationsPage.tsx';
@@ -107,6 +108,7 @@ const addressesRoute = createRoute({ getParentRoute: () => appRoute, path: '/add
 const liveRoute = createRoute({ getParentRoute: () => appRoute, path: '/live', component: LivePage });
 const firewallRoute = createRoute({ getParentRoute: () => appRoute, path: '/firewall', component: FirewallPage });
 const blocklistsRoute = createRoute({ getParentRoute: () => appRoute, path: '/blocklists', component: BlocklistsPage });
+const approvalsRoute = createRoute({ getParentRoute: () => appRoute, path: '/approvals', component: ApprovalsPage });
 const ipRoute = createRoute({ getParentRoute: () => appRoute, path: '/hosts/$hostId/ips/$ip', component: IpPage });
 const preferencesRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -146,6 +148,7 @@ const routeTree = rootRoute.addChildren([
     liveRoute,
     firewallRoute,
     blocklistsRoute,
+    approvalsRoute,
     ipRoute,
     preferencesRoute,
     adminRoute.addChildren([usersRoute, tokensRoute, auditRoute, geoipRoute, notificationsRoute]),

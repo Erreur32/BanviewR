@@ -75,7 +75,9 @@ function CreateTokenCard({ onCreated }: { onCreated: (name: string, secret: stri
   const [scopes, setScopes] = useState<Scope[]>(['read']);
   const [expiresInDays, setExpiresInDays] = useState('90');
   const [hostIds, setHostIds] = useState<number[]>([]);
+  const [direct, setDirect] = useState(false);
   const hosts = useQuery(hostsQuery);
+  const writes = scopes.some((s) => s !== 'read');
   // The admin scope is global, the server refuses it on a limited token
   const limitable = !scopes.includes('admin');
 
@@ -86,12 +88,14 @@ function CreateTokenCard({ onCreated }: { onCreated: (name: string, secret: stri
         scopes,
         hostIds: limitable && hostIds.length > 0 ? hostIds : null,
         expiresInDays: expiresInDays ? Number(expiresInDays) : null,
+        mcpDirectWrite: writes && direct,
       }),
     onSuccess: ({ token, secret }) => {
       queryClient.invalidateQueries({ queryKey: tokensKey });
       onCreated(token.name, secret);
       setName('');
       setHostIds([]);
+      setDirect(false);
     },
   });
 
@@ -159,6 +163,16 @@ function CreateTokenCard({ onCreated }: { onCreated: (name: string, secret: stri
             {t(limitable ? 'tokens.instancesHint' : 'tokens.instancesAdminHint')}
           </p>
         </fieldset>
+        {/* Off by default: each MCP change waits for a person on the approvals page */}
+        <fieldset className="mb-4" disabled={!writes}>
+          <legend className="mb-1 text-sm text-muted">{t('tokens.mcpChanges')}</legend>
+          <CheckboxField
+            label={t('tokens.mcpDirect')}
+            checked={writes && direct}
+            onChange={(e) => setDirect(e.target.checked)}
+          />
+          <p className="mt-1 text-xs text-muted">{t('tokens.mcpDirectHint')}</p>
+        </fieldset>
         <Button type="submit" disabled={create.isPending || scopes.length === 0}>
           {t('tokens.createSubmit')}
         </Button>
@@ -205,6 +219,7 @@ function TokenRowView({ token }: { token: TokenRow }) {
           {token.scopes.map((s) => (
             <Badge key={s}>{s}</Badge>
           ))}
+          {token.mcpDirectWrite && <Badge tone="danger">{t('tokens.mcpDirectBadge')}</Badge>}
         </div>
       </td>
       <td className="text-muted">{token.hostIds ? hostNames(token.hostIds) : t('tokens.allInstances')}</td>
