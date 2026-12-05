@@ -17,7 +17,8 @@ export function filterFile(failregex: string) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  return `${HEADER}[Definition]\nfailregex = ${lines.join(`\n${INDENT}`)}\nignoreregex =\n`;
+  const joined = lines.join(`\n${INDENT}`);
+  return `${HEADER}[Definition]\nfailregex = ${joined}\nignoreregex =\n`;
 }
 
 export function jailFile(jail: JailCreate) {

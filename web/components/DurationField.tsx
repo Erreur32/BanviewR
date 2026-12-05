@@ -22,13 +22,13 @@ export function DurationField({
   onChange,
   permanent,
   disabled,
-}: {
+}: Readonly<{
   label: string;
   value: number;
   onChange: (seconds: number) => void;
   permanent?: boolean;
   disabled: boolean;
-}) {
+}>) {
   const { t } = useTranslation();
   const forever = value < 0;
   const { amount, unit } = split(forever ? 3600 : value);

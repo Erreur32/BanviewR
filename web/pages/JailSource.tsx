@@ -75,7 +75,7 @@ export function SourceCard({ hostId, jail, canEdit }: Readonly<{ hostId: number;
     queryFn: () => api.get<{ jails: JailRow[] }>(`/hosts/${hostId}/jails`),
   });
   const config = jails.data?.jails.find((j) => j.name === jail)?.config;
-  if (!config || config.logpath === undefined) return null;
+  if (config?.logpath === undefined) return null;
   return (
     <Card title={t('jail.sourceTitle')}>
       {canEdit ? (

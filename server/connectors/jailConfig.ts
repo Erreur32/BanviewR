@@ -144,14 +144,15 @@ export function setIniKeys(text: string, section: string, values: Record<string,
   if (start === -1) {
     while (lines.length && lines.at(-1) === '') lines.pop();
     const added = Object.entries(values).map(([k, v]) => `${k} = ${v}`);
-    return `${[...lines, '', `[${section}]`, ...added].join('\n')}\n`;
+    const header = `[${section}]`;
+    return `${[...lines, '', header, ...added].join('\n')}\n`;
   }
   let end = lines.findIndex((l, i) => i > start && /^\[[^\]]+\]\s*$/.test(l));
   if (end === -1) end = lines.length;
   const body: string[] = [];
   let skipping = false;
   for (const line of lines.slice(start + 1, end)) {
-    const key = line.match(/^([\w.]+)\s*=/)?.[1];
+    const key = /^([\w.]+)\s*=/.exec(line)?.[1];
     // A key set here goes, with the indented lines that continue its value
     if (key) skipping = key in values;
     else if (!/^\s+\S/.test(line)) skipping = false;
