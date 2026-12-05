@@ -52,7 +52,9 @@ export const geoipRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: { response: { 200: statusResponse } },
     },
     async (req) => {
-      await audited(app.db, req, { action: 'geoip.cityoff', target: 'city.mmdb' }, async () => app.geo.dropCity());
+      await audited(app.db, req, { action: 'geoip.cityoff', target: 'city.mmdb' }, () =>
+        Promise.resolve(app.geo.dropCity()),
+      );
       return ok(current());
     },
   );

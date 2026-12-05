@@ -64,6 +64,8 @@ export function GeoIpPage() {
   // Something to update: the button says so
   const installed = status.data?.databases.some((db) => db.loaded && db.kind !== 'city') ?? false;
   const cityLoaded = status.data?.databases.some((db) => db.kind === 'city' && db.loaded) ?? false;
+  let cityButtonKey = cityLoaded ? 'geoip.update' : 'geoip.city.download';
+  if (city.isPending) cityButtonKey = 'geoip.downloading';
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -115,7 +117,7 @@ export function GeoIpPage() {
         <p className="mb-4 text-sm text-muted">{t('geoip.city.info')}</p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => city.mutate(true)} disabled={city.isPending}>
-            {city.isPending ? t('geoip.downloading') : t(cityLoaded ? 'geoip.update' : 'geoip.city.download')}
+            {t(cityButtonKey)}
           </Button>
           {cityLoaded && (
             <ConfirmButton

@@ -321,7 +321,7 @@ function When({ fold }: { fold: ReturnType<typeof foldSlots> }) {
 }
 
 // Bans of the last hour, pulsing on the map: the same list as the Live page's feed
-const RECENT_MS = 3600_000;
+const RECENT_MS = 60 * 60 * 1000;
 function useRecentGeos(hostId: number) {
   const history = useQuery({
     queryKey: ['hosts', hostId, 'history', 'live'],
@@ -332,7 +332,7 @@ function useRecentGeos(hostId: number) {
   return (history.data?.bans ?? []).filter((b) => new Date(b.bannedAt).getTime() >= since).map((b) => b.geo);
 }
 
-function Where({ stats, hostId }: { stats: BanStats; hostId: number }) {
+function Where({ stats, hostId }: Readonly<{ stats: BanStats; hostId: number }>) {
   const { t } = useTranslation();
   const recent = useRecentGeos(hostId);
   const located = sum(stats.countries.map((c) => c.bans));

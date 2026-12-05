@@ -17,7 +17,7 @@ const level = (bans: number, max: number) =>
 type Hovered = { code: string | null; row: CountryCount | undefined };
 type Dot = { key: string; x: number; y: number; bans: number; label: string };
 const MODES = ['areas', 'points'] as const;
-const DOT_COLOR = RAMP[RAMP.length - 1];
+const DOT_COLOR = RAMP.at(-1);
 
 // "Paris, France", or the country alone when the database has no city there
 function placeName(p: PlaceCount, countryName: (code: string) => string) {
@@ -81,7 +81,7 @@ export default function WorldMap({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="h-5 text-xs text-muted">
-          {mode === 'points' && pointed && pointed.label}
+          {mode === 'points' && pointed?.label}
           {mode === 'areas' && (hovered ? describe(hovered) : top && describe({ code: top.country, row: top }))}
         </p>
         <Segmented
