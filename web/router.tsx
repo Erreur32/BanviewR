@@ -23,6 +23,7 @@ import { JailPage } from './pages/JailPage.tsx';
 import { JailsPage } from './pages/JailsPage.tsx';
 import { LivePage } from './pages/LivePage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
+import { LogPage } from './pages/LogPage.tsx';
 import { PreferencesPage } from './pages/PreferencesPage.tsx';
 import { SetupPage } from './pages/SetupPage.tsx';
 import { StatsPage } from './pages/StatsPage.tsx';
@@ -108,6 +109,7 @@ const jailsRoute = createRoute({ getParentRoute: () => appRoute, path: '/jails',
 const statsRoute = createRoute({ getParentRoute: () => appRoute, path: '/stats', component: StatsPage });
 const addressesRoute = createRoute({ getParentRoute: () => appRoute, path: '/addresses', component: AddressesPage });
 const liveRoute = createRoute({ getParentRoute: () => appRoute, path: '/live', component: LivePage });
+const logRoute = createRoute({ getParentRoute: () => appRoute, path: '/log', component: LogPage });
 const firewallRoute = createRoute({ getParentRoute: () => appRoute, path: '/firewall', component: FirewallPage });
 const blocklistsRoute = createRoute({ getParentRoute: () => appRoute, path: '/blocklists', component: BlocklistsPage });
 const configRoute = createRoute({ getParentRoute: () => appRoute, path: '/config', component: ConfigPage });
@@ -156,6 +158,7 @@ const routeTree = rootRoute.addChildren([
     liveRoute,
     firewallRoute,
     blocklistsRoute,
+    logRoute,
     approvalsRoute,
     configRoute,
     ipRoute,

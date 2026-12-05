@@ -41,7 +41,8 @@
     "expand": "Déplier le menu",
     "changelog": "Nouveautés de chaque version (CHANGELOG sur GitHub)",
     "approvals": "À valider",
-    "config": "Configuration"
+    "config": "Configuration",
+    "log": "Journal"
   },
   "roles": {
     "admin": "Admin",
@@ -458,7 +459,8 @@
     "tabs": {
       "jails": "Jails",
       "bans": "Bans en cours",
-      "ignore": "Liste blanche"
+      "ignore": "Liste blanche",
+      "attempts": "Tentatives"
     },
     "banButton": "+ Bannir une adresse"
   },
@@ -910,6 +912,40 @@
         "none": "{{where}} :\n  network_mode: host\n  cap_add:\n    - NET_ADMIN\npuis : docker compose up -d"
       }
     }
+  },
+  "logs": {
+    "title": "Journal",
+    "intro": "Le journal de fail2ban lui-même (fail2ban.log) : ce que ses filtres trouvent, ses bans et débans, ses avertissements. Lu sur la machine de l'instance, du plus récent au plus ancien.",
+    "ip": "Adresse ou réseau",
+    "jail": "Jail",
+    "search": "Texte",
+    "level": "Niveau",
+    "allLevels": "Tous les niveaux",
+    "eventsOnly": "Adresses seulement (trouvée, ban, déban)",
+    "live": "Mise à jour auto",
+    "time": "Heure",
+    "message": "Message",
+    "older": "Plus anciennes",
+    "empty": "Aucune ligne ne correspond.",
+    "source": "Source : {{path}}",
+    "unreadable": "BanviewR ne peut pas lire {{path}} : sur un serveur Docker, monte /var/log en lecture seule (le bouton Diagnostic de la page Instances donne la ligne exacte).",
+    "notFile": "fail2ban n'écrit pas son journal dans un fichier lisible par BanviewR (journal systemd, ou /var/log non monté). Le bouton Diagnostic de la page Instances dit quoi changer.",
+    "ipTitle": "Dans le journal de fail2ban",
+    "ipEmpty": "Le journal de fail2ban ne parle pas de cette adresse (il ne garde en général que quelques jours).",
+    "events": {
+      "found": "Échec de",
+      "ban": "Ban de",
+      "unban": "Déban de",
+      "restore": "Ban rétabli de",
+      "already": "Déjà banni :"
+    }
+  },
+  "attempts": {
+    "intro": "Les adresses que fail2ban est en train de compter : leurs échecs dans la fenêtre de la jail (findtime), face à son maxretry. Une adresse à maxretry moins un est bannie au prochain échec. Lu dans le journal de fail2ban, mis à jour toutes les 15 s.",
+    "empty": "Aucune tentative en cours.",
+    "progress": "Échecs / maxretry",
+    "last": "Dernier échec",
+    "imminent": "Ban imminent"
   },
   "addresses": {
     "title": "Adresses",

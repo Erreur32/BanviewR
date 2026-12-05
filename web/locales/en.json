@@ -41,7 +41,8 @@
     "expand": "Expand the menu",
     "changelog": "What changed in each version (CHANGELOG on GitHub)",
     "approvals": "Approvals",
-    "config": "Configuration"
+    "config": "Configuration",
+    "log": "Log"
   },
   "roles": {
     "admin": "Admin",
@@ -458,7 +459,8 @@
     "tabs": {
       "jails": "Jails",
       "bans": "Current bans",
-      "ignore": "Allow list"
+      "ignore": "Allow list",
+      "attempts": "Attempts"
     },
     "banButton": "+ Ban an address"
   },
@@ -910,6 +912,40 @@
         "none": "{{where}}:\n  network_mode: host\n  cap_add:\n    - NET_ADMIN\nthen: docker compose up -d"
       }
     }
+  },
+  "logs": {
+    "title": "Log",
+    "intro": "fail2ban's own log (fail2ban.log): what its filters find, its bans and unbans, its warnings. Read on the instance's machine, newest first.",
+    "ip": "Address or network",
+    "jail": "Jail",
+    "search": "Text",
+    "level": "Level",
+    "allLevels": "All levels",
+    "eventsOnly": "Addresses only (found, ban, unban)",
+    "live": "Auto refresh",
+    "time": "Time",
+    "message": "Message",
+    "older": "Older",
+    "empty": "No line matches.",
+    "source": "Source: {{path}}",
+    "unreadable": "BanviewR cannot read {{path}}: on a Docker server, mount /var/log read-only (the Diagnostics button of the Instances page gives the exact line).",
+    "notFile": "fail2ban does not write its log to a file BanviewR can read (systemd journal, or /var/log not mounted). The Diagnostics button of the Instances page says what to change.",
+    "ipTitle": "In fail2ban's log",
+    "ipEmpty": "fail2ban's log does not mention this address (it usually keeps only a few days).",
+    "events": {
+      "found": "Failure from",
+      "ban": "Ban of",
+      "unban": "Unban of",
+      "restore": "Ban restored for",
+      "already": "Already banned:"
+    }
+  },
+  "attempts": {
+    "intro": "The addresses fail2ban is counting now: their failures within the jail's window (findtime), against its maxretry. An address at maxretry minus one is banned at its next failure. Read from fail2ban's log, refreshed every 15 s.",
+    "empty": "No attempt in progress.",
+    "progress": "Failures / maxretry",
+    "last": "Last failure",
+    "imminent": "Ban imminent"
   },
   "addresses": {
     "title": "Addresses",

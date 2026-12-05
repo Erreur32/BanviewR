@@ -10,6 +10,7 @@ export const NAV_GROUPS = [
       { to: '/stats', label: 'nav.stats', icon: 'stats' },
       { to: '/addresses', label: 'nav.addresses', icon: 'addresses' },
       { to: '/live', label: 'nav.live', icon: 'live' },
+      { to: '/log', label: 'nav.log', icon: 'log' },
     ],
   },
   {

@@ -4,7 +4,9 @@ import { type ZodRawShape, z } from 'zod';
 import pkg from '../../package.json' with { type: 'json' };
 import type { Scope } from '../../shared/auth.ts';
 import { banTarget, jailAction, jailName, unbanTarget } from '../../shared/fail2ban.ts';
+import { logQuery } from '../../shared/logs.ts';
 import { BLOCK_JAIL, type ChangeRequest, ownApproval, requestApproval } from '../approvals.ts';
+import { readAttempts } from '../attempts.ts';
 import type { Caller } from '../audit.ts';
 import { canAccessHost, hasScope, type Principal } from '../auth/access.ts';
 import { readBanHistory, readBanStats, readThreats } from '../banEvents.ts';
@@ -168,6 +170,22 @@ export function buildMcpServer(ctx: McpContext) {
       const row = getHost(db, hostId);
       return runDiagnostics(connect(row), row.mode === 'agent');
     },
+  );
+
+  tool(
+    'fail2ban_log',
+    'read',
+    "Lines of fail2ban's own log (fail2ban.log) on an instance's machine, newest first. ip: an address or network (lines about the addresses it holds); jail; q: plain text; events: only found, ban and unban lines; level; before: epoch ms for the next page. On an agent, needs AGENT_LOGS=true there. Read-only.",
+    { hostId, ...logQuery.shape },
+    async ({ hostId, ...query }) => host(hostId).logLines(logQuery.parse(query)),
+  );
+
+  tool(
+    'attempts',
+    'read',
+    'Failures fail2ban is counting now, per address and jail, within the jail findtime, with its maxretry: an address at maxretry - 1 is banned at its next failure. Addresses already banned in that jail are left out. Read from fail2ban.log; on an agent, needs AGENT_LOGS=true there. Read-only.',
+    { hostId },
+    async ({ hostId }) => readAttempts(host(hostId)),
   );
 
   tool(

@@ -5,6 +5,7 @@ import {
   agentCall,
   agentConfigChanges,
   agentConfigMethods,
+  agentLogMethods,
   agentMethods,
   agentWrites,
   parseJson,
@@ -26,6 +27,8 @@ type Options = {
   configWrite?: boolean;
   // AGENT_BLOCKLISTS=true on this machine: the central's blocklists are loaded into its firewall
   blocklists?: AgentBlocklists | null;
+  // AGENT_LOGS=true on this machine: fail2ban's log is served
+  logs?: boolean;
   onWrite?: (entry: AgentWriteLog) => void;
 };
 
@@ -50,7 +53,7 @@ export function replyText(reply: AgentReply) {
 export async function answerCall(
   connector: Fail2banConnector,
   data: unknown,
-  { write, config = false, configWrite = config, blocklists = null, onWrite }: Options,
+  { write, config = false, configWrite = config, blocklists = null, logs = false, onWrite }: Options,
 ): Promise<AgentReply | null> {
   const call = agentCall.safeParse(parseJson(data));
   if (!call.success) return null;
@@ -76,6 +79,9 @@ export async function answerCall(
   if (agentConfigChanges.includes(method) && !configWrite) {
     trace(false, 'AGENT_CONFIG is read');
     return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_CONFIG is read-only on the agent' };
+  }
+  if (agentLogMethods.includes(method) && !logs) {
+    return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_LOGS is off on the agent' };
   }
   if (isBlocklist && !blocklists) {
     trace(false, 'AGENT_BLOCKLISTS is off');

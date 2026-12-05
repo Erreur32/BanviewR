@@ -8,6 +8,8 @@
 //                 settings and .local files; read: the files only, secrets masked, no change (default false)
 //   AGENT_BLOCKLISTS true, with AGENT_WRITE, lets the central load its blocklists into this machine's
 //                 firewall (ipsets bvr-ag-*, default false). Off, the ones left from before are removed.
+//   AGENT_LOGS    true lets the central read fail2ban's log here (attempts in progress, lines of an
+//                 address, the log reader). Default false: the log names addresses and users.
 // The secret it gets for that code is kept in DATA_DIR/agent-secret. A self-signed central:
 // NODE_EXTRA_CA_CERTS=/data/central-ca.pem. Plain http only with AGENT_ALLOW_INSECURE=true (tests).
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,6 +32,7 @@ const env = z
     AGENT_WRITE: z.stringbool().default(false),
     AGENT_CONFIG: z.union([z.literal('read'), z.stringbool()]).default(false),
     AGENT_BLOCKLISTS: z.stringbool().default(false),
+    AGENT_LOGS: z.stringbool().default(false),
   })
   .parse(process.env);
 // Decided on this machine only: the central cannot turn it on. READ_ONLY=true wins.
@@ -106,6 +109,7 @@ function connect(secret: string) {
         config: configAccess,
         configWrite,
         blocklists: blocklistAccess,
+        logs: env.AGENT_LOGS,
       }),
     );
     log.info({ central: central.origin }, 'Connected to the central');
@@ -118,6 +122,7 @@ function connect(secret: string) {
       config: configAccess,
       configWrite,
       blocklists,
+      logs: env.AGENT_LOGS,
       onWrite: ({ method, params, ok, error }) =>
         log.info({ method, params, ok, error }, ok ? 'Change made for the central' : 'Change refused or failed'),
     });
@@ -180,6 +185,7 @@ async function main() {
       write,
       config: env.AGENT_CONFIG,
       blocklists: blocklistAccess,
+      logs: env.AGENT_LOGS,
     },
     write ? 'BanviewR agent starting (AGENT_WRITE: changes allowed)' : 'BanviewR agent starting (read-only)',
   );

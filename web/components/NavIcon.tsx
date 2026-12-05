@@ -19,6 +19,7 @@ const PATHS = {
     </>
   ),
   live: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+  log: <path d="M4 5h16M4 9h16M4 13h10M4 17h12M4 21h7" />,
   jails: (
     <>
       <rect x="4" y="11" width="16" height="10" rx="2" />
