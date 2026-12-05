@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { hostParam } from '../hosts.ts';
 import { matchLabel, type NavItem } from '../nav.ts';
 import { useHost } from './HostSwitch.tsx';
 import { NavIcon } from './NavIcon.tsx';
@@ -57,7 +58,7 @@ export function CommandPalette({
       key: 'ip',
       label: t('search.openIp', { ip: typed }),
       icon: 'addresses',
-      go: () => navigate({ to: '/hosts/$hostId/ips/$ip', params: { hostId: String(hostId), ip: typed } }),
+      go: () => navigate({ to: '/hosts/$hostId/ips/$ip', params: { hostId: hostParam(hostId), ip: typed } }),
     });
   }
   const current = Math.min(selected, Math.max(0, entries.length - 1));

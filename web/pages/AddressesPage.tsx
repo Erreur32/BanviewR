@@ -11,6 +11,7 @@ import { IpOrigin, useCountryName } from '../components/IpOrigin.tsx';
 import { Card, ErrorText, Segmented, Table, TextField } from '../components/ui.tsx';
 import { LEVEL_STYLE, SEVERITY_LEVELS, severityOf } from '../dashboard.ts';
 import { errorText } from '../errors.ts';
+import { hostBase } from '../hosts.ts';
 import { bansKey, IpLink } from './JailsPage.tsx';
 
 const WINDOWS = { day: 24, week: 168, month: 720 } as const;
@@ -30,12 +31,12 @@ function HostAddresses({ hostId }: { hostId: number }) {
   const [search, setSearch] = useState('');
   const threats = useQuery({
     queryKey: ['hosts', hostId, 'threats', WINDOWS[period]],
-    queryFn: () => api.get<{ threats: ThreatRow[] }>(`/hosts/${hostId}/threats?hours=${WINDOWS[period]}`),
+    queryFn: () => api.get<{ threats: ThreatRow[] }>(`${hostBase(hostId)}/threats?hours=${WINDOWS[period]}`),
     refetchInterval: REFRESH_MS,
   });
   const active = useQuery({
     queryKey: bansKey(hostId),
-    queryFn: () => api.get<{ bans: LocatedBan[] }>(`/hosts/${hostId}/bans`),
+    queryFn: () => api.get<{ bans: LocatedBan[] }>(`${hostBase(hostId)}/bans`),
     refetchInterval: REFRESH_MS,
   });
   const bannedNow = new Set(active.data?.bans.map((b) => b.ip));
@@ -175,7 +176,7 @@ export function AddressesPage() {
     <div className="max-w-7xl space-y-4">
       <h1 className="text-xl font-semibold">{t('addresses.title')}</h1>
       <p className="text-sm text-muted">{t('addresses.intro')}</p>
-      <HostSwitch>{(hostId) => <HostAddresses key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch global>{(hostId) => <HostAddresses key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

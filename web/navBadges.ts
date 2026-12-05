@@ -4,6 +4,7 @@ import type { FirewallAudit } from '../shared/firewall.ts';
 import { api } from './api.ts';
 import { useHost } from './components/HostSwitch.tsx';
 import { severityOf } from './dashboard.ts';
+import { hostBase } from './hosts.ts';
 import { bansKey } from './pages/JailsPage.tsx';
 
 export type NavBadge = { tone: 'danger' | 'warn' | 'ok'; count?: number };
@@ -14,17 +15,18 @@ const FRESH_MS = 5 * 60_000;
 
 // What waits on the instance chosen in the menu. Same query keys as the pages, so the cache is shared.
 export function useNavBadges(): Record<string, NavBadge | undefined> {
-  const { hostId = 0 } = useHost();
-  const enabled = hostId > 0;
+  const { hostId = -1 } = useHost();
+  const enabled = hostId >= 0;
+  const base = hostBase(hostId);
   const threats = useQuery({
     queryKey: ['hosts', hostId, 'threats', 24],
-    queryFn: () => api.get<{ threats: ThreatRow[] }>(`/hosts/${hostId}/threats?hours=24`),
+    queryFn: () => api.get<{ threats: ThreatRow[] }>(`${base}/threats?hours=24`),
     refetchInterval: REFRESH_MS,
     enabled,
   });
   const bans = useQuery({
     queryKey: bansKey(hostId),
-    queryFn: () => api.get<{ bans: LocatedBan[] }>(`/hosts/${hostId}/bans`),
+    queryFn: () => api.get<{ bans: LocatedBan[] }>(`${base}/bans`),
     refetchInterval: REFRESH_MS,
     enabled,
   });

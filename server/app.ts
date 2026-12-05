@@ -20,6 +20,7 @@ import type { GeoIp } from './geoip.ts';
 import { notifyEmbeddedStop } from './notifications.ts';
 import { registerOpenApi } from './openapi.ts';
 import { agentRoutes } from './routes/agents.ts';
+import { allRoutes } from './routes/all.ts';
 import { auditRoutes } from './routes/audit.ts';
 import { authRoutes } from './routes/auth.ts';
 import { avatarRoutes } from './routes/avatars.ts';
@@ -130,6 +131,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(auditRoutes);
       await api.register(hostRoutes);
       await api.register(jailRoutes);
+      await api.register(allRoutes);
       await api.register(mcpRoutes);
       await api.register(geoipRoutes);
       await api.register(webhookRoutes);

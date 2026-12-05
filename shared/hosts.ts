@@ -49,6 +49,8 @@ export const hostRow = z.object({
   status: hostStatus,
   // Only for agent instances
   agent: agentInfo.nullable(),
+  // Marked by an admin as the main instance: listed first, the app opens on it
+  primary: z.boolean(),
 });
 export type HostRow = z.infer<typeof hostRow>;
 

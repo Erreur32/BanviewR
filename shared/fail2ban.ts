@@ -41,7 +41,12 @@ export const jailConfig = z.object({
 export type JailConfig = z.infer<typeof jailConfig>;
 
 // A jail fail2ban runs, or a stopped one found in the config
-export const jailRow = jailStatus.extend({ running: z.boolean(), config: jailConfig.nullable() });
+// hostId: set by the global view, where the name is `<instance>/<jail>`
+export const jailRow = jailStatus.extend({
+  running: z.boolean(),
+  config: jailConfig.nullable(),
+  hostId: z.number().int().optional(),
+});
 export type JailRow = z.infer<typeof jailRow>;
 
 export const banRow = z.object({
@@ -54,8 +59,13 @@ export const banRow = z.object({
 });
 export type BanRow = z.infer<typeof banRow>;
 
-// A ban as the API answers it, with where the address comes from
-export const locatedBan = banRow.extend({ geo: ipGeo });
+// Global view: an instance whose fail2ban did not answer, so the page can say the figures are partial
+export const unreachableHost = z.object({ hostId: z.number().int(), name: z.string() });
+export type UnreachableHost = z.infer<typeof unreachableHost>;
+
+// A ban as the API answers it, with where the address comes from.
+// hostId: set by the global view (/api/all), where rows of several instances mix
+export const locatedBan = banRow.extend({ geo: ipGeo, hostId: z.number().int().optional() });
 export type LocatedBan = z.infer<typeof locatedBan>;
 
 export const banStats = z.object({
@@ -83,5 +93,7 @@ export const threatRow = z.object({
   firstBanAt: z.string(),
   lastBanAt: z.string(),
   geo: ipGeo,
+  // Global view only: the instances that banned the address
+  hostIds: z.array(z.number().int()).optional(),
 });
 export type ThreatRow = z.infer<typeof threatRow>;

@@ -24,6 +24,7 @@
     "firewall": "Firewall",
     "blocklists": "Blocklists",
     "instance": "Instance",
+    "allInstances": "Toutes les instances ({{n}})",
     "groups": {
       "watch": "Surveiller",
       "act": "Agir",
@@ -56,6 +57,7 @@
     "sessionExpired": "Session expirée, reconnectez-vous."
   },
   "dashboard": {
+    "partial": "Données en direct partielles : {{names}} ne répond pas.",
     "title": "Tableau de bord",
     "connecting": "Connexion au serveur...",
     "serverOk": "Serveur OK",
@@ -257,6 +259,13 @@
     "loadMore": "Charger plus"
   },
   "instances": {
+    "primary": "principale",
+    "makePrimary": "Définir comme principale",
+    "primarySet": "{{name}} est maintenant l'instance principale",
+    "place": {
+      "local": "ce serveur",
+      "agent": "agent"
+    },
     "title": "Instances",
     "intro": "Chaque instance est un fail2ban piloté par BanviewR, avec son propre socket et sa propre base.",
     "detectionTitle": "Fail2ban sur cette machine",
@@ -513,6 +522,7 @@
   },
   "ip": {
     "onInstance": "Instance {{name}}",
+    "onAllInstances": "Sur toutes les instances",
     "totalBans": "Bans au total",
     "jails": "Jails",
     "firstBan": "Premier ban",

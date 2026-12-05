@@ -1,0 +1,126 @@
+import type { FastifyRequest } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { okResponse } from '../../shared/api.ts';
+import {
+  banStats,
+  jailRow,
+  locatedBan,
+  threatRow,
+  type UnreachableHost,
+  unreachableHost,
+} from '../../shared/fail2ban.ts';
+import { canAccessHost } from '../auth/access.ts';
+import { readBanHistory, readBanStats, readThreats } from '../banEvents.ts';
+import { listHosts } from '../db/queries.ts';
+import type { hosts } from '../db/schema.ts';
+import { located } from '../geoip.ts';
+import { CLIENT_RATE_LIMIT, ok } from '../http.ts';
+import { listJailRows } from '../jailOps.ts';
+
+const READ = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
+const MAX_ACTIVE = 5000;
+
+const unreachable = z.array(unreachableHost);
+
+// Global view: the same reads as /hosts/:hostId/..., over every instance the caller may see.
+// Not under :hostId, so per-instance tokens are filtered here, as in GET /hosts.
+export const allRoutes: FastifyPluginAsyncZod = async (app) => {
+  const visible = (req: FastifyRequest) =>
+    listHosts(app.db).filter((h) => req.principal && canAccessHost(req.principal, h.id));
+
+  // The history is in BanviewR's own database: one query over the instances
+  const scopeOf = (req: FastifyRequest) => {
+    const list = visible(req);
+    return { ids: list.map((h) => h.id), names: new Map(list.map((h) => [h.id, h.name])) };
+  };
+
+  // Live data needs each fail2ban: asked in parallel, a silent one is reported, not fatal
+  async function fromEach<T>(req: FastifyRequest, read: (host: typeof hosts.$inferSelect) => Promise<T[]>) {
+    const down: UnreachableHost[] = [];
+    const answers = await Promise.all(
+      visible(req).map(async (host) => {
+        try {
+          return await read(host);
+        } catch (err) {
+          down.push({ hostId: host.id, name: host.name });
+          app.log.warn({ hostId: host.id, err }, 'Instance left out of the global view');
+          return [];
+        }
+      }),
+    );
+    return { rows: answers.flat(), unreachable: down.sort((a, b) => a.hostId - b.hostId) };
+  }
+
+  app.get(
+    '/all/stats',
+    {
+      config: READ,
+      schema: {
+        querystring: z.object({
+          days: z.coerce.number().int().min(0).max(3650).default(30),
+          slots: z.stringbool().default(true),
+        }),
+        response: { 200: okResponse({ stats: banStats }) },
+      },
+    },
+    async (req) => ok({ stats: readBanStats(app.db, scopeOf(req), req.query.days, app.geo.locate, req.query.slots) }),
+  );
+
+  app.get(
+    '/all/history',
+    {
+      config: READ,
+      schema: {
+        querystring: z.object({
+          ip: z.union([z.ipv4(), z.ipv6()]).optional(),
+          limit: z.coerce.number().int().min(1).max(1000).default(100),
+        }),
+        response: { 200: okResponse({ bans: z.array(locatedBan) }) },
+      },
+    },
+    async (req) => ok({ bans: readBanHistory(app.db, scopeOf(req), req.query, app.geo.locate) }),
+  );
+
+  app.get(
+    '/all/threats',
+    {
+      config: READ,
+      schema: {
+        querystring: z.object({ hours: z.coerce.number().int().min(1).max(720).default(6) }),
+        response: { 200: okResponse({ threats: z.array(threatRow) }) },
+      },
+    },
+    async (req) => ok({ threats: readThreats(app.db, scopeOf(req), req.query.hours, app.geo.locate) }),
+  );
+
+  app.get(
+    '/all/bans',
+    {
+      config: READ,
+      schema: { response: { 200: okResponse({ bans: z.array(locatedBan), unreachable }) } },
+    },
+    async (req) => {
+      const { rows, unreachable } = await fromEach(req, async (host) => {
+        const bans = await app.connect(host).activeBans();
+        return bans.map((ban) => ({ ...ban, jail: `${host.name}/${ban.jail}`, hostId: host.id }));
+      });
+      return ok({ bans: located(app.geo.locate, rows.slice(0, MAX_ACTIVE)), unreachable });
+    },
+  );
+
+  app.get(
+    '/all/jails',
+    {
+      config: READ,
+      schema: { response: { 200: okResponse({ jails: z.array(jailRow), unreachable }) } },
+    },
+    async (req) => {
+      const { rows, unreachable } = await fromEach(req, async (host) => {
+        const jails = await listJailRows(app.connect(host));
+        return jails.map((jail) => ({ ...jail, name: `${host.name}/${jail.name}`, hostId: host.id }));
+      });
+      return ok({ jails: rows, unreachable });
+    },
+  );
+};

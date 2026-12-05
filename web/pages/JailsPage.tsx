@@ -21,6 +21,7 @@ import {
 } from '../components/ui.tsx';
 import { hourColumns } from '../dashboard.ts';
 import { conflictText, errorText } from '../errors.ts';
+import { ALL_HOSTS, hostParam, plainJail } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -33,11 +34,14 @@ const jailsKey = (hostId: number) => ['hosts', hostId, 'jails'];
 const VIEWS = ['cards', 'table'] as const;
 export const bansKey = (hostId: number) => ['hosts', hostId, 'bans'];
 
+// The global view shows the same jails and bans: refreshed along with the instance
 function useRefreshHost(hostId: number) {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: jailsKey(hostId) });
-    setTimeout(() => queryClient.invalidateQueries({ queryKey: bansKey(hostId) }), DB_WRITE_DELAY_MS);
+    for (const id of [hostId, ALL_HOSTS]) {
+      queryClient.invalidateQueries({ queryKey: jailsKey(id) });
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: bansKey(id) }), DB_WRITE_DELAY_MS);
+    }
   };
 }
 
@@ -95,7 +99,11 @@ function BanForm({ hostId, jails }: { hostId: number; jails: JailRow[] }) {
 // Opens the address page: geo, current bans and full history
 export function IpLink({ hostId, ip }: { hostId: number; ip: string }) {
   return (
-    <Link to="/hosts/$hostId/ips/$ip" params={{ hostId: String(hostId), ip }} className="text-accent hover:underline">
+    <Link
+      to="/hosts/$hostId/ips/$ip"
+      params={{ hostId: hostParam(hostId), ip }}
+      className="text-accent hover:underline"
+    >
       {ip}
     </Link>
   );
@@ -259,12 +267,14 @@ function JailCard({
   );
 }
 
+// In the global view the row says its instance: the unban goes there, with fail2ban's jail name
 export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: LocatedBan; canWrite: boolean }) {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
-  const refresh = useRefreshHost(hostId);
+  const owner = ban.hostId ?? hostId;
+  const refresh = useRefreshHost(owner);
   const unban = useMutation({
-    mutationFn: () => api.post(`/hosts/${hostId}/jails/${ban.jail}/unban`, { target: ban.ip }),
+    mutationFn: () => api.post(`/hosts/${owner}/jails/${plainJail(ban.jail)}/unban`, { target: ban.ip }),
     onSuccess: () => {
       notify('success', t('jails.unbanned', { target: ban.ip }));
       refresh();
@@ -328,7 +338,10 @@ function HostJails({ hostId, canWrite }: { hostId: number; canWrite: boolean }) 
   });
   const running = jails.data?.jails.filter((j) => j.running) ?? [];
   const list = jails.data?.jails ?? [];
-  const colors = useJailColors(list.map((j) => j.name));
+  const colors = useJailColors(
+    list.map((j) => j.name),
+    hostId,
+  );
   const columns = hourColumns(day.data?.stats.slots ?? [], {
     now: Math.floor(Date.now() / 1000),
     hours: 24,
