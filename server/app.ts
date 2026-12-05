@@ -78,7 +78,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
     if (!deps.readOnly) return connector;
     return refuseWrites(connector, readOnlyRefusal);
   });
-  // A jail started or reloaded on the embedded fail2ban gets the base ignoreip back at once, not a minute later
+  // A jail started, reloaded or changed on the embedded fail2ban gets the base ignoreip back at once, not a minute later
   function connectorFor(host: Parameters<ConnectorFactory>[0]): Fail2banConnector {
     if (host.mode === 'agent') return agentConnector(app.agents, host);
     const connector = deps.connect(host);
@@ -88,6 +88,12 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       async jailAction(jail, action, by) {
         await connector.jailAction(jail, action, by);
         await app.embedded.enforceIgnoreip();
+      },
+      // A settings change could drop the base ignoreip (the LAN): it comes back at once
+      async setJailSettings(jail, change, by) {
+        const done = await connector.setJailSettings(jail, change, by);
+        await app.embedded.enforceIgnoreip();
+        return done;
       },
     };
   }

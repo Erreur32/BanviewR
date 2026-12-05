@@ -2,11 +2,16 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
 import {
+  banBody,
   banStats,
-  banTarget,
+  filterTestBody,
+  filterTestResult,
   jailAction,
   jailName,
   jailRow,
+  jailSettings,
+  jailSettingsChange,
+  jailSettingsResult,
   jailStatus,
   locatedBan,
   threatRow,
@@ -19,10 +24,12 @@ import { readFirewallAudit } from '../firewallAudit.ts';
 import { located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { changeBan, listJailRows, runJailAction } from '../jailOps.ts';
+import { changeJailSettings, timedBan, unbanAll } from '../jailSettings.ts';
 
 const jailParams = hostParams.extend({ jail: jailName });
 const WRITE = { access: 'write', rateLimit: CLIENT_RATE_LIMIT, changesFail2ban: true } as const;
 const READ = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
+const SETTINGS = { access: 'admin', rateLimit: CLIENT_RATE_LIMIT, changesFail2ban: true } as const;
 // One audit starts a dozen processes
 const AUDIT_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
 
@@ -41,24 +48,80 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => ok({ jail: await connector(req.params.hostId).jail(req.params.jail) }),
   );
 
-  for (const verb of ['ban', 'unban'] as const) {
-    app.post(
-      `/hosts/:hostId/jails/:jail/${verb}`,
-      {
-        config: WRITE,
-        schema: {
-          params: jailParams,
-          body: z.object({ target: verb === 'ban' ? banTarget : unbanTarget }),
-          response: { 200: okResponse() },
-        },
+  // duration: shorter than the jail's bantime, BanviewR unbans it then
+  app.post(
+    '/hosts/:hostId/jails/:jail/ban',
+    { config: WRITE, schema: { params: jailParams, body: banBody, response: { 200: okResponse() } } },
+    async (req) => {
+      const { hostId, jail } = req.params;
+      const { target, duration } = req.body;
+      if (duration) await timedBan(app.db, req, connector(hostId), { hostId, jail, target, duration });
+      else await changeBan(app.db, req, connector(hostId), 'ban', { hostId, jail, target });
+      return ok();
+    },
+  );
+
+  app.post(
+    '/hosts/:hostId/jails/:jail/unban',
+    {
+      config: WRITE,
+      schema: { params: jailParams, body: z.object({ target: unbanTarget }), response: { 200: okResponse() } },
+    },
+    async (req) => {
+      const { hostId, jail } = req.params;
+      await changeBan(app.db, req, connector(hostId), 'unban', { hostId, jail, target: req.body.target });
+      return ok();
+    },
+  );
+
+  app.post(
+    '/hosts/:hostId/jails/:jail/unban-all',
+    { config: WRITE, schema: { params: jailParams, response: { 200: okResponse({ unbanned: z.number() }) } } },
+    async (req) => {
+      const { hostId, jail } = req.params;
+      return ok({ unbanned: await unbanAll(app.db, req, connector(hostId), hostId, jail) });
+    },
+  );
+
+  app.get(
+    '/hosts/:hostId/jails/:jail/settings',
+    { config: READ, schema: { params: jailParams, response: { 200: okResponse(jailSettingsResult.shape) } } },
+    async (req) => {
+      const host = connector(req.params.hostId);
+      const [settings, persistable] = await Promise.all([host.jailSettings(req.params.jail), host.configWritable()]);
+      return ok({ settings, persistable });
+    },
+  );
+
+  // Nothing changes, but each test starts a process on the machine
+  app.post(
+    '/hosts/:hostId/jails/:jail/filter-test',
+    {
+      config: { access: 'write', rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: { params: jailParams, body: filterTestBody, response: { 200: okResponse({ result: filterTestResult }) } },
+    },
+    async (req) => {
+      const { lines, failregex } = req.body;
+      return ok({ result: await connector(req.params.hostId).testFilter(req.params.jail, lines, failregex) });
+    },
+  );
+
+  // Settings decide what gets banned at all: admins only, like the rest of the configuration
+  app.patch(
+    '/hosts/:hostId/jails/:jail/settings',
+    {
+      config: SETTINGS,
+      schema: {
+        params: jailParams,
+        body: jailSettingsChange,
+        response: { 200: okResponse({ settings: jailSettings, persisted: z.boolean() }) },
       },
-      async (req) => {
-        const { hostId, jail } = req.params;
-        await changeBan(app.db, req, connector(hostId), verb, { hostId, jail, target: req.body.target });
-        return ok();
-      },
-    );
-  }
+    },
+    async (req) => {
+      const { hostId, jail } = req.params;
+      return ok(await changeJailSettings(app.db, req, connector(hostId), hostId, jail, req.body));
+    },
+  );
 
   app.post(
     '/hosts/:hostId/jails/:jail/:action',

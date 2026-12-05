@@ -27,3 +27,5 @@ services:
       - /var/run/fail2ban:/var/run/fail2ban
       - /var/lib/fail2ban:/var/lib/fail2ban:ro
       - /etc/fail2ban:/etc/fail2ban:ro
+      # Keeps jail settings changed in BanviewR across fail2ban reloads: it writes only jail.d/zz-banviewr.local
+      # - /etc/fail2ban/jail.d:/etc/fail2ban/jail.d

@@ -210,6 +210,33 @@ describe('localConnector commands', () => {
     ]);
   });
 
+  it('changes settings at once, then writes them to its drop-in when the folder is writable', async () => {
+    const log = join(dir, 'settings-calls');
+    const host = connector(
+      `echo "$*" >> ${log}; case "$5" in ignoreip) printf 'These IP addresses/networks are ignored:\\n|- 127.0.0.0/8\\n\`- 203.0.113.0/24\\n';; *) echo 600;; esac`,
+    );
+    expect(await host.configWritable()).toBe(true);
+    const done = await host.setJailSettings('sshd', {
+      bantime: 3600,
+      ignoreipAdd: ['203.0.113.0/24'],
+      ignoreipRemove: ['198.51.100.9'],
+    });
+    expect(done).toEqual({ persisted: true });
+    const calls = readFileSync(log, 'utf8').trim().split('\n');
+    // An address fail2ban does not hold is not asked to go: it would answer an error
+    expect(calls.filter((c) => c.includes(' set '))).toEqual([
+      '-s /run/x.sock set sshd bantime 3600',
+      '-s /run/x.sock set sshd addignoreip 203.0.113.0/24',
+    ]);
+    expect(readFileSync(join(dir, 'jail.d', 'zz-banviewr.local'), 'utf8')).toContain(
+      '[sshd]\nbantime = 3600\nignoreip = 127.0.0.0/8 203.0.113.0/24\n',
+    );
+    await host.unbanMany('sshd', ['203.0.113.7', '198.51.100.9']);
+    expect(readFileSync(log, 'utf8').trim().split('\n').at(-1)).toBe(
+      '-s /run/x.sock set sshd unbanip 203.0.113.7 198.51.100.9',
+    );
+  });
+
   it('reports a jail that a reload does not bring back', async () => {
     const body = `[ "$5" = reload ] && exit 0; echo "Sorry but the jail 'x' does not exist"; exit 255`;
     await expect(connector(body).jailAction('x', 'start')).rejects.toMatchObject({ code: 'NOT_FOUND' });

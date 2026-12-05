@@ -440,7 +440,10 @@
     "bans24h": "bans in 24 h",
     "last24h": "last 24 hours",
     "filter": "filter",
-    "sparkCaption": "{{count}} bans of {{name}} over 24 hours, hour by hour"
+    "sparkCaption": "{{count}} bans of {{name}} over 24 hours, hour by hour",
+    "duration": "Duration",
+    "durationHint": "Shorter than the bantime: BanviewR unbans it on time. Longer: use My list (Blocklists) with an expiry.",
+    "jailBantime": "The jail's ({{bantime}})"
   },
   "errors": {
     "READ_ONLY": "BanviewR runs read-only: it does not change fail2ban or the firewall.",
@@ -814,5 +817,43 @@
     "inLists": "Blocked by:",
     "addThis": "Add to my list",
     "blocked": "{{entry}} added to my list."
+  },
+  "jail": {
+    "unit": "Unit",
+    "units": {
+      "m": "min",
+      "h": "hours",
+      "d": "days"
+    },
+    "settingsTitle": "Settings",
+    "save": "Save",
+    "settingsHint": "An address is banned after {{maxretry}} failures within {{findtime}}, for {{bantime}}.",
+    "saved": "Settings applied and saved.",
+    "appliedOnly": "Applied live only: fail2ban will forget it on its next reload.",
+    "notPersistable": "Changes apply live, but fail2ban will forget them on its next reload: BanviewR cannot write to the jail.d folder. To keep them, mount /etc/fail2ban/jail.d read-write (see the README, Jail settings). BanviewR then writes only its own file, jail.d/zz-banviewr.local.",
+    "ignoreTitle": "Allow list (ignoreip)",
+    "ignoreIntro": "Addresses and networks this jail never bans.",
+    "ignoreEmpty": "No address.",
+    "ignoreAdd": "Add an address or network",
+    "bansTitle": "Bans",
+    "failedNow": "Failures now",
+    "totalBanned": "Bans since start",
+    "unbanAll": "Unban all",
+    "unbanAllConfirm": "Unban the {{count}} addresses?",
+    "unbannedAll_one": "{{count}} address unbanned.",
+    "unbannedAll_other": "{{count}} addresses unbanned."
+  },
+  "filterTest": {
+    "title": "Test the filter",
+    "intro": "Paste log lines: fail2ban-regex tells which ones this jail's filter would count as failures.",
+    "lines": "Log lines",
+    "regex": "Or a failregex of your own (optional)",
+    "regexHint": "With <HOST> where the address goes, for example: Failed password for .* from <HOST>",
+    "run": "Test",
+    "running": "Testing…",
+    "summary": "{{lines}} lines: {{matched}} matched, {{missed}} missed, {{ignored}} ignored.",
+    "matched": "Matched lines",
+    "missed": "Missed lines",
+    "firstOnly": "Only the first {{count}} are shown."
   }
 }
