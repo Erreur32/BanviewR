@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiErrorCode } from './api.ts';
+import { blocklistDirection } from './blocklists.ts';
 import { CONFIG_FILE_MAX, configDir, configFileName, configFilesResult, EDITABLE_DIRS } from './config.ts';
 import {
   banRow,
@@ -49,6 +50,22 @@ const by = z.string().max(AGENT_BY_MAX);
 // A change answers nothing
 const done = z.unknown();
 
+// Blocklists on the agent's machine: its own ipsets only, named by the central's list id. Nothing
+// else on that firewall can be named, so nothing else can be touched.
+export const blocklistSet = z.string().regex(/^bvr-bl-[1-9]\d{0,8}$/, 'Invalid blocklist set');
+// Checked again on the agent against its own protected ranges
+const blocklistEntry = z.string().min(1).max(64);
+// Sent in chunks: one message stays far below the 1 MiB a frame may carry
+export const BLOCKLIST_CHUNK = 5000;
+export const AGENT_BLOCKLIST_MAX = 500_000;
+const chunk = z.array(blocklistEntry).max(BLOCKLIST_CHUNK);
+// Entries the agent refused, protected on its machine (its DNS servers, the central's address)
+const loaded = z.object({
+  ipv6Error: z.string().max(500).nullable(),
+  refused: z.number().int().min(0),
+  refused6: z.number().int().min(0),
+});
+
 // The connector methods an agent serves: parameters checked on the agent, results on the central.
 // Writes are only served when AGENT_WRITE=true on the agent's machine (see agentWrites).
 export const agentMethods = {
@@ -85,9 +102,59 @@ export const agentMethods = {
     params: z.tuple([z.enum(EDITABLE_DIRS), configFileName, z.string().max(CONFIG_FILE_MAX).nullable(), by]),
     result: done,
   },
+  // Since 0.22.0 (AGENT_BLOCKLISTS_VERSION): a list arrives in chunks (offset = entries sent before),
+  // then blocklistLoad swaps it in whole once the agent has them all
+  blocklistStage: {
+    params: z.tuple([blocklistSet, z.number().int().min(0).max(AGENT_BLOCKLIST_MAX), chunk]),
+    result: z.object({ staged: z.number().int().min(0) }),
+  },
+  blocklistLoad: {
+    params: z.tuple([blocklistSet, blocklistDirection, z.number().int().min(0).max(AGENT_BLOCKLIST_MAX)]),
+    result: loaded,
+  },
+  blocklistAdd: { params: z.tuple([blocklistSet, chunk, blocklistDirection]), result: done },
+  blocklistRemove: { params: z.tuple([blocklistSet, chunk]), result: done },
+  blocklistDirection: { params: z.tuple([blocklistSet, blocklistDirection]), result: done },
+  blocklistDrop: { params: z.tuple([blocklistSet]), result: done },
+  // The lists the central still has for this machine: any other is dropped here
+  blocklistKeep: {
+    params: z.tuple([z.array(blocklistSet).max(1000)]),
+    result: z.object({ dropped: z.number().int().min(0) }),
+  },
+  // One ipset test per set on the agent: a few lists per instance, never hundreds
+  blocklistsHolding: {
+    params: z.tuple([z.array(blocklistSet).max(100), ip]),
+    result: z.array(blocklistSet),
+  },
 } as const;
-// The methods that change fail2ban. Blocklists stay on the central's own machine for now.
-export const agentWrites: readonly AgentMethod[] = ['ban', 'unban', 'jailAction', 'setJailSettings', 'writeConfigFile'];
+// The methods that change fail2ban or the firewall
+export const agentWrites: readonly AgentMethod[] = [
+  'ban',
+  'unban',
+  'jailAction',
+  'setJailSettings',
+  'writeConfigFile',
+  'blocklistStage',
+  'blocklistLoad',
+  'blocklistAdd',
+  'blocklistRemove',
+  'blocklistDirection',
+  'blocklistDrop',
+  'blocklistKeep',
+];
+// Served only with AGENT_BLOCKLISTS=true on the agent's machine, on top of AGENT_WRITE for the
+// changes: they write that machine's firewall
+export const agentBlocklistMethods: readonly AgentMethod[] = [
+  'blocklistStage',
+  'blocklistLoad',
+  'blocklistAdd',
+  'blocklistRemove',
+  'blocklistDirection',
+  'blocklistDrop',
+  'blocklistKeep',
+  'blocklistsHolding',
+];
+export const AGENT_BLOCKLISTS_VERSION = '0.22.0';
 // Served only with AGENT_CONFIG=true on the agent's machine, on top of AGENT_WRITE for the changes:
 // fail2ban's files can hold secrets (API keys, mail passwords), and a saved change lasts
 export const agentConfigMethods: readonly AgentMethod[] = [
@@ -105,8 +172,9 @@ export const agentHello = z.object({
   type: z.literal('hello'),
   version: z.string().max(32),
   write: z.boolean(),
-  // Older agents do not say: no config access
+  // Older agents do not say: no config access, no blocklists
   config: z.boolean().default(false),
+  blocklists: z.boolean().default(false),
 });
 
 export const agentCall = z.object({

@@ -501,5 +501,7 @@ export function localConnector(
     removeFromBlocklist,
     setBlocklistDirection,
     blocklistsHolding,
+    // The firewall is this machine's own
+    assertBlocklists: () => {},
   };
 }

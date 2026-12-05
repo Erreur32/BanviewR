@@ -19,8 +19,9 @@ export const placeOf = (host: Pick<HostRow, 'mode'>) => (host.mode === 'agent' ?
 export function useHostWritable(hostId: number, what: 'bans' | 'blocklists' | 'config' = 'bans') {
   const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
   if (host?.mode !== 'agent') return true;
-  if (what === 'config') return host.agent?.write === true && host.agent.config;
-  return what === 'bans' && host.agent?.write === true;
+  if (host.agent?.write !== true) return false;
+  if (what === 'config') return host.agent.config;
+  return what === 'bans' || host.agent.blocklists;
 }
 
 // The global view stands in the place of an instance id: 0 is never a real one

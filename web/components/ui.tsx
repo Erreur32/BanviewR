@@ -216,7 +216,11 @@ export function Modal({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = dialog.current;
-    if (open && !el?.open) el?.showModal();
+    if (open && !el?.open) {
+      el?.showModal();
+      // The first field, not the close button the browser would pick
+      el?.querySelector<HTMLElement>('input:not([type=hidden]):not([readonly]), select, textarea')?.focus();
+    }
     if (!open && el?.open) el.close();
   }, [open]);
   return (

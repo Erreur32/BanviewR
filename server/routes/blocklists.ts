@@ -18,7 +18,7 @@ import { blocklists } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { signedInIps } from '../jailOps.ts';
-import { addManualEntries, assertLocal, listsHolding, manualEntries, removeManualEntry } from '../manualBlocklist.ts';
+import { addManualEntries, listsHolding, manualEntries, removeManualEntry } from '../manualBlocklist.ts';
 
 const listParams = hostParams.extend({ id: z.coerce.number().int().positive() });
 // Changes write to the host firewall and download from the list's site
@@ -46,6 +46,8 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
     if (isLoading(id)) throw new AppError('CONFLICT', 'This list is loading, try again in a moment');
   };
   const connector = (hostId: number) => app.connect(getHost(db, hostId));
+  const toRow = (list: typeof blocklists.$inferSelect) =>
+    toBlocklistRow(list, getHost(db, list.hostId).mode === 'agent');
 
   app.get(
     '/hosts/:hostId/blocklists',
@@ -56,7 +58,7 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       getHost(db, req.params.hostId);
       const rows = db.select().from(blocklists).where(eq(blocklists.hostId, req.params.hostId)).all();
-      return ok({ blocklists: rows.map(toBlocklistRow) });
+      return ok({ blocklists: rows.map(toRow) });
     },
   );
 
@@ -66,14 +68,14 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: CHANGE, schema: { params: hostParams, body: blocklistBody, response: { 200: rowResponse } } },
     async (req) => {
       const { hostId } = req.params;
-      assertLocal(db, hostId);
+      connector(hostId).assertBlocklists();
       const list = db
         .insert(blocklists)
         .values({ ...req.body, hostId })
         .returning()
         .get();
       audit(req, { action: 'blocklist.create', ok: true, hostId, target: list.name, detail: list.url });
-      return ok({ blocklist: toBlocklistRow(list) });
+      return ok({ blocklist: toRow(list) });
     },
   );
 
@@ -103,7 +105,7 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
         });
         list = db.update(blocklists).set({ enabled }).where(eq(blocklists.id, id)).returning().get() as typeof list;
       }
-      return ok({ blocklist: toBlocklistRow(list) });
+      return ok({ blocklist: toRow(list) });
     },
   );
 
@@ -118,7 +120,7 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
       const loaded = await audited(db, req, { action: 'blocklist.refresh', hostId, target: list.name }, () =>
         loadBlocklist(db, connector(hostId), list, [...signedInIps(db), req.ip]),
       );
-      return ok({ blocklist: toBlocklistRow(loaded) });
+      return ok({ blocklist: toRow(loaded) });
     },
   );
 
@@ -152,7 +154,7 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       getHost(db, req.params.hostId);
       const { list, entries, total } = manualEntries(db, req.params.hostId, req.query.search);
-      return ok({ blocklist: list ? toBlocklistRow(list) : null, entries, total });
+      return ok({ blocklist: list ? toRow(list) : null, entries, total });
     },
   );
 

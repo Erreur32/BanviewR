@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { BlocklistRow, EntryProblem } from '../shared/blocklists.ts';
 import { config } from './config.ts';
@@ -26,14 +26,15 @@ const MIN_PREFIX = { 4: 8, 6: 20 } as const;
 
 export const setName = (id: number) => `bvr-bl-${id}`;
 
-export const toBlocklistRow = (b: Blocklist): BlocklistRow => ({
+// The set as the instance's firewall names it: an agent keeps its lists as bvr-ag-<id>
+export const toBlocklistRow = (b: Blocklist, onAgent = false): BlocklistRow => ({
   id: b.id,
   name: b.name,
   kind: b.kind,
   url: b.url,
   enabled: b.enabled,
   direction: b.direction,
-  set: setName(b.id),
+  set: onAgent ? `bvr-ag-${b.id}` : setName(b.id),
   loadedAt: toIso(b.loadedAt),
   entries: b.entries,
   entries6: b.entries6,
@@ -227,15 +228,18 @@ export async function loadBlocklist(
       throw new AppError('UNAVAILABLE', 'No IPv4 or IPv6 address or network found in the list');
     }
     if (entries.length > MAX_ENTRIES) throw new AppError('UNAVAILABLE', `More than ${MAX_ENTRIES} entries`);
-    const { ipv6Error } = await connector.loadBlocklist(setName(list.id), entries, list.direction);
-    // An IPv6 part left out does not count as loaded
-    const loaded6 = ipv6Error ? 0 : entries6;
+    const loaded = await connector.loadBlocklist(setName(list.id), entries, list.direction);
+    const { ipv6Error, refused = 0, refused6 = 0 } = loaded;
+    // An IPv6 part left out does not count as loaded, nor what an agent refused on its machine
+    const loaded6 = ipv6Error ? 0 : entries6 - refused6;
+    const loaded4 = entries.length - entries6 - refused;
+    const agentNote = refused + refused6 ? `${refused + refused6} entries protected on the agent's machine` : null;
     return save({
       loadedAt: new Date(),
-      entries: entries.length - entries6 + loaded6,
+      entries: loaded4 + loaded6,
       entries6: loaded6,
-      skipped: skipped + entries6 - loaded6,
-      lastError: [note, ipv6Error].filter(Boolean).join('. '),
+      skipped: skipped + refused + entries6 - loaded6,
+      lastError: [note, agentNote, ipv6Error].filter(Boolean).join('. '),
     }) as Blocklist;
   } catch (err) {
     save({ lastError: err instanceof AppError ? err.message : 'Internal error' });
@@ -247,6 +251,28 @@ export async function loadBlocklist(
 
 // Enabled lists come back at start (the kernel loses them on reboot): from the local copy when it
 // is recent, so a start without network still restores them, then every 6 hours from their site
+// An agent back (restarted, machine rebooted, network cut): its firewall may have lost the lists,
+// and the ones deleted or turned off here meanwhile are still there
+export async function resumeAgentBlocklists(app: FastifyInstance, hostId: number) {
+  const host = getHost(app.db, hostId);
+  const connector = app.connect(host);
+  connector.assertBlocklists();
+  const lists = app.db
+    .select()
+    .from(blocklists)
+    .where(and(eq(blocklists.hostId, hostId), eq(blocklists.enabled, true)))
+    .all();
+  const { dropped } = await app.agents.call(hostId, 'blocklistKeep', [lists.map((l) => setName(l.id))]);
+  if (dropped) app.log.info({ hostId, dropped }, 'Blocklists removed from the agent');
+  for (const list of lists) {
+    try {
+      await loadBlocklist(app.db, connector, list, signedInIps(app.db), 'start');
+    } catch (err) {
+      app.log.warn({ blocklist: list.id, err }, 'Blocklist not loaded on the agent');
+    }
+  }
+}
+
 export function startBlocklistRefresh(app: FastifyInstance) {
   // Loading a list writes the firewall: nothing to refresh while read-only
   if (app.readOnly) {
@@ -261,7 +287,10 @@ export function startBlocklistRefresh(app: FastifyInstance) {
       const list = app.db.select().from(blocklists).where(eq(blocklists.id, id)).get();
       if (!list?.enabled) continue;
       try {
-        const host = app.connect(getHost(app.db, list.hostId));
+        const row = getHost(app.db, list.hostId);
+        // An agent away gets its lists when it comes back (resumeAgent)
+        if (row.mode === 'agent' && !app.agents.online(row.id)) continue;
+        const host = app.connect(row);
         const loaded = await loadBlocklist(app.db, host, list, signedInIps(app.db), from);
         app.log.info({ blocklist: list.id, entries: loaded.entries }, 'Blocklist loaded');
       } catch (err) {
@@ -270,6 +299,13 @@ export function startBlocklistRefresh(app: FastifyInstance) {
     }
     if (!stopped) timer = setTimeout(() => void round('download'), REFRESH_MS);
   }
+  app.agents.onConnect((hostId) => {
+    // An agent without AGENT_BLOCKLISTS has nothing to keep up
+    resumeAgentBlocklists(app, hostId).catch((err) => {
+      if (!(err instanceof AppError && err.code === 'FORBIDDEN'))
+        app.log.warn({ hostId, err }, 'Agent lists not resumed');
+    });
+  });
   app.addHook('onReady', async () => {
     void round('start');
   });

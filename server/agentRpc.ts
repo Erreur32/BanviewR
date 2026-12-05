@@ -1,11 +1,13 @@
 import {
   type AgentReply,
+  agentBlocklistMethods,
   agentCall,
   agentConfigMethods,
   agentMethods,
   agentWrites,
   parseJson,
 } from '../shared/agents.ts';
+import type { AgentBlocklists } from './agentBlocklists.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { AppError } from './errors.ts';
 
@@ -17,15 +19,19 @@ type Options = {
   write: boolean;
   // AGENT_CONFIG=true on this machine: fail2ban's files and jail settings are served
   config?: boolean;
+  // AGENT_BLOCKLISTS=true on this machine: the central's blocklists are loaded into its firewall
+  blocklists?: AgentBlocklists | null;
   onWrite?: (entry: AgentWriteLog) => void;
 };
+
+type Served = Record<string, (...args: unknown[]) => Promise<unknown>>;
 
 // Agent side: one call from the central, answered by the local connector. Only the methods of
 // agentMethods exist here, anything else is not a call. null: nothing to answer.
 export async function answerCall(
   connector: Fail2banConnector,
   data: unknown,
-  { write, config = false, onWrite }: Options,
+  { write, config = false, blocklists = null, onWrite }: Options,
 ): Promise<AgentReply | null> {
   const call = agentCall.safeParse(parseJson(data));
   if (!call.success) return null;
@@ -33,22 +39,32 @@ export async function answerCall(
   const params = agentMethods[method].params.safeParse(call.data.params);
   if (!params.success) return { type: 'reply', id, ok: false, code: 'VALIDATION', error: 'Invalid parameters' };
   const isWrite = agentWrites.includes(method);
+  const isBlocklist = agentBlocklistMethods.includes(method);
   const trace = (ok: boolean, error?: string) => {
-    // A config file's content would fill the log: its length says enough
-    const shown = params.data.map((p) => (typeof p === 'string' && p.length > 200 ? `<${p.length} chars>` : p));
-    if (isWrite) onWrite?.({ method, params: shown, ok, error });
+    // Each chunk of a list arriving is not worth a line: its load is
+    if (!isWrite || (ok && method === 'blocklistStage')) return;
+    // A config file's content or a list would fill the log: its length says enough
+    const shown = params.data.map((p) => {
+      if (typeof p === 'string' && p.length > 200) return `<${p.length} chars>`;
+      return Array.isArray(p) && p.length > 10 ? `<${p.length} entries>` : p;
+    });
+    onWrite?.({ method, params: shown, ok, error });
   };
   if (agentConfigMethods.includes(method) && !config) {
     trace(false, 'AGENT_CONFIG is off');
     return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_CONFIG is off on the agent' };
+  }
+  if (isBlocklist && !blocklists) {
+    trace(false, 'AGENT_BLOCKLISTS is off');
+    return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_BLOCKLISTS is off on the agent' };
   }
   if (isWrite && !write) {
     trace(false, 'AGENT_WRITE is off');
     return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'Read-only agent: AGENT_WRITE is off' };
   }
   try {
-    const run = connector[method] as (...args: unknown[]) => Promise<unknown>;
-    const value = await run(...params.data);
+    const served = (isBlocklist ? blocklists : connector) as unknown as Served;
+    const value = await served[method]?.(...params.data);
     trace(true);
     // A change answers nothing: null, as JSON drops an undefined value and the central wants one
     return { type: 'reply', id, ok: true, value: value ?? null };

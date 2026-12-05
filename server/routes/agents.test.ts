@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { JailStatus } from '../../shared/fail2ban.ts';
+import { agentBlocklists } from '../agentBlocklists.ts';
 import { type AgentWriteLog, answerCall } from '../agentRpc.ts';
+import { resumeAgentBlocklists } from '../blocklists.ts';
 import type { Fail2banConnector } from '../connectors/connector.ts';
 import { agents, auditLog } from '../db/schema.ts';
 import { buildTestApp, fakeConnector, pw, TEST_ORIGIN } from '../test-utils.ts';
@@ -56,13 +58,14 @@ function runAgent(
   connector: Fail2banConnector,
   write = false,
   onWrite?: (e: AgentWriteLog) => void,
-  { version = '9.9.9', config = false } = {},
+  { version = '9.9.9', config = false, blocklists = false, ownSets = async () => [] as string[] } = {},
 ) {
   const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
   sockets.push(ws);
-  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version, write, config })));
+  const lists = blocklists ? agentBlocklists(connector, '127.0.0.1', ownSets) : null;
+  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version, write, config, blocklists })));
   ws.on('message', async (data) => {
-    const reply = await answerCall(connector, data, { write, config, onWrite });
+    const reply = await answerCall(connector, data, { write, config, blocklists: lists, onWrite });
     if (reply) ws.send(JSON.stringify(reply));
   });
   return ws;
@@ -300,6 +303,50 @@ describe('agent connection', () => {
     await enroll(code);
     expect(await closed).toBe(4001);
     await vi.waitFor(() => expect(app.agents.online(hostId)).toBeNull());
+  });
+
+  it('loads blocklists on the agent only with AGENT_BLOCKLISTS, in its own sets, and again when it comes back', async () => {
+    const addToBlocklist = vi.fn(async () => {});
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null }));
+    const dropBlocklist = vi.fn(async () => {});
+    const connector = fakeConnector({ addToBlocklist, loadBlocklist, dropBlocklist });
+    const { hostId, secret } = await addAgent();
+    const manual = `/api/hosts/${hostId}/blocklists/manual/entries`;
+
+    // Changes allowed, lists not: refused before anything is sent, the page says why
+    const first = runAgent(secret, connector, true);
+    await waitOnline(hostId);
+    const refused = await asAdmin('POST', manual, { text: '198.51.100.7' });
+    expect(refused).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(refused.error).toContain('AGENT_BLOCKLISTS=true');
+    expect((await asAdmin('GET', '/api/hosts')).hosts.find((h: { id: number }) => h.id === hostId).agent).toMatchObject(
+      {
+        write: true,
+        blocklists: false,
+      },
+    );
+    const gone = new Promise((resolve) => first.on('close', resolve));
+    first.close();
+    await gone;
+    await vi.waitFor(() => expect(app.agents.online(hostId)).toBeNull());
+
+    // With the switch: the entry lands in the agent's own set, bvr-ag-<id>
+    runAgent(secret, connector, true, undefined, { blocklists: true, ownSets: async () => ['bvr-ag-99'] });
+    await waitOnline(hostId);
+    expect(await asAdmin('POST', manual, { text: '198.51.100.7 2001:db8::7' })).toMatchObject({ added: 2 });
+    const { blocklist } = await asAdmin('GET', `/api/hosts/${hostId}/blocklists/manual`);
+    expect(addToBlocklist).toHaveBeenCalledWith(`bvr-ag-${blocklist.id}`, ['198.51.100.7', '2001:db8::7'], 'in');
+
+    // Back after a reboot: lists the central no longer has go, the others load again
+    await resumeAgentBlocklists(app, hostId);
+    expect(dropBlocklist).toHaveBeenCalledWith('bvr-ag-99');
+    expect(loadBlocklist).toHaveBeenCalledWith(`bvr-ag-${blocklist.id}`, ['198.51.100.7', '2001:db8::7'], 'in');
+    expect((await asAdmin('GET', `/api/hosts/${hostId}/blocklists/manual`)).blocklist).toMatchObject({
+      entries: 2,
+      entries6: 1,
+      lastError: '',
+      set: `bvr-ag-${blocklist.id}`,
+    });
   });
 
   it('forgets the agent with its instance', async () => {
