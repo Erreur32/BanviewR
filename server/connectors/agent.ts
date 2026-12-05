@@ -2,6 +2,7 @@ import {
   AGENT_BLOCKLISTS_VERSION,
   AGENT_CONFIG_VERSION,
   AGENT_DIAGNOSTICS_VERSION,
+  AGENT_LOGS_VERSION,
   BLOCKLIST_CHUNK,
 } from '../../shared/agents.ts';
 import type { AgentHub } from '../agentHub.ts';
@@ -92,6 +93,19 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       );
     }
   };
+  // fail2ban's log there: a recent agent with AGENT_LOGS=true
+  const withLogs = () => {
+    const presence = hub.online(id);
+    if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+    if (olderThan(presence.version, AGENT_LOGS_VERSION)) {
+      throw new AppError(
+        'FORBIDDEN',
+        `Update this agent to ${AGENT_LOGS_VERSION} or later for fail2ban's log (it runs ${presence.version})`,
+      );
+    }
+    if (!presence.logs)
+      throw new AppError('FORBIDDEN', "Set AGENT_LOGS=true on the agent's machine to read fail2ban's log");
+  };
   const reads: ConnectorReads = {
     status: async () => {
       if (!hub.online(id)) return { reachable: false, version: null, error: 'AGENT_OFFLINE' };
@@ -110,6 +124,14 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     jailActions: (jail) => hub.call(id, 'jailActions', [jail]),
     actionProperty: (jail, action, property) => hub.call(id, 'actionProperty', [jail, action, property]),
     firewall: () => hub.call(id, 'firewall', []).then(unpackDump),
+    logLines: async (query) => {
+      withLogs();
+      return hub.call(id, 'logLines', [query]);
+    },
+    attempts: async (windows) => {
+      withLogs();
+      return hub.call(id, 'attempts', [windows]);
+    },
     machineFacts: async () => {
       const presence = hub.online(id);
       if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');

@@ -32,6 +32,9 @@ services:
       # AGENT_WRITE. Every entry is checked again here: never this machine's LAN, its DNS servers or
       # the central. Off again, the agent removes them at its next start.
       # AGENT_BLOCKLISTS: "true"
+      # Lets the central read fail2ban's own log here (Log page, attempts in progress, log lines of an
+      # address), with /var/log mounted below. Off by default: the log names addresses and users.
+      # AGENT_LOGS: "true"
     volumes:
       # The agent's secret, kept after enrolment (mode 600)
       - ./data:/data

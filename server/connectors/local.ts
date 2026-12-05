@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { AppError } from '../errors.ts';
+import { logReader } from '../fail2banLog.ts';
 import { formatRange, ipRange } from '../ipRange.ts';
 import {
   checkConfigContent,
@@ -20,7 +21,7 @@ import {
 } from './configFiles.ts';
 import type { Fail2banConnector } from './connector.ts';
 import { parseFilterTest, parseIgnoreList, readJailConfigs, writeJailOverrides } from './jailConfig.ts';
-import { readMachineFacts } from './machineFacts.ts';
+import { lastValue, readMachineFacts } from './machineFacts.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
 const run = promisify(execFile);
@@ -388,6 +389,7 @@ export function localConnector(
     jail,
     jailConfigs: async () => readJailConfigs(host.confPath),
     listJails: async () => Promise.all(parseJailList(await command(['status'])).map(jail)),
+    ...logReader(async () => lastValue(await command(['get', 'logtarget']))),
     machineFacts: async () => readMachineFacts(command, parseJailList(await command(['status'])), host.dbPath),
     ban: async (name, target) => void (await command(['set', name, 'banip', target])),
     unban: async (name, target) => void (await command(['set', name, 'unbanip', target])),

@@ -26,6 +26,7 @@ import { ALL_HOSTS, hostParam, plainJail, useHostWritable } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { Attempts } from './Attempts.tsx';
 import { IgnoreOverview } from './IgnoreOverview.tsx';
 
 const REFRESH_MS = 15_000;
@@ -36,7 +37,7 @@ const jailsKey = (hostId: number) => ['hosts', hostId, 'jails'];
 // Shorter bans than the jail's bantime: 10 min to 7 days
 const BAN_DURATIONS = [600, 3600, 6 * 3600, 86400, 7 * 86400];
 const VIEWS = ['cards', 'table'] as const;
-const TABS = ['jails', 'bans', 'ignore'] as const;
+const TABS = ['jails', 'bans', 'attempts', 'ignore'] as const;
 export const bansKey = (hostId: number) => ['hosts', hostId, 'bans'];
 
 // The global view shows the same jails and bans: refreshed along with the instance
@@ -408,7 +409,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
   // The jails and bans tabs show how many they hold
   const tabLabel = (v: (typeof TABS)[number]) => {
     const name = t(`jails.tabs.${v}`);
-    if (v === 'ignore') return name;
+    if (v === 'ignore' || v === 'attempts') return name;
     const count = v === 'jails' ? list.length : bans.data?.bans.length;
     return `${name} (${count ?? '…'})`;
   };
@@ -490,6 +491,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           ))}
         </Table>
       )}
+      {tab === 'attempts' && <Attempts hostId={hostId} />}
       {tab === 'ignore' && <IgnoreOverview hostId={hostId} />}
       {tab === 'bans' && <ErrorText>{bans.error && errorText(t, bans.error)}</ErrorText>}
       {tab === 'bans' &&

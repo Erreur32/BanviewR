@@ -18,6 +18,7 @@ import {
   unbanTarget,
 } from './fail2ban.ts';
 import { hostStatus } from './hosts.ts';
+import { attempt, logQuery, logResult } from './logs.ts';
 
 // Wire protocol between an agent and the central, JSON over one WebSocket the agent opens.
 // The agent says hello first, then answers the central's calls. Both sides validate every message.
@@ -89,6 +90,23 @@ export const agentMethods = {
   ban: { params: z.tuple([jailName, banTarget, by]), result: done },
   unban: { params: z.tuple([jailName, unbanTarget, by]), result: done },
   jailAction: { params: z.tuple([jailName, jailAction, by]), result: done },
+  // Since 0.28.0 (AGENT_LOGS_VERSION), with AGENT_LOGS=true: fail2ban's log, read there
+  logLines: { params: z.tuple([logQuery]), result: logResult },
+  attempts: {
+    params: z.tuple([
+      z
+        .record(
+          jail,
+          z
+            .number()
+            .int()
+            .min(1)
+            .max(366 * 86_400),
+        )
+        .refine((w) => Object.keys(w).length <= 200),
+    ]),
+    result: z.object({ readable: z.boolean(), attempts: z.array(attempt.extend({ ip })).max(500) }),
+  },
   // Since 0.27.0 (AGENT_DIAGNOSTICS_VERSION)
   machineFacts: { params: z.tuple([]), result: machineFacts },
   // Since 0.17.0 (AGENT_CONFIG_VERSION): jail settings, filter test and config editor
@@ -174,6 +192,10 @@ export const agentConfigChanges: readonly AgentMethod[] = ['writeConfigFile', 's
 // Older agents do not know the methods above jailSettings: they would not answer them
 export const AGENT_CONFIG_VERSION = '0.17.0';
 export const AGENT_DIAGNOSTICS_VERSION = '0.27.0';
+// Served only with AGENT_LOGS=true on the agent's machine: the log names addresses and, in some
+// filters' lines, user names
+export const agentLogMethods: readonly AgentMethod[] = ['logLines', 'attempts'];
+export const AGENT_LOGS_VERSION = '0.28.0';
 export type AgentMethod = keyof typeof agentMethods;
 const methodName = z.enum(Object.keys(agentMethods) as [AgentMethod, ...AgentMethod[]]);
 
@@ -186,6 +208,7 @@ export const agentHello = z.object({
   // AGENT_CONFIG=read says false; older agents do not say: changes as config says
   configWrite: z.boolean().optional(),
   blocklists: z.boolean().default(false),
+  logs: z.boolean().default(false),
 });
 
 export const agentCall = z.object({

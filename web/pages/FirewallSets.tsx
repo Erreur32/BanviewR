@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ManualAddResult } from '../../shared/blocklists.ts';
 import {
@@ -12,6 +12,7 @@ import {
 import { api } from '../api.ts';
 import { Badge, Button, ConfirmButton, ErrorText, Modal, Notice, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
+import { useSettled } from '../settled.ts';
 import { notify } from '../stores/notificationStore.ts';
 
 // Read-only views of the address sets on an instance's machine: the sets, and the entries of one
@@ -22,16 +23,6 @@ export const firewallSetsQuery = (hostId: number) => ({
   // Reads the whole firewall: not on every visit
   staleTime: 60_000,
 });
-
-// Waits for typing to pause before asking the server
-function useSettled(value: string, ms = 300) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return settled;
-}
 
 // The entries of one set, or of a list's IPv4 and IPv6 sets, searched and paged by the server
 export function SetEntries({ hostId, ids }: Readonly<{ hostId: number; ids: string[] }>) {

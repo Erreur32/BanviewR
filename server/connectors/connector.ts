@@ -11,6 +11,7 @@ import type {
   JailStatus,
 } from '../../shared/fail2ban.ts';
 import type { HostStatus } from '../../shared/hosts.ts';
+import type { Attempt, LogQuery, LogResult } from '../../shared/logs.ts';
 import type { hosts } from '../db/schema.ts';
 import type { RawBan } from './sqliteReader.ts';
 
@@ -51,6 +52,10 @@ export interface Fail2banConnector {
   firewall(): Promise<FirewallDump>;
   // fail2ban's database and log settings, and whether BanviewR can read them, for the diagnostics
   machineFacts(): Promise<MachineFacts>;
+  // fail2ban's own log, newest first, filtered there
+  logLines(query: LogQuery): Promise<LogResult>;
+  // Failures per address and jail in each jail's window (findtime in seconds, by jail)
+  attempts(windows: Record<string, number>): Promise<{ readable: boolean; attempts: Attempt[] }>;
   // Fills the ipsets `set` (IPv4) and `set-6` (IPv6), swapped in at once, and blocks them in the
   // direction asked. An IPv6 part that cannot load leaves the IPv4 one in force: ipv6Error says why.
   loadBlocklist(

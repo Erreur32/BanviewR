@@ -10,6 +10,7 @@ import { Button, Card, ErrorText, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
+import { IpLog } from './LogPage.tsx';
 import { IpBlocklistsCard } from './ManualBlocklist.tsx';
 
 // The API maximum: past it the page says "at least"
@@ -139,6 +140,8 @@ export function IpPage() {
           {t('audit.loadMore')}
         </Button>
       )}
+
+      {hostId !== ALL_HOSTS && <IpLog hostId={hostId} ip={ip} />}
     </div>
   );
 }

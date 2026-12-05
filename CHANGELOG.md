@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-05
+
+### For users
+
+- **Log page:** a new **Log** entry in the menu shows fail2ban's own log (`fail2ban.log`) of the instance, newest first: filter by address or network, jail, text or level, or keep only the lines about addresses (failure, ban, unban). It refreshes every 10 seconds and loads older lines on demand. Times are put back to your time zone even when the container runs in UTC.
+- **Attempts in progress:** a new **Attempts** tab on the Jails page lists the addresses fail2ban is counting now, with a gauge of their failures against the jail's `maxretry` and a **Ban imminent** badge one failure before the ban. Addresses already banned in the jail are left out.
+- **Log lines of an address:** the address page ends with what fail2ban's log says about it.
+- These read `/var/log/fail2ban.log`: mount `/var/log` read-only (the compose files do; the Diagnostics button says when it is missing). On an agent, set `AGENT_LOGS: "true"` too.
+
+### Under the hood
+
+- `GET /api/hosts/:hostId/logs` and `GET /api/hosts/:hostId/attempts` (`read`), MCP tools `fail2ban_log` and `attempts`. New agent methods `logLines` and `attempts`, served only with `AGENT_LOGS=true` (agents from 0.28.0). The log is read from its last 8 MB and from the rotated `.1` file, and kept in memory while it does not change.
+
 ## [0.27.0] - 2026-12-05
 
 ### For users
