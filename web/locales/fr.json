@@ -1,4 +1,8 @@
 {
+  "readOnly": {
+    "title": "Lecture seule.",
+    "text": "BanviewR ne modifie ni fail2ban ni le pare-feu : pas de ban, de déban, d'action sur les jails ni de blocklist. Pour passer en gestion complète, retirez READ_ONLY=true du docker-compose.yml et redémarrez le conteneur."
+  },
   "common": {
     "loading": "Chargement...",
     "save": "Enregistrer",
@@ -316,6 +320,7 @@
       "dockerUser": "Les bans vont aussi dans la chaîne DOCKER-USER de Docker : ils touchent les ports publiés des conteneurs.",
       "noDockerUser": "Pas de chaîne DOCKER-USER : les bans ne touchent pas les ports publiés des conteneurs.",
       "blocked": {
+        "READ_ONLY": "Indisponible : BanviewR est en lecture seule (READ_ONLY=true).",
         "NOT_CONTAINER": "Indisponible : BanviewR ne tourne pas dans un conteneur.",
         "NOT_ALLOWED": "Indisponible : mettez EMBEDDED_ALLOWED=true dans l'environnement du conteneur pour l'autoriser.",
         "HOST_FAIL2BAN": "Indisponible : un fail2ban est déjà installé sur la machine, BanviewR l'utilise."
@@ -420,6 +425,7 @@
     "sparkCaption": "{{count}} bans de {{name}} sur 24 heures, heure par heure"
   },
   "errors": {
+    "READ_ONLY": "BanviewR est en lecture seule : il ne modifie ni fail2ban ni le pare-feu.",
     "VALIDATION": "Données invalides.",
     "BAD_REQUEST": "Requête invalide.",
     "NOT_FOUND": "Élément introuvable.",

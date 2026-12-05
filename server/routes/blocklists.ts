@@ -13,7 +13,7 @@ import { signedInIps } from '../jailOps.ts';
 
 const listParams = hostParams.extend({ id: z.coerce.number().int().positive() });
 // Changes write to the host firewall and download from the list's site
-const CHANGE = { ...ADMIN_SESSION, rateLimit: { max: 20, timeWindow: '1 minute' } };
+const CHANGE = { ...ADMIN_SESSION, rateLimit: { max: 20, timeWindow: '1 minute' }, changesFail2ban: true };
 const rowResponse = okResponse({ blocklist: blocklistRow });
 
 export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {

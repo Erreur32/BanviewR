@@ -3,7 +3,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.ts';
-import { useCurrentUser } from '../auth.ts';
+import { useCurrentUser, useReadOnly } from '../auth.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { CommandPalette } from '../components/CommandPalette.tsx';
 import { HostPicker } from '../components/HostSwitch.tsx';
@@ -162,6 +162,7 @@ function UserBlock({ rail, toggleRail }: { rail: boolean; toggleRail: () => void
 
 export function AppLayout() {
   const { t } = useTranslation();
+  const readOnly = useReadOnly();
   const isAdmin = useCurrentUser().role === 'admin';
   const [size, setSize] = usePersisted('bvr.nav.size', SIZES, 'full');
   const rail = size === 'rail';
@@ -214,6 +215,11 @@ export function AppLayout() {
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
+        {readOnly && (
+          <p role="status" className="mb-4 rounded-md border border-border bg-bg1 px-4 py-2 text-sm text-muted">
+            <span className="font-semibold text-text">{t('readOnly.title')}</span> {t('readOnly.text')}
+          </p>
+        )}
         <Outlet />
       </main>
       <ReauthDialog />

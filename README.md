@@ -106,6 +106,12 @@ Reverse proxy on another machine: set `HOST` to this machine's LAN address (not 
 
 The container runs as root, because fail2ban's socket is root-only. Without `EMBEDDED_ALLOWED=true` it never starts a fail2ban server of its own.
 
+### Read-only mode, to try it first
+
+Set `READ_ONLY: "true"` in `docker-compose.yml` to look without touching anything: jails, bans, history, statistics, map and firewall audit all work, but BanviewR never changes fail2ban or the firewall. Bans, unbans, jail start, stop and reload, blocklists and the embedded fail2ban are refused by the server, whoever asks (web UI, API, MCP or a background task), the MCP write tools are hidden, and the web UI hides those actions and says why. Accounts, API tokens and settings still work.
+
+Switching to read-only removes nothing either: blocklist rules already in the firewall stay as they are, they are just no longer reloaded. Only the environment lifts it, never the web UI, so a stolen admin account cannot: remove the line and run `docker compose up -d` when you are ready to manage fail2ban with BanviewR. Agents are read-only on their own, whatever this setting says (see [Agent mode](#agent-mode)).
+
 The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft list ruleset`), which needs the `NET_ADMIN` capability set in `docker-compose.yml`. That capability would also let the container change the host firewall; access to fail2ban's socket already allows as much, since fail2ban runs its actions as root. Blocklists use the same capability to write their ipset and iptables DROP rule on the host. Remove `cap_add` to drop the audit and blocklists, the rest keeps working.
 
 ## Accounts
@@ -216,6 +222,7 @@ The web dev server proxies `/api` to the server, so only port 5185 needs to be r
 | `F2B_CLIENT`       | `fail2ban-client`                    | Client command used to reach every instance                    |
 | `EMBEDDED_ALLOWED` | `false`                              | Allows the embedded fail2ban (only ever inside a container)    |
 | `MCP_WRITE`        | `false`                              | Shows the MCP write tools (ban, unban, jail actions)           |
+| `READ_ONLY`        | `false`                              | Look only: nothing changes fail2ban or the firewall            |
 | `BAN_HISTORY_DAYS` | `365`                                | Days of ban history kept, `0` keeps it forever                 |
 
 ### Embedded mode in development

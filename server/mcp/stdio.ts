@@ -4,6 +4,7 @@ import { type Principal, tokenPrincipal } from '../auth/access.ts';
 import { resolveApiToken } from '../auth/apiTokens.ts';
 import { config } from '../config.ts';
 import { localConnector } from '../connectors/local.ts';
+import { readOnlyRefusal, refuseWrites } from '../connectors/readOnly.ts';
 import { openDb } from '../db/index.ts';
 import { AppError } from '../errors.ts';
 import { openGeoIp } from '../geoip.ts';
@@ -31,8 +32,12 @@ function caller(): { principal: Principal; ip: string } {
 try {
   const server = buildMcpServer({
     db,
-    connect: (host) => localConnector(host, config.f2bClient),
-    writeEnabled: config.mcpWrite,
+    // Read-only: write tools hidden, and the connector refuses changes all the same
+    connect: (host) =>
+      config.readOnly
+        ? refuseWrites(localConnector(host, config.f2bClient), readOnlyRefusal)
+        : localConnector(host, config.f2bClient),
+    writeEnabled: config.mcpWrite && !config.readOnly,
     locate: openGeoIp(join(config.dataDir, 'geoip')).locate,
     caller,
     logError: (err) => console.error(err),

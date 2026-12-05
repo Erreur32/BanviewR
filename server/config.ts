@@ -20,6 +20,9 @@ const envSchema = z.object({
   EMBEDDED_ALLOWED: z.stringbool().default(false),
   // Write tools stay hidden from every MCP client unless switched on
   MCP_WRITE: z.stringbool().default(false),
+  // Look only: nothing changes fail2ban or the firewall (bans, jails, blocklists, embedded mode),
+  // from the UI, the API, MCP or a background task. Only the environment can lift it.
+  READ_ONLY: z.stringbool().default(false),
   // Ban history is personal data: days kept, 0 = no limit
   BAN_HISTORY_DAYS: z.coerce.number().int().min(0).max(36500).default(365),
 });
@@ -43,6 +46,7 @@ function loadConfig() {
     f2bClient: env.F2B_CLIENT,
     embeddedAllowed: env.EMBEDDED_ALLOWED,
     mcpWrite: env.MCP_WRITE,
+    readOnly: env.READ_ONLY,
     banHistoryDays: env.BAN_HISTORY_DAYS,
   };
 }

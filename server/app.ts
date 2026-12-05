@@ -11,7 +11,8 @@ import { type AgentHub, createAgentHub } from './agentHub.ts';
 import { recordAudit } from './audit.ts';
 import { registerAccessControl } from './auth/access.ts';
 import { agentConnector } from './connectors/agent.ts';
-import type { ConnectorFactory } from './connectors/connector.ts';
+import type { ConnectorFactory, Fail2banConnector } from './connectors/connector.ts';
+import { readOnlyRefusal, refuseWrites } from './connectors/readOnly.ts';
 import type { Db } from './db/index.ts';
 import { agents } from './db/schema.ts';
 import { createEmbedded, type Embedded, type EmbeddedOptions, settingsStore } from './embedded.ts';
@@ -41,6 +42,8 @@ export type AppDeps = {
   detection: LocalDetection;
   embedded: EmbeddedOptions;
   mcpWrite: boolean;
+  // READ_ONLY=true: every change to fail2ban or the firewall is refused
+  readOnly: boolean;
   geo: GeoIp;
   // Built web app folder, served when set
   webRoot?: string;
@@ -67,8 +70,14 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       db.update(agents).set(values).where(eq(agents.hostId, hostId)).run();
     }),
   );
-  // A jail started or reloaded on the embedded fail2ban gets the base ignoreip back at once, not a minute later
+  // Read-only: the connector itself refuses changes, whoever asks (route, MCP, background task)
   app.decorate('connect', (host) => {
+    const connector = connectorFor(host);
+    if (!deps.readOnly) return connector;
+    return refuseWrites(connector, readOnlyRefusal);
+  });
+  // A jail started or reloaded on the embedded fail2ban gets the base ignoreip back at once, not a minute later
+  function connectorFor(host: Parameters<ConnectorFactory>[0]): Fail2banConnector {
     if (host.mode === 'agent') return agentConnector(app.agents, host);
     const connector = deps.connect(host);
     if (host.mode !== 'embedded') return connector;
@@ -79,14 +88,17 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
         await app.embedded.enforceIgnoreip();
       },
     };
-  });
+  }
   app.decorate('detection', deps.detection);
-  app.decorate('mcpWrite', deps.mcpWrite);
+  app.decorate('readOnly', deps.readOnly);
+  // Read-only hides the MCP write tools too
+  app.decorate('mcpWrite', deps.mcpWrite && !deps.readOnly);
   app.decorate('geo', deps.geo);
   app.decorate(
     'embedded',
     createEmbedded({
       ...deps.embedded,
+      readOnly: deps.readOnly,
       detection: deps.detection,
       store: settingsStore(db),
       log: app.log,

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
-import { useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { CountryLabel } from '../components/IpOrigin.tsx';
 import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
@@ -30,7 +30,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 export function IpPage() {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
-  const canWrite = useCurrentUser().role !== 'viewer';
+  const canWrite = useCanChangeFail2ban();
   const { hostId: hostParam, ip } = route.useParams();
   const hostId = parseHostParam(hostParam);
   const base = hostBase(hostId);

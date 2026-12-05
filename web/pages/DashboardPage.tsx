@@ -2,11 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { HealthResult } from '../../shared/api.ts';
 import type { BanStats, JailRow, LocatedBan, ThreatRow, UnreachableHost } from '../../shared/fail2ban.ts';
 import type { HostRow } from '../../shared/hosts.ts';
 import { api } from '../api.ts';
-import { useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { BarAxis, BarList, Donut, Legend, Ring, Spark, StackedBars, Swatch, sum } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
@@ -528,11 +527,7 @@ function HostDashboard({ hostId, mode }: { hostId: number; mode: Mode }) {
 export function DashboardPage() {
   const { t } = useTranslation();
   const [mode, setMode] = useMode();
-  const health = useQuery({
-    queryKey: ['health'],
-    queryFn: () => api.get<HealthResult>('/health'),
-    refetchInterval: 5000,
-  });
+  const health = useQuery({ ...healthQuery, refetchInterval: 5000 });
 
   return (
     <div className="max-w-7xl space-y-4">

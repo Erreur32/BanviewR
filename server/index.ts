@@ -34,6 +34,7 @@ const app = await buildApp(
       clientBin: config.f2bClient,
     },
     mcpWrite: config.mcpWrite,
+    readOnly: config.readOnly,
     geo: openGeoIp(join(config.dataDir, 'geoip')),
     webRoot: !config.isDev && existsSync(webRoot) ? webRoot : undefined,
   },

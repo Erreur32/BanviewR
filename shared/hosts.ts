@@ -64,7 +64,7 @@ export type LocalDetection = z.infer<typeof localDetection>;
 
 // Why the embedded fail2ban cannot start here: outside a container, EMBEDDED_ALLOWED unset,
 // or a host fail2ban found (never both at once)
-export const embeddedBlock = z.enum(['NOT_CONTAINER', 'NOT_ALLOWED', 'HOST_FAIL2BAN']);
+export const embeddedBlock = z.enum(['READ_ONLY', 'NOT_CONTAINER', 'NOT_ALLOWED', 'HOST_FAIL2BAN']);
 export type EmbeddedBlock = z.infer<typeof embeddedBlock>;
 
 // The host firewall the embedded fail2ban writes to, found on each start: the same iptables backend as
