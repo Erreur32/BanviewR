@@ -144,27 +144,31 @@ export function logReader(logTarget: () => Promise<string | null>) {
 
 const ATTEMPTS_MAX = 500;
 
+// Each filter asked for, as one test per line
+function lineFilters(query: LogQuery) {
+  const tests: ((line: LogLine) => boolean)[] = [];
+  const { before, jail, level, events, ip, q } = query;
+  if (before !== undefined) tests.push((line) => line.time < before);
+  if (jail) tests.push((line) => line.jail === jail);
+  if (level) tests.push((line) => line.level === level);
+  if (events) tests.push((line) => line.event !== null);
+  if (ip) tests.push(matcherOf(ip));
+  const text = q?.toLowerCase();
+  if (text) tests.push((line) => line.message.toLowerCase().includes(text) || line.logger.includes(text));
+  return tests;
+}
+
 // Newest first, page by page
 export function searchLog(lines: LogLine[], query: LogQuery) {
-  const ipMatch = query.ip ? matcherOf(query.ip) : null;
-  const text = query.q?.toLowerCase();
+  const tests = lineFilters(query);
   const found: LogLine[] = [];
-  let more = false;
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i] as LogLine;
-    if (query.before !== undefined && line.time >= query.before) continue;
-    if (query.jail && line.jail !== query.jail) continue;
-    if (query.level && line.level !== query.level) continue;
-    if (query.events && !line.event) continue;
-    if (ipMatch && !ipMatch(line)) continue;
-    if (text && !line.message.toLowerCase().includes(text) && !line.logger.includes(text)) continue;
-    if (found.length === query.limit) {
-      more = true;
-      break;
-    }
+    if (!tests.every((test) => test(line))) continue;
+    if (found.length === query.limit) return { lines: found, more: true };
     found.push(line);
   }
-  return { lines: found, more };
+  return { lines: found, more: false };
 }
 
 // An address matches its own lines; a network, the lines of the addresses it holds
