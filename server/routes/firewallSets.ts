@@ -5,7 +5,7 @@ import { getHost } from '../db/queries.ts';
 import { listedSets, readHostSets, searchEntries } from '../firewallSets.ts';
 import { hostParams, ok } from '../http.ts';
 
-// Reads the whole firewall of the machine: slower than other reads, but cached 15 seconds
+// Reads the whole firewall of the machine: slower than other reads, but cached a minute
 const SETS_RATE_LIMIT = { max: 60, timeWindow: '1 minute' };
 
 // Registers routes only, nothing to wait for

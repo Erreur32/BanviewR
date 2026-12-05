@@ -18,7 +18,7 @@ import { z } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
 import { enrollResult } from '../shared/agents.ts';
 import { agentBlocklists, dropOwnSets } from './agentBlocklists.ts';
-import { answerCall } from './agentRpc.ts';
+import { answerCall, replyText } from './agentRpc.ts';
 import { config } from './config.ts';
 import { localConnector } from './connectors/local.ts';
 
@@ -121,7 +121,7 @@ function connect(secret: string) {
       onWrite: ({ method, params, ok, error }) =>
         log.info({ method, params, ok, error }, ok ? 'Change made for the central' : 'Change refused or failed'),
     });
-    if (reply && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(reply));
+    if (reply && ws.readyState === WebSocket.OPEN) ws.send(replyText(reply));
   });
   ws.on('error', (err) => {
     refused = err.message.includes('401');

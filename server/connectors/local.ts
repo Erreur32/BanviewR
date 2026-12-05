@@ -30,6 +30,10 @@ const UNBAN_CHUNK = 500;
 const REGEX_TIMEOUT_MS = 15_000;
 // A jail fed by a blocklist can list tens of thousands of addresses
 const MAX_OUTPUT = 16 * 1024 * 1024;
+// A machine holding large sets (a dozen public lists) prints tens of megabytes from `ipset list`:
+// past the limit the dump would be reported unreadable although ipset is there
+const DUMP_MAX = 128 * 1024 * 1024;
+const DUMP_TIMEOUT_MS = 30_000;
 
 // Each client is a Python process and the socket serves them one at a time
 const MAX_CLIENTS = 5;
@@ -75,7 +79,7 @@ export function parseJailStatus(name: string, output: string): JailStatus {
 // Read-only dumps. Missing tool or no permission (not root, no NET_ADMIN in Docker) gives null.
 export async function dump(cmd: string, args: string[] = []) {
   try {
-    return (await run(cmd, args, { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT })).stdout;
+    return (await run(cmd, args, { timeout: DUMP_TIMEOUT_MS, maxBuffer: DUMP_MAX })).stdout;
   } catch {
     return null;
   }

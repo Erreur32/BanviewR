@@ -1,4 +1,5 @@
 import {
+  AGENT_MESSAGE_MAX,
   type AgentReply,
   agentBlocklistMethods,
   agentCall,
@@ -9,8 +10,9 @@ import {
   parseJson,
 } from '../shared/agents.ts';
 import type { AgentBlocklists } from './agentBlocklists.ts';
-import type { Fail2banConnector } from './connectors/connector.ts';
+import type { Fail2banConnector, FirewallDump } from './connectors/connector.ts';
 import { AppError } from './errors.ts';
+import { packDump } from './firewallDump.ts';
 
 // A change the central asked, for this machine's log: the trace on the agent's side
 export type AgentWriteLog = { method: string; params: readonly unknown[]; ok: boolean; error?: string };
@@ -28,6 +30,20 @@ type Options = {
 };
 
 type Served = Record<string, (...args: unknown[]) => Promise<unknown>>;
+
+// Agent side: the reply as sent. One too large for the central would make it close the link, and
+// every call in flight with it: the central gets an error for that call instead.
+export function replyText(reply: AgentReply) {
+  const text = JSON.stringify(reply);
+  if (Buffer.byteLength(text) < AGENT_MESSAGE_MAX) return text;
+  return JSON.stringify({
+    type: 'reply',
+    id: reply.id,
+    ok: false,
+    code: 'UNAVAILABLE',
+    error: 'Answer too large for the link to the central',
+  } satisfies AgentReply);
+}
 
 // Agent side: one call from the central, answered by the local connector. Only the methods of
 // agentMethods exist here, anything else is not a call. null: nothing to answer.
@@ -71,7 +87,8 @@ export async function answerCall(
   }
   try {
     const served = (isBlocklist ? blocklists : connector) as unknown as Served;
-    const value = await served[method]?.(...params.data);
+    const raw = await served[method]?.(...params.data);
+    const value = method === 'firewall' ? await packDump(raw as FirewallDump) : raw;
     trace(true);
     // A change answers nothing: null, as JSON drops an undefined value and the central wants one
     return { type: 'reply', id, ok: true, value: value ?? null };

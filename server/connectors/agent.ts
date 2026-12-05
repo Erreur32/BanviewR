@@ -2,6 +2,7 @@ import { AGENT_BLOCKLISTS_VERSION, AGENT_CONFIG_VERSION, BLOCKLIST_CHUNK } from 
 import type { AgentHub } from '../agentHub.ts';
 import type { hosts } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
+import { unpackDump } from '../firewallDump.ts';
 import type { Fail2banConnector } from './connector.ts';
 import type { ConnectorReads } from './readOnly.ts';
 
@@ -103,7 +104,7 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     bansSince: (since, limit, offset) => hub.call(id, 'bansSince', [since, limit, offset]),
     jailActions: (jail) => hub.call(id, 'jailActions', [jail]),
     actionProperty: (jail, action, property) => hub.call(id, 'actionProperty', [jail, action, property]),
-    firewall: () => hub.call(id, 'firewall', []),
+    firewall: () => hub.call(id, 'firewall', []).then(unpackDump),
     assertBlocklists: withBlocklists,
     // Lists only exist there when the agent serves them
     blocklistsHolding: async (sets, ip) => (blocklistsOn() ? hub.call(id, 'blocklistsHolding', [sets, ip]) : []),
