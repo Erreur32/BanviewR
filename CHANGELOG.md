@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-05
+
+### For users
+
+- Sidebar: the separate GitHub link is gone; the GitHub icon now sits on the version line (BanviewR v0.22.x), which opens the changelog.
+- Configuration page of an agent instance without `AGENT_CONFIG`: it says why the files are not shown and what to set on the agent's machine, instead of a bare "no rights" error.
+
 ## [0.22.0] - 2026-12-05
 
 ### For users
