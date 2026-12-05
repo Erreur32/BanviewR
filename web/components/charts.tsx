@@ -27,11 +27,11 @@ export function Legend({
   items,
   hidden,
   onToggle,
-}: {
+}: Readonly<{
   items: { name: string; color: string }[];
   hidden?: ReadonlySet<string>;
   onToggle?: (name: string) => void;
-}) {
+}>) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
       {items.map((item) => {

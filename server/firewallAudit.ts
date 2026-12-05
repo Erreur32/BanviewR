@@ -113,7 +113,10 @@ export async function resolveTags(text: string, jail: string, property: (tag: st
 // An address left in a jail's chain or set: removed there, fail2ban never knew it
 function orphanFix(target: string, ip: string, mechanism: BanMechanism['kind']) {
   const v6 = ip.includes(':');
-  if (mechanism === 'ipset') return `sudo ipset del ${v6 ? `${target}6` : target} ${ip}`;
+  if (mechanism === 'ipset') {
+    const set = v6 ? `${target}6` : target;
+    return `sudo ipset del ${set} ${ip}`;
+  }
   if (mechanism === 'nftables') {
     const [family, table, set] = target.split(' ');
     return `sudo nft delete element ${family} ${table} ${v6 ? set?.replace(/^addr-/, 'addr6-') : set} { ${ip} }`;
