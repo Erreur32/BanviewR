@@ -337,7 +337,7 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
         <IpLink hostId={hostId} ip={ban.ip} />
       </td>
       <td>
-        <IpOrigin geo={ban.geo} />
+        <IpOrigin geo={ban.geo} safe={ban.safe} />
       </td>
       <td>{ban.jail}</td>
       <td className="whitespace-nowrap text-muted">{formatDate(ban.bannedAt)}</td>
@@ -390,6 +390,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     refetchInterval: REFRESH_MS,
   });
   const running = jails.data?.jails.filter((j) => j.running) ?? [];
+  const safeBans = bans.data?.bans.filter((b) => b.safe) ?? [];
   const list = jails.data?.jails ?? [];
   const colors = useJailColors(
     list.map((j) => j.name),
@@ -435,6 +436,16 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           </Button>
         )}
       </div>
+      {safeBans.length > 0 && (
+        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
+          {t('safeRanges.bannedWarning', { count: safeBans.length })}{' '}
+          {safeBans.map((b) => (
+            <span key={`${b.jail}-${b.ip}`} className="mr-2 inline-block font-mono text-xs">
+              {b.ip} ({t(`safeRanges.names.${b.safe}`)}, {b.jail})
+            </span>
+          ))}
+        </p>
+      )}
       <Modal open={banning} title={t('jails.banTitle')} onClose={() => setBanning(false)}>
         <BanForm hostId={hostId} jails={running} onDone={() => setBanning(false)} />
       </Modal>

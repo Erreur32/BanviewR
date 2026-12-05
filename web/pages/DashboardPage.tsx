@@ -317,7 +317,7 @@ function FullDashboard({ hostId, data }: { hostId: number; data: HostData }) {
                     </span>
                   </td>
                   <td className="py-1.5 pr-3">
-                    <IpOrigin geo={ban.geo} />
+                    <IpOrigin geo={ban.geo} safe={ban.safe} />
                   </td>
                   <td className="whitespace-nowrap py-1.5 text-right text-xs text-muted">
                     {formatDuration(t, ban.bantime)}

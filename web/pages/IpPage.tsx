@@ -54,6 +54,7 @@ export function IpPage() {
   const past = history.data?.bans ?? [];
   const current = active.data?.bans.filter((b) => b.ip === ip) ?? [];
   const geo = past[0]?.geo ?? current[0]?.geo ?? null;
+  const safe = past[0]?.safe ?? current[0]?.safe ?? null;
   const jails = [...new Set(past.map((b) => b.jail))];
   const total = past.length >= HISTORY_LIMIT ? `${HISTORY_LIMIT}+` : String(past.length);
 
@@ -64,6 +65,11 @@ export function IpPage() {
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
         {hostId === ALL_HOSTS && <p className="text-sm text-muted">{t('ip.onAllInstances')}</p>}
       </div>
+      {safe && (
+        <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
+          <strong>{t(`safeRanges.names.${safe}`)}</strong> : {t(`safeRanges.why.${safe}`)}
+        </p>
+      )}
       {geo && (
         <Card>
           {geo.country && <CountryLabel code={geo.country} />}

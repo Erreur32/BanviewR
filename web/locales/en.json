@@ -789,6 +789,26 @@
     "copied": "{{name}}: {{added}} added to My list, {{already}} already there, {{refused}} refused (private, too wide, signed-in users or list full). The original set stays in place.",
     "allows": "lets through ({{chains}}): allow list"
   },
+  "safeRanges": {
+    "names": {
+      "cloudflare": "Cloudflare",
+      "cloudflareDns": "Cloudflare DNS",
+      "googleDns": "Google DNS",
+      "quad9": "Quad9 DNS",
+      "googlebot": "Googlebot",
+      "bingbot": "Bingbot"
+    },
+    "why": {
+      "cloudflare": "Cloudflare's network: if your site is behind Cloudflare, banning this address cuts off every visitor coming through it. Look at the CF-Connecting-IP header instead.",
+      "cloudflareDns": "Cloudflare's public DNS resolver (1.1.1.1): banning it can break name resolution on this machine.",
+      "googleDns": "Google's public DNS resolver (8.8.8.8): banning it can break name resolution on this machine.",
+      "quad9": "Quad9 public DNS resolver (9.9.9.9): banning it can break name resolution on this machine.",
+      "googlebot": "Google's crawler: banning it drops the site from search results.",
+      "bingbot": "Microsoft Bing's crawler: banning it drops the site from Bing's results."
+    },
+    "bannedWarning_one": "{{count}} active ban falls in a range not to ban:",
+    "bannedWarning_other": "{{count}} active bans fall in ranges not to ban:"
+  },
   "addresses": {
     "title": "Addresses",
     "intro": "Addresses that come back: banned at least twice in the period, ranked by level. Click an address for its full page.",

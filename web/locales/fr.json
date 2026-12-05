@@ -789,6 +789,26 @@
     "copied": "{{name}} : {{added}} ajoutée(s) à Ma liste, {{already}} déjà présente(s), {{refused}} refusée(s) (privées, trop larges, utilisateurs connectés ou liste pleine). Le set d'origine reste en place.",
     "allows": "laisse passer ({{chains}}) : liste d’autorisation"
   },
+  "safeRanges": {
+    "names": {
+      "cloudflare": "Cloudflare",
+      "cloudflareDns": "DNS Cloudflare",
+      "googleDns": "DNS Google",
+      "quad9": "DNS Quad9",
+      "googlebot": "Googlebot",
+      "bingbot": "Bingbot"
+    },
+    "why": {
+      "cloudflare": "Réseau de Cloudflare : si ton site passe par Cloudflare, bannir cette adresse coupe tous les visiteurs qui arrivent par elle. Regarde plutôt l'en-tête CF-Connecting-IP.",
+      "cloudflareDns": "Résolveur DNS public de Cloudflare (1.1.1.1) : le bannir peut couper la résolution de noms de cette machine.",
+      "googleDns": "Résolveur DNS public de Google (8.8.8.8) : le bannir peut couper la résolution de noms de cette machine.",
+      "quad9": "Résolveur DNS public Quad9 (9.9.9.9) : le bannir peut couper la résolution de noms de cette machine.",
+      "googlebot": "Robot d'indexation de Google : le bannir fait disparaître le site des résultats de recherche.",
+      "bingbot": "Robot d'indexation de Microsoft Bing : le bannir fait disparaître le site des résultats de Bing."
+    },
+    "bannedWarning_one": "{{count}} ban actif touche une plage à ne pas bannir :",
+    "bannedWarning_other": "{{count}} bans actifs touchent des plages à ne pas bannir :"
+  },
   "addresses": {
     "title": "Adresses",
     "intro": "Les adresses qui reviennent : bannies au moins deux fois sur la période, classées par niveau. Cliquez une adresse pour sa fiche complète.",
