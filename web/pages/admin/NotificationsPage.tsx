@@ -113,7 +113,16 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
   const patch = useMutation({
     mutationFn: (body: Partial<Pick<WebhookRow, 'enabled' | 'onBans' | 'onActions'>>) =>
       api.patch(`/webhooks/${webhook.id}`, body),
-    onSuccess: refresh,
+    onSuccess: (_done, body) => {
+      const key =
+        body.enabled === undefined
+          ? 'notifications.updated'
+          : body.enabled
+            ? 'notifications.enabled'
+            : 'notifications.disabledToast';
+      notify('success', t(key, { name: webhook.name }));
+      refresh();
+    },
     onError,
   });
   const test = useMutation({
@@ -124,7 +133,14 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
     },
     onError,
   });
-  const remove = useMutation({ mutationFn: () => api.delete(`/webhooks/${webhook.id}`), onSuccess: refresh, onError });
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/webhooks/${webhook.id}`),
+    onSuccess: () => {
+      notify('success', t('notifications.deleted', { name: webhook.name }));
+      refresh();
+    },
+    onError,
+  });
 
   return (
     <tr>

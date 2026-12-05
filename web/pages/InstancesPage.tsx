@@ -256,6 +256,7 @@ function AgentForm({ onCreated }: { onCreated: (agent: AgentCode) => void }) {
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
       onCreated({ name, ...res });
+      notify('warning', t('instances.codeCopyNow', { name }));
       setName('');
     },
   });
@@ -433,6 +434,7 @@ function InstanceRow({
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
       onCode({ name: host.name, ...res });
+      notify('warning', t('instances.codeCopyNow', { name: host.name }));
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
   });

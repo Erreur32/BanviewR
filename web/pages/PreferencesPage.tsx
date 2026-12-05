@@ -8,7 +8,7 @@ import { authStatusQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { squarePicture } from '../avatar.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { TwoFactorCard } from '../components/TwoFactorCard.tsx';
-import { Badge, Button, Card, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
+import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
 import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
 import { LANGUAGES, setLanguage } from '../i18n.ts';
@@ -96,11 +96,17 @@ function AvatarCard() {
     // A 256 px square stays far below the server limit, which checks it again
     mutationFn: async (file: File) =>
       api.post<{ avatarAt: string | null }>('/auth/avatar', { image: await squarePicture(file) }),
-    onSuccess: onSaved,
+    onSuccess: (saved) => {
+      onSaved(saved);
+      notify('success', t('prefs.avatarSaved'));
+    },
   });
   const remove = useMutation({
     mutationFn: () => api.delete<{ avatarAt: string | null }>('/auth/avatar'),
-    onSuccess: onSaved,
+    onSuccess: (saved) => {
+      onSaved(saved);
+      notify('success', t('prefs.avatarRemoved'));
+    },
   });
 
   function pick(e: ChangeEvent<HTMLInputElement>) {
@@ -226,8 +232,20 @@ function SessionsCard() {
     queryFn: () => api.get<{ sessions: SessionRow[] }>('/auth/sessions'),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: sessionsKey });
-  const revoke = useMutation({ mutationFn: (id: string) => api.delete(`/auth/sessions/${id}`), onSuccess: refresh });
-  const revokeOthers = useMutation({ mutationFn: () => api.post('/auth/sessions/revoke-others'), onSuccess: refresh });
+  const revoke = useMutation({
+    mutationFn: (id: string) => api.delete(`/auth/sessions/${id}`),
+    onSuccess: () => {
+      notify('success', t('prefs.sessionRevoked'));
+      refresh();
+    },
+  });
+  const revokeOthers = useMutation({
+    mutationFn: () => api.post('/auth/sessions/revoke-others'),
+    onSuccess: () => {
+      notify('success', t('prefs.sessionsRevoked'));
+      refresh();
+    },
+  });
   const sessions = list.data?.sessions ?? [];
   const error = list.error ?? revoke.error ?? revokeOthers.error;
 
@@ -262,14 +280,14 @@ function SessionsCard() {
         ))}
       </Table>
       {sessions.length > 1 && (
-        <Button
-          variant="secondary"
+        <ConfirmButton
           className="mt-4"
-          onClick={() => revokeOthers.mutate()}
+          confirmLabel={t('common.confirm')}
+          onConfirm={() => revokeOthers.mutate()}
           disabled={revokeOthers.isPending}
         >
           {t('prefs.sessionRevokeOthers')}
-        </Button>
+        </ConfirmButton>
       )}
     </Card>
   );

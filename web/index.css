@@ -11,6 +11,7 @@
   --color-ok: #3fb950;
   --color-danger: #f85149;
   --color-accent: #58a6ff;
+  --color-warn: #d29922;
 }
 
 body {
@@ -29,4 +30,30 @@ body {
 }
 .masonry > * {
   @apply mb-4 break-inside-avoid;
+}
+
+/* Toasts: slide in from the side, a bar runs out with the time left. No movement when the system asks */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+.toast-in {
+  animation: toast-in 180ms ease-out;
+}
+.toast-timer {
+  animation-name: toast-timer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
 }

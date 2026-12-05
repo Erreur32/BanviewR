@@ -182,7 +182,11 @@
     "sessionSince": "Ouverte le",
     "sessionCurrent": "cette session",
     "sessionRevoke": "Déconnecter",
-    "sessionRevokeOthers": "Déconnecter les autres sessions"
+    "sessionRevokeOthers": "Déconnecter les autres sessions",
+    "avatarSaved": "Photo de profil enregistrée.",
+    "avatarRemoved": "Photo de profil retirée.",
+    "sessionRevoked": "Session fermée.",
+    "sessionsRevoked": "Toutes vos autres sessions sont fermées."
   },
   "users": {
     "title": "Utilisateurs",
@@ -257,7 +261,8 @@
     "mcpChanges": "Changements par MCP",
     "mcpDirect": "Exécuter sans validation",
     "mcpDirectHint": "Décoché (conseillé) : chaque ban, déban ou action sur une jail demandé par une IA attend qu'une personne l'accepte dans « À valider ». Cochez seulement pour un script de confiance.",
-    "mcpDirectBadge": "MCP sans validation"
+    "mcpDirectBadge": "MCP sans validation",
+    "copyNow": "Jeton {{name}} créé : copiez-le maintenant, il ne sera plus affiché."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -390,7 +395,8 @@
       "lastSeen": "Vu le {{time}}",
       "codeUntil": "Code valable jusqu'à {{time}}",
       "newCode": "Nouveau code"
-    }
+    },
+    "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes."
   },
   "jails": {
     "title": "Jails",
@@ -596,7 +602,11 @@
     "enable": "Activer",
     "disable": "Désactiver",
     "test": "Tester",
-    "testSent": "Message de test envoyé à {{name}}."
+    "testSent": "Message de test envoyé à {{name}}.",
+    "enabled": "{{name}} activé.",
+    "disabledToast": "{{name}} désactivé.",
+    "updated": "{{name}} mis à jour.",
+    "deleted": "{{name}} supprimé."
   },
   "firewall": {
     "title": "Audit du firewall",
@@ -663,7 +673,11 @@
     "url": "URL",
     "urlHint": "Texte brut, une adresse ou un réseau par ligne. Les commentaires et les entrées IPv6 sont ignorés.",
     "add": "Ajouter (désactivée)",
-    "added": "{{name}} ajoutée, activez-la pour la charger"
+    "added": "{{name}} ajoutée, activez-la pour la charger",
+    "turnedOn": "{{name}} activée.",
+    "turnedOff": "{{name}} désactivée.",
+    "reloaded": "{{name}} rechargée.",
+    "deleted": "{{name}} supprimée."
   },
   "addresses": {
     "title": "Adresses",
@@ -878,5 +892,11 @@
     "newName": "Nouveau fichier .local",
     "create": "Créer",
     "notWritable": "Pour modifier la configuration, montez /etc/fail2ban/jail.d et /etc/fail2ban/filter.d en écriture dans docker-compose.yml (voir le README, section Config editor)."
+  },
+  "toast": {
+    "success": "C'est fait",
+    "error": "Échec",
+    "info": "Information",
+    "warning": "Attention"
   }
 }
