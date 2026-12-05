@@ -1,4 +1,4 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { okResponse } from '../../shared/api.ts';
 import { firewallSetsResult, setEntriesQuery, setEntriesResult } from '../../shared/firewallSets.ts';
 import { getHost } from '../db/queries.ts';
@@ -8,7 +8,8 @@ import { hostParams, ok } from '../http.ts';
 // Reads the whole firewall of the machine: slower than other reads, but cached 15 seconds
 const SETS_RATE_LIMIT = { max: 60, timeWindow: '1 minute' };
 
-export const firewallSetRoutes: FastifyPluginAsyncZod = async (app) => {
+// Registers routes only, nothing to wait for
+export const firewallSetRoutes: FastifyPluginCallbackZod = (app, _opts, done) => {
   const read = (hostId: number) => readHostSets(app.db, app.connect(getHost(app.db, hostId)), hostId);
 
   app.get(
@@ -32,4 +33,5 @@ export const firewallSetRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req) => ok(searchEntries(await read(req.params.hostId), req.query)),
   );
+  done();
 };

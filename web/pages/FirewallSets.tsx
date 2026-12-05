@@ -60,7 +60,7 @@ export function SetEntries({ hostId, ids }: Readonly<{ hostId: number; ids: stri
       />
       <ErrorText>{entries.error && errorText(t, entries.error)}</ErrorText>
       {data && !data.readable && <p className="text-warn">{t('firewallSets.unreadable')}</p>}
-      {data && data.missing.length === ids.length && data.readable && (
+      {data?.readable && data.missing.length === ids.length && (
         <p className="text-muted">{t('firewallSets.missing')}</p>
       )}
       {data && data.total > 0 && (

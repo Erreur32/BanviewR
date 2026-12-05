@@ -50,9 +50,10 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
   const toRow = (list: typeof blocklists.$inferSelect) =>
     toBlocklistRow(list, getHost(db, list.hostId).mode === 'agent');
   // A change loads or drops sets: the sets view must not show the firewall as it was
-  app.addHook('onSend', async (req) => {
+  app.addHook('onSend', (req, _reply, payload, done) => {
     const { hostId } = req.params as { hostId?: string };
     if (req.method !== 'GET' && hostId) forgetFirewallSets(Number(hostId));
+    done(null, payload);
   });
 
   app.get(
