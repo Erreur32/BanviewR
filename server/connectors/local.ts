@@ -482,10 +482,10 @@ export function localConnector(
         await command(['set', name, key, String(value)]);
         changed[key] = String(value);
       }
-      for (const [key, value] of jailExtraChanges(change)) {
-        await command(['set', name, key, value]);
-        changed[key] = value;
-      }
+      // Distinct keys: no order between them
+      const extras = jailExtraChanges(change);
+      await Promise.all(extras.map(([key, value]) => command(['set', name, key, value])));
+      for (const [key, value] of extras) changed[key] = value;
       for (const ip of change.ignoreipAdd ?? []) await command(['set', name, 'addignoreip', ip]);
       if (change.ignoreipRemove?.length) {
         // fail2ban errors on an address it does not hold

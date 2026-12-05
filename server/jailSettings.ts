@@ -122,7 +122,7 @@ export async function banMany(
 ) {
   let banned = 0;
   const failed: { target: string; error: string }[] = [];
-  for (const target of new Set(targets)) {
+  const banOne = async (target: string) => {
     const valid = banTarget.safeParse(target);
     try {
       if (!valid.success) throw new AppError('VALIDATION', valid.error.issues[0]?.message ?? 'Invalid address');
@@ -132,7 +132,9 @@ export async function banMany(
     } catch (err) {
       failed.push({ target, error: err instanceof AppError ? err.message : 'Failed' });
     }
-  }
+  };
+  // One after the other: up to 500 at once would flood fail2ban (or the agent) and mix the audit order
+  await [...new Set(targets)].reduce((previous, target) => previous.then(() => banOne(target)), Promise.resolve());
   if (banned) notifyAction(db, caller, { hostId, action: 'ban', target: `${banned} addresses`, jail });
   return { banned, failed };
 }
