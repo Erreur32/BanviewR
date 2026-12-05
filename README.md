@@ -39,7 +39,7 @@ BanviewR drives the firewall of the machines it manages. Every design choice fol
 
 ## Status
 
-v0.9: everything from v0.1 (instances, jails, ban and unban, history, map, notifications, firewall audit, blocklists, MCP, Docker), the embedded mode for machines without fail2ban and its lockout guards, accounts with roles, read-only agents for remote machines, and one view across all instances. In daily use on a two-machine setup (central BanviewR plus one agent).
+v0.11: everything from v0.1 (instances, jails, ban and unban, history, map, notifications, firewall audit, blocklists, MCP, Docker), the embedded mode for machines without fail2ban and its lockout guards, accounts with roles, agents for remote machines (read-only unless the machine allows bans), one view across all instances, and a read-only mode. In daily use on a two-machine setup (central BanviewR plus one agent).
 BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.16.0, where the fail2ban part lived before.
 
 ## Features
@@ -53,7 +53,7 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - Firewall audit: iptables, ipset and nftables rules set by fail2ban
 - Blocklists, notifications (webhook, Discord, Telegram, MQTT), MCP server for AI agents
 - Embedded mode: BanviewR runs its own fail2ban where none is installed, in the host firewall and Docker's `DOCKER-USER`
-- Agents: the fail2ban of other machines in the same UI, read-only, through an agent that connects out to BanviewR (see [Agent mode](#agent-mode))
+- Agents: the fail2ban of other machines in the same UI, through an agent that connects out to BanviewR, read-only unless that machine allows bans (see [Agent mode](#agent-mode))
 - All instances: one view across every machine (dashboard, statistics, addresses, live), jails named `<instance>/<jail>`, an address banned on several machines shown once; the other pages list each instance in turn. A main instance, chosen by an admin, comes first and opens by default
 - Multi-user auth with three roles (viewer, operator, admin), password confirmation for sensitive changes, disabled accounts, session list, profile pictures, brute force protection, API tokens, audit log, English and French UI (see [Accounts](#accounts))
 - Sidebar menu with foldable groups, badges for what waits (critical addresses, firewall issues, fresh bans), a compact icon rail, and Ctrl K to go to a page or an address
@@ -69,10 +69,11 @@ Done:
 - [x] **v0.7, embedded guardrails:** no ban of the admin's own address, `ignoreself`, warning and 10 minute trial before the embedded fail2ban filters for real
 - [x] **v0.8, multi-host step 1:** read-only agents next to each remote fail2ban, connected out to the central BanviewR (see [Agent mode](#agent-mode))
 - [x] **v0.9, multi-host step 2:** one view across all instances, and a main instance chosen by an admin
+- [x] **v0.10, read-only mode:** `READ_ONLY=true` to look before letting BanviewR manage fail2ban
+- [x] **v0.11, multi-host step 3:** ban, unban and jail actions through an agent, switched on from the agent's own machine (`AGENT_WRITE=true`), audited on both sides
 
 Next:
 
-- [ ] **Multi-host step 3:** ban and unban through an agent, switched on from the agent's own machine (`AGENT_WRITE=true`), audited on both sides
 - [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, MCP tools, a local copy to start without network
 - [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
 - [ ] **Security:** two-factor sign-in (TOTP), human approval for MCP write tools
@@ -110,7 +111,7 @@ The container runs as root, because fail2ban's socket is root-only. Without `EMB
 
 Set `READ_ONLY: "true"` in `docker-compose.yml` to look without touching anything: jails, bans, history, statistics, map and firewall audit all work, but BanviewR never changes fail2ban or the firewall. Bans, unbans, jail start, stop and reload, blocklists and the embedded fail2ban are refused by the server, whoever asks (web UI, API, MCP or a background task), the MCP write tools are hidden, and the web UI hides those actions and says why. Accounts, API tokens and settings still work.
 
-Switching to read-only removes nothing either: blocklist rules already in the firewall stay as they are, they are just no longer reloaded. Only the environment lifts it, never the web UI, so a stolen admin account cannot: remove the line and run `docker compose up -d` when you are ready to manage fail2ban with BanviewR. Agents are read-only on their own, whatever this setting says (see [Agent mode](#agent-mode)).
+Switching to read-only removes nothing either: blocklist rules already in the firewall stay as they are, they are just no longer reloaded. Only the environment lifts it, never the web UI, so a stolen admin account cannot: remove the line and run `docker compose up -d` when you are ready to manage fail2ban with BanviewR. On a central, it also stops changes through its agents, whatever they allow (see [Agent mode](#agent-mode)).
 
 The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft list ruleset`), which needs the `NET_ADMIN` capability set in `docker-compose.yml`. That capability would also let the container change the host firewall; access to fail2ban's socket already allows as much, since fail2ban runs its actions as root. Blocklists use the same capability to write their ipset and iptables DROP rule on the host. Remove `cap_add` to drop the audit and blocklists, the rest keeps working.
 
@@ -139,7 +140,8 @@ With several instances, the sidebar picker adds **All instances**, and labels ea
 
 How it is kept safe:
 
-- **Read-only.** The agent only answers reads (jails, bans, history, configuration, firewall). Ban, unban, jail start or stop and blocklists are refused by the server before anything is sent, and the agent has no code path for them.
+- **Read-only by default.** The agent answers reads (jails, bans, history, configuration, firewall). Ban, unban and jail start, stop or reload are refused, by the server before anything is sent and by the agent itself.
+- **Changes decided on the agent's machine.** Set `AGENT_WRITE: "true"` in the agent's `docker-compose.yml` (a commented line is there) and run `docker compose up -d`: the agent then accepts bans, unbans and jail actions, the Instances page says so. The central cannot turn it on. Each change is written in the central's audit log (who, from where) and in the agent's own log with who asked (`docker logs banviewr-agent`). The agent checks every target again, so no network wide enough to cut the machine off. Blocklists stay on the central's own machine, and `READ_ONLY=true` on either side wins.
 - **One secret per agent.** The code is traded once for the agent's own secret, kept in its `./data/agent-secret` (mode 600). The server only stores hashes of both. A new code from the Instances page enrols the agent again and cuts off the old secret; removing the instance cuts it off too.
 - **HTTPS only.** The agent refuses an `http://` address unless `AGENT_ALLOW_INSECURE=true` (tests on a trusted LAN). A self-signed central: mount its certificate and set `NODE_EXTRA_CA_CERTS=/data/central-ca.pem`. Behind a reverse proxy, turn on its WebSocket support for `/api/agents/connect`.
 - **Checked both ways.** Every message is validated on both sides, answers that do not match the expected shape are refused, a silent link is dropped after one missed ping and the agent reconnects on its own.

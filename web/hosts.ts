@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { HostRow } from '../shared/hosts.ts';
 import { api } from './api.ts';
 
@@ -12,6 +12,14 @@ export const hostsQuery = queryOptions({
 // Where an instance's fail2ban runs: on the machine of this BanviewR, or behind an agent.
 // i18n key under instances.place
 export const placeOf = (host: Pick<HostRow, 'mode'>) => (host.mode === 'agent' ? 'agent' : 'local');
+
+// Whether BanviewR may change this instance's fail2ban, role and read-only mode aside. An agent only
+// bans, unbans and runs jail actions with AGENT_WRITE=true on its machine, and never loads blocklists.
+export function useHostWritable(hostId: number, what: 'bans' | 'blocklists' = 'bans') {
+  const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
+  if (host?.mode !== 'agent') return true;
+  return what === 'bans' && host.agent?.write === true;
+}
 
 // The global view stands in the place of an instance id: 0 is never a real one
 export const ALL_HOSTS = 0;

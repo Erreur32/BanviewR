@@ -10,9 +10,10 @@ export interface Fail2banConnector {
   listJails(): Promise<JailStatus[]>;
   jail(name: string): Promise<JailStatus>;
   jailConfigs(): Promise<JailConfig[]>;
-  ban(jail: string, target: string): Promise<void>;
-  unban(jail: string, target: string): Promise<void>;
-  jailAction(jail: string, action: JailAction): Promise<void>;
+  // by: who asked, for the log of an agent's machine (a local fail2ban has no use for it)
+  ban(jail: string, target: string, by?: string): Promise<void>;
+  unban(jail: string, target: string, by?: string): Promise<void>;
+  jailAction(jail: string, action: JailAction, by?: string): Promise<void>;
   activeBans(): Promise<BanRow[]>;
   recentBans(limit: number): Promise<BanRow[]>;
   // Oldest first, read page by page: a first import can hold years of bans

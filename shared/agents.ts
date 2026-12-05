@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiErrorCode } from './api.ts';
-import { banRow, jailConfig, jailName, jailStatus } from './fail2ban.ts';
+import { banRow, banTarget, jailAction, jailConfig, jailName, jailStatus, unbanTarget } from './fail2ban.ts';
 import { hostStatus } from './hosts.ts';
 
 // Wire protocol between an agent and the central, JSON over one WebSocket the agent opens.
@@ -29,8 +29,14 @@ const firewallDump = z.object({
 // Calls from the central end up as fail2ban-client arguments on the agent's machine
 const actionName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:@-]{0,127}$/, 'Invalid name');
 
+// Who asked a change, written in the agent's log: "user alice from 192.0.2.4"
+export const AGENT_BY_MAX = 200;
+const by = z.string().max(AGENT_BY_MAX);
+// A change answers nothing
+const done = z.unknown();
+
 // The connector methods an agent serves: parameters checked on the agent, results on the central.
-// Writes come in a later version, behind AGENT_WRITE on the agent's machine.
+// Writes are only served when AGENT_WRITE=true on the agent's machine (see agentWrites).
 export const agentMethods = {
   status: { params: z.tuple([]), result: hostStatus },
   listJails: { params: z.tuple([]), result: z.array(jailStatus) },
@@ -45,7 +51,12 @@ export const agentMethods = {
   jailActions: { params: z.tuple([jailName]), result: z.array(z.string().max(128)) },
   actionProperty: { params: z.tuple([jailName, actionName, actionName]), result: z.string().nullable() },
   firewall: { params: z.tuple([]), result: firewallDump },
+  ban: { params: z.tuple([jailName, banTarget, by]), result: done },
+  unban: { params: z.tuple([jailName, unbanTarget, by]), result: done },
+  jailAction: { params: z.tuple([jailName, jailAction, by]), result: done },
 } as const;
+// The methods that change fail2ban. Blocklists stay on the central's own machine for now.
+export const agentWrites: readonly AgentMethod[] = ['ban', 'unban', 'jailAction'];
 export type AgentMethod = keyof typeof agentMethods;
 const methodName = z.enum(Object.keys(agentMethods) as [AgentMethod, ...AgentMethod[]]);
 

@@ -21,7 +21,7 @@ import {
 } from '../components/ui.tsx';
 import { hourColumns } from '../dashboard.ts';
 import { conflictText, errorText } from '../errors.ts';
-import { ALL_HOSTS, hostParam, plainJail } from '../hosts.ts';
+import { ALL_HOSTS, hostParam, plainJail, useHostWritable } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -273,6 +273,7 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
   const formatDate = useFormatDateTime();
   const owner = ban.hostId ?? hostId;
   const refresh = useRefreshHost(owner);
+  const writable = useHostWritable(owner);
   const unban = useMutation({
     mutationFn: () => api.post(`/hosts/${owner}/jails/${plainJail(ban.jail)}/unban`, { target: ban.ip }),
     onSuccess: () => {
@@ -298,7 +299,7 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
       </td>
       <td className="text-muted">{ban.failures}</td>
       <td>
-        {canWrite && (
+        {canWrite && writable && (
           <div className="flex justify-end">
             <ConfirmButton
               size="sm"
@@ -315,8 +316,10 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
   );
 }
 
-function HostJails({ hostId, canWrite }: { hostId: number; canWrite: boolean }) {
+function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrite: boolean }) {
   const { t, i18n } = useTranslation();
+  const hostWritable = useHostWritable(hostId);
+  const canWrite = roleCanWrite && hostWritable;
   const { timezone } = useCurrentUser();
   const [view, setView] = usePersisted('bvr.jails.view', VIEWS, 'cards');
   // Same query as the dashboard: hourly bans per jail over the last 24 hours, from the local history

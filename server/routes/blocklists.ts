@@ -51,7 +51,10 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: CHANGE, schema: { params: hostParams, body: blocklistBody, response: { 200: rowResponse } } },
     async (req) => {
       const { hostId } = req.params;
-      getHost(db, hostId);
+      // The firewall is changed on the instance's own machine: not through an agent, for now
+      if (getHost(db, hostId).mode === 'agent') {
+        throw new AppError('FORBIDDEN', 'Blocklists are not available on an instance reached through an agent');
+      }
       const list = db
         .insert(blocklists)
         .values({ ...req.body, hostId })

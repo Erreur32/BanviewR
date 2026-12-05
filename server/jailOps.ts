@@ -1,5 +1,6 @@
 import { BlockList, isIP } from 'node:net';
 import { gt } from 'drizzle-orm';
+import { AGENT_BY_MAX } from '../shared/agents.ts';
 import type { JailAction } from '../shared/fail2ban.ts';
 import { audited, type Caller, recordAudit } from './audit.ts';
 import { syncBans } from './banEvents.ts';
@@ -84,6 +85,10 @@ export function checkAgentBan(db: Db, caller: Caller, { hostId, jail, target }: 
   throw new AppError('FORBIDDEN', reason);
 }
 
+// Who asked, as an agent writes it in its machine's log: the central's audit log has the full entry
+export const callerLabel = ({ principal: p, ip }: Caller) =>
+  `${p ? `${p.kind} ${p.name}` : 'system'} from ${ip}`.slice(0, AGENT_BY_MAX);
+
 export async function changeBan(
   db: Db,
   caller: Caller,
@@ -97,7 +102,9 @@ export async function changeBan(
   // younger than one sync round never reaches the history. A failed copy must not block the unban.
   // shortcut: no new-ban notification for the bans copied here; pass notifyBans if people miss them
   if (verb === 'unban') await syncBans(db, host, hostId).catch(() => 0);
-  await audited(db, caller, { action: `jail.${verb}`, hostId, target, detail: jail }, () => host[verb](jail, target));
+  await audited(db, caller, { action: `jail.${verb}`, hostId, target, detail: jail }, () =>
+    host[verb](jail, target, callerLabel(caller)),
+  );
   notifyAction(db, caller, { hostId, action: verb, target, jail });
 }
 
@@ -107,6 +114,8 @@ export async function runJailAction(
   host: Fail2banConnector,
   { hostId, jail, action }: { hostId: number; jail: string; action: JailAction },
 ) {
-  await audited(db, caller, { action: `jail.${action}`, hostId, target: jail }, () => host.jailAction(jail, action));
+  await audited(db, caller, { action: `jail.${action}`, hostId, target: jail }, () =>
+    host.jailAction(jail, action, callerLabel(caller)),
+  );
   notifyAction(db, caller, { hostId, action, target: jail, jail: null });
 }
