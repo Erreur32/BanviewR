@@ -88,6 +88,8 @@ Each release `vX.Y.Z` publishes the image for amd64 and arm64, tagged `X.Y.Z`, `
 
 Then open `http://127.0.0.1:3025` on that machine and create the first admin account. The container uses the host network and listens on `127.0.0.1` only: put a reverse proxy with HTTPS in front of it to reach it from elsewhere, or set `HOST` in `docker-compose.yml` at your own risk. Data (database, GeoIP files) lives in `./data`.
 
+Reverse proxy on another machine: set `HOST` to this machine's LAN address (not `0.0.0.0`) and `TRUST_PROXY` to the proxy's address, so BanviewR sees the real client addresses. The proxy must allow WebSocket upgrades if agents connect through it. The container health check follows `HOST`.
+
 The container runs as root, because fail2ban's socket is root-only. Without `EMBEDDED_ALLOWED=true` it never starts a fail2ban server of its own.
 
 The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft list ruleset`), which needs the `NET_ADMIN` capability set in `docker-compose.yml`. That capability would also let the container change the host firewall; access to fail2ban's socket already allows as much, since fail2ban runs its actions as root. Blocklists use the same capability to write their ipset and iptables DROP rule on the host. Remove `cap_add` to drop the audit and blocklists, the rest keeps working.
