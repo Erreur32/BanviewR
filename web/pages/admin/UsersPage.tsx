@@ -253,7 +253,7 @@ export function UsersPage() {
   const users = useQuery({ queryKey: usersKey, queryFn: () => api.get<{ users: UserRow[] }>('/users') });
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('users.title')}</h1>
       <p className="text-sm text-muted">{t('users.intro')}</p>
       <ErrorText>{users.error && errorText(t, users.error)}</ErrorText>

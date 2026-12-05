@@ -160,7 +160,7 @@ function HostBlocklists({ hostId }: { hostId: number }) {
 export function BlocklistsPage() {
   const { t } = useTranslation();
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('blocklists.title')}</h1>
       <p className="text-sm text-muted">{t('blocklists.intro')}</p>
       <p className="text-sm text-muted">{t('blocklists.privacy')}</p>

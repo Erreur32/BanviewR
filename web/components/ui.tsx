@@ -120,7 +120,11 @@ export function Table({ columns, children }: { columns: ReactNode[]; children: R
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border [&_td]:px-3 [&_td]:py-2">{children}</tbody>
+        {/* Cells on one line, the table scrolls sideways when the window is too narrow; the last column
+            (actions) only takes the room it needs */}
+        <tbody className="divide-y divide-border [&_td:last-child]:w-px [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle">
+          {children}
+        </tbody>
       </table>
     </div>
   );

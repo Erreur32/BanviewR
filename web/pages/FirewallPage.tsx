@@ -103,7 +103,7 @@ function HostFirewall({ hostId }: { hostId: number }) {
 export function FirewallPage() {
   const { t } = useTranslation();
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('firewall.title')}</h1>
       <p className="text-sm text-muted">{t('firewall.intro')}</p>
       <HostSwitch>{(hostId) => <HostFirewall key={hostId} hostId={hostId} />}</HostSwitch>

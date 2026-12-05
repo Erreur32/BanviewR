@@ -491,8 +491,7 @@ function HostStats({ hostId }: { hostId: number }) {
             <Where stats={data} />
             <Year hostId={hostId} days={days} current={data} />
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="min-w-0 space-y-2">
-                <h2 className="text-base font-semibold">{t('stats.topIps')}</h2>
+              <Card title={t('stats.topIps')}>
                 <Table columns={[t('jails.ip'), t('geoip.origin'), t('jails.banned')]}>
                   {data.topIps.map((row) => (
                     <tr key={row.ip}>
@@ -506,7 +505,7 @@ function HostStats({ hostId }: { hostId: number }) {
                     </tr>
                   ))}
                 </Table>
-              </div>
+              </Card>
               <Card title={t('stats.orgs')}>
                 <BarList
                   empty={t('stats.noOrgs')}
@@ -523,7 +522,7 @@ function HostStats({ hostId }: { hostId: number }) {
 export function StatsPage() {
   const { t } = useTranslation();
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('stats.title')}</h1>
       <p className="text-sm text-muted">{t('stats.intro')}</p>
       <HostSwitch global>{(hostId) => <HostStats key={hostId} hostId={hostId} />}</HostSwitch>

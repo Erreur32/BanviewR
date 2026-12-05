@@ -235,7 +235,7 @@ export function TokensPage() {
   const tokens = useQuery({ queryKey: tokensKey, queryFn: () => api.get<{ tokens: TokenRow[] }>('/tokens') });
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('tokens.title')}</h1>
       <p className="text-sm text-muted">{t('tokens.intro')}</p>
       {created && <SecretCard {...created} onClose={() => setCreated(null)} />}

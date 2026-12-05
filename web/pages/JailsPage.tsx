@@ -369,7 +369,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
       )}
       {jails.data && list.length === 0 && <p className="text-sm text-muted">{t('jails.empty')}</p>}
       {list.length > 0 && view === 'cards' && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {list.map((jail) => (
             <JailCard
               key={jail.name}
@@ -438,7 +438,7 @@ export function JailsPage() {
   const canWrite = useCanChangeFail2ban();
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('jails.title')}</h1>
       <p className="text-sm text-muted">{t('jails.intro')}</p>
       <HostSwitch>{(hostId) => <HostJails key={hostId} hostId={hostId} canWrite={canWrite} />}</HostSwitch>

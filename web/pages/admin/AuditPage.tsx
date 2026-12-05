@@ -59,7 +59,7 @@ export function AuditPage() {
                 <td>
                   <Badge tone={e.ok ? 'ok' : 'danger'}>{t(e.ok ? 'audit.ok' : 'audit.failed')}</Badge>
                 </td>
-                <td className="text-muted">{e.detail}</td>
+                <td className="min-w-64 whitespace-normal! text-muted">{e.detail}</td>
                 <td className="text-muted">{e.hostId ?? ''}</td>
                 <td className="whitespace-nowrap font-mono text-xs text-muted">{e.ip}</td>
               </tr>

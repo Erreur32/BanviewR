@@ -374,7 +374,7 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
         <Pill value={data.jails ? `${running.length}/${jails.length}` : '-'} label={t('dashboard.simple.jails')} />
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="masonry">
         <Panel title={t('dashboard.simple.alerts')}>
           {data.threats.length === 0 && <p className="text-sm text-muted">{t('dashboard.simple.noAlerts')}</p>}
           <ul className="space-y-4">
@@ -530,7 +530,7 @@ export function DashboardPage() {
   const health = useQuery({ ...healthQuery, refetchInterval: 5000 });
 
   return (
-    <div className="max-w-7xl space-y-4">
+    <div className="page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t('dashboard.title')}</h1>
         <Segmented

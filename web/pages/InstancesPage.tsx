@@ -522,7 +522,7 @@ export function InstancesPage() {
   const [agentCode, setAgentCode] = useState<AgentCode | null>(null);
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="page space-y-4">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-xl font-semibold">{t('instances.title')}</h1>
         <Button variant="secondary" size="sm" onClick={() => hosts.refetch()} disabled={hosts.isFetching}>
