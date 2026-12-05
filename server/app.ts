@@ -29,6 +29,7 @@ import { avatarRoutes } from './routes/avatars.ts';
 import { blocklistRoutes } from './routes/blocklists.ts';
 import { configRoutes } from './routes/config.ts';
 import { embeddedRoutes } from './routes/embedded.ts';
+import { firewallSetRoutes } from './routes/firewallSets.ts';
 import { geoipRoutes } from './routes/geoip.ts';
 import { healthRoutes } from './routes/health.ts';
 import { hostRoutes } from './routes/hosts.ts';
@@ -164,6 +165,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(geoipRoutes);
       await api.register(webhookRoutes);
       await api.register(blocklistRoutes);
+      await api.register(firewallSetRoutes);
       await api.register(embeddedRoutes);
       await api.register(agentRoutes);
     },

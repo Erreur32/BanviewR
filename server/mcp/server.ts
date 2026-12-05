@@ -14,6 +14,7 @@ import { getHost } from '../db/queries.ts';
 import { apiTokens, hosts } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { readFirewallAudit } from '../firewallAudit.ts';
+import { listedSets, readHostSets, searchEntries } from '../firewallSets.ts';
 import { type Locate, located } from '../geoip.ts';
 import { changeBan, checkAgentBan, listJailRows, runJailAction } from '../jailOps.ts';
 import { addManualEntries, checkManualTarget, listsHolding, problemText } from '../manualBlocklist.ts';
@@ -155,6 +156,28 @@ export function buildMcpServer(ctx: McpContext) {
     'Compare the bans of fail2ban with the firewall (iptables, ipset, nftables): bans missing from the firewall, chains or sets no rule uses, leftover entries. Read-only.',
     { hostId },
     ({ hostId }) => readFirewallAudit(host(hostId)).then((audit) => ({ audit })),
+  );
+
+  tool(
+    'firewall_sets',
+    'read',
+    'The address sets on the machine of an instance (ipsets and nftables sets, whoever made them): entries, rules using them, and who made them (a BanviewR list, a fail2ban jail, Docker, other). Read-only.',
+    { hostId },
+    async ({ hostId }) => listedSets(await readHostSets(db, host(hostId), hostId)),
+  );
+
+  tool(
+    'firewall_set_entries',
+    'read',
+    'Entries of one or a few sets from firewall_sets (ids such as "ipset:NAME"), in pages. q: an address or network finds the entries covering it, any other text is matched as text. Read-only.',
+    {
+      hostId,
+      ids: z.array(z.string().min(1).max(300)).min(1).max(4),
+      q: z.string().trim().max(100).default(''),
+      offset: z.number().int().min(0).default(0),
+      limit: z.number().int().min(1).max(1000).default(200),
+    },
+    async ({ hostId, ...query }) => searchEntries(await readHostSets(db, host(hostId), hostId), query),
   );
 
   tool(

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type AuditedJail, auditFirewall, parseBanCommand, readFirewallAudit, resolveTags } from './firewallAudit.ts';
+import {
+  type AuditedJail,
+  auditFirewall,
+  parseBanCommand,
+  parseIpsetSave,
+  readFirewallAudit,
+  resolveTags,
+} from './firewallAudit.ts';
 import { buildTestApp, fakeConnector } from './test-utils.ts';
 
 // Trimmed from a Debian 13 test server: sshd on iptables, recidive on ipset, manual on nftables
@@ -155,5 +162,12 @@ describe('ban actions', () => {
     } finally {
       await app.close();
     }
+  });
+});
+
+describe('parseIpsetSave', () => {
+  it('drops the host mask only: an IPv6 /32 stays a network', () => {
+    const sets = parseIpsetSave('create s hash:net family inet6\nadd s 2001:db8::/32\nadd s 2001:db8::1/128\n');
+    expect([...(sets.get('s') ?? [])]).toEqual(['2001:db8::/32', '2001:db8::1']);
   });
 });
