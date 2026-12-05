@@ -98,6 +98,8 @@ export const tokenRow = z.object({
   expiresAt: z.string().nullable(),
   lastUsedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
+  // MCP changes run at once, without a person approving each one
+  mcpDirectWrite: z.boolean(),
 });
 export type TokenRow = z.infer<typeof tokenRow>;
 
@@ -107,6 +109,7 @@ export const createTokenBody = z
     scopes: z.array(scope).min(1),
     hostIds: z.array(z.number().int().positive()).min(1).nullable().default(null),
     expiresInDays: z.number().int().min(1).max(3650).nullable().default(null),
+    mcpDirectWrite: z.boolean().default(false),
   })
   // admin manages users and tokens for every instance, so it cannot be limited to some of them
   .refine((t) => t.hostIds === null || !t.scopes.includes('admin'), {

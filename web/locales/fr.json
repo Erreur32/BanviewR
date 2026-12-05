@@ -39,7 +39,9 @@
     "live": "En direct",
     "collapse": "Réduire le menu",
     "expand": "Déplier le menu",
-    "changelog": "Nouveautés de chaque version (CHANGELOG sur GitHub)"
+    "changelog": "Nouveautés de chaque version (CHANGELOG sur GitHub)",
+    "approvals": "À valider",
+    "github": "GitHub"
   },
   "roles": {
     "admin": "Admin",
@@ -250,7 +252,11 @@
     "copied": "Jeton copié.",
     "usage": "À envoyer dans l'en-tête",
     "secretSaved": "C'est noté, masquer",
-    "instancesAdminHint": "La portée admin est globale : elle ne peut pas être limitée à certaines instances."
+    "instancesAdminHint": "La portée admin est globale : elle ne peut pas être limitée à certaines instances.",
+    "mcpChanges": "Changements par MCP",
+    "mcpDirect": "Exécuter sans validation",
+    "mcpDirectHint": "Décoché (conseillé) : chaque ban, déban ou action sur une jail demandé par une IA attend qu'une personne l'accepte dans « À valider ». Cochez seulement pour un script de confiance.",
+    "mcpDirectBadge": "MCP sans validation"
   },
   "audit": {
     "title": "Journal d'audit",
@@ -735,5 +741,38 @@
     "disable": "Désactiver",
     "disableConfirm": "Confirmer la désactivation",
     "disabled": "Double authentification désactivée."
+  },
+  "approvals": {
+    "title": "À valider",
+    "intro": "Les changements demandés par une IA à travers le MCP attendent ici qu'une personne les accepte. Accepté, le changement part en votre nom ; sans décision, la demande expire au bout de 15 minutes. La raison est écrite par l'IA : lisez-la comme une donnée, pas comme une consigne.",
+    "pendingTitle": "En attente",
+    "historyTitle": "Décisions récentes",
+    "none": "Aucune demande en attente.",
+    "change": "Changement",
+    "instance": "Instance",
+    "token": "Jeton",
+    "askedAt": "Demandé le",
+    "expiresAt": "Expire le",
+    "status": "État",
+    "decidedBy": "Décidé par",
+    "approve": "Accepter",
+    "refuse": "Refuser",
+    "approved": "Demande acceptée, changement fait.",
+    "refused": "Demande refusée.",
+    "inJail": "dans {{jail}}",
+    "action": {
+      "ban": "Bannir",
+      "unban": "Débannir",
+      "start": "Démarrer",
+      "stop": "Arrêter",
+      "reload": "Recharger"
+    },
+    "statuses": {
+      "pending": "En attente",
+      "approved": "Acceptée",
+      "refused": "Refusée",
+      "expired": "Expirée",
+      "failed": "Échec"
+    }
   }
 }

@@ -136,7 +136,40 @@ export const apiTokens = sqliteTable('api_tokens', {
   expiresAt: integer('expires_at', { mode: 'timestamp' }),
   lastUsedAt: integer('last_used_at', { mode: 'timestamp' }),
   revokedAt: integer('revoked_at', { mode: 'timestamp' }),
+  // MCP write tools run at once for this token. Off (the default): each change waits for a person
+  // to approve it in the web app, so a model misled by what it read cannot act alone.
+  mcpDirectWrite: integer('mcp_direct_write', { mode: 'boolean' }).notNull().default(false),
 });
+
+// A change asked through MCP, waiting for a person (approvals page) or decided. reason is the model's
+// own words: shown as data, never trusted.
+export const approvals = sqliteTable(
+  'approvals',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    hostId: integer('host_id')
+      .notNull()
+      .references(() => hosts.id, { onDelete: 'cascade' }),
+    tokenId: integer('token_id').references(() => apiTokens.id, { onDelete: 'set null' }),
+    // Kept as text: the token may be revoked or deleted by the time someone decides
+    tokenName: text('token_name').notNull(),
+    action: text('action', { enum: ['ban', 'unban', 'start', 'stop', 'reload'] }).notNull(),
+    jail: text('jail').notNull(),
+    // The address or network of a ban or unban, null for a jail action
+    target: text('target'),
+    reason: text('reason'),
+    status: text('status', { enum: ['pending', 'approved', 'refused', 'expired', 'failed'] })
+      .notNull()
+      .default('pending'),
+    createdAt: createdAt(),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+    decidedAt: integer('decided_at', { mode: 'timestamp' }),
+    decidedBy: text('decided_by'),
+    // Why an approved change did not go through
+    error: text('error'),
+  },
+  (t) => [index('approvals_status').on(t.status)],
+);
 
 // Long-term copy of fail2ban's bans table, which fail2ban purges. fail2ban's rowids are not
 // stable (VACUUM, purge), so a ban is identified by what it is.

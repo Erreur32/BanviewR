@@ -77,7 +77,7 @@ Next:
 
 - [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, MCP tools, a local copy to start without network
 - [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
-- [ ] **Security:** human approval for MCP write tools
+- [x] **Security:** human approval for MCP write tools
 - [ ] **Configuration:** editing `jail.local` from the UI
 
 ## Stack
@@ -273,7 +273,7 @@ AI agents reach BanviewR with an API token, with the same scopes, instance limit
 
 Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, and the `banviewr://threats` resource.
 
-Write tools (`write` scope): `ban`, `unban`, `jail_action`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. There is still no human approval step: give it a `write` token only if you accept that it can ban public addresses on its own.
+Write tools (`write` scope): `ban`, `unban`, `jail_action`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. By default a change asked through MCP does not run: it waits on the **Approvals** page (menu badge, and a notification on the channels set for actions) for a person to accept or refuse it, and expires after 15 minutes. Accepted, it runs as that person, with the same checks, and the audit log keeps the request, the decision and the change. The model can pass a `reason`, shown quoted as its own words, and follow its request with `approval_status`. Only a signed-in person can decide, never a token. A token created with "Run without approval" skips this step: keep it for a trusted script.
 
 ## Privacy
 

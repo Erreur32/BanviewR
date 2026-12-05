@@ -160,7 +160,8 @@ function UserBlock({ rail, toggleRail }: { rail: boolean; toggleRail: () => void
   );
 }
 
-const CHANGELOG_URL = 'https://github.com/Erreur32/BanviewR/blob/main/CHANGELOG.md';
+const REPO_URL = 'https://github.com/Erreur32/BanviewR';
+const CHANGELOG_URL = `${REPO_URL}/blob/main/CHANGELOG.md`;
 
 export function AppLayout() {
   const { t } = useTranslation();
@@ -212,6 +213,17 @@ export function AppLayout() {
           >
             <NavIcon name="apiDocs" />
             <span className={rail ? 'md:sr-only' : ''}>{t('nav.apiDocs')}</span>
+          </a>
+          {/* The project page: a link the user follows, nothing fetched */}
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            title={rail ? t('nav.github') : undefined}
+            className={`${linkClass} ${rail ? 'md:justify-center md:px-0' : ''}`}
+          >
+            <NavIcon name="github" />
+            <span className={rail ? 'md:sr-only' : ''}>{t('nav.github')}</span>
           </a>
           {/* The running version, opening the changelog on GitHub (a link the user follows, nothing fetched) */}
           {version && (

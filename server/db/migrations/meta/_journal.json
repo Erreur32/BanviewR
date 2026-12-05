@@ -85,6 +85,13 @@
       "when": 1796471911385,
       "tag": "0011_slim_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796474900117,
+      "tag": "0012_nappy_eternity",
+      "breakpoints": true
     }
   ]
 }
