@@ -10,11 +10,13 @@ import {
   filterTestResult,
   ignoreOverview,
   jailAction,
+  jailCreateBody,
   jailName,
   jailRow,
   jailSettings,
   jailSettingsChange,
   jailSettingsResult,
+  jailSourceChange,
   jailStatus,
   locatedBan,
   threatRow,
@@ -26,6 +28,7 @@ import { getHost } from '../db/queries.ts';
 import { readFirewallAudit } from '../firewallAudit.ts';
 import { located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
+import { changeJailSource, createJail } from '../jailCreate.ts';
 import { changeBan, listJailRows, runJailAction } from '../jailOps.ts';
 import {
   banMany,
@@ -110,6 +113,33 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
     '/hosts/:hostId/ignoreip',
     { config: READ, schema: { params: hostParams, response: { 200: okResponse({ overview: ignoreOverview }) } } },
     async (req) => ok({ overview: await readIgnoreOverview(connector(req.params.hostId), req.ip) }),
+  );
+
+  // A new jail (and its filter): admins, like the config editor it goes through
+  app.post(
+    '/hosts/:hostId/jails',
+    {
+      config: { ...SETTINGS, rateLimit: { max: 5, timeWindow: '1 minute' } },
+      schema: { params: hostParams, body: jailCreateBody, response: { 200: okResponse() } },
+    },
+    async (req) => {
+      const { hostId } = req.params;
+      await createJail(app.db, req, connector(hostId), hostId, req.body);
+      return ok();
+    },
+  );
+
+  app.patch(
+    '/hosts/:hostId/jails/:jail/source',
+    {
+      config: { ...SETTINGS, rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { params: jailParams, body: jailSourceChange, response: { 200: okResponse() } },
+    },
+    async (req) => {
+      const { hostId, jail } = req.params;
+      await changeJailSource(app.db, req, connector(hostId), hostId, jail, req.body);
+      return ok();
+    },
   );
 
   app.get(

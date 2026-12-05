@@ -1189,7 +1189,10 @@
       "warn": "warn: resolve and warn in the log (default)",
       "no": "no: ignore names",
       "raw": "raw: take the text as it is"
-    }
+    },
+    "sourceTitle": "Filter, log and ports",
+    "sourceHint": "Written to jail.d/zz-banviewr.local, tested by fail2ban, then reloaded: a refused change puts the file back as it was.",
+    "sourceSaved": "Jail reloaded with its new settings."
   },
   "filterTest": {
     "title": "Test the filter",
@@ -1243,5 +1246,23 @@
     "error": "Failed",
     "info": "Information",
     "warning": "Warning"
+  },
+  "newJail": {
+    "button": "New jail",
+    "title": "New jail",
+    "intro": "BanviewR writes jail.d/<name>.local (and filter.d/<name>.local for a new filter), has fail2ban test the config, then reloads it. If the jail does not start, the files are set aside.",
+    "name": "Name",
+    "nameHint": "Letters, digits, dot, underscore or hyphen; also becomes the file name.",
+    "filter": "Filter",
+    "existing": "Existing filter",
+    "newFilter": "New filter",
+    "filterName": "Filter of filter.d",
+    "failregexHint": "One expression per line, with <HOST> where the address is. Test it afterwards on the jail page.",
+    "logpathHint": "Absolute path of the log to watch, * allowed. It must exist where fail2ban runs.",
+    "portHint": "Optional: ports to close, separated by commas (http,https or 8000:8100). Empty: all ports.",
+    "after": "Incremental bans, usedns and ignoreip are set afterwards on the jail page.",
+    "create": "Create the jail",
+    "creating": "Creating…",
+    "created": "Jail {{name}} created and started."
   }
 }

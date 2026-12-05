@@ -1189,7 +1189,10 @@
       "warn": "warn : résoudre et prévenir dans le journal (défaut)",
       "no": "no : ignorer les noms",
       "raw": "raw : prendre le texte tel quel"
-    }
+    },
+    "sourceTitle": "Filtre, journal et ports",
+    "sourceHint": "Écrit dans jail.d/zz-banviewr.local, testé par fail2ban puis rechargé : un changement refusé remet le fichier comme avant.",
+    "sourceSaved": "Jail rechargée avec ses nouveaux réglages."
   },
   "filterTest": {
     "title": "Tester le filtre",
@@ -1243,5 +1246,23 @@
     "error": "Échec",
     "info": "Information",
     "warning": "Attention"
+  },
+  "newJail": {
+    "button": "Nouvelle jail",
+    "title": "Nouvelle jail",
+    "intro": "BanviewR écrit jail.d/<nom>.local (et filter.d/<nom>.local pour un nouveau filtre), fait tester la config par fail2ban puis le recharge. Si la jail ne démarre pas, les fichiers sont mis de côté.",
+    "name": "Nom",
+    "nameHint": "Lettres, chiffres, point, tiret bas ou trait d’union ; devient aussi le nom du fichier.",
+    "filter": "Filtre",
+    "existing": "Filtre existant",
+    "newFilter": "Nouveau filtre",
+    "filterName": "Filtre de filter.d",
+    "failregexHint": "Une expression par ligne, avec <HOST> à la place de l'adresse. Testez-la ensuite sur la page de la jail.",
+    "logpathHint": "Chemin absolu du journal à surveiller, * accepté. Il doit exister là où tourne fail2ban.",
+    "portHint": "Optionnel : ports à fermer, séparés par des virgules (http,https ou 8000:8100). Vide : tous les ports.",
+    "after": "Le ban progressif, usedns et ignoreip se règlent ensuite sur la page de la jail.",
+    "create": "Créer la jail",
+    "creating": "Création…",
+    "created": "Jail {{name}} créée et démarrée."
   }
 }

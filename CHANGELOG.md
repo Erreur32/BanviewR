@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-05
+
+### For users
+
+- **New jail:** a **+ New jail** button on the Jails page (admins, instances whose config BanviewR can write) opens a guided form: name, an existing filter or a new failregex, log path, ports, maxretry, findtime and bantime. BanviewR writes `jail.d/<name>.local` (and `filter.d/<name>.local` for a new filter) through the config editor's path: fail2ban tests the config, reloads, and a jail that does not start leaves nothing behind (its files are set aside).
+- **Filter, log and ports of a jail:** a card on the jail page shows them, and an admin changes them there. Written to `jail.d/zz-banviewr.local`, tested by fail2ban, reloaded; a refused change puts the file back.
+
+### Under the hood
+
+- `POST /api/hosts/:hostId/jails` (admin, 5 per minute) and `PATCH /api/hosts/:hostId/jails/:jail/source` (admin, 10 per minute), both audited. Jail configs carry `logpath` and `port` as written.
+- `port` is now allowed in jail.d files, as names, numbers, ranges and commas only (it ends up in the firewall commands). An agent older than 0.32.0 refuses it.
+
 ## [0.31.0] - 2026-12-05
 
 ### For users

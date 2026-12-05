@@ -36,6 +36,7 @@ import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { Attempts } from './Attempts.tsx';
 import { IgnoreOverview } from './IgnoreOverview.tsx';
+import { NewJailButton } from './NewJail.tsx';
 
 const REFRESH_MS = 15_000;
 // fail2ban applies a ban at once but writes its database shortly after
@@ -550,11 +551,14 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
             />
           )}
         </div>
-        {canWrite && running.length > 0 && (
-          <Button variant="danger" size="sm" onClick={() => setBanning(true)}>
-            {t('jails.banButton')}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {hostWritable && <NewJailButton hostId={hostId} />}
+          {canWrite && running.length > 0 && (
+            <Button variant="danger" size="sm" onClick={() => setBanning(true)}>
+              {t('jails.banButton')}
+            </Button>
+          )}
+        </div>
       </div>
       {safeBans.length > 0 && (
         <Notice>

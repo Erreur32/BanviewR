@@ -28,6 +28,50 @@ export const loglevelResult = z.object({
   persistable: z.boolean(),
 });
 
+// A new jail from the Jails page: a jail.d file, and a filter.d file when the failregex is new.
+// Names that are also file names: no colon, unlike jailName.
+export const newJailName = z.string().regex(/^[A-Za-z0-9][\w.-]{0,40}$/, 'Letters, digits, dot, dash, underscore');
+export const filterName = z.string().regex(/^[A-Za-z0-9][\w.-]{0,80}$/, 'Invalid filter name');
+export const jailPort = z
+  .string()
+  .trim()
+  .max(100)
+  .regex(/^[\w,:-]+$/, 'Names, numbers or ranges, separated by commas');
+export const logPath = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^\/[\w./*?@+-]+$/, 'An absolute path, wildcards allowed, no spaces');
+export const jailCreateBody = z
+  .object({
+    name: newJailName,
+    // An existing filter of filter.d, or a new one named after the jail
+    filter: filterName.optional(),
+    failregex: z.string().trim().min(1).max(4000).optional(),
+    logpath: logPath,
+    port: jailPort.optional(),
+    maxretry: z.number().int().min(1).max(1000).optional(),
+    findtime: z
+      .number()
+      .int()
+      .min(1)
+      .max(365 * 86400)
+      .optional(),
+    bantime: z
+      .number()
+      .int()
+      .refine((v) => v === -1 || (v >= 1 && v <= BANTIME_MAX))
+      .optional(),
+  })
+  .refine((b) => (b.filter === undefined) !== (b.failregex === undefined), 'An existing filter or a failregex');
+export type JailCreate = z.infer<typeof jailCreateBody>;
+
+// What a jail watches and closes, written to jail.d/zz-banviewr.local, then fail2ban reloads
+export const jailSourceChange = z
+  .object({ filter: filterName.optional(), logpath: logPath.optional(), port: jailPort.optional() })
+  .refine((c) => Object.values(c).some((v) => v !== undefined), 'Nothing to change');
+export type JailSourceChange = z.infer<typeof jailSourceChange>;
+
 // Whether fail2ban looks up host names in the log: warn (default) uses them but says so, raw takes them as they are
 export const USEDNS = ['yes', 'warn', 'no', 'raw'] as const;
 export const jailSettings = z.object({
@@ -147,6 +191,9 @@ export const jailConfig = z.object({
   bantime: z.number().nullable(),
   findtime: z.number().nullable(),
   maxretry: z.number().nullable(),
+  // As written, %(sshd_log)s and the like included; absent from agents older than 0.31.0
+  logpath: z.string().nullable().optional(),
+  port: z.string().nullable().optional(),
 });
 export type JailConfig = z.infer<typeof jailConfig>;
 
