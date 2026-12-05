@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-05
+
+### Security
+
+- Dependencies updated, `npm audit` back to 0: `minimatch` 11.0.10 (high), `glob` 14.0.7, `@hono/node-server` 2.1.11 and `cross-spawn` 7.1.2 (critical, Windows only, pulled by the MCP SDK and `cross-env`). The CI failed on every Dependabot pull request because each one fixed a single package.
+
+### Changed
+
+- `i18next` 27 and `react-i18next` 18 (the French fallback was already explicit), Fastify 5.12.8, better-sqlite3 13.2, ws 8.23, Vite 8.4, Vitest 5.1, Biome 2.6.9 and other minor updates. CI actions `docker/login-action` 4.8.0 and `sonarqube-scan-action` 8.5.1.
+
 ## [0.8.0] - 2026-11-05
 
 ### For users
