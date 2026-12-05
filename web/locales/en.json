@@ -38,7 +38,8 @@
     "addresses": "Addresses",
     "live": "Live",
     "collapse": "Collapse the menu",
-    "expand": "Expand the menu"
+    "expand": "Expand the menu",
+    "changelog": "What changed in each version (CHANGELOG on GitHub)"
   },
   "roles": {
     "admin": "Admin",
