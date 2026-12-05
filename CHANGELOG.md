@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-05
+
+### Fixed
+
+- **Firewall of an agent holding large sets** (a dozen public lists, over 16 MB from `ipset list`): the Blocklists page said ipset was missing, the Firewall sets view called it unreadable, and **Addresses** answered that fail2ban did not respond, because the dump went past the agent's output limit or past the size of one message to the central, which then closed the agent's link. The agent now sends its firewall dump compressed (about 5:1), commands that read the firewall may print up to 128 MB, and an answer still too large comes back as an error instead of cutting the link. Upgrade the central first: it reads both forms, an agent before 0.25.1 keeps working.
+- Firewall sets are read at most once a minute per instance (was 15 seconds), still read again at once after a list changes.
+
 ## [0.25.0] - 2026-12-05
 
 ### For users

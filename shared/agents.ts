@@ -35,7 +35,7 @@ const rawBan = z.object({
   failures: z.number(),
 });
 
-const firewallDump = z.object({
+export const firewallDump = z.object({
   iptables: z.string().nullable(),
   ipset: z.string().nullable(),
   nft: z.string().nullable(),
@@ -46,6 +46,8 @@ const actionName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:@-]{0,127}$/, 'Inv
 
 // Who asked a change, written in the agent's log: "user alice from 192.0.2.4"
 export const AGENT_BY_MAX = 200;
+// Largest message the central takes from an agent: past it the socket is closed
+export const AGENT_MESSAGE_MAX = 16 * 1024 * 1024;
 const by = z.string().max(AGENT_BY_MAX);
 // A change answers nothing
 const done = z.unknown();
@@ -81,7 +83,8 @@ export const agentMethods = {
   },
   jailActions: { params: z.tuple([jailName]), result: z.array(z.string().max(128)) },
   actionProperty: { params: z.tuple([jailName, actionName, actionName]), result: z.string().nullable() },
-  firewall: { params: z.tuple([]), result: firewallDump },
+  // Since 0.25.1 packed (gzip, base64): see server/firewallDump.ts
+  firewall: { params: z.tuple([]), result: z.union([firewallDump, z.object({ packed: z.string() })]) },
   ban: { params: z.tuple([jailName, banTarget, by]), result: done },
   unban: { params: z.tuple([jailName, unbanTarget, by]), result: done },
   jailAction: { params: z.tuple([jailName, jailAction, by]), result: done },

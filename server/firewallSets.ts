@@ -21,7 +21,7 @@ import { type IpRange, ipRange, overlaps } from './ipRange.ts';
 type KnownList = { id: number; name: string | null; set: string };
 
 // Paging and searching a 100 000 entry list reads the firewall once, not on every keystroke
-const DUMP_TTL_MS = 15_000;
+const DUMP_TTL_MS = 60_000;
 
 type Parsed = {
   // The raw dump is not kept: the cache would hold megabytes of text per instance
@@ -180,7 +180,8 @@ function knownLists(db: Db, hostId: number): KnownList[] {
     .map((b) => ({ id: b.id, name: b.kind === 'manual' ? null : b.name, set: toBlocklistRow(b, onAgent).set }));
 }
 
-// One read of the firewall per instance every 15 seconds at most, whoever asks
+// One read of the firewall per instance every minute at most, whoever asks: lists change it, and
+// they drop this cache
 const cache = new Map<number, { at: number; parsed: Promise<Parsed> }>();
 
 export function readHostSets(db: Db, connector: Fail2banConnector, hostId: number) {

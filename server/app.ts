@@ -6,6 +6,7 @@ import websocket from '@fastify/websocket';
 import { eq } from 'drizzle-orm';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { AGENT_MESSAGE_MAX } from '../shared/agents.ts';
 import type { LocalDetection } from '../shared/hosts.ts';
 import { type AgentHub, createAgentHub } from './agentHub.ts';
 import { recordAudit } from './audit.ts';
@@ -143,7 +144,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
   // Per IP, auth routes set a stricter limit
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
   // Agents send large pages of bans and firewall dumps
-  await app.register(websocket, { options: { maxPayload: 16 * 1024 * 1024 } });
+  await app.register(websocket, { options: { maxPayload: AGENT_MESSAGE_MAX } });
   await registerAccessControl(app);
   await registerOpenApi(app);
 
