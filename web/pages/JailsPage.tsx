@@ -3,7 +3,14 @@ import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BanStats, JailAction, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
+import {
+  BAN_MANY_MAX,
+  type BanManyResult,
+  type BanStats,
+  type JailAction,
+  type JailRow,
+  type LocatedBan,
+} from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
@@ -18,6 +25,7 @@ import {
   Segmented,
   SelectField,
   Table,
+  TextAreaField,
   TextField,
 } from '../components/ui.tsx';
 import { hourColumns } from '../dashboard.ts';
@@ -51,13 +59,24 @@ function useRefreshHost(hostId: number) {
   };
 }
 
-function BanForm({ hostId, jails, onDone }: { hostId: number; jails: JailRow[]; onDone: () => void }) {
+// One address, or a list pasted in; target and jail filled in when opened from an address
+export function BanForm({
+  hostId,
+  jails,
+  onDone,
+  initialTarget = '',
+  initialJail = '',
+}: Readonly<{ hostId: number; jails: JailRow[]; onDone: () => void; initialTarget?: string; initialJail?: string }>) {
   const { t } = useTranslation();
   const refresh = useRefreshHost(hostId);
-  const [jail, setJail] = useState('');
-  const [target, setTarget] = useState('');
+  const [jail, setJail] = useState(jails.some((j) => j.name === initialJail) ? initialJail : '');
+  const [target, setTarget] = useState(initialTarget);
+  const [many, setMany] = useState<'one' | 'many'>('one');
+  const [list, setList] = useState('');
+  const [failed, setFailed] = useState<BanManyResult['failed']>([]);
   const [duration, setDuration] = useState('');
   const selected = jail || jails[0]?.name || '';
+  const targets = [...new Set(list.split(/[\s,;]+/).filter(Boolean))];
   // fail2ban bans for the jail's bantime: a shorter one is ended by BanviewR, a longer one cannot be
   const bantime = jails.find((j) => j.name === selected)?.config?.bantime ?? null;
   const fits = (seconds: number) => bantime === -1 || (bantime !== null && seconds < bantime);
@@ -72,23 +91,77 @@ function BanForm({ hostId, jails, onDone }: { hostId: number; jails: JailRow[]; 
     },
   });
 
+  const banList = useMutation({
+    mutationFn: () =>
+      api.post<BanManyResult>(`/hosts/${hostId}/jails/${selected}/ban-many`, {
+        targets,
+        ...(duration && { duration: Number(duration) }),
+      }),
+    onSuccess: (result) => {
+      refresh();
+      setFailed(result.failed);
+      if (result.banned) notify('success', t('jails.bannedMany', { count: result.banned, jail: selected }));
+      // The refused ones stay on screen to fix
+      if (result.failed.length === 0) onDone();
+      else setList(result.failed.map((f) => f.target).join('\n'));
+    },
+  });
+
   function submit(e: FormEvent) {
     e.preventDefault();
-    ban.mutate();
+    if (many === 'many') banList.mutate();
+    else ban.mutate();
   }
+  const pending = ban.isPending || banList.isPending;
+  const error = ban.error ?? banList.error;
 
   return (
     <form onSubmit={submit}>
-      <ErrorText>{ban.error && conflictText(t, ban.error, 'jails.ownAddress')}</ErrorText>
-      <TextField
-        label={t('jails.target')}
-        hint={t('jails.targetHint')}
-        value={target}
-        onChange={(e) => setTarget(e.target.value)}
-        maxLength={64}
-        required
-        autoFocus
-      />
+      <ErrorText>{error && conflictText(t, error, 'jails.ownAddress')}</ErrorText>
+      <div className="mb-4">
+        <Segmented
+          label={t('jails.banMode')}
+          options={[
+            { value: 'one', label: t('jails.banOne') },
+            { value: 'many', label: t('jails.banMany') },
+          ]}
+          value={many}
+          onChange={setMany}
+        />
+      </div>
+      {many === 'one' ? (
+        <TextField
+          label={t('jails.target')}
+          hint={t('jails.targetHint')}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+          maxLength={64}
+          required
+          autoFocus
+        />
+      ) : (
+        <TextAreaField
+          label={t('jails.targets', { count: targets.length })}
+          hint={t('jails.targetsHint', { max: BAN_MANY_MAX })}
+          value={list}
+          onChange={(e) => setList(e.target.value)}
+          rows={8}
+          required
+          autoFocus
+        />
+      )}
+      {failed.length > 0 && (
+        <div className="mb-4 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
+          <p className="text-warn">{t('jails.banFailed', { count: failed.length })}</p>
+          <ul className="mt-1 font-mono text-xs">
+            {failed.map((f) => (
+              <li key={f.target}>
+                {f.target} : {f.error}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid gap-x-4 sm:grid-cols-2">
         <SelectField
           label={t('jails.jail')}
@@ -119,7 +192,13 @@ function BanForm({ hostId, jails, onDone }: { hostId: number; jails: JailRow[]; 
         </SelectField>
       </div>
       <div className="flex gap-2">
-        <Button type="submit" variant="danger" disabled={ban.isPending || !selected}>
+        <Button
+          type="submit"
+          variant="danger"
+          disabled={
+            pending || !selected || (many === 'many' && (targets.length === 0 || targets.length > BAN_MANY_MAX))
+          }
+        >
           {t('jails.banSubmit')}
         </Button>
         <Button variant="secondary" onClick={onDone}>

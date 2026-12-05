@@ -2,8 +2,10 @@ import {
   AGENT_BLOCKLISTS_VERSION,
   AGENT_CONFIG_VERSION,
   AGENT_DIAGNOSTICS_VERSION,
+  AGENT_JAIL_EXTRA_VERSION,
   AGENT_LOGS_VERSION,
   BLOCKLIST_CHUNK,
+  jailExtraKeys,
 } from '../../shared/agents.ts';
 import type { AgentHub } from '../agentHub.ts';
 import type { hosts } from '../db/schema.ts';
@@ -50,6 +52,17 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
   // The central always says who asked: the agent writes it in its machine's log
   const who = (by?: string) => by ?? 'system';
   // An older agent would not answer these calls at all: say what to do instead of waiting
+  // Incremental bans, usedns and the log level came with 0.31.0
+  const knowsJailExtras = () => {
+    const presence = hub.online(id);
+    if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+    return !olderThan(presence.version, AGENT_JAIL_EXTRA_VERSION);
+  };
+  const olderForExtras = () =>
+    new AppError(
+      'FORBIDDEN',
+      `Update this agent to ${AGENT_JAIL_EXTRA_VERSION} or later for incremental bans, usedns and the log level (it runs ${hub.online(id)?.version})`,
+    );
   const knowsConfig = (needsConfig = true) => {
     const presence = hub.online(id);
     if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
@@ -116,6 +129,10 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       }
     },
     listJails: () => hub.call(id, 'listJails', []),
+    loglevel: async () => {
+      if (!knowsJailExtras()) return null;
+      return hub.call(id, 'loglevel', []);
+    },
     jail: (name) => hub.call(id, 'jail', [name]),
     jailConfigs: () => hub.call(id, 'jailConfigs', []),
     activeBans: () => hub.call(id, 'activeBans', []),
@@ -220,9 +237,17 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       writable();
       for (const target of targets) await hub.call(id, 'unban', [jail, target, who(by)]);
     },
+    setLoglevel: async (level, by) => {
+      writable();
+      changesConfig();
+      if (!knowsJailExtras()) throw olderForExtras();
+      return hub.call(id, 'setLoglevel', [level, who(by)], CONFIG_TIMEOUT_MS);
+    },
     setJailSettings: async (jail, change, by) => {
       writable();
       changesConfig();
+      // An older agent would drop these keys without a word
+      if (!knowsJailExtras() && jailExtraKeys.some((key) => change[key] !== undefined)) throw olderForExtras();
       return hub.call(id, 'setJailSettings', [jail, change, who(by)], CONFIG_TIMEOUT_MS);
     },
     writeConfigFile: async (dir, name, content, by) => {

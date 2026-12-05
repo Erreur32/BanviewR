@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
 import {
   banBody,
+  banManyBody,
+  banManyResult,
   banStats,
   filterTestBody,
   filterTestResult,
@@ -25,7 +27,13 @@ import { readFirewallAudit } from '../firewallAudit.ts';
 import { located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { changeBan, listJailRows, runJailAction } from '../jailOps.ts';
-import { changeJailSettings, ignoreOverview as readIgnoreOverview, timedBan, unbanAll } from '../jailSettings.ts';
+import {
+  banMany,
+  changeJailSettings,
+  ignoreOverview as readIgnoreOverview,
+  timedBan,
+  unbanAll,
+} from '../jailSettings.ts';
 
 const jailParams = hostParams.extend({ jail: jailName });
 const WRITE = { access: 'write', rateLimit: CLIENT_RATE_LIMIT, changesFail2ban: true } as const;
@@ -59,6 +67,19 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
       if (duration) await timedBan(app.db, req, connector(hostId), { hostId, jail, target, duration });
       else await changeBan(app.db, req, connector(hostId), 'ban', { hostId, jail, target });
       return ok();
+    },
+  );
+
+  // One by one on the instance: the rate limit counts the request, not the addresses
+  app.post(
+    '/hosts/:hostId/jails/:jail/ban-many',
+    {
+      config: { ...WRITE, rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { params: jailParams, body: banManyBody, response: { 200: okResponse(banManyResult.shape) } },
+    },
+    async (req) => {
+      const { hostId, jail } = req.params;
+      return ok(await banMany(app.db, req, connector(hostId), { hostId, jail, ...req.body }));
     },
   );
 

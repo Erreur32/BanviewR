@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { JailSettings } from '../shared/fail2ban.ts';
+import type { JailSettings, Loglevel } from '../shared/fail2ban.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import {
   OVERRIDES_FILE,
@@ -43,7 +43,7 @@ async function start(overrides: Partial<Fail2banConnector>) {
 }
 afterEach(() => app.close());
 
-const send = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object, headers: object = { cookie }) =>
+const send = (method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string, payload?: object, headers: object = { cookie }) =>
   app.inject({ method, url: `/api${url}`, headers: { ...ORIGIN, ...headers }, payload }).then((r) => r.json().result);
 const audits = (action: string) =>
   app.db
@@ -235,5 +235,47 @@ describe('ignoreip overview', () => {
         you: { ip: '127.0.0.1', coveredBy: ['127.0.0.0/8'] },
       },
     });
+  });
+});
+
+describe('ban many', () => {
+  it('bans each address on its own, lists the refused ones, one audit line per ban', async () => {
+    const ban = vi.fn(async () => {});
+    await start({ ban });
+    const result = await send('POST', '/hosts/1/jails/sshd/ban-many', {
+      targets: ['203.0.113.5', '203.0.113.5', 'not-an-ip', '127.0.0.1', '198.51.100.0/24'],
+    });
+    // app.inject comes from 127.0.0.1: banning it would lock the reader out
+    expect(result).toEqual({
+      ok: true,
+      banned: 2,
+      failed: [
+        { target: 'not-an-ip', error: expect.any(String) },
+        { target: '127.0.0.1', error: 'This would ban your own address' },
+      ],
+    });
+    expect(ban).toHaveBeenCalledTimes(2);
+    // Refused before anything runs, as a single ban of one's own address
+    expect(audits('jail.ban').map(([target]) => target)).toEqual(['203.0.113.5', '198.51.100.0/24']);
+  });
+});
+
+describe('log level', () => {
+  it('reads it, changes it for an admin with an audit line, refuses an unknown level', async () => {
+    let level: Loglevel = 'INFO';
+    const setLoglevel = vi.fn(async (next: Loglevel) => {
+      level = next;
+      return { persisted: true };
+    });
+    await start({ loglevel: async () => level, setLoglevel });
+    expect(await send('GET', '/hosts/1/loglevel')).toEqual({ ok: true, level: 'INFO', persistable: false });
+    expect(await send('PUT', '/hosts/1/loglevel', { level: 'NOTICE' })).toEqual({
+      ok: true,
+      level: 'NOTICE',
+      persisted: true,
+    });
+    expect((await send('PUT', '/hosts/1/loglevel', { level: 'LOUD' })).ok).toBe(false);
+    expect(setLoglevel).toHaveBeenCalledOnce();
+    expect(audits('fail2ban.loglevel')).toEqual([['NOTICE', null, true]]);
   });
 });

@@ -469,7 +469,19 @@
       "totalBanned": "Bans depuis le démarrage",
       "files_one": "{{count}} fichier surveillé",
       "files_other": "{{count}} fichiers surveillés"
-    }
+    },
+    "banMode": "Combien d’adresses",
+    "banOne": "Une adresse",
+    "banMany": "Plusieurs",
+    "targets_one": "Adresses ou réseaux ({{count}})",
+    "targets_other": "Adresses ou réseaux ({{count}})",
+    "targetsHint": "Une par ligne (ou séparées par des espaces ou des virgules), {{max}} au plus. Chacune est vérifiée et inscrite au journal d'audit comme un ban seul.",
+    "bannedMany_one": "{{count}} adresse bannie dans {{jail}}.",
+    "bannedMany_other": "{{count}} adresses bannies dans {{jail}}.",
+    "banFailed_one": "{{count}} adresse refusée, laissée dans la liste :",
+    "banFailed_other": "{{count}} adresses refusées, laissées dans la liste :",
+    "banFromIp": "Bannir",
+    "recidiveHint": "La jail recidive bannit longtemps : utile pour une adresse qui revient."
   },
   "errors": {
     "READ_ONLY": "BanviewR est en lecture seule : il ne modifie ni fail2ban ni le pare-feu.",
@@ -972,7 +984,11 @@
       "unban": "Déban de",
       "restore": "Ban rétabli de",
       "already": "Déjà banni :"
-    }
+    },
+    "loglevel": "Niveau de fail2ban",
+    "loglevelHint": "Ce que fail2ban écrit dans son journal : NOTICE les bans, INFO aussi chaque tentative trouvée, DEBUG beaucoup plus (le fichier grossit vite).",
+    "loglevelSaved": "Niveau du journal changé et enregistré dans fail2ban.d.",
+    "loglevelApplied": "Niveau du journal changé, mais fail2ban.d n'est pas modifiable : un redémarrage de fail2ban le remettra."
   },
   "attempts": {
     "intro": "Les adresses que fail2ban est en train de compter : leurs échecs dans la fenêtre de la jail (findtime), face à son maxretry. Une adresse à maxretry moins un est bannie au prochain échec. Lu dans le journal de fail2ban, mis à jour toutes les 15 s.",
@@ -1161,7 +1177,19 @@
     "unbannedAll_other": "{{count}} adresses débannies.",
     "ignoreAddButton": "+ Ajouter",
     "ignoreEntry": "Adresse ou réseau",
-    "ignoreEntryHint": "Une adresse IPv4 ou IPv6, ou un réseau en notation CIDR. fail2ban ne bannira jamais ce qui s'y trouve dans cette jail."
+    "ignoreEntryHint": "Une adresse IPv4 ou IPv6, ou un réseau en notation CIDR. fail2ban ne bannira jamais ce qui s'y trouve dans cette jail.",
+    "incrementTitle": "Ban progressif et DNS",
+    "increment": "Bannir plus longtemps une adresse qui revient (bantime.increment)",
+    "incrementHint": "Chaque nouveau ban de la même adresse dure plus longtemps : bantime × facteur à chaque retour, jusqu'à la durée maximale.",
+    "factorHint": "Multiplicateur par retour : 2 double la durée à chaque fois.",
+    "maxtimeNone": "Aucune durée maximale aujourd'hui : en choisir une la fixe.",
+    "usednsHint": "Que faire d'un nom d'hôte trouvé dans le journal à la place d'une adresse.",
+    "usedns": {
+      "yes": "yes : résoudre le nom et bannir ses adresses",
+      "warn": "warn : résoudre et prévenir dans le journal (défaut)",
+      "no": "no : ignorer les noms",
+      "raw": "raw : prendre le texte tel quel"
+    }
   },
   "filterTest": {
     "title": "Tester le filtre",

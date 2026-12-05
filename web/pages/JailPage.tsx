@@ -2,10 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { JailSettings, JailStatus } from '../../shared/fail2ban.ts';
+import { type JailSettings, type JailSettingsChange, type JailStatus, USEDNS } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
-import { Badge, Button, Card, ConfirmButton, ErrorText, Modal, TextField } from '../components/ui.tsx';
+import {
+  Badge,
+  Button,
+  Card,
+  CheckboxField,
+  ConfirmButton,
+  ErrorText,
+  Modal,
+  SelectField,
+  TextField,
+} from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery, useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -91,6 +101,82 @@ function DurationField({
   );
 }
 
+// Incremental bans and usedns, when the instance reports them (fail2ban 0.11+, agent 0.31.0+)
+type Extras = { increment: boolean; factor: string; maxtime: number | null; usedns: string };
+const WEEK = 7 * 86400;
+const extrasOf = (s: JailSettings): Extras => ({
+  increment: s.increment ?? false,
+  factor: String(s.factor ?? 1),
+  maxtime: s.maxtime ?? null,
+  usedns: s.usedns ?? 'warn',
+});
+function extrasChange(s: JailSettings, e: Extras): Partial<JailSettingsChange> {
+  if (s.increment === undefined) return {};
+  const usedns = USEDNS.find((v) => v === e.usedns);
+  return {
+    ...(e.increment !== s.increment && { increment: e.increment }),
+    ...(Number(e.factor) !== (s.factor ?? 1) && { factor: Number(e.factor) }),
+    ...(e.maxtime !== null && e.maxtime !== (s.maxtime ?? null) && { maxtime: e.maxtime }),
+    ...(usedns && usedns !== s.usedns && { usedns }),
+  };
+}
+
+function ExtraFields({
+  value,
+  onChange,
+  disabled,
+}: Readonly<{ value: Extras; onChange: (e: Extras) => void; disabled: boolean }>) {
+  const { t } = useTranslation();
+  const set = (part: Partial<Extras>) => onChange({ ...value, ...part });
+  return (
+    <fieldset className="mb-4 rounded-md border border-border px-3 pt-2">
+      <legend className="px-1 text-sm text-muted">{t('jail.incrementTitle')}</legend>
+      <CheckboxField
+        label={t('jail.increment')}
+        checked={value.increment}
+        disabled={disabled}
+        onChange={(e) => set({ increment: e.target.checked })}
+      />
+      <p className="mb-3 text-xs text-muted">{t('jail.incrementHint')}</p>
+      {value.increment && (
+        <>
+          <TextField
+            label="bantime.factor"
+            hint={t('jail.factorHint')}
+            type="number"
+            min={1}
+            max={100}
+            step={0.1}
+            value={value.factor}
+            onChange={(e) => set({ factor: e.target.value })}
+            disabled={disabled}
+          />
+          <DurationField
+            label="bantime.maxtime"
+            value={value.maxtime ?? WEEK}
+            onChange={(maxtime) => set({ maxtime })}
+            disabled={disabled}
+          />
+          {value.maxtime === null && <p className="-mt-3 mb-3 text-xs text-muted">{t('jail.maxtimeNone')}</p>}
+        </>
+      )}
+      <SelectField
+        label="usedns"
+        hint={t('jail.usednsHint')}
+        value={value.usedns}
+        onChange={(e) => set({ usedns: e.target.value })}
+        disabled={disabled}
+      >
+        {USEDNS.map((v) => (
+          <option key={v} value={v}>
+            {t(`jail.usedns.${v}`)}
+          </option>
+        ))}
+      </SelectField>
+    </fieldset>
+  );
+}
+
 function SettingsCard({
   hostId,
   jail,
@@ -107,10 +193,12 @@ function SettingsCard({
   const [bantime, setBantime] = useState(data.settings.bantime);
   const [findtime, setFindtime] = useState(data.settings.findtime);
   const [maxretry, setMaxretry] = useState(String(data.settings.maxretry));
+  const [extras, setExtras] = useState(extrasOf(data.settings));
   const change = {
     ...(bantime !== data.settings.bantime && { bantime }),
     ...(findtime !== data.settings.findtime && { findtime }),
     ...(Number(maxretry) !== data.settings.maxretry && { maxretry: Number(maxretry) }),
+    ...extrasChange(data.settings, extras),
   };
   const save = useMutation({
     mutationFn: () =>
@@ -141,6 +229,9 @@ function SettingsCard({
           onChange={(e) => setMaxretry(e.target.value)}
           disabled={!canEdit}
         />
+        {data.settings.increment !== undefined && (
+          <ExtraFields value={extras} onChange={setExtras} disabled={!canEdit} />
+        )}
         <p className="mb-3 text-xs text-muted">
           {t('jail.settingsHint', {
             maxretry: data.settings.maxretry,
