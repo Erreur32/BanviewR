@@ -781,7 +781,13 @@
     "missing": "Ce set n'est pas dans le firewall en ce moment (liste désactivée ou pas encore chargée).",
     "previous": "Précédentes",
     "next": "Suivantes",
-    "range": "{{first}} à {{last}} sur {{matched}}"
+    "range": "{{first}} à {{last}} sur {{matched}}",
+    "copy": "Reprendre dans Ma liste",
+    "copyHint": "Copie ses adresses dans Ma liste de cette instance, vérifiées comme une saisie à la main. Le set d'origine reste en place : supprime-le toi-même ensuite si tu veux.",
+    "copyConfirm_one": "Copier {{formatted}} entrée ?",
+    "copyConfirm_other": "Copier {{formatted}} entrées ?",
+    "copied": "{{name}} : {{added}} ajoutée(s) à Ma liste, {{already}} déjà présente(s), {{refused}} refusée(s) (privées, trop larges, utilisateurs connectés ou liste pleine). Le set d'origine reste en place.",
+    "allows": "laisse passer ({{chains}}) : liste d’autorisation"
   },
   "addresses": {
     "title": "Adresses",
@@ -920,7 +926,7 @@
       "invalid": "n'est pas une adresse ou un réseau IPv4 ou IPv6",
       "tooWide": "réseau plus large qu'un /8 (IPv4) ou un /20 (IPv6)",
       "protected": "plage privée ou locale, votre adresse ou celle d'un utilisateur connecté",
-      "full": "la liste est pleine (50 000 entrées)"
+      "full": "la liste est pleine (100 000 entrées)"
     },
     "search": "Chercher (adresse ou commentaire)",
     "empty": "La liste est vide.",

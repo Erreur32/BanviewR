@@ -118,4 +118,37 @@ describe('firewall set routes', () => {
     });
     expect(firewall).toHaveBeenCalledTimes(1);
   });
+
+  it("copies another tool's blocking set into the manual list, never an allow list or fail2ban's", async () => {
+    const dump: FirewallDump = {
+      ...DUMP,
+      iptables: `${IPTABLES.replace('COMMIT', '')}-A INPUT -m set --match-set trusted src -j ACCEPT\n-A INPUT -m set --match-set blacklist src -j DROP\nCOMMIT`,
+      ipset: `${IPSET}\nadd blacklist 10.0.0.1\ncreate trusted hash:ip family inet\nadd trusted 203.0.113.80`,
+    };
+    const addToBlocklist = vi.fn(async () => {});
+    app = await buildTestApp({ connect: () => fakeConnector({ firewall: async () => dump, addToBlocklist }) });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      headers: ORIGIN,
+      payload: { username: 'admin', password: pw('sets-copy') },
+    });
+    const cookie = `bvr_session=${res.cookies.find((c) => c.name === 'bvr_session')?.value}`;
+    const copy = (id: string) =>
+      app
+        .inject({
+          method: 'POST',
+          url: '/api/hosts/1/firewall/sets/copy',
+          headers: { ...ORIGIN, cookie },
+          payload: { id },
+        })
+        .then((r) => r.json().result);
+    // The private address is refused as if typed by hand, the set itself is not touched
+    expect(await copy('ipset:blacklist')).toMatchObject({ added: 1, already: 0, refusedTotal: 1 });
+    expect(addToBlocklist).toHaveBeenCalledWith(expect.stringMatching(/^bvr-bl-/), ['198.51.100.99'], 'in');
+    expect(await copy('ipset:blacklist')).toMatchObject({ added: 0, already: 1 });
+    expect(await copy('ipset:trusted')).toMatchObject({ ok: false, code: 'VALIDATION' });
+    expect(await copy('ipset:f2b-recidive')).toMatchObject({ ok: false, code: 'VALIDATION' });
+    expect(await copy('ipset:gone')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+  });
 });

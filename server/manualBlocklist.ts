@@ -16,7 +16,8 @@ import { signedInIps } from './jailOps.ts';
 // The database is the truth: the firewall set is rebuilt from it on start and kept in step on each change.
 
 // The set is created with this room; past it, entries are refused
-export const MANUAL_MAX = 50_000;
+// A set taken over from another tool can be large (74 000 entries seen on a real machine)
+export const MANUAL_MAX = 100_000;
 const TOKENS_MAX = 10_000;
 const REFUSED_SHOWN = 100;
 // SQLite caps the parameters of one statement
@@ -94,11 +95,25 @@ export async function addManualEntries(
   caller: Caller,
   hostId: number,
   text: string,
-  { comment, expiresInDays }: { comment: string | null; expiresInDays: number | null },
+  options: AddOptions,
 ): Promise<ManualAddResult> {
-  host.assertBlocklists();
   const candidates = tokens(text);
   if (candidates.length > TOKENS_MAX) throw new AppError('VALIDATION', `At most ${TOKENS_MAX} entries at once`);
+  return addManualCandidates(db, host, caller, hostId, candidates, options);
+}
+
+type AddOptions = { comment: string | null; expiresInDays: number | null };
+
+// The entries of another set, already split: each one is checked as if typed by hand
+export async function addManualCandidates(
+  db: Db,
+  host: Fail2banConnector,
+  caller: Caller,
+  hostId: number,
+  candidates: string[],
+  { comment, expiresInDays }: AddOptions,
+): Promise<ManualAddResult> {
+  host.assertBlocklists();
   const guarded = guardedRanges([...signedInIps(db), caller.ip]);
   const refused: { entry: string; problem: EntryProblem }[] = [];
   const fresh = new Set<string>();

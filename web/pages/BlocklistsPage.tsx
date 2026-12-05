@@ -392,7 +392,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
     return (
       <div className="space-y-3">
         {tabs}
-        <FirewallSets hostId={hostId} listName={listName} />
+        <FirewallSets hostId={hostId} listName={listName} canCopy={canWrite} />
       </div>
     );
   }

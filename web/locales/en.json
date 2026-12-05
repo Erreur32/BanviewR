@@ -781,7 +781,13 @@
     "missing": "This set is not in the firewall right now (list off or not loaded yet).",
     "previous": "Previous",
     "next": "Next",
-    "range": "{{first}} to {{last}} of {{matched}}"
+    "range": "{{first}} to {{last}} of {{matched}}",
+    "copy": "Take into My list",
+    "copyHint": "Copies its addresses into this instance's My list, checked as if typed by hand. The original set stays in place: remove it yourself later if you want.",
+    "copyConfirm_one": "Copy {{formatted}} entry?",
+    "copyConfirm_other": "Copy {{formatted}} entries?",
+    "copied": "{{name}}: {{added}} added to My list, {{already}} already there, {{refused}} refused (private, too wide, signed-in users or list full). The original set stays in place.",
+    "allows": "lets through ({{chains}}): allow list"
   },
   "addresses": {
     "title": "Addresses",
@@ -920,7 +926,7 @@
       "invalid": "not an IPv4 or IPv6 address or network",
       "tooWide": "network wider than a /8 (IPv4) or a /20 (IPv6)",
       "protected": "private or local range, your address or a signed-in user's",
-      "full": "the list is full (50,000 entries)"
+      "full": "the list is full (100,000 entries)"
     },
     "search": "Search (address or comment)",
     "empty": "The list is empty.",
