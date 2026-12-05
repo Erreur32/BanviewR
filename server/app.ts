@@ -83,8 +83,8 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
     if (host.mode !== 'embedded') return connector;
     return {
       ...connector,
-      async jailAction(jail, action) {
-        await connector.jailAction(jail, action);
+      async jailAction(jail, action, by) {
+        await connector.jailAction(jail, action, by);
         await app.embedded.enforceIgnoreip();
       },
     };

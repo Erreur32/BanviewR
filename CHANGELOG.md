@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-05
+
+### For users
+
+- Ban, unban and jail actions through an agent. Set `AGENT_WRITE: "true"` in the agent's `docker-compose.yml` (a commented line is there) and restart it: the central can then ban, unban, start, stop and reload jails on that machine, like on its own. Without it the agent stays read-only and the UI hides those actions. Only the agent's machine decides, never the central.
+- The Instances page says whether each agent allows changes.
+
+### Security
+
+- Both sides keep a trace: the central's audit log as for any change, and the agent's own log with who asked (`docker logs banviewr-agent`). The agent checks every call again (jail name, address, no network wide enough to cut the machine off, known jail action) and refuses changes on its own when `AGENT_WRITE` is off. `READ_ONLY=true` on either side wins.
+- Blocklists are refused on an instance reached through an agent, now from the start (they used to be stored, then failed to load).
+
+### API
+
+- Agent protocol: write methods `ban`, `unban`, `jailAction`, each with who asked. An older agent never says it allows changes, so the central does not send them.
+
 ## [0.10.0] - 2026-12-05
 
 ### For users

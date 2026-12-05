@@ -7,6 +7,7 @@ import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
+import { useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
 
 const listsKey = (hostId: number) => ['hosts', hostId, 'blocklists'];
@@ -127,7 +128,9 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
 
 function HostBlocklists({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
-  const canWrite = useCanChangeFail2ban('admin');
+  const roleCanWrite = useCanChangeFail2ban('admin');
+  const hostWritable = useHostWritable(hostId, 'blocklists');
+  const canWrite = roleCanWrite && hostWritable;
   const lists = useQuery({
     queryKey: listsKey(hostId),
     queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),

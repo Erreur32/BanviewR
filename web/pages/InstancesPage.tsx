@@ -394,7 +394,11 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
     <div className="text-xs text-muted">
       {agent.enrolled ? (
         <>
-          <p>{t('instances.agent.details', { version: agent.version ?? '?' })}</p>
+          <p>
+            {t(agent.write ? 'instances.agent.detailsWrite' : 'instances.agent.details', {
+              version: agent.version ?? '?',
+            })}
+          </p>
           <p>
             {agent.online
               ? t('instances.agent.online')

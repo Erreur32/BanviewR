@@ -58,7 +58,7 @@ describe('jails', () => {
     const ban = vi.fn(async () => {});
     await start({ ban });
     expect((await post('/api/hosts/1/jails/sshd/ban', { target: '203.0.113.7' })).ok).toBe(true);
-    expect(ban).toHaveBeenCalledWith('sshd', '203.0.113.7');
+    expect(ban).toHaveBeenCalledWith('sshd', '203.0.113.7', expect.stringMatching(/^user admin from /));
     expect(lastAudit()).toMatchObject({
       action: 'jail.ban',
       hostId: 1,
@@ -108,7 +108,7 @@ describe('jails', () => {
     const jailAction = vi.fn(async () => {});
     await start({ jailAction });
     expect((await post('/api/hosts/1/jails/sshd/reload')).ok).toBe(true);
-    expect(jailAction).toHaveBeenCalledWith('sshd', 'reload');
+    expect(jailAction).toHaveBeenCalledWith('sshd', 'reload', expect.stringMatching(/^user admin from /));
     expect(lastAudit()).toMatchObject({ action: 'jail.reload', target: 'sshd', ok: true });
     expect((await post('/api/hosts/1/jails/sshd/delete')).code).toBe('VALIDATION');
   });

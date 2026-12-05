@@ -4,10 +4,20 @@ import { AppError } from '../errors.ts';
 import type { Fail2banConnector } from './connector.ts';
 import { type ConnectorReads, refuseWrites } from './readOnly.ts';
 
-// An instance reached through its agent's connection. Read-only for now: changes are refused here,
-// before anything is sent, and the agent refuses them too.
+// An instance reached through its agent's connection. Changes go through only when the agent said
+// AGENT_WRITE=true in its hello; otherwise they are refused here, and the agent refuses them too.
+// Blocklists are refused whatever it says: they stay on the central's own machine for now.
 export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): Fail2banConnector {
   const id = host.id;
+  const writable = () => {
+    const presence = hub.online(id);
+    if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+    if (!presence.write) {
+      throw new AppError('FORBIDDEN', 'Read-only agent: set AGENT_WRITE=true on its machine to allow changes');
+    }
+  };
+  // The central always says who asked: the agent writes it in its machine's log
+  const who = (by?: string) => by ?? 'system';
   const reads: ConnectorReads = {
     status: async () => {
       if (!hub.online(id)) return { reachable: false, version: null, error: 'AGENT_OFFLINE' };
@@ -27,5 +37,21 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     actionProperty: (jail, action, property) => hub.call(id, 'actionProperty', [jail, action, property]),
     firewall: () => hub.call(id, 'firewall', []),
   };
-  return refuseWrites(reads, () => new AppError('FORBIDDEN', 'This instance is reached through a read-only agent'));
+  const noBlocklists = () =>
+    new AppError('FORBIDDEN', 'Blocklists are not available on an instance reached through an agent');
+  return {
+    ...refuseWrites(reads, noBlocklists),
+    ban: async (jail, target, by) => {
+      writable();
+      await hub.call(id, 'ban', [jail, target, who(by)]);
+    },
+    unban: async (jail, target, by) => {
+      writable();
+      await hub.call(id, 'unban', [jail, target, who(by)]);
+    },
+    jailAction: async (jail, action, by) => {
+      writable();
+      await hub.call(id, 'jailAction', [jail, action, who(by)]);
+    },
+  };
 }

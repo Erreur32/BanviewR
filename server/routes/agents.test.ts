@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { JailStatus } from '../../shared/fail2ban.ts';
-import { answerCall } from '../agentRpc.ts';
+import { type AgentWriteLog, answerCall } from '../agentRpc.ts';
 import type { Fail2banConnector } from '../connectors/connector.ts';
 import { agents, auditLog } from '../db/schema.ts';
 import { buildTestApp, fakeConnector, pw, TEST_ORIGIN } from '../test-utils.ts';
@@ -51,12 +51,12 @@ async function addAgent(name = 'myoueb') {
 }
 
 // An agent process in miniature: says hello, answers calls with the given connector
-function runAgent(secret: string, connector: Fail2banConnector) {
+function runAgent(secret: string, connector: Fail2banConnector, write = false, onWrite?: (e: AgentWriteLog) => void) {
   const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
   sockets.push(ws);
-  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version: '9.9.9', write: false })));
+  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version: '9.9.9', write })));
   ws.on('message', async (data) => {
-    const reply = await answerCall(connector, data);
+    const reply = await answerCall(connector, data, { write, onWrite });
     if (reply) ws.send(JSON.stringify(reply));
   });
   return ws;
@@ -144,6 +144,52 @@ describe('agent connection', () => {
     const refused = await asAdmin('POST', `/api/hosts/${hostId}/jails/sshd/ban`, { target: '198.51.100.1' });
     expect(refused).toMatchObject({ ok: false, code: 'FORBIDDEN' });
     expect(ban).not.toHaveBeenCalled();
+    // Blocklists never go through an agent
+    const list = await asAdmin('POST', `/api/hosts/${hostId}/blocklists`, { name: 'l', url: 'https://l.example/ip' });
+    expect(list).toMatchObject({ ok: false });
+  });
+
+  it('bans, unbans and runs jail actions when the agent allows changes, both sides keeping a trace', async () => {
+    const { hostId, secret } = await addAgent();
+    const ban = vi.fn(async () => {});
+    const unban = vi.fn(async () => {});
+    const jailAction = vi.fn(async () => {});
+    const traces: AgentWriteLog[] = [];
+    runAgent(
+      secret,
+      fakeConnector({ listJails: async () => [SSHD], jailConfigs: async () => [], ban, unban, jailAction }),
+      true,
+      (entry) => traces.push(entry),
+    );
+    await waitOnline(hostId);
+    expect((await asAdmin('GET', `/api/hosts/${hostId}`)).host.agent).toMatchObject({ write: true });
+
+    const target = { target: '198.51.100.1' };
+    const banned = await asAdmin('POST', `/api/hosts/${hostId}/jails/sshd/ban`, target);
+    expect(banned).toMatchObject({ ok: true });
+    expect(await asAdmin('POST', `/api/hosts/${hostId}/jails/sshd/unban`, target)).toMatchObject({ ok: true });
+    expect(await asAdmin('POST', `/api/hosts/${hostId}/jails/sshd/reload`)).toMatchObject({ ok: true });
+    expect(ban).toHaveBeenCalledWith('sshd', '198.51.100.1', 'user admin from 127.0.0.1');
+    expect(unban).toHaveBeenCalledWith('sshd', '198.51.100.1', 'user admin from 127.0.0.1');
+    expect(jailAction).toHaveBeenCalledWith('sshd', 'reload', 'user admin from 127.0.0.1');
+
+    // The agent's log gets each change with who asked, the central's audit log too
+    expect(traces.map((t) => [t.method, t.ok])).toEqual([
+      ['ban', true],
+      ['unban', true],
+      ['jailAction', true],
+    ]);
+    const actions = app.db
+      .select()
+      .from(auditLog)
+      .all()
+      .filter((e) => e.hostId === hostId && e.action.startsWith('jail.'))
+      .map((e) => [e.action, e.actorName, e.ok]);
+    expect(actions).toEqual([
+      ['jail.ban', 'admin', true],
+      ['jail.unban', 'admin', true],
+      ['jail.reload', 'admin', true],
+    ]);
   });
 
   it('turns an invalid answer into an error', async () => {
@@ -184,17 +230,29 @@ describe('agent connection', () => {
 });
 
 describe('agent side', () => {
-  it('only answers the read methods, with checked parameters', async () => {
-    const ban = vi.fn();
+  it('answers checked calls, changes only with AGENT_WRITE', async () => {
+    const ban = vi.fn(async () => {});
     const connector = fakeConnector({ ban, jail: async () => SSHD });
-    const call = (method: string, params: unknown[]) =>
-      answerCall(connector, JSON.stringify({ type: 'call', id: 1, method, params }));
-    expect(await call('ban', ['sshd', '1.2.3.4'])).toBeNull();
+    const traces: AgentWriteLog[] = [];
+    const call = (method: string, params: unknown[], write = false) =>
+      answerCall(connector, JSON.stringify({ type: 'call', id: 1, method, params }), {
+        write,
+        onWrite: (entry) => traces.push(entry),
+      });
+    // Read-only: refused before fail2ban is asked, and written in the log
+    expect(await call('ban', ['sshd', '1.2.3.4', 'user admin'])).toMatchObject({ ok: false, code: 'FORBIDDEN' });
     expect(ban).not.toHaveBeenCalled();
+    expect(traces).toMatchObject([{ method: 'ban', ok: false }]);
+    // Checked again here, whatever the central let through: no network wide enough to cut the machine off
+    expect(await call('ban', ['sshd', '10.0.0.0/4', 'user admin'], true)).toMatchObject({ code: 'VALIDATION' });
+    expect(await call('jailAction', ['sshd', 'restart', 'user admin'], true)).toMatchObject({ code: 'VALIDATION' });
+    expect(await call('loadBlocklist', ['set', []], true)).toBeNull();
+    expect(await call('ban', ['sshd', '1.2.3.4', 'user admin'], true)).toMatchObject({ ok: true });
+    expect(ban).toHaveBeenCalledWith('sshd', '1.2.3.4', 'user admin');
     expect(await call('jail', [42])).toMatchObject({ ok: false, code: 'VALIDATION' });
     // Never an option of fail2ban-client
     expect(await call('jail', ['--help'])).toMatchObject({ ok: false, code: 'VALIDATION' });
     expect(await call('jail', ['sshd'])).toMatchObject({ ok: true, value: SSHD });
-    expect(await answerCall(connector, 'not json')).toBeNull();
+    expect(await answerCall(connector, 'not json', { write: true })).toBeNull();
   });
 });

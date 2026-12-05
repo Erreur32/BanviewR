@@ -80,7 +80,7 @@ describe('MCP over HTTP', () => {
     await start({ ban }, true);
     await connect(await token({ scopes: ['write'] }));
     expect(await call('ban', { hostId: 1, jail: 'sshd', target: '203.0.113.7' })).toEqual({ ok: true });
-    expect(ban).toHaveBeenCalledWith('sshd', '203.0.113.7');
+    expect(ban).toHaveBeenCalledWith('sshd', '203.0.113.7', 'token agent from 127.0.0.1');
     expect(app.db.select().from(auditLog).all().at(-1)).toMatchObject({
       action: 'jail.ban',
       actorType: 'token',
