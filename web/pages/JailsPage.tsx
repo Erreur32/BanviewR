@@ -31,6 +31,8 @@ const REFRESH_MS = 15_000;
 const DB_WRITE_DELAY_MS = 1500;
 
 const jailsKey = (hostId: number) => ['hosts', hostId, 'jails'];
+// Shorter bans than the jail's bantime: 10 min to 7 days
+const BAN_DURATIONS = [600, 3600, 6 * 3600, 86400, 7 * 86400];
 const VIEWS = ['cards', 'table'] as const;
 export const bansKey = (hostId: number) => ['hosts', hostId, 'bans'];
 
@@ -50,10 +52,15 @@ function BanForm({ hostId, jails }: { hostId: number; jails: JailRow[] }) {
   const refresh = useRefreshHost(hostId);
   const [jail, setJail] = useState('');
   const [target, setTarget] = useState('');
+  const [duration, setDuration] = useState('');
   const selected = jail || jails[0]?.name || '';
+  // fail2ban bans for the jail's bantime: a shorter one is ended by BanviewR, a longer one cannot be
+  const bantime = jails.find((j) => j.name === selected)?.config?.bantime ?? null;
+  const fits = (seconds: number) => bantime === -1 || (bantime !== null && seconds < bantime);
 
   const ban = useMutation({
-    mutationFn: () => api.post(`/hosts/${hostId}/jails/${selected}/ban`, { target }),
+    mutationFn: () =>
+      api.post(`/hosts/${hostId}/jails/${selected}/ban`, { target, ...(duration && { duration: Number(duration) }) }),
     onSuccess: () => {
       notify('success', t('jails.banned_ok', { target, jail: selected }));
       setTarget('');
@@ -70,7 +77,7 @@ function BanForm({ hostId, jails }: { hostId: number; jails: JailRow[] }) {
     <Card title={t('jails.banTitle')}>
       <form onSubmit={submit}>
         <ErrorText>{ban.error && conflictText(t, ban.error, 'jails.ownAddress')}</ErrorText>
-        <div className="grid gap-x-4 sm:grid-cols-2">
+        <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
           <TextField
             label={t('jails.target')}
             hint={t('jails.targetHint')}
@@ -79,10 +86,30 @@ function BanForm({ hostId, jails }: { hostId: number; jails: JailRow[] }) {
             maxLength={64}
             required
           />
-          <SelectField label={t('jails.jail')} value={selected} onChange={(e) => setJail(e.target.value)}>
+          <SelectField
+            label={t('jails.jail')}
+            value={selected}
+            onChange={(e) => {
+              setJail(e.target.value);
+              setDuration('');
+            }}
+          >
             {jails.map((j) => (
               <option key={j.name} value={j.name}>
                 {j.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label={t('jails.duration')}
+            hint={t('jails.durationHint')}
+            value={duration}
+            onChange={(e) => setDuration(e.target.value)}
+          >
+            <option value="">{t('jails.jailBantime', { bantime: formatDuration(t, bantime) || '?' })}</option>
+            {BAN_DURATIONS.filter(fits).map((s) => (
+              <option key={s} value={s}>
+                {formatDuration(t, s)}
               </option>
             ))}
           </SelectField>
@@ -116,6 +143,19 @@ export function formatDuration(t: TFunction, seconds: number | null | undefined)
   if (seconds % 3600 === 0) return t('jails.hours', { count: seconds / 3600 });
   if (seconds % 60 === 0) return t('jails.minutes', { count: seconds / 60 });
   return t('jails.seconds', { count: seconds });
+}
+
+// Opens the jail's page: its settings, ignore list, unban all and filter test
+function JailLink({ hostId, name }: { hostId: number; name: string }) {
+  return (
+    <Link
+      to="/hosts/$hostId/jails/$jail"
+      params={{ hostId: String(hostId), jail: name }}
+      className="hover:text-accent hover:underline"
+    >
+      {name}
+    </Link>
+  );
 }
 
 // Reload, stop or start a jail: the same buttons on the card and in the table
@@ -163,7 +203,7 @@ function JailRowView({ hostId, jail, canWrite }: { hostId: number; jail: JailRow
   return (
     <tr>
       <td className="font-medium">
-        {jail.name} {!jail.running && <Badge>{t('jails.stopped')}</Badge>}
+        <JailLink hostId={hostId} name={jail.name} /> {!jail.running && <Badge>{t('jails.stopped')}</Badge>}
       </td>
       <td>
         <Badge tone={jail.currentlyBanned > 0 ? 'danger' : 'neutral'}>{jail.currentlyBanned}</Badge>
@@ -221,7 +261,9 @@ function JailCard({
       <header className="flex items-center justify-between gap-2">
         <h3 className="flex min-w-0 items-center gap-2 font-mono text-sm font-semibold">
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />
-          <span className="truncate">{jail.name}</span>
+          <span className="truncate">
+            <JailLink hostId={hostId} name={jail.name} />
+          </span>
         </h3>
         <Badge tone={jail.running ? 'ok' : 'neutral'}>{t(jail.running ? 'jails.running' : 'jails.stopped')}</Badge>
       </header>

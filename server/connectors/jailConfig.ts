@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { JailConfig } from '../../shared/fail2ban.ts';
+import type { FilterTestResult, JailConfig } from '../../shared/fail2ban.ts';
 
 type Section = Record<string, string>;
 
@@ -86,4 +86,81 @@ export function readJailConfigs(confDir: string): JailConfig[] {
         maxretry: Number.isNaN(maxretry) ? null : maxretry,
       };
     });
+}
+
+// BanviewR's own drop-in, read last by fail2ban (zz-, .local): its changes win, the files it ships
+// and the admin's jail.local are never touched. Remove a line, or the file, to go back to them.
+export const OVERRIDES_FILE = 'zz-banviewr.local';
+const OVERRIDES_HEADER = [
+  '# Written by BanviewR: jail settings changed from its web UI or API.',
+  '# Change them there; removing a line here goes back to jail.conf and jail.local.',
+  '',
+].join('\n');
+
+// Values are numbers or checked addresses, and jail names are checked: nothing here can break the file
+export function writeJailOverrides(confDir: string, jail: string, values: Record<string, string>) {
+  const dir = join(confDir, 'jail.d');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, OVERRIDES_FILE);
+  const sections = new Map<string, Section>();
+  readIni(file, sections);
+  sections.set(jail, { ...(sections.get(jail) ?? {}), ...values });
+  const body = [...sections]
+    .map(([name, section]) => [`[${name}]`, ...Object.entries(section).map(([k, v]) => `${k} = ${v}`), ''].join('\n'))
+    .join('\n');
+  // Written aside then renamed: fail2ban never reads half a file
+  const temp = `${file}.tmp`;
+  writeFileSync(temp, OVERRIDES_HEADER + body, { mode: 0o644 });
+  renameSync(temp, file);
+}
+
+// "These IP addresses/networks are ignored:" then one "|- " or "`- " line each
+export const parseIgnoreList = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.match(/^\s*[|`]-\s*(\S+)/)?.[1])
+    .filter((ip): ip is string => Boolean(ip));
+
+const LINES_SHOWN = 200;
+
+// fail2ban-regex's report: the summary line, hits per regex, then the matched and missed lines
+export function parseFilterTest(filter: string, text: string): FilterTestResult {
+  const out = text.split('\n');
+  const error = out.findIndex((l) => l.startsWith('ERROR'));
+  const counts = text.match(/Lines: (\d+) lines, (\d+) ignored, (\d+) matched, (\d+) missed/);
+  const block = (title: string) => {
+    const start = out.findIndex((l) => l.startsWith(`|- ${title}`));
+    if (start === -1) return [];
+    const lines: string[] = [];
+    for (const line of out.slice(start + 1)) {
+      if (!line.startsWith('|  ')) break;
+      if (lines.length < LINES_SHOWN) lines.push(line.slice(3));
+    }
+    return lines;
+  };
+  const failregex = out.findIndex((l) => l.startsWith('Failregex:'));
+  const regexes: FilterTestResult['regexes'] = [];
+  for (const line of failregex === -1 ? [] : out.slice(failregex + 1)) {
+    if (line.startsWith('`-')) break;
+    const hit = line.match(/^\|\s+\d+\) \[(\d+)\] (.*)$/);
+    if (hit?.[2]) regexes.push({ regex: hit[2], hits: Number(hit[1]) });
+  }
+  return {
+    filter,
+    lines: Number(counts?.[1] ?? 0),
+    ignored: Number(counts?.[2] ?? 0),
+    matched: Number(counts?.[3] ?? 0),
+    missed: Number(counts?.[4] ?? 0),
+    regexes,
+    matchedLines: block('Matched line(s)'),
+    missedLines: block('Missed line(s)'),
+    error:
+      error === -1
+        ? null
+        : out
+            .slice(error, error + 2)
+            .join(' ')
+            .replace(/^ERROR:\s*/, '')
+            .slice(0, 300),
+  };
 }

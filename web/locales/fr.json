@@ -440,7 +440,10 @@
     "bans24h": "bans sur 24 h",
     "last24h": "24 dernières heures",
     "filter": "filtre",
-    "sparkCaption": "{{count}} bans de {{name}} sur 24 heures, heure par heure"
+    "sparkCaption": "{{count}} bans de {{name}} sur 24 heures, heure par heure",
+    "duration": "Durée",
+    "durationHint": "Plus courte que le bantime : BanviewR débannit à l'heure dite. Plus longue : utilisez Ma liste (Blocklists) avec une expiration.",
+    "jailBantime": "Celle de la jail ({{bantime}})"
   },
   "errors": {
     "READ_ONLY": "BanviewR est en lecture seule : il ne modifie ni fail2ban ni le pare-feu.",
@@ -814,5 +817,43 @@
     "inLists": "Bloquée par :",
     "addThis": "Ajouter à ma liste",
     "blocked": "{{entry}} ajoutée à ma liste."
+  },
+  "jail": {
+    "unit": "Unité",
+    "units": {
+      "m": "min",
+      "h": "heures",
+      "d": "jours"
+    },
+    "settingsTitle": "Réglages",
+    "save": "Enregistrer",
+    "settingsHint": "Une adresse est bannie après {{maxretry}} échecs en {{findtime}}, pour {{bantime}}.",
+    "saved": "Réglages appliqués et enregistrés.",
+    "appliedOnly": "Appliqué à chaud seulement : fail2ban l'oubliera à son prochain rechargement.",
+    "notPersistable": "Les changements s'appliquent à chaud, mais fail2ban les oubliera à son prochain rechargement : le dossier jail.d n'est pas inscriptible par BanviewR. Pour les garder, montez /etc/fail2ban/jail.d en écriture (voir le README, section Jail settings). BanviewR écrit alors uniquement son propre fichier jail.d/zz-banviewr.local.",
+    "ignoreTitle": "Liste blanche (ignoreip)",
+    "ignoreIntro": "Adresses et réseaux que cette jail ne bannit jamais.",
+    "ignoreEmpty": "Aucune adresse.",
+    "ignoreAdd": "Ajouter une adresse ou un réseau",
+    "bansTitle": "Bans",
+    "failedNow": "Échecs en cours",
+    "totalBanned": "Bans depuis le démarrage",
+    "unbanAll": "Débannir tout",
+    "unbanAllConfirm": "Débannir les {{count}} adresses ?",
+    "unbannedAll_one": "{{count}} adresse débannie.",
+    "unbannedAll_other": "{{count}} adresses débannies."
+  },
+  "filterTest": {
+    "title": "Tester le filtre",
+    "intro": "Collez des lignes de log : fail2ban-regex dit lesquelles le filtre de cette jail compterait comme des échecs.",
+    "lines": "Lignes de log",
+    "regex": "Ou une failregex à vous (facultatif)",
+    "regexHint": "Avec <HOST> à la place de l'adresse, par exemple : Failed password for .* from <HOST>",
+    "run": "Tester",
+    "running": "Test en cours…",
+    "summary": "{{lines}} lignes : {{matched}} reconnues, {{missed}} non reconnues, {{ignored}} ignorées.",
+    "matched": "Lignes reconnues",
+    "missed": "Lignes non reconnues",
+    "firstOnly": "Seules les {{count}} premières sont affichées."
   }
 }

@@ -1,12 +1,12 @@
 import { BlockList, isIP } from 'node:net';
-import { gt } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { AGENT_BY_MAX } from '../shared/agents.ts';
 import type { JailAction } from '../shared/fail2ban.ts';
 import { audited, type Caller, recordAudit } from './audit.ts';
 import { syncBans } from './banEvents.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
-import { sessions } from './db/schema.ts';
+import { sessions, timedUnbans } from './db/schema.ts';
 import { AppError } from './errors.ts';
 import { notifyAction } from './notifications.ts';
 
@@ -105,6 +105,12 @@ export async function changeBan(
   await audited(db, caller, { action: `jail.${verb}`, hostId, target, detail: jail }, () =>
     host[verb](jail, target, callerLabel(caller)),
   );
+  // An unban before the end of a ban of chosen length: nothing left to unban later
+  if (verb === 'unban') {
+    db.delete(timedUnbans)
+      .where(and(eq(timedUnbans.hostId, hostId), eq(timedUnbans.jail, jail), eq(timedUnbans.target, target)))
+      .run();
+  }
   notifyAction(db, caller, { hostId, action: verb, target, jail });
 }
 

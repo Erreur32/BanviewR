@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-05
+
+### For users
+
+- **A page per jail** (click its name on the Jails page): bans now, failures and **Unban all**; `bantime`, `findtime` and `maxretry` (admins); the allow list `ignoreip`, add and remove (admins); a **filter test** that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`, and shows which lines match.
+- Settings apply at once and are kept across fail2ban reloads in BanviewR's own `jail.d/zz-banviewr.local` when `/etc/fail2ban/jail.d` is mounted read-write (new commented line in `docker-compose.yml`); otherwise the page says they are live only. `jail.conf`, `jail.local` and your files are never touched.
+- Ban for a chosen time, shorter than the jail's bantime (10 minutes to 7 days): fail2ban has no per-ban length, BanviewR unbans it on time. Longer is refused with a pointer to My list.
+
+### Security
+
+- A typed failregex must hold an address tag and look like neither a path nor a filter name: `fail2ban-regex` would otherwise read any file of the machine.
+
+### For developers
+
+- Connector methods `jailSettings`, `configWritable`, `setJailSettings`, `unbanMany`, `testFilter`; agents refuse settings and the filter test for now, and unban all one address at a time. Routes `GET|PATCH /api/hosts/:hostId/jails/:jail/settings` (`admin` to change), `POST .../unban-all`, `POST .../filter-test` (`write`), `duration` on `POST .../ban`. Table `timed_unbans` (migration 0014), swept every minute. Audit actions `jail.settings`, `jail.unbanall`.
+- Checked on the test VM: live change, `persistable` false with the read-only mount; with `jail.d` writable, the drop-in written and kept by a full fail2ban reload; ignoreip add and remove; unban all; timed ban refused past the bantime; filter test and a broken regex.
+
 ## [0.14.0] - 2026-12-05
 
 ### For users

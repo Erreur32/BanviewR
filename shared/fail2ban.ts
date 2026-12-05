@@ -15,6 +15,81 @@ const notTooWide = (cidr: string) => {
 export const unbanTarget = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 export const banTarget = unbanTarget.refine((t) => !t.includes('/') || notTooWide(t), 'Network too wide');
 
+// Seconds; -1 is a permanent ban
+export const BANTIME_MAX = 10 * 365 * 86400;
+export const jailSettings = z.object({
+  bantime: z.number(),
+  findtime: z.number(),
+  maxretry: z.number(),
+  // Addresses and networks fail2ban never bans in this jail
+  ignoreip: z.array(z.string()),
+});
+export type JailSettings = z.infer<typeof jailSettings>;
+
+// What changes, the rest stays. Applied at once; kept across fail2ban reloads when the config is writable.
+export const jailSettingsChange = z
+  .object({
+    bantime: z
+      .number()
+      .int()
+      .refine((v) => v === -1 || (v >= 1 && v <= BANTIME_MAX), 'Between 1 second and 10 years, or -1 for permanent')
+      .optional(),
+    findtime: z
+      .number()
+      .int()
+      .min(1)
+      .max(365 * 86400)
+      .optional(),
+    maxretry: z.number().int().min(1).max(1000).optional(),
+    ignoreipAdd: z.array(unbanTarget).max(50).optional(),
+    ignoreipRemove: z.array(z.string().min(1).max(64)).max(50).optional(),
+  })
+  .refine((c) => Object.values(c).some((v) => v !== undefined), 'Nothing to change');
+export type JailSettingsChange = z.infer<typeof jailSettingsChange>;
+
+export const jailSettingsResult = z.object({
+  settings: jailSettings,
+  // Changes are written to jail.d/zz-banviewr.local too, so fail2ban keeps them when it reloads
+  persistable: z.boolean(),
+});
+
+// A manual ban can end before the jail's bantime: BanviewR unbans it then
+export const banBody = z.object({
+  target: banTarget,
+  duration: z.number().int().min(60).max(BANTIME_MAX).optional(),
+});
+
+// Log lines run through the jail's filter (or a failregex typed in) with fail2ban-regex
+export const FILTER_TEST_MAX = 200_000;
+export const filterTestBody = z.object({
+  lines: z.string().min(1).max(FILTER_TEST_MAX),
+  // fail2ban-regex also takes a file or a filter name in this place: a typed regex must hold an address
+  // tag and look like neither, or it could read any file of the machine
+  failregex: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .refine((r) => /<(HOST|ADDR|IP4|IP6|CIDR|DNS|F-ID)>/.test(r), 'Needs <HOST> (or <ADDR>, <F-ID>...)')
+    .refine((r) => !/^[\w./~-]+(\[.*\])?$/s.test(r) && !/^[./~]/.test(r), 'Must be a regex, not a file or filter name')
+    .optional(),
+});
+export const filterTestResult = z.object({
+  // The filter or regex that was used
+  filter: z.string(),
+  lines: z.number(),
+  matched: z.number(),
+  missed: z.number(),
+  ignored: z.number(),
+  regexes: z.array(z.object({ regex: z.string(), hits: z.number() })),
+  // The first ones of each
+  matchedLines: z.array(z.string()),
+  missedLines: z.array(z.string()),
+  // fail2ban-regex's own message: a regex that does not compile, an unknown filter
+  error: z.string().nullable(),
+});
+export type FilterTestResult = z.infer<typeof filterTestResult>;
+
 export const jailAction = z.enum(['start', 'stop', 'reload']);
 export type JailAction = z.infer<typeof jailAction>;
 

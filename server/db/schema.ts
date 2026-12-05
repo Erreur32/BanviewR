@@ -270,3 +270,21 @@ export const blocklistEntries = sqliteTable(
     index('blocklist_entries_expires').on(t.expiresAt),
   ],
 );
+
+// A manual ban shorter than its jail's bantime: BanviewR unbans it at unbanAt (fail2ban has no
+// per-ban duration). Dropped when the address is unbanned before.
+export const timedUnbans = sqliteTable(
+  'timed_unbans',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    hostId: integer('host_id')
+      .notNull()
+      .references(() => hosts.id, { onDelete: 'cascade' }),
+    jail: text('jail').notNull(),
+    target: text('target').notNull(),
+    unbanAt: integer('unban_at', { mode: 'timestamp' }).notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('timed_unbans_due').on(t.unbanAt)],
+);

@@ -7,6 +7,9 @@ import { type ConnectorReads, refuseWrites } from './readOnly.ts';
 // An instance reached through its agent's connection. Changes go through only when the agent said
 // AGENT_WRITE=true in its hello; otherwise they are refused here, and the agent refuses them too.
 // Blocklists are refused whatever it says: they stay on the central's own machine for now.
+const noSettings = () =>
+  new AppError('FORBIDDEN', 'Jail settings are not available on an instance reached through an agent yet');
+
 export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): Fail2banConnector {
   const id = host.id;
   const writable = () => {
@@ -38,6 +41,14 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     firewall: () => hub.call(id, 'firewall', []),
     // No blocklist on an agent's machine, so none can hold it
     blocklistsHolding: async () => [],
+    // shortcut: jail settings stay on the central's own machine until the agent protocol carries them
+    jailSettings: async () => {
+      throw noSettings();
+    },
+    configWritable: async () => false,
+    testFilter: async () => {
+      throw noSettings();
+    },
   };
   const noBlocklists = () =>
     new AppError('FORBIDDEN', 'Blocklists are not available on an instance reached through an agent');
@@ -54,6 +65,14 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     jailAction: async (jail, action, by) => {
       writable();
       await hub.call(id, 'jailAction', [jail, action, who(by)]);
+    },
+    // One by one with the unban the agent knows: no new method its older versions would refuse
+    unbanMany: async (jail, targets, by) => {
+      writable();
+      for (const target of targets) await hub.call(id, 'unban', [jail, target, who(by)]);
+    },
+    setJailSettings: async () => {
+      throw noSettings();
     },
   };
 }

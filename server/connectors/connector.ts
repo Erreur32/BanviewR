@@ -1,4 +1,12 @@
-import type { BanRow, JailAction, JailConfig, JailStatus } from '../../shared/fail2ban.ts';
+import type {
+  BanRow,
+  FilterTestResult,
+  JailAction,
+  JailConfig,
+  JailSettings,
+  JailSettingsChange,
+  JailStatus,
+} from '../../shared/fail2ban.ts';
 import type { HostStatus } from '../../shared/hosts.ts';
 import type { hosts } from '../db/schema.ts';
 import type { RawBan } from './sqliteReader.ts';
@@ -14,6 +22,16 @@ export interface Fail2banConnector {
   ban(jail: string, target: string, by?: string): Promise<void>;
   unban(jail: string, target: string, by?: string): Promise<void>;
   jailAction(jail: string, action: JailAction, by?: string): Promise<void>;
+  // Several addresses or networks out of a jail at once
+  unbanMany(jail: string, targets: string[], by?: string): Promise<void>;
+  // What fail2ban runs with now, which may differ from the files after a change
+  jailSettings(jail: string): Promise<JailSettings>;
+  // Log lines through the jail's filter, or through failregex when given (fail2ban-regex)
+  testFilter(jail: string, lines: string, failregex?: string): Promise<FilterTestResult>;
+  // Whether a change can also be written to the instance's jail.d, so a fail2ban reload keeps it
+  configWritable(): Promise<boolean>;
+  // Applied at once, then written to jail.d when it can be
+  setJailSettings(jail: string, change: JailSettingsChange, by?: string): Promise<{ persisted: boolean }>;
   activeBans(): Promise<BanRow[]>;
   recentBans(limit: number): Promise<BanRow[]>;
   // Oldest first, read page by page: a first import can hold years of bans

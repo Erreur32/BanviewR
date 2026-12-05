@@ -9,6 +9,7 @@ import { localConnector } from './connectors/local.ts';
 import { openDb } from './db/index.ts';
 import { detectFirewall } from './embedded.ts';
 import { openGeoIp } from './geoip.ts';
+import { startTimedUnbans } from './jailSettings.ts';
 import { startManualExpiry } from './manualBlocklist.ts';
 
 const db = openDb(join(config.dataDir, 'banviewr.db'), {
@@ -50,6 +51,7 @@ app.log.info(detection, 'Local fail2ban detection');
 startBanSync(app, config.banHistoryDays);
 startBlocklistRefresh(app);
 startManualExpiry(app);
+startTimedUnbans(app);
 app.embedded.startWatch();
 void app.embedded.resume();
 

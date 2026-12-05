@@ -1,14 +1,21 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { constants, existsSync } from 'node:fs';
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { AppError } from '../errors.ts';
 import type { Fail2banConnector } from './connector.ts';
-import { readJailConfigs } from './jailConfig.ts';
+import { parseFilterTest, parseIgnoreList, readJailConfigs, writeJailOverrides } from './jailConfig.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
 const run = promisify(execFile);
 const TIMEOUT_MS = 10_000;
+// Addresses per unbanip command: one process instead of thousands
+const UNBAN_CHUNK = 500;
+// A user regex can be slow on purpose: fail2ban-regex is killed past this
+const REGEX_TIMEOUT_MS = 15_000;
 // A jail fed by a blocklist can list tens of thousands of addresses
 const MAX_OUTPUT = 16 * 1024 * 1024;
 
@@ -157,6 +164,7 @@ async function dropBlocklist(set: string) {
 export function localConnector(
   host: { socketPath: string; dbPath: string; confPath: string },
   client = 'fail2ban-client',
+  regexTool = 'fail2ban-regex',
 ): Fail2banConnector {
   const exec = (args: string[]) =>
     limited(() => run(client, ['-s', host.socketPath, ...args], { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT }));
@@ -177,6 +185,31 @@ export function localConnector(
 
   const jail = async (name: string) => parseJailStatus(name, await command(['status', name]));
 
+  async function jailSettings(name: string) {
+    const [bantime, findtime, maxretry, ignored] = await Promise.all(
+      ['bantime', 'findtime', 'maxretry', 'ignoreip'].map((key) => command(['get', name, key])),
+    );
+    return {
+      bantime: Number(bantime),
+      findtime: Number(findtime),
+      maxretry: Number(maxretry),
+      ignoreip: parseIgnoreList(ignored ?? ''),
+    };
+  }
+
+  // jail.d, or the folder that would hold it, writable by this process (a :ro mount is not)
+  async function configWritable() {
+    for (const dir of [join(host.confPath, 'jail.d'), host.confPath]) {
+      try {
+        await access(dir, constants.W_OK);
+        return true;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return false;
+      }
+    }
+    return false;
+  }
+
   return {
     async status() {
       try {
@@ -194,6 +227,56 @@ export function localConnector(
     listJails: async () => Promise.all(parseJailList(await command(['status'])).map(jail)),
     ban: async (name, target) => void (await command(['set', name, 'banip', target])),
     unban: async (name, target) => void (await command(['set', name, 'unbanip', target])),
+    async unbanMany(name, targets) {
+      for (let i = 0; i < targets.length; i += UNBAN_CHUNK) {
+        await command(['set', name, 'unbanip', ...targets.slice(i, i + UNBAN_CHUNK)]);
+      }
+    },
+    jailSettings,
+    configWritable,
+    async testFilter(name, lines, failregex) {
+      const filter = failregex ?? readJailConfigs(host.confPath).find((c) => c.name === name)?.filter;
+      if (!filter) throw new AppError('NOT_FOUND', 'This jail has no filter in its config');
+      const dir = await mkdtemp(join(tmpdir(), 'bvr-regex-'));
+      try {
+        const log = join(dir, 'lines.log');
+        await writeFile(log, lines);
+        // -- ends the options: a regex starting with - stays a regex
+        const args = ['--print-all-matched', '--print-all-missed', '-c', host.confPath, '--', log, filter];
+        const { stdout } = await limited(() =>
+          run(regexTool, args, { timeout: REGEX_TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
+        ).catch((err: { stdout?: string; killed?: boolean }) => {
+          if (err.killed) throw new AppError('UNAVAILABLE', 'fail2ban-regex took too long');
+          return { stdout: err.stdout ?? '' };
+        });
+        return parseFilterTest(filter, stdout);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    async setJailSettings(name, change) {
+      const changed: Record<string, string> = {};
+      for (const key of ['bantime', 'findtime', 'maxretry'] as const) {
+        const value = change[key];
+        if (value === undefined) continue;
+        await command(['set', name, key, String(value)]);
+        changed[key] = String(value);
+      }
+      for (const ip of change.ignoreipAdd ?? []) await command(['set', name, 'addignoreip', ip]);
+      if (change.ignoreipRemove?.length) {
+        // fail2ban errors on an address it does not hold
+        const current = (await jailSettings(name)).ignoreip;
+        for (const ip of change.ignoreipRemove.filter((r) => current.includes(r))) {
+          await command(['set', name, 'delignoreip', ip]);
+        }
+      }
+      if (change.ignoreipAdd?.length || change.ignoreipRemove?.length) {
+        changed.ignoreip = (await jailSettings(name)).ignoreip.join(' ');
+      }
+      if (!(await configWritable())) return { persisted: false };
+      writeJailOverrides(host.confPath, name, changed);
+      return { persisted: true };
+    },
     async jailAction(name, action) {
       // These read the jail files on the client side: from the instance's folder, not /etc/fail2ban
       // (an embedded instance has its own)
