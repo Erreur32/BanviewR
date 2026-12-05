@@ -462,7 +462,14 @@
       "ignore": "Allow list",
       "attempts": "Attempts"
     },
-    "banButton": "+ Ban an address"
+    "banButton": "+ Ban an address",
+    "pills": {
+      "failing": "Failing now",
+      "totalFailed": "Failures since start",
+      "totalBanned": "Bans since start",
+      "files_one": "{{count}} watched file",
+      "files_other": "{{count}} watched files"
+    }
   },
   "errors": {
     "READ_ONLY": "BanviewR runs read-only: it does not change fail2ban or the firewall.",
@@ -582,7 +589,14 @@
     "lastBan": "Last ban",
     "notBanned": "This address is not banned right now.",
     "history": "Ban history",
-    "noHistory": "No ban of this address in the history."
+    "noHistory": "No ban of this address in the history.",
+    "repeat": "Repeat offender",
+    "frequency": "Ban frequency",
+    "everyDays_one": "every day",
+    "everyDays_other": "every {{count}} days",
+    "strip": "Ban timeline",
+    "everyHours_one": "every hour",
+    "everyHours_other": "every {{count}} hours"
   },
   "notifications": {
     "title": "Notifications",
@@ -690,7 +704,9 @@
       "ip-orphan": "In {{target}} but not banned by fail2ban: still blocked.",
       "orphan-set": "The ipset {{target}} has entries but no rule uses it.",
       "dangling-rule": "A rule matches the ipset {{target}}, which does not exist."
-    }
+    },
+    "copyFix": "Copy",
+    "fixCopied": "Command copied: run it on the machine."
   },
   "blocklists": {
     "title": "Blocklists",

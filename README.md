@@ -87,6 +87,7 @@ Next:
 - [x] **Taken from LogviewR (part 1):** another tool's ipset copied into My list, bans in CDN, public DNS and crawler ranges flagged, allow list overview
 - [x] **Diagnostics:** per instance, what BanviewR can reach (socket, database, log, firewall) and fail2ban settings worth a look, each with the line to fix it
 - [x] **fail2ban's log (taken from LogviewR, part 2):** Log page with filters, attempts in progress with a gauge up to maxretry and a "ban imminent" badge, log lines on the address page
+- [x] **Taken from LogviewR, part 3:** richer jail cards, repeat offenders and ban timeline on the address page, clickable stats legend, firewall audit with the command to fix each issue
 
 ## Stack
 

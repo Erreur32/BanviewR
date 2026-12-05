@@ -120,6 +120,14 @@ function OverTime({ stats, fold }: { stats: BanStats; fold: ReturnType<typeof fo
   const { t } = useTranslation();
   const labels = useLabels();
   const { nameOf, colorOf, parts } = useSeries(stats);
+  // Jails taken out of the chart from its legend
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (name: string) =>
+    setHidden((was) => {
+      const next = new Set(was);
+      if (!next.delete(name)) next.add(name);
+      return next;
+    });
   const weekly = fold.days.length > WEEKLY_AFTER;
   const buckets = new Map<string, Map<string, number>>();
   for (const { date } of fold.days) {
@@ -132,7 +140,8 @@ function OverTime({ stats, fold }: { stats: BanStats; fold: ReturnType<typeof fo
   }
   const colorByName = new Map(parts.map((p) => [p.name, p.color]));
   for (const s of stats.slots) if (!colorByName.has(nameOf(s.jail))) colorByName.set(nameOf(s.jail), colorOf(s.jail));
-  const names = [...colorByName.keys()];
+  const allNames = [...colorByName.keys()];
+  const names = allNames.filter((name) => !hidden.has(name));
   const columns: BarColumn[] = [...buckets].map(([key, values]) => ({
     key,
     label: weekly ? t('stats.weekOf', { date: labels.day(key) }) : labels.day(key),
@@ -145,7 +154,13 @@ function OverTime({ stats, fold }: { stats: BanStats; fold: ReturnType<typeof fo
       )}
     />
   );
-  const legend = <Legend items={names.map((name) => ({ name, color: colorByName.get(name) ?? OTHER_COLOR }))} />;
+  const legend = (
+    <Legend
+      items={allNames.map((name) => ({ name, color: colorByName.get(name) ?? OTHER_COLOR }))}
+      hidden={hidden}
+      onToggle={toggle}
+    />
+  );
   const title = t('stats.overTime');
 
   return (
