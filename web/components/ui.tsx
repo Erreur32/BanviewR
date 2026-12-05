@@ -197,6 +197,8 @@ export function TextAreaField({ label, hint, ...props }: FieldProps & TextareaHT
   );
 }
 
+const MODAL_WIDTHS = { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' } as const;
+
 // A native modal dialog: focus kept inside, Escape and the close button call onClose. The content
 // mounts only while open, so a form inside starts empty each time.
 export function Modal({
@@ -209,7 +211,7 @@ export function Modal({
   open: boolean;
   title: ReactNode;
   onClose: () => void;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl';
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -227,7 +229,7 @@ export function Modal({
     <dialog
       ref={dialog}
       onClose={onClose}
-      className={`m-auto max-h-[90vh] w-full ${size === 'lg' ? 'max-w-2xl' : 'max-w-lg'} rounded-lg border border-border bg-bg1 p-6 text-text backdrop:bg-black/60`}
+      className={`m-auto max-h-[90vh] w-full ${MODAL_WIDTHS[size]} rounded-lg border border-border bg-bg1 p-6 text-text backdrop:bg-black/60`}
     >
       {open && (
         <>

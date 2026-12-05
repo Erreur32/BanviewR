@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import { errorText } from '../errors.ts';
@@ -68,16 +68,46 @@ export function HostPicker() {
 // Per-instance pages render for the instance chosen in the sidebar.
 // children should key on hostId, to drop the state of the previous instance.
 // In the global view, a page with `global` gets ALL_HOSTS (its data comes from /api/all);
-// the others are shown once per instance, one under the other.
+// the others are shown once per instance, one under the other, or with `tabs` one at a time.
 export function HostSwitch({
   children,
   global = false,
+  tabs = false,
 }: {
   children: (hostId: number) => ReactNode;
   global?: boolean;
+  tabs?: boolean;
 }) {
   const { t } = useTranslation();
   const { hosts, list, hostId } = useHost();
+  const [tab, setTab] = useState<number | null>(null);
+  if (hostId === ALL_HOSTS && !global && tabs) {
+    const shown = list.find((h) => h.id === tab) ?? list[0];
+    return (
+      <div className="space-y-4">
+        <div role="tablist" aria-label={t('nav.instance')} className="flex flex-wrap gap-1 border-border border-b">
+          {list.map((host) => (
+            <button
+              key={host.id}
+              type="button"
+              role="tab"
+              aria-selected={host.id === shown?.id}
+              onClick={() => setTab(host.id)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+                host.id === shown?.id
+                  ? 'border-accent font-semibold text-text'
+                  : 'border-transparent text-muted hover:text-text'
+              }`}
+            >
+              {host.name}
+              <span className="ml-2 text-xs text-muted">{t(`instances.place.${placeOf(host)}`)}</span>
+            </button>
+          ))}
+        </div>
+        {shown && children(shown.id)}
+      </div>
+    );
+  }
   if (hostId === ALL_HOSTS && !global) {
     return (
       <div className="space-y-8">

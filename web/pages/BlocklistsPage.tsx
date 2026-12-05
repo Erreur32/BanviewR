@@ -10,11 +10,21 @@ import {
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
-import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
+import {
+  Badge,
+  Button,
+  CheckboxField,
+  ConfirmButton,
+  ErrorText,
+  Modal,
+  SelectField,
+  Table,
+  TextField,
+} from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery, useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
-import { ManualBlocklistCard } from './ManualBlocklist.tsx';
+import { ManualBlocklist } from './ManualBlocklist.tsx';
 
 const listsKey = (hostId: number) => ['hosts', hostId, 'blocklists'];
 
@@ -48,21 +58,24 @@ function DirectionSelect({
   );
 }
 
-function AddCard({ hostId }: { hostId: number }) {
+// Added off unless asked, then loaded at once
+function AddForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [direction, setDirection] = useState<BlocklistDirection>('in');
+  const [enable, setEnable] = useState(true);
   const create = useMutation({
-    mutationFn: () => api.post(`/hosts/${hostId}/blocklists`, { name, url, direction }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: listsKey(hostId) });
-      notify('success', t('blocklists.added', { name }));
-      setName('');
-      setUrl('');
-      setDirection('in');
+    mutationFn: async () => {
+      const made = await api.post<{ blocklist: BlocklistRow }>(`/hosts/${hostId}/blocklists`, { name, url, direction });
+      if (enable) await api.patch(`/hosts/${hostId}/blocklists/${made.blocklist.id}`, { enabled: true });
     },
+    onSuccess: () => {
+      notify('success', t('blocklists.added', { name }));
+      onDone();
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: listsKey(hostId) }),
   });
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -76,45 +89,60 @@ function AddCard({ hostId }: { hostId: number }) {
   }
 
   return (
-    <Card title={t('blocklists.addTitle')}>
-      <form onSubmit={submit}>
-        <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
-        <SelectField label={t('blocklists.preset')} value="" onChange={(e) => pick(e.target.value)}>
-          <option value="">{t('blocklists.custom')}</option>
-          {BLOCKLIST_PRESETS.map((p, i) => (
-            <option key={p.url} value={i}>
-              {p.name}
-            </option>
-          ))}
-        </SelectField>
+    <form onSubmit={submit}>
+      <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
+      <SelectField label={t('blocklists.preset')} value="" onChange={(e) => pick(e.target.value)}>
+        <option value="">{t('blocklists.custom')}</option>
+        {BLOCKLIST_PRESETS.map((p, i) => (
+          <option key={p.url} value={i}>
+            {p.name}
+          </option>
+        ))}
+      </SelectField>
+      <div className="grid gap-x-4 sm:grid-cols-2">
         <TextField label={t('blocklists.name')} value={name} onChange={(e) => setName(e.target.value)} required />
-        <TextField
-          label={t('blocklists.url')}
-          hint={t('blocklists.urlHint')}
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          required
-        />
         <DirectionSelect label={t('blocklists.direction')} value={direction} onChange={setDirection} />
-        <Button type="submit" disabled={create.isPending}>
-          {t('blocklists.add')}
+      </div>
+      <TextField
+        label={t('blocklists.url')}
+        hint={t('blocklists.urlHint')}
+        type="url"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        required
+      />
+      <p className="mb-4 rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-muted">
+        {t('blocklists.privacy')}
+      </p>
+      <CheckboxField label={t('blocklists.enableNow')} checked={enable} onChange={(e) => setEnable(e.target.checked)} />
+      <div className="mt-4 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onDone}>
+          {t('common.cancel')}
         </Button>
-      </form>
-    </Card>
+        <Button type="submit" disabled={create.isPending}>
+          {create.isPending ? t('blocklists.loading') : t(enable ? 'blocklists.addOn' : 'blocklists.add')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
-function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRow; canWrite: boolean }) {
-  const { t, i18n } = useTranslation();
-  const formatDate = useFormatDateTime();
+const sourceOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
+function useListActions(hostId: number, list: BlocklistRow, name: string) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const base = `/hosts/${hostId}/blocklists/${list.id}`;
   const options = {
     onSettled: () => queryClient.invalidateQueries({ queryKey: listsKey(hostId) }),
     onError: (err: Error) => notify('error', errorText(t, err)),
   };
-  const name = list.kind === 'manual' ? t('manual.title') : list.name;
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => api.patch(base, { enabled }),
     onSuccess: (_done: unknown, enabled: boolean) =>
@@ -138,76 +166,159 @@ function ListRow({ hostId, list, canWrite }: { hostId: number; list: BlocklistRo
     ...options,
   });
   const busy = toggle.isPending || turn.isPending || reload.isPending || remove.isPending;
+  return { toggle, turn, reload, remove, busy };
+}
+
+// Everything about one list that the table leaves out: source, sets, errors, direction, delete
+function ListDetails({
+  hostId,
+  list,
+  name,
+  canWrite,
+  onDone,
+}: Readonly<{ hostId: number; list: BlocklistRow; name: string; canWrite: boolean; onDone: () => void }>) {
+  const { t } = useTranslation();
+  const formatDate = useFormatDateTime();
+  const { turn, remove, busy } = useListActions(hostId, list, name);
+  return (
+    <div className="space-y-4 text-sm">
+      <dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-2">
+        <dt className="text-muted">{t('blocklists.source')}</dt>
+        <dd className="break-all font-mono text-xs">{list.kind === 'manual' ? t('manual.byHand') : list.url}</dd>
+        <dt className="text-muted">{t('blocklists.sets')}</dt>
+        <dd className="font-mono text-xs">
+          {list.set}
+          {list.entries6 > 0 && `, ${list.set}-6`}
+        </dd>
+        <dt className="text-muted">{t('blocklists.loadedAt')}</dt>
+        <dd>{list.loadedAt ? formatDate(list.loadedAt) : t('blocklists.never')}</dd>
+        {list.copyAt && (
+          <>
+            <dt className="text-muted">{t('blocklists.copy')}</dt>
+            <dd>{formatDate(list.copyAt)}</dd>
+          </>
+        )}
+        {list.skipped > 0 && (
+          <>
+            <dt className="text-muted">{t('blocklists.left')}</dt>
+            <dd>{t('blocklists.skipped', { count: list.skipped })}</dd>
+          </>
+        )}
+      </dl>
+      {list.lastError && (
+        <p className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-danger">{list.lastError}</p>
+      )}
+      {canWrite ? (
+        <DirectionSelect
+          label={t('blocklists.direction')}
+          value={list.direction}
+          disabled={busy}
+          onChange={(d) => turn.mutate(d)}
+        />
+      ) : (
+        <p>
+          <span className="text-muted">{t('blocklists.direction')} : </span>
+          {t(`blocklists.directions.${list.direction}`)}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-between gap-2">
+        {canWrite ? (
+          <ConfirmButton
+            disabled={busy}
+            confirmLabel={t('blocklists.confirmDelete')}
+            onConfirm={() => remove.mutate(undefined, { onSuccess: onDone })}
+          >
+            {t('blocklists.delete')}
+          </ConfirmButton>
+        ) : (
+          <span />
+        )}
+        <Button variant="secondary" onClick={onDone}>
+          {t('common.close')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ListRow({
+  hostId,
+  list,
+  canWrite,
+  onDetails,
+}: Readonly<{ hostId: number; list: BlocklistRow; canWrite: boolean; onDetails: () => void }>) {
+  const { t, i18n } = useTranslation();
+  const formatDate = useFormatDateTime();
+  const name = list.kind === 'manual' ? t('manual.title') : list.name;
+  const { toggle, reload, busy } = useListActions(hostId, list, name);
 
   return (
     <tr>
       <td>
-        {list.kind === 'manual' ? t('manual.title') : list.name}{' '}
-        <Badge tone={list.enabled ? 'ok' : 'neutral'}>{t(list.enabled ? 'blocklists.on' : 'blocklists.off')}</Badge>
+        <span className="font-medium">{name}</span>
         <p className="max-w-xs truncate text-xs text-muted" title={list.url}>
-          {list.kind === 'manual' ? t('manual.byHand') : list.url}
+          {list.kind === 'manual' ? t('manual.byHand') : sourceOf(list.url)}
         </p>
+        {list.lastError && (
+          <p className="max-w-xs truncate text-xs text-warn" title={list.lastError}>
+            {list.lastError}
+          </p>
+        )}
       </td>
-      <td className="whitespace-nowrap">
+      <td className="whitespace-nowrap text-right tabular-nums">
         {list.entries.toLocaleString(i18n.language)}
         {list.entries6 > 0 && (
           <p className="text-xs text-muted">
             {t('blocklists.ofIpv6', { formatted: list.entries6.toLocaleString(i18n.language) })}
           </p>
         )}
-        {list.skipped > 0 && <p className="text-xs text-muted">{t('blocklists.skipped', { count: list.skipped })}</p>}
       </td>
-      <td className="text-xs">
-        {list.loadedAt ? formatDate(list.loadedAt) : <span className="text-muted">{t('blocklists.never')}</span>}
-        {list.lastError && <p className="text-danger">{list.lastError}</p>}
-        {list.copyAt && <p className="text-muted">{t('blocklists.copyAt', { date: formatDate(list.copyAt) })}</p>}
-        <p className="font-mono text-muted">
-          {list.set}
-          {list.entries6 > 0 && `, ${list.set}-6`}
-        </p>
+      <td>
+        <Badge>{t(`blocklists.directions.${list.direction}`)}</Badge>
       </td>
-      <td className="text-xs">
+      <td className="whitespace-nowrap text-xs text-muted">
+        {list.loadedAt ? formatDate(list.loadedAt) : t('blocklists.never')}
+      </td>
+      <td>
         {canWrite ? (
-          <DirectionSelect
-            label={t('blocklists.direction')}
-            value={list.direction}
-            disabled={busy}
-            onChange={(d) => turn.mutate(d)}
-          />
+          <label className="inline-flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={list.enabled}
+              disabled={busy}
+              onChange={(e) => toggle.mutate(e.target.checked)}
+              className="h-4 w-4 accent-[var(--color-ok)]"
+            />
+            <span className={list.enabled ? 'text-ok' : 'text-muted'}>
+              {toggle.isPending ? t('blocklists.loading') : t(list.enabled ? 'blocklists.on' : 'blocklists.off')}
+            </span>
+          </label>
         ) : (
-          t(`blocklists.directions.${list.direction}`)
+          <Badge tone={list.enabled ? 'ok' : 'neutral'}>{t(list.enabled ? 'blocklists.on' : 'blocklists.off')}</Badge>
         )}
       </td>
-      {canWrite && (
-        <td>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => toggle.mutate(!list.enabled)}>
-              {toggle.isPending
-                ? t('blocklists.loading')
-                : t(list.enabled ? 'blocklists.turnOff' : 'blocklists.turnOn')}
-            </Button>
-            {list.enabled && (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => reload.mutate()}>
-                {reload.isPending ? t('blocklists.loading') : t('blocklists.refresh')}
-              </Button>
-            )}
-            <ConfirmButton
-              size="sm"
-              disabled={busy}
-              confirmLabel={t('blocklists.confirmDelete')}
-              onConfirm={() => remove.mutate()}
-            >
-              {t('blocklists.delete')}
-            </ConfirmButton>
-          </div>
-        </td>
-      )}
+      <td className="whitespace-nowrap text-right">
+        {canWrite && list.enabled && (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => reload.mutate()}
+            title={t('blocklists.refresh')}
+          >
+            {reload.isPending ? t('blocklists.loading') : t('blocklists.refresh')}
+          </Button>
+        )}{' '}
+        <Button size="sm" variant="secondary" onClick={onDetails}>
+          {t('blocklists.details')}
+        </Button>
+      </td>
     </tr>
   );
 }
 
-function HostBlocklists({ hostId }: { hostId: number }) {
-  const { t } = useTranslation();
+function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
+  const { t, i18n } = useTranslation();
   const roleCanWrite = useCanChangeFail2ban('admin');
   const hostWritable = useHostWritable(hostId, 'blocklists');
   const canWrite = roleCanWrite && hostWritable;
@@ -216,29 +327,86 @@ function HostBlocklists({ hostId }: { hostId: number }) {
     queryKey: listsKey(hostId),
     queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),
   });
+  const [adding, setAdding] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [detailsId, setDetailsId] = useState<number | null>(null);
   const rows = lists.data?.blocklists ?? [];
-  const columns = [t('blocklists.list'), t('blocklists.entries'), t('blocklists.loadedAt'), t('blocklists.direction')];
+  const details = rows.find((l) => l.id === detailsId);
+  const manual = rows.find((l) => l.kind === 'manual');
+  const active = rows.filter((l) => l.enabled);
+  const blocked = active.reduce((n, l) => n + l.entries, 0);
+  const columns = [
+    t('blocklists.list'),
+    <span key="n" className="block text-right">
+      {t('blocklists.entries')}
+    </span>,
+    t('blocklists.direction'),
+    t('blocklists.loadedAt'),
+    t('blocklists.state'),
+    '',
+  ];
 
   return (
-    <>
+    <div className="space-y-3">
       <ErrorText>{lists.error && errorText(t, lists.error)}</ErrorText>
       {isAgent && !hostWritable && (
         <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('blocklists.agentOff')}</p>
       )}
-      <Card title={t('blocklists.listsTitle')}>
-        {rows.length === 0 ? (
-          <p className="text-sm text-muted">{t('blocklists.none')}</p>
-        ) : (
-          <Table columns={canWrite ? [...columns, ''] : columns}>
-            {rows.map((list) => (
-              <ListRow key={list.id} hostId={hostId} list={list} canWrite={canWrite} />
-            ))}
-          </Table>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          {t('blocklists.summary', {
+            active: active.length,
+            total: rows.length,
+            blocked: blocked.toLocaleString(i18n.language),
+          })}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setManualOpen(true)}>
+            {t('manual.title')}
+            {manual ? ` (${manual.entries.toLocaleString(i18n.language)})` : ''}
+          </Button>
+          {canWrite && <Button onClick={() => setAdding(true)}>{t('blocklists.addButton')}</Button>}
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <p className="rounded-lg border border-border border-dashed p-6 text-center text-sm text-muted">
+          {t('blocklists.none')}
+        </p>
+      ) : (
+        <Table columns={columns}>
+          {rows.map((list) => (
+            <ListRow
+              key={list.id}
+              hostId={hostId}
+              list={list}
+              canWrite={canWrite}
+              onDetails={() => setDetailsId(list.id)}
+            />
+          ))}
+        </Table>
+      )}
+      <Modal open={adding} title={t('blocklists.addTitle')} size="lg" onClose={() => setAdding(false)}>
+        <AddForm hostId={hostId} onDone={() => setAdding(false)} />
+      </Modal>
+      <Modal open={manualOpen} title={t('manual.title')} size="xl" onClose={() => setManualOpen(false)}>
+        <ManualBlocklist hostId={hostId} />
+      </Modal>
+      <Modal
+        open={details !== undefined}
+        title={details ? (details.kind === 'manual' ? t('manual.title') : details.name) : ''}
+        onClose={() => setDetailsId(null)}
+      >
+        {details && (
+          <ListDetails
+            hostId={hostId}
+            list={details}
+            name={details.kind === 'manual' ? t('manual.title') : details.name}
+            canWrite={canWrite}
+            onDone={() => setDetailsId(null)}
+          />
         )}
-      </Card>
-      <ManualBlocklistCard hostId={hostId} />
-      {canWrite && <AddCard hostId={hostId} />}
-    </>
+      </Modal>
+    </div>
   );
 }
 
@@ -247,8 +415,7 @@ export function BlocklistsPage() {
   return (
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('blocklists.title')}</h1>
-      <p className="text-sm text-muted">{t('blocklists.intro')}</p>
-      <p className="text-sm text-muted">{t('blocklists.privacy')}</p>
+      <p className="max-w-4xl text-sm text-muted">{t('blocklists.intro')}</p>
       <HostSwitch>{(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
