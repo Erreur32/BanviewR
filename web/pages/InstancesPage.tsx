@@ -20,6 +20,7 @@ import {
 import { conflictText, errorText } from '../errors.ts';
 import { hostsQuery, placeOf } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { DiagnosticsModal } from './Diagnostics.tsx';
 
 function DetectionCard() {
   const { t } = useTranslation();
@@ -481,6 +482,7 @@ function InstanceRow({
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
+  const [diagnosing, setDiagnosing] = useState(false);
   const remove = useMutation({
     mutationFn: () => api.delete(`/hosts/${host.id}`),
     onSuccess: () => {
@@ -525,6 +527,9 @@ function InstanceRow({
                 {t('instances.makePrimary')}
               </Button>
             )}
+            <Button variant="secondary" size="sm" onClick={() => setDiagnosing(true)}>
+              {t('diagnostics.button')}
+            </Button>
             {host.agent && (
               <Button variant="secondary" size="sm" onClick={() => newCode.mutate()} disabled={newCode.isPending}>
                 {t('instances.agent.newCode')}
@@ -543,6 +548,7 @@ function InstanceRow({
             </ConfirmButton>
           </div>
         )}
+        {diagnosing && <DiagnosticsModal hostId={host.id} name={host.name} onClose={() => setDiagnosing(false)} />}
       </td>
     </tr>
   );

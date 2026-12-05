@@ -85,6 +85,7 @@ Next:
 - [x] **Blocklists through agents:** every list on remote instances too, checked again on the agent's machine, behind `AGENT_BLOCKLISTS`
 - [x] **Firewall sets:** the addresses of each list with search, and every ipset and nftables set of the machine, read-only
 - [x] **Taken from LogviewR (part 1):** another tool's ipset copied into My list, bans in CDN, public DNS and crawler ranges flagged, allow list overview
+- [x] **Diagnostics:** per instance, what BanviewR can reach (socket, database, log, firewall) and fail2ban settings worth a look, each with the line to fix it
 
 ## Stack
 
@@ -331,6 +332,8 @@ AI agents reach BanviewR with an API token, with the same scopes, instance limit
 - **stdio:** `BANVIEWR_TOKEN=<token> npx tsx server/mcp/stdio.ts`, from the BanviewR folder with the same environment as the server
 
 Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, `firewall_sets`, `firewall_set_entries`, `blocklist_check`, and the `banviewr://threats` resource.
+
+Admin tool (`admin` scope): `diagnostics` (fail2ban reachable, database and log readable, history length, growing bans, recidive, firewall tools).
 
 Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the instance's own blocklist), `approval_status`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. By default a change asked through MCP does not run: it waits on the **Approvals** page (menu badge, and a notification on the channels set for actions) for a person to accept or refuse it, and expires after 15 minutes. Accepted, it runs as that person, with the same checks, and the audit log keeps the request, the decision and the change. The model can pass a `reason`, shown quoted as its own words, and follow its request with `approval_status`. Only a signed-in person can decide, never a token. A token created with "Run without approval" skips this step: keep it for a trusted script.
 

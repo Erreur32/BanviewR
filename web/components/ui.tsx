@@ -71,6 +71,7 @@ const BADGE_TONES = {
   neutral: 'border-border text-muted',
   ok: 'border-ok/50 text-ok',
   danger: 'border-danger/50 text-danger',
+  warn: 'border-warn/50 text-warn',
   accent: 'border-accent/50 text-accent',
 };
 

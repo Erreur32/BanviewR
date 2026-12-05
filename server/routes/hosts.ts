@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
+import { diagnosticResult } from '../../shared/diagnostics.ts';
 import { type AgentInfo, type HostRow, hostBody, hostPatch, hostRow } from '../../shared/hosts.ts';
 import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
@@ -10,6 +11,7 @@ import { removeCopy, setName } from '../blocklists.ts';
 import type { Db } from '../db/index.ts';
 import { getHost, listHosts, primaryHostId, setPrimaryHost } from '../db/queries.ts';
 import { agents, blocklists, hosts } from '../db/schema.ts';
+import { runDiagnostics } from '../diagnostics.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 
@@ -79,6 +81,19 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: { params: hostParams, response: { 200: okResponse({ host: hostRow }) } },
     },
     async (req) => ok({ host: await toRow(getHost(db, req.params.hostId)) }),
+  );
+
+  // Paths and settings of the machine: admins only. One run asks fail2ban a few questions per jail.
+  app.get(
+    '/hosts/:hostId/diagnostics',
+    {
+      config: { access: 'admin', rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { params: hostParams, response: { 200: okResponse({ diagnostics: diagnosticResult }) } },
+    },
+    async (req) => {
+      const host = getHost(db, req.params.hostId);
+      return ok({ diagnostics: await runDiagnostics(app.connect(host), host.mode === 'agent') });
+    },
   );
 
   // Writes need a signed-in admin: these paths decide which socket and files the server

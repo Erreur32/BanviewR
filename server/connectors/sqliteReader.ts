@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import type { BanRow } from '../../shared/fail2ban.ts';
 import { AppError } from '../errors.ts';
@@ -54,3 +55,18 @@ export const bansSince = (dbPath: string, since: number, limit: number, offset: 
         )
         .all(since, limit, offset) as RawBan[],
   );
+
+// Size, ban rows and the oldest one: is fail2ban keeping history, is BanviewR able to read it
+export function databaseStats(dbPath: string) {
+  try {
+    return withDb(dbPath, (db) => {
+      const row = db.prepare('SELECT COUNT(*) AS bans, MIN(timeofban) AS oldest FROM bans').get() as {
+        bans: number;
+        oldest: number | null;
+      };
+      return { readable: true, bytes: statSync(dbPath).size, bans: row.bans, oldestBan: row.oldest };
+    });
+  } catch {
+    return { readable: false, bytes: null, bans: null, oldestBan: null };
+  }
+}

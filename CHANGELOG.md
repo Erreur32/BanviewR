@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-05
+
+### For users
+
+- **Diagnostics:** a **Diagnostics** button on each instance of the Instances page (admins). It says whether fail2ban answers, whether BanviewR can read its database, its log and the firewall, how many days of bans fail2ban keeps, which jails do not ban repeat offenders longer (`bantime.increment`) and whether a `recidive` jail runs. Each point worth a look comes with the exact line to add (compose volume, `fail2ban.local` or `jail.local` setting) and the command to apply it. A log file that is empty in the container (the host's `/var/log` not mounted) is reported as such.
+
+### Under the hood
+
+- `GET /api/hosts/:hostId/diagnostics` (`admin`), MCP tool `diagnostics` (`admin`). New agent method `machineFacts`: agents before 0.27.0 report "update this agent" instead of the file checks.
+
 ## [0.26.0] - 2026-12-05
 
 ### For users
