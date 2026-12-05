@@ -5,7 +5,8 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
   return (
@@ -193,6 +194,54 @@ export function TextAreaField({ label, hint, ...props }: FieldProps & TextareaHT
       <textarea id={id} className={`${fieldClass} font-mono`} {...props} />
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
+  );
+}
+
+// A native modal dialog: focus kept inside, Escape and the close button call onClose. The content
+// mounts only while open, so a form inside starts empty each time.
+export function Modal({
+  open,
+  title,
+  onClose,
+  size = 'md',
+  children,
+}: {
+  open: boolean;
+  title: ReactNode;
+  onClose: () => void;
+  size?: 'md' | 'lg';
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    if (open && !el?.open) el?.showModal();
+    if (!open && el?.open) el.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      className={`m-auto max-h-[90vh] w-full ${size === 'lg' ? 'max-w-2xl' : 'max-w-lg'} rounded-lg border border-border bg-bg1 p-6 text-text backdrop:bg-black/60`}
+    >
+      {open && (
+        <>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <h2 className="text-base font-semibold">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('common.close')}
+              className="rounded px-2 text-lg leading-none text-muted hover:bg-bg2 hover:text-text"
+            >
+              ×
+            </button>
+          </div>
+          {children}
+        </>
+      )}
+    </dialog>
   );
 }
 

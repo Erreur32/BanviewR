@@ -11,9 +11,9 @@ import { IpOrigin } from '../components/IpOrigin.tsx';
 import {
   Badge,
   Button,
-  Card,
   ConfirmButton,
   ErrorText,
+  Modal,
   Segmented,
   SelectField,
   Table,
@@ -34,6 +34,7 @@ const jailsKey = (hostId: number) => ['hosts', hostId, 'jails'];
 // Shorter bans than the jail's bantime: 10 min to 7 days
 const BAN_DURATIONS = [600, 3600, 6 * 3600, 86400, 7 * 86400];
 const VIEWS = ['cards', 'table'] as const;
+const TABS = ['jails', 'bans'] as const;
 export const bansKey = (hostId: number) => ['hosts', hostId, 'bans'];
 
 // The global view shows the same jails and bans: refreshed along with the instance
@@ -47,7 +48,7 @@ function useRefreshHost(hostId: number) {
   };
 }
 
-function BanForm({ hostId, jails }: { hostId: number; jails: JailRow[] }) {
+function BanForm({ hostId, jails, onDone }: { hostId: number; jails: JailRow[]; onDone: () => void }) {
   const { t } = useTranslation();
   const refresh = useRefreshHost(hostId);
   const [jail, setJail] = useState('');
@@ -63,8 +64,8 @@ function BanForm({ hostId, jails }: { hostId: number; jails: JailRow[] }) {
       api.post(`/hosts/${hostId}/jails/${selected}/ban`, { target, ...(duration && { duration: Number(duration) }) }),
     onSuccess: () => {
       notify('success', t('jails.banned_ok', { target, jail: selected }));
-      setTarget('');
       refresh();
+      onDone();
     },
   });
 
@@ -74,51 +75,55 @@ function BanForm({ hostId, jails }: { hostId: number; jails: JailRow[] }) {
   }
 
   return (
-    <Card title={t('jails.banTitle')}>
-      <form onSubmit={submit}>
-        <ErrorText>{ban.error && conflictText(t, ban.error, 'jails.ownAddress')}</ErrorText>
-        <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
-          <TextField
-            label={t('jails.target')}
-            hint={t('jails.targetHint')}
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            maxLength={64}
-            required
-          />
-          <SelectField
-            label={t('jails.jail')}
-            value={selected}
-            onChange={(e) => {
-              setJail(e.target.value);
-              setDuration('');
-            }}
-          >
-            {jails.map((j) => (
-              <option key={j.name} value={j.name}>
-                {j.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label={t('jails.duration')}
-            hint={t('jails.durationHint')}
-            value={duration}
-            onChange={(e) => setDuration(e.target.value)}
-          >
-            <option value="">{t('jails.jailBantime', { bantime: formatDuration(t, bantime) || '?' })}</option>
-            {BAN_DURATIONS.filter(fits).map((s) => (
-              <option key={s} value={s}>
-                {formatDuration(t, s)}
-              </option>
-            ))}
-          </SelectField>
-        </div>
+    <form onSubmit={submit}>
+      <ErrorText>{ban.error && conflictText(t, ban.error, 'jails.ownAddress')}</ErrorText>
+      <TextField
+        label={t('jails.target')}
+        hint={t('jails.targetHint')}
+        value={target}
+        onChange={(e) => setTarget(e.target.value)}
+        maxLength={64}
+        required
+        autoFocus
+      />
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        <SelectField
+          label={t('jails.jail')}
+          value={selected}
+          onChange={(e) => {
+            setJail(e.target.value);
+            setDuration('');
+          }}
+        >
+          {jails.map((j) => (
+            <option key={j.name} value={j.name}>
+              {j.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label={t('jails.duration')}
+          hint={t('jails.durationHint')}
+          value={duration}
+          onChange={(e) => setDuration(e.target.value)}
+        >
+          <option value="">{t('jails.jailBantime', { bantime: formatDuration(t, bantime) || '?' })}</option>
+          {BAN_DURATIONS.filter(fits).map((s) => (
+            <option key={s} value={s}>
+              {formatDuration(t, s)}
+            </option>
+          ))}
+        </SelectField>
+      </div>
+      <div className="flex gap-2">
         <Button type="submit" variant="danger" disabled={ban.isPending || !selected}>
           {t('jails.banSubmit')}
         </Button>
-      </form>
-    </Card>
+        <Button variant="secondary" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -364,12 +369,15 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
   const canWrite = roleCanWrite && hostWritable;
   const { timezone } = useCurrentUser();
   const [view, setView] = usePersisted('bvr.jails.view', VIEWS, 'cards');
+  // Jails or current bans, one at a time
+  const [tab, setTab] = usePersisted('bvr.jails.tab', TABS, 'jails');
+  const [banning, setBanning] = useState(false);
   // Same query as the dashboard: hourly bans per jail over the last 24 hours, from the local history
   const day = useQuery({
     queryKey: ['hosts', hostId, 'stats', 1],
     queryFn: () => api.get<{ stats: BanStats }>(`/hosts/${hostId}/stats?days=1`),
     refetchInterval: 60_000,
-    enabled: view === 'cards',
+    enabled: tab === 'jails' && view === 'cards',
   });
   const jails = useQuery({
     queryKey: jailsKey(hostId),
@@ -401,16 +409,37 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     <>
       <ErrorText>{jails.error && errorText(t, jails.error)}</ErrorText>
       {jails.isPending && <p className="text-muted">{t('common.loading')}</p>}
-      {list.length > 0 && (
-        <Segmented
-          label={t('jails.view')}
-          options={VIEWS.map((v) => ({ value: v, label: t(`jails.views.${v}`) }))}
-          value={view}
-          onChange={setView}
-        />
-      )}
-      {jails.data && list.length === 0 && <p className="text-sm text-muted">{t('jails.empty')}</p>}
-      {list.length > 0 && view === 'cards' && (
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <Segmented
+            label={t('jails.show')}
+            options={TABS.map((v) => ({
+              value: v,
+              label: `${t(`jails.tabs.${v}`)} (${(v === 'jails' ? list.length : bans.data?.bans.length) ?? '…'})`,
+            }))}
+            value={tab}
+            onChange={setTab}
+          />
+          {tab === 'jails' && list.length > 0 && (
+            <Segmented
+              label={t('jails.view')}
+              options={VIEWS.map((v) => ({ value: v, label: t(`jails.views.${v}`) }))}
+              value={view}
+              onChange={setView}
+            />
+          )}
+        </div>
+        {canWrite && running.length > 0 && (
+          <Button variant="danger" size="sm" onClick={() => setBanning(true)}>
+            {t('jails.banButton')}
+          </Button>
+        )}
+      </div>
+      <Modal open={banning} title={t('jails.banTitle')} onClose={() => setBanning(false)}>
+        <BanForm hostId={hostId} jails={running} onDone={() => setBanning(false)} />
+      </Modal>
+      {tab === 'jails' && jails.data && list.length === 0 && <p className="text-sm text-muted">{t('jails.empty')}</p>}
+      {tab === 'jails' && list.length > 0 && view === 'cards' && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {list.map((jail) => (
             <JailCard
@@ -424,7 +453,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           ))}
         </div>
       )}
-      {list.length > 0 && view === 'table' && (
+      {tab === 'jails' && list.length > 0 && view === 'table' && (
         <Table
           columns={[
             t('jails.name'),
@@ -441,11 +470,9 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           ))}
         </Table>
       )}
-      {canWrite && running.length > 0 && <BanForm hostId={hostId} jails={running} />}
-
-      <h2 className="pt-2 text-base font-semibold">{t('jails.bansTitle')}</h2>
-      <ErrorText>{bans.error && errorText(t, bans.error)}</ErrorText>
-      {bans.data &&
+      {tab === 'bans' && <ErrorText>{bans.error && errorText(t, bans.error)}</ErrorText>}
+      {tab === 'bans' &&
+        bans.data &&
         (bans.data.bans.length === 0 ? (
           <p className="text-sm text-muted">{t('jails.noBans')}</p>
         ) : (

@@ -396,7 +396,9 @@
       "codeUntil": "Code valable jusqu'à {{time}}",
       "newCode": "Nouveau code"
     },
-    "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes."
+    "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
+    "newButton": "+ Nouvelle instance",
+    "agentButton": "+ Ajouter un agent"
   },
   "jails": {
     "title": "Jails",
@@ -450,7 +452,13 @@
     "sparkCaption": "{{count}} bans de {{name}} sur 24 heures, heure par heure",
     "duration": "Durée",
     "durationHint": "Plus courte que le bantime : BanviewR débannit à l'heure dite. Plus longue : utilisez Ma liste (Blocklists) avec une expiration.",
-    "jailBantime": "Celle de la jail ({{bantime}})"
+    "jailBantime": "Celle de la jail ({{bantime}})",
+    "show": "Afficher",
+    "tabs": {
+      "jails": "Jails",
+      "bans": "Bans en cours"
+    },
+    "banButton": "+ Bannir une adresse"
   },
   "errors": {
     "READ_ONLY": "BanviewR est en lecture seule : il ne modifie ni fail2ban ni le pare-feu.",
@@ -553,7 +561,13 @@
     "downloading": "Téléchargement...",
     "downloaded": "Bases de géolocalisation à jour.",
     "manualTitle": "Installation manuelle",
-    "manualInfo": "Vous pouvez aussi déposer vous-même country.mmdb et asn.mmdb (DB-IP Lite ou MaxMind GeoLite2) dans le dossier geoip du répertoire de données de BanviewR (par défaut data/geoip). Ils sont pris en compte en moins d'une minute, sans redémarrage."
+    "manualInfo": "Vous pouvez aussi déposer vous-même country.mmdb et asn.mmdb (DB-IP Lite ou MaxMind GeoLite2) dans le dossier geoip du répertoire de données de BanviewR (par défaut data/geoip). Ils sont pris en compte en moins d'une minute, sans redémarrage.",
+    "update": "Mettre à jour",
+    "updated": "Bases GeoIP mises à jour.",
+    "autoLabel": "Mettre à jour automatiquement",
+    "autoHint": "Vérifié une fois par jour : DB-IP n'est contacté que lorsqu'une nouvelle base est sortie (une par mois), au plus une fois par semaine. Seule la requête de téléchargement part, sans aucune donnée de ban. Une base MaxMind posée à la main n'est jamais remplacée.",
+    "autoOn": "Mise à jour automatique activée.",
+    "autoOff": "Mise à jour automatique désactivée."
   },
   "ip": {
     "onInstance": "Instance {{name}}",

@@ -374,6 +374,7 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
         <Pill value={data.jails ? `${running.length}/${jails.length}` : '-'} label={t('dashboard.simple.jails')} />
       </div>
 
+      {/* Columns fill top to bottom: worst addresses next to the alerts, the chart and health below */}
       <div className="masonry">
         <Panel title={t('dashboard.simple.alerts')}>
           {data.threats.length === 0 && <p className="text-sm text-muted">{t('dashboard.simple.noAlerts')}</p>}
@@ -404,6 +405,28 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
           </ul>
         </Panel>
 
+        <Panel title={t('dashboard.simple.worst')} hint={t('dashboard.simple.last24h')}>
+          {(stats?.topIps.length ?? 0) === 0 && <p className="text-sm text-muted">{t('dashboard.empty')}</p>}
+          <ul className="space-y-3">
+            {stats?.topIps.slice(0, 4).map((row) => (
+              <li key={row.ip} className="space-y-1">
+                <p className="flex justify-between text-sm">
+                  <span className="font-mono">
+                    <IpLink hostId={hostId} ip={row.ip} /> <span className="text-muted">{row.geo?.country ?? ''}</span>
+                  </span>
+                  <span className="font-semibold">{row.count}</span>
+                </p>
+                <div className="h-2 rounded bg-bg2">
+                  <div
+                    className="h-full rounded bg-text"
+                    style={{ width: `${(row.count / (stats.topIps[0]?.count || 1)) * 100}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
         <Panel title={t('dashboard.perDay', { count: 7 })}>
           <StackedBars
             columns={week}
@@ -426,28 +449,6 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
               <span className="text-xs text-muted">{t('dashboard.simple.located')}</span>
             </Ring>
           </div>
-        </Panel>
-
-        <Panel title={t('dashboard.simple.worst')} hint={t('dashboard.simple.last24h')}>
-          {(stats?.topIps.length ?? 0) === 0 && <p className="text-sm text-muted">{t('dashboard.empty')}</p>}
-          <ul className="space-y-3">
-            {stats?.topIps.slice(0, 4).map((row) => (
-              <li key={row.ip} className="space-y-1">
-                <p className="flex justify-between text-sm">
-                  <span className="font-mono">
-                    <IpLink hostId={hostId} ip={row.ip} /> <span className="text-muted">{row.geo?.country ?? ''}</span>
-                  </span>
-                  <span className="font-semibold">{row.count}</span>
-                </p>
-                <div className="h-2 rounded bg-bg2">
-                  <div
-                    className="h-full rounded bg-text"
-                    style={{ width: `${(row.count / (stats.topIps[0]?.count || 1)) * 100}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
         </Panel>
 
         <Panel title={t('dashboard.simple.jailsTitle')} hint={t('dashboard.simple.jailsHint')}>
