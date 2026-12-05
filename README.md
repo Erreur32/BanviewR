@@ -39,8 +39,8 @@ BanviewR drives the firewall of the machines it manages. Every design choice fol
 
 ## Status
 
-v0.2: everything from v0.1 (instances, jails, ban and unban, history, map, notifications, firewall audit, blocklists, MCP, Docker) plus the embedded mode for machines without fail2ban, and new monitoring pages.
-BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.16.0, where the fail2ban part lives today.
+v0.9: everything from v0.1 (instances, jails, ban and unban, history, map, notifications, firewall audit, blocklists, MCP, Docker), the embedded mode for machines without fail2ban and its lockout guards, accounts with roles, read-only agents for remote machines, and one view across all instances. In daily use on a two-machine setup (central BanviewR plus one agent).
+BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.16.0, where the fail2ban part lived before.
 
 ## Features
 
@@ -60,11 +60,23 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 
 ## Roadmap
 
-- **v0.1, extraction:** port the fail2ban part of LogviewR, external mode (host fail2ban through its socket and `fail2ban.sqlite3`)
-- **v0.2, embedded mode:** the container runs `fail2ban-server` itself when no host socket is found. Start, stop and status from the Instances page behind the `EMBEDDED_ALLOWED` lock, host firewall backend detection, `DOCKER-USER` for published container ports (see [Embedded mode](#embedded-mode))
-- **Multi-host, step 1 (read-only agents):** an agent next to each remote fail2ban, connected to the central BanviewR (see [Agent mode](#agent-mode))
-- **Multi-host, step 2 (all instances):** a global view across every instance, and a main instance chosen by an admin
-- **Next:** ban and unban through an agent, switched on from the agent's own machine
+Done:
+
+- [x] **v0.1, extraction:** the fail2ban part of LogviewR, external mode (host fail2ban through its socket and `fail2ban.sqlite3`)
+- [x] **v0.2, embedded mode:** the container runs `fail2ban-server` itself when no host fail2ban is found, behind the `EMBEDDED_ALLOWED` lock, in the host firewall and `DOCKER-USER` (see [Embedded mode](#embedded-mode))
+- [x] **v0.3 to v0.5, accounts and navigation:** operator role, password confirmation, disabled accounts, sessions, profile pictures, foldable menu, Ctrl K search and menu badges
+- [x] **v0.6, visuals:** jail cards, trends on Statistics, attack types per filter
+- [x] **v0.7, embedded guardrails:** no ban of the admin's own address, `ignoreself`, warning and 10 minute trial before the embedded fail2ban filters for real
+- [x] **v0.8, multi-host step 1:** read-only agents next to each remote fail2ban, connected out to the central BanviewR (see [Agent mode](#agent-mode))
+- [x] **v0.9, multi-host step 2:** one view across all instances, and a main instance chosen by an admin
+
+Next:
+
+- [ ] **Multi-host step 3:** ban and unban through an agent, switched on from the agent's own machine (`AGENT_WRITE=true`), audited on both sides
+- [ ] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, MCP tools, a local copy to start without network
+- [ ] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
+- [ ] **Security:** two-factor sign-in (TOTP), human approval for MCP write tools
+- [ ] **Configuration:** editing `jail.local` from the UI
 
 ## Stack
 
