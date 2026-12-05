@@ -135,7 +135,7 @@ export function startTimedUnbans(app: FastifyInstance) {
 
 // One read per running jail; entries sorted, each with the jails ignoring it
 export async function ignoreOverview(host: Fail2banConnector, callerIp: string): Promise<IgnoreOverview> {
-  const jails = (await host.listJails()).map((j) => j.name).sort();
+  const jails = (await host.listJails()).map((j) => j.name).sort((a, b) => a.localeCompare(b));
   const settings = await Promise.all(jails.map((jail) => host.jailSettings(jail)));
   const byEntry = new Map<string, string[]>();
   jails.forEach((jail, i) => {

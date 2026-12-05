@@ -405,6 +405,13 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     lang: i18n.language,
     colorOf: () => '',
   });
+  // The jails and bans tabs show how many they hold
+  const tabLabel = (v: (typeof TABS)[number]) => {
+    const name = t(`jails.tabs.${v}`);
+    if (v === 'ignore') return name;
+    const count = v === 'jails' ? list.length : bans.data?.bans.length;
+    return `${name} (${count ?? '…'})`;
+  };
   const hoursOf = (jail: string) =>
     columns.map((c) => ({ key: c.key, label: c.label, bans: c.parts.find((p) => p.name === jail)?.value ?? 0 }));
 
@@ -418,10 +425,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
             label={t('jails.show')}
             options={TABS.map((v) => ({
               value: v,
-              label:
-                v === 'ignore'
-                  ? t('jails.tabs.ignore')
-                  : `${t(`jails.tabs.${v}`)} (${(v === 'jails' ? list.length : bans.data?.bans.length) ?? '…'})`,
+              label: tabLabel(v),
             }))}
             value={tab}
             onChange={setTab}
