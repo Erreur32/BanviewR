@@ -57,6 +57,7 @@ BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.1
 - Agents: the fail2ban of other machines in the same UI, through an agent that connects out to BanviewR, read-only unless that machine allows bans (see [Agent mode](#agent-mode))
 - All instances: one view across every machine (dashboard, statistics, addresses, live), jails named `<instance>/<jail>`, an address banned on several machines shown once; the other pages list each instance in turn. A main instance, chosen by an admin, comes first and opens by default
 - Multi-user auth with three roles (viewer, operator, admin), two-factor sign-in (TOTP) with recovery codes, password confirmation for sensitive changes, disabled accounts, session list, profile pictures, brute force protection, API tokens, audit log, English and French UI (see [Accounts](#accounts))
+- Three color themes (steel blue by default, indigo, teal), picked in Preferences: one dominant color across surfaces, menu, buttons, charts and map, while red, orange and green keep their meaning
 - Sidebar menu with foldable groups, badges for what waits (critical addresses, firewall issues, fresh bans), a compact icon rail, and Ctrl K to go to a page or an address
 
 ## Roadmap

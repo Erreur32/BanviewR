@@ -105,8 +105,10 @@ export default function WorldMap({
             <path
               key={code ?? `none-${i}`}
               d={d}
-              fill={row && mode === 'areas' ? RAMP[level(row.bans, max)] : EMPTY}
-              stroke={hovered?.code === code && code ? '#e6edf3' : '#0d1117'}
+              style={{
+                fill: row && mode === 'areas' ? RAMP[level(row.bans, max)] : EMPTY,
+                stroke: hovered?.code === code && code ? 'var(--color-text)' : 'var(--color-bg0)',
+              }}
               strokeWidth={0.5}
               strokeLinejoin="round"
               onMouseEnter={() => setHovered({ code, row })}
@@ -121,9 +123,8 @@ export default function WorldMap({
               cx={dot.x}
               cy={dot.y}
               r={dotRadius(dot.bans, dotMax)}
-              fill={DOT_COLOR}
+              style={{ fill: DOT_COLOR, stroke: 'var(--color-bg0)' }}
               fillOpacity={0.75}
-              stroke="#0d1117"
               strokeWidth={0.4}
               onMouseEnter={() => setPointed(dot)}
             />

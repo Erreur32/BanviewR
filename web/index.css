@@ -1,17 +1,62 @@
 @import "tailwindcss";
 
-/* GitHub-dark palette */
+/* Themes: one dominant color tints surfaces, borders, accent and the sequential ramp.
+   Steel blue is the default; indigo and teal are picked in Preferences (html[data-theme]).
+   danger, warn and ok keep their meaning in every theme */
 @theme {
-  --color-bg0: #0d1117;
-  --color-bg1: #161b22;
-  --color-bg2: #21262d;
-  --color-border: #30363d;
-  --color-text: #e6edf3;
-  --color-muted: #8b949e;
+  --color-bg0: #0b111c;
+  --color-bg1: #111927;
+  --color-bg2: #1a2435;
+  --color-border: #283549;
+  --color-text: #e6edf5;
+  --color-muted: #8d9bb0;
   --color-ok: #3fb950;
   --color-danger: #f85149;
-  --color-accent: #58a6ff;
+  --color-accent: #5b9bff;
+  --color-accent-strong: #2f6fe0;
+  --color-on-accent: #ffffff;
   --color-warn: #d29922;
+  --color-seq-1: #123a7a;
+  --color-seq-2: #1d55b0;
+  --color-seq-3: #2f6fe0;
+  --color-seq-4: #5b9bff;
+  --color-seq-5: #a9cbff;
+}
+
+:root[data-theme="indigo"] {
+  --color-bg0: #0e0c18;
+  --color-bg1: #151225;
+  --color-bg2: #1f1b33;
+  --color-border: #312b4b;
+  --color-text: #ebe8f6;
+  --color-muted: #9b95b8;
+  --color-accent: #a594ff;
+  --color-accent-strong: #6b57e6;
+  --color-on-accent: #ffffff;
+  --color-seq-1: #2d2370;
+  --color-seq-2: #4433a8;
+  --color-seq-3: #6b57e6;
+  --color-seq-4: #a594ff;
+  --color-seq-5: #d4ccff;
+}
+
+/* ok is lighter here so it stays apart from the teal accent */
+:root[data-theme="teal"] {
+  --color-bg0: #081313;
+  --color-bg1: #0d1c1c;
+  --color-bg2: #152828;
+  --color-border: #223d3c;
+  --color-text: #e2efed;
+  --color-muted: #89a6a2;
+  --color-ok: #7ee787;
+  --color-accent: #34d1bf;
+  --color-accent-strong: #2bb8a8;
+  --color-on-accent: #04201c;
+  --color-seq-1: #0c4a44;
+  --color-seq-2: #0f6e64;
+  --color-seq-3: #1a9c8e;
+  --color-seq-4: #34d1bf;
+  --color-seq-5: #9ceee3;
 }
 
 body {

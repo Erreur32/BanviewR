@@ -186,7 +186,14 @@
     "avatarSaved": "Photo de profil enregistrée.",
     "avatarRemoved": "Photo de profil retirée.",
     "sessionRevoked": "Session fermée.",
-    "sessionsRevoked": "Toutes vos autres sessions sont fermées."
+    "sessionsRevoked": "Toutes vos autres sessions sont fermées.",
+    "theme": "Thème",
+    "themeHint": "Couleur dominante de l'interface, retenue dans ce navigateur. Le rouge (ban), l'orange (alerte) et le vert (OK) gardent leur sens dans tous les thèmes.",
+    "themes": {
+      "blue": "Bleu acier",
+      "indigo": "Indigo",
+      "teal": "Sarcelle"
+    }
   },
   "users": {
     "title": "Utilisateurs",

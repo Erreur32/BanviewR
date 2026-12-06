@@ -197,7 +197,7 @@ function FullDashboard({ hostId, data }: { hostId: number; data: HostData }) {
     { label: t('dashboard.kpi.failures'), value: n(stats && sum(stats.topJails.map((j) => j.failures))) },
     { label: t('dashboard.kpi.countries'), value: n(stats?.countries.length) },
   ];
-  const daily = days(14, '#388bfd');
+  const daily = days(14, 'var(--color-accent)');
 
   return (
     <div className="grid gap-4 lg:grid-cols-12">

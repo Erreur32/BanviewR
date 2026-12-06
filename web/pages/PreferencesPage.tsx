@@ -13,6 +13,7 @@ import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
 import { LANGUAGES, setLanguage } from '../i18n.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { setTheme, storedTheme, THEME_SWATCHES, THEMES, type Theme } from '../theme.ts';
 
 const LANGUAGE_NAMES: Record<(typeof LANGUAGES)[number], string> = { fr: 'Français', en: 'English' };
 
@@ -23,6 +24,51 @@ function useNow(intervalMs: number) {
     return () => clearInterval(timer);
   }, [intervalMs]);
   return now;
+}
+
+// Three cards with swatches, applied at once and remembered in this browser
+function ThemePicker() {
+  const { t } = useTranslation();
+  const [theme, pick] = useState<Theme>(storedTheme);
+  const choose = (next: Theme) => {
+    pick(next);
+    setTheme(next);
+  };
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">{t('prefs.theme')}</legend>
+      <p className="text-xs text-muted">{t('prefs.themeHint')}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {THEMES.map((option) => (
+          <label
+            key={option}
+            className={`flex cursor-pointer flex-col gap-2 rounded-md border p-3 has-[:focus-visible]:outline ${option === theme ? 'border-accent bg-accent/10' : 'border-border hover:bg-bg2'}`}
+          >
+            <span className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="theme"
+                value={option}
+                checked={option === theme}
+                onChange={() => choose(option)}
+                className="accent-accent"
+              />
+              {t(`prefs.themes.${option}`)}
+            </span>
+            <span className="flex gap-1" aria-hidden="true">
+              {THEME_SWATCHES[option].map((color) => (
+                <span
+                  key={color}
+                  className="h-4 flex-1 rounded-sm border border-border"
+                  style={{ background: color }}
+                />
+              ))}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 function DisplayCard() {
@@ -54,6 +100,8 @@ function DisplayCard() {
           </option>
         ))}
       </SelectField>
+
+      <ThemePicker />
 
       <SelectField
         label={t('prefs.timezone')}
