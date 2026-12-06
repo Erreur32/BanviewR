@@ -11,7 +11,6 @@ Built security first: local use by default, two-factor sign-in, roles and a full
 [![Docker image](https://img.shields.io/badge/ghcr.io-erreur32%2Fbanviewr-2f6fe0?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/Erreur32/BanviewR/pkgs/container/banviewr)
 ![Platforms](https://img.shields.io/badge/amd64%20%7C%20arm64-111827?style=for-the-badge)
 [![License](https://img.shields.io/github/license/Erreur32/BanviewR?style=for-the-badge&color=111827)](LICENSE)
-![Status](https://img.shields.io/badge/Status-beta-d97706?style=for-the-badge)
 
 [Features](#features) · [Security](#security-first) · [Quick start](#quick-start) · [Documentation](#documentation) · [Changelog](CHANGELOG.md)
 
@@ -30,7 +29,7 @@ Built security first: local use by default, two-factor sign-in, roles and a full
 It runs as one Docker container next to the fail2ban already installed on the machine. Where there is none, it can run its own.
 
 > [!WARNING]
-> **Beta, in active development.** Screens and the API can still change between versions. BanviewR drives your firewall: try it in [read-only mode](#read-only-mode-to-try-it-first) or on a test machine first, keep another way into the server (console, out-of-band access), and read the [CHANGELOG](CHANGELOG.md) before each upgrade. Bug reports and ideas are welcome in [Issues](https://github.com/Erreur32/BanviewR/issues) and [Discussions](https://github.com/Erreur32/BanviewR/discussions).
+> **A young project, in active development.** Screens and the API can still change between versions. BanviewR drives your firewall: try it in [read-only mode](#read-only-mode-to-try-it-first) or on a test machine first, keep another way into the server (console, out-of-band access), and read the [CHANGELOG](CHANGELOG.md) before each upgrade. Bug reports and ideas are welcome in [Issues](https://github.com/Erreur32/BanviewR/issues) and [Discussions](https://github.com/Erreur32/BanviewR/discussions).
 
 ## Features
 
