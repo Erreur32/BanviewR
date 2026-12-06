@@ -1,111 +1,123 @@
-# BanviewR
-
 <div align="center">
 
-![BanviewR](https://img.shields.io/badge/BanviewR-0.8.0-111827?style=for-the-badge)
-![Status](https://img.shields.io/badge/Status-BETA%2C%20active%20development-d97706?style=for-the-badge)
-![React](https://img.shields.io/badge/React-19-111827?style=for-the-badge&logo=react&logoColor=38bdf8)
-![Fastify](https://img.shields.io/badge/Fastify-5-111827?style=for-the-badge&logo=fastify&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-7-111827?style=for-the-badge&logo=typescript&logoColor=60a5fa)
+# BanviewR
 
-**See and control fail2ban from your browser, on one machine or many: live bans, statistics, attack map and firewall audit, with an API and MCP server for scripts and AI agents.**
+**A complete web interface to manage fail2ban, in a single Docker container.**
+
+Jails, bans, statistics, attack map, firewall audit and blocklists, for one server or several.
+Built security first: local use by default, two-factor sign-in, roles and a full audit log.
+
+[![Release](https://img.shields.io/github/v/release/Erreur32/BanviewR?style=for-the-badge&color=2f6fe0)](https://github.com/Erreur32/BanviewR/releases)
+[![Docker image](https://img.shields.io/badge/ghcr.io-erreur32%2Fbanviewr-2f6fe0?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/Erreur32/BanviewR/pkgs/container/banviewr)
+![Platforms](https://img.shields.io/badge/amd64%20%7C%20arm64-111827?style=for-the-badge)
+[![License](https://img.shields.io/github/license/Erreur32/BanviewR?style=for-the-badge&color=111827)](LICENSE)
+
+[Features](#features) · [Security](#security-first) · [Quick start](#quick-start) · [Documentation](#documentation) · [Changelog](CHANGELOG.md)
 
 </div>
 
-> [!WARNING]
-> ## 🚧 BETA, in active development
->
-> BanviewR is young and changes fast: features, screens and the API can still change between versions, and bugs are expected.
-> It drives your firewall: try it on a test machine first, keep your own way into the server (console, out-of-band access), and read the [CHANGELOG](CHANGELOG.md) before each upgrade.
-> Feedback and bug reports are welcome in [Issues](https://github.com/Erreur32/BanviewR/issues) and [Discussions](https://github.com/Erreur32/BanviewR/discussions).
-
 ---
 
-## Philosophy
+## What is BanviewR?
 
-BanviewR drives the firewall of the machines it manages. Every design choice follows from that.
+[fail2ban](https://github.com/fail2ban/fail2ban) protects a server by banning the addresses that attack it, but it is driven from the command line and its data is scattered across a socket, a database, logs and configuration files. BanviewR brings all of it into one web interface:
 
-- **Private by design.** Your data stays on your machines, in a local SQLite database. No cloud, no account with us, no subscription, no telemetry. BanviewR contacts no third-party service by default: anything that has to reach outside (blocklist downloads, IP information, webhooks) stays off until you turn it on, and says what it sends and where.
-- **Safe by default.** The server listens on loopback only, there is no default password, passwords are hashed with argon2id, and sessions and API tokens are stored as hashes only. A route that does not declare its access level is admin only: forgetting fails closed, not open.
-- **Least privilege.** Three roles: `viewer` looks, `operator` also bans, unbans and drives jails, `admin` also manages the app. `read` tokens can look but never change anything, whether from the API or MCP, and a token can be limited to some fail2ban instances. Accounts and tokens are managed from a signed-in session only, never with a token.
-- **The host's fail2ban comes first.** When fail2ban is already installed on a machine, BanviewR drives it and never starts its own. The embedded fail2ban is only offered where none exists, and the two never run at the same time.
-- **One API for everyone.** The web UI, scripts and AI agents (MCP) use the same API, with the same permissions and the same audit log. Nothing is UI only.
-- **Multi-instance from day one.** Every piece of data belongs to a fail2ban instance, even when there is only one, so several instances per machine and several machines need no rewrite.
-- **Traceable.** Every change (ban, unban, jail, user, token) is written to an audit log: who, what, on which instance, when, from which IP, and whether it worked.
-- **Explicit errors.** Every response has the same shape, errors carry a stable code (`VALIDATION`, `FORBIDDEN`, `LOCKED`...) and never leak internal details.
-- **Typed end to end.** Each route declares one schema, shared by the server and the web app. Invalid input is rejected at the edge.
-- **Light and self-contained.** One container, SQLite, no external database, no chart library: graphs are hand-written SVG.
-- **Bilingual.** English and French UI.
+- **See** what fail2ban does: who is banned, by which jail, from where, how often they come back, and what the firewall really holds.
+- **Act** on it: ban and unban, start and stop jails, tune their settings, create new jails and filters, load blocklists, with every change checked by fail2ban before it applies.
+- **Scale** it: follow the fail2ban of several machines from one place, through small agents that connect out to BanviewR.
 
-## Status
+It runs as one Docker container next to the fail2ban already installed on the machine. Where there is none, it can run its own.
 
-v0.12: everything from v0.1 (instances, jails, ban and unban, history, map, notifications, firewall audit, blocklists, MCP, Docker), the embedded mode for machines without fail2ban and its lockout guards, accounts with roles, agents for remote machines (read-only unless the machine allows bans), one view across all instances, and a read-only mode. In daily use on a two-machine setup (central BanviewR plus one agent).
-BanviewR is extracted from [LogviewR](https://github.com/Erreur32/LogviewR) v0.16.0, where the fail2ban part lived before.
+> [!WARNING]
+> **A young project, in active development.** Screens and the API can still change between versions. BanviewR drives your firewall: try it in [read-only mode](#read-only-mode-to-try-it-first) or on a test machine first, keep another way into the server (console, out-of-band access), and read the [CHANGELOG](CHANGELOG.md) before each upgrade. Bug reports and ideas are welcome in [Issues](https://github.com/Erreur32/BanviewR/issues) and [Discussions](https://github.com/Erreur32/BanviewR/discussions).
 
 ## Features
 
-- Dashboard in two modes: simple (a few big figures, alerts, health) or full (trends, threat levels, charts per jail, top addresses, countries and operators)
-- Statistics: bans over time per jail, share of each jail, when the attacks hit (heatmap, 24 h clock), where they come from (map), a year day by day; every chart can switch format (bars, lines, donut, table...)
-- Addresses: the ones that came back, ranked from low to critical, with first and last ban
-- Live: running bans every 5 seconds, bans per minute over the last hour
-- Jails: cards with bans now, 24 hour sparkline and settings (or a table), start/stop/reload
-- Bans: current and historical bans, manual ban/unban, address page with local GeoIP
-- Firewall audit: iptables, ipset and nftables rules set by fail2ban
-- Blocklists: public IPv4 and IPv6 lists downloaded every 6 hours, blocking inbound, outbound or both, published container ports included (`DOCKER-USER`), and kept on disk so a restart without network still loads them; your own list per instance (one address, a pasted list or a text file, with a comment and an optional expiry), kept in BanviewR and put back on each start; the address page says which lists hold an address and adds or removes it in one click; the addresses of each list in a window with search (an address finds the network covering it); a **Firewall sets** view listing every ipset and nftables set of the machine, whoever made it (BanviewR, fail2ban, Docker, other), with its entries and the rules using it, read-only; a warning when ipset is missing on the machine
-- Notifications (webhook, Discord, Telegram, MQTT) with filters per jail, active hours and signed webhooks, MCP server for AI agents
-- Embedded mode: BanviewR runs its own fail2ban where none is installed, in the host firewall and Docker's `DOCKER-USER`
-- Agents: the fail2ban of other machines in the same UI, through an agent that connects out to BanviewR, read-only unless that machine allows bans (see [Agent mode](#agent-mode))
-- All instances: one view across every machine (dashboard, statistics, addresses, live), jails named `<instance>/<jail>`, an address banned on several machines shown once; the other pages list each instance in turn. A main instance, chosen by an admin, comes first and opens by default
-- Multi-user auth with three roles (viewer, operator, admin), two-factor sign-in (TOTP) with recovery codes, password confirmation for sensitive changes, disabled accounts, session list, profile pictures, brute force protection, API tokens, audit log, English and French UI (see [Accounts](#accounts))
-- Three color themes (steel blue by default, indigo, teal), picked in Preferences: one dominant color across surfaces, menu, buttons, charts and map, while red, orange and green keep their meaning
-- Sidebar menu with foldable groups, badges for what waits (critical addresses, firewall issues, fresh bans), a compact icon rail, and Ctrl K to go to a page or an address
+**Monitoring**
 
-## Roadmap
+- **Dashboard** in two modes: simple (key figures, alerts, health) or full (trends, threat levels, charts per jail, top addresses, countries and operators)
+- **Live view**: running bans every 5 seconds, bans per minute over the last hour
+- **Statistics**: bans over time per jail, share of each jail, heatmap and 24 hour clock, a year day by day, every chart switchable (bars, lines, donut, table)
+- **Attack map** by country, or in points (per town with the optional DB-IP City database), with the bans of the last hour pulsing
+- **Addresses**: repeat offenders ranked from low to critical, and a page per address with its ban timeline, log lines, local GeoIP and the blocklists holding it
+- **fail2ban's log** with filters, and attempts in progress with a gauge up to `maxretry`
 
-Done:
+**Management**
 
-- [x] **v0.1, extraction:** the fail2ban part of LogviewR, external mode (host fail2ban through its socket and `fail2ban.sqlite3`)
-- [x] **v0.2, embedded mode:** the container runs `fail2ban-server` itself when no host fail2ban is found, behind the `EMBEDDED_ALLOWED` lock, in the host firewall and `DOCKER-USER` (see [Embedded mode](#embedded-mode))
-- [x] **v0.3 to v0.5, accounts and navigation:** operator role, password confirmation, disabled accounts, sessions, profile pictures, foldable menu, Ctrl K search and menu badges
-- [x] **v0.6, visuals:** jail cards, trends on Statistics, attack types per filter
-- [x] **v0.7, embedded guardrails:** no ban of the admin's own address, `ignoreself`, warning and 10 minute trial before the embedded fail2ban filters for real
-- [x] **v0.8, multi-host step 1:** read-only agents next to each remote fail2ban, connected out to the central BanviewR (see [Agent mode](#agent-mode))
-- [x] **v0.9, multi-host step 2:** one view across all instances, and a main instance chosen by an admin
-- [x] **v0.10, read-only mode:** `READ_ONLY=true` to look before letting BanviewR manage fail2ban
-- [x] **v0.11, multi-host step 3:** ban, unban and jail actions through an agent, switched on from the agent's own machine (`AGENT_WRITE=true`), audited on both sides
-- [x] **v0.12, two-factor sign-in:** TOTP with recovery codes, admin reset, command-line reset
+- **Jails**: cards or table, start, stop, reload, unban all, a page per jail with its settings (`bantime`, `findtime`, `maxretry`, incremental bans, `usedns`), allow list and a filter tester
+- **Bans**: manual ban and unban, a pasted list of addresses at once, bans shorter than the jail's `bantime`
+- **Guided jail creation**: a new jail and its filter from a form, tested by fail2ban, removed again if it does not start
+- **Config editor** for the `.local` files of `jail.d` and `filter.d`, each save tested, reloaded and rolled back on error, secrets masked
+- **Diagnostics** per instance: what BanviewR can reach and which fail2ban settings deserve a look, with the line to fix each
 
-Next:
+**Firewall**
 
-- [x] **Blocklists:** your own list (by hand, pasted or imported, expiry), address check, MCP tools
-- [x] **Blocklists:** IPv6, outbound traffic, `DOCKER-USER`, a local copy to start without network
-- [x] **Notifications:** filters per jail, active hours, signed webhooks (HMAC)
-- [x] **Security:** human approval for MCP write tools
-- [x] **Configuration:** a page per jail (settings, allow list, unban all, filter test), config editor for the `.local` files of `jail.d` and `filter.d`
-- [x] **Configuration through agents:** jail settings, filter test and config editor on remote instances, behind `AGENT_CONFIG` on the agent's machine
-- [x] **Blocklists through agents:** every list on remote instances too, checked again on the agent's machine, behind `AGENT_BLOCKLISTS`
-- [x] **Firewall sets:** the addresses of each list with search, and every ipset and nftables set of the machine, read-only
-- [x] **Taken from LogviewR (part 1):** another tool's ipset copied into My list, bans in CDN, public DNS and crawler ranges flagged, allow list overview
-- [x] **Diagnostics:** per instance, what BanviewR can reach (socket, database, log, firewall) and fail2ban settings worth a look, each with the line to fix it
-- [x] **fail2ban's log (taken from LogviewR, part 2):** Log page with filters, attempts in progress with a gauge up to maxretry and a "ban imminent" badge, log lines on the address page
-- [x] **Taken from LogviewR, part 3:** richer jail cards, repeat offenders and ban timeline on the address page, clickable stats legend, firewall audit with the command to fix each issue
-- [x] **Map in points:** a dot per country (or per town with the optional DB-IP City database), bans of the last hour pulsing
-- [x] **Taken from LogviewR, part 4:** ban a pasted list of addresses, ban from the address page (recidive first), incremental bans and usedns in the jail settings, fail2ban's log level
-- [x] **Guided jail and filter creation:** a new jail (and its filter) from the Jails page, filter, log and ports of a jail from its page
+- **Firewall audit** of the iptables, ipset and nftables rules set by fail2ban, with the command to fix each issue
+- **Blocklists**: public IPv4 and IPv6 lists refreshed every 6 hours, inbound, outbound or both, published Docker ports included (`DOCKER-USER`); your own list with comments and expiry
+- **Firewall sets**: every ipset and nftables set of the machine, whoever made it, with its entries and the rules using it
 
-## Stack
+**Several machines**
 
-| Layer   | Tools                                                                                |
-| ------- | ------------------------------------------------------------------------------------ |
-| Server  | Fastify 5, zod (schemas shared with the web app), better-sqlite3 + Drizzle ORM, pino |
-| Web     | React 19, Vite, TanStack Query, TanStack Router, Zustand, Tailwind 4, i18next        |
-| Tooling | TypeScript, Biome, Vitest                                                            |
+- **Agents** show the fail2ban of other machines in the same interface; nothing to open on their side, read-only unless the machine itself allows more
+- **All instances** in one view (dashboard, statistics, addresses, live), with a main instance chosen by an admin
+- **Embedded mode** for machines without fail2ban
 
-Layout: `server/` (API), `web/` (UI), `shared/` (schemas and types used by both).
+**Automation**
 
-## Install with Docker
+- **Notifications** to a webhook (optionally signed with HMAC), Discord, Telegram or MQTT, filtered per jail and by hours
+- **REST API** with an OpenAPI description at `/api/docs/`, and scoped API tokens
+- **MCP server** for AI agents, with human approval of every change by default
 
-External mode: BanviewR drives the fail2ban already installed on the machine (socket, database and configuration mounted from the host).
+**Interface**
+
+- English and French, three color themes (steel blue, indigo, teal), a foldable sidebar with badges for what waits, Ctrl K to jump to a page or an address
+
+## Security first
+
+BanviewR drives the firewall of the machines it manages, so it is designed to be hard to misuse.
+
+- **Local use first.** The server listens on `127.0.0.1` only. It is meant to be used from your own network. **To reach it from outside, use a VPN** (WireGuard, Tailscale, OpenVPN...) rather than publishing it on the internet. If you must publish it, put it behind a reverse proxy with HTTPS and an IP allow list.
+- **Two-factor sign-in.** TOTP with any authenticator app, recovery codes shown once, the QR code drawn by BanviewR itself so the secret never leaves the server. Turn it on for every account.
+- **No default password.** The first admin is created on first visit; passwords are hashed with argon2id, sessions and API tokens stored as hashes only, repeated failures lock the sign-in.
+- **Least privilege.** Three roles (`viewer`, `operator`, `admin`), API tokens with `read`, `write` or `admin` scope and an optional limit to some instances. Sensitive changes ask the password again; accounts and tokens are managed from a signed-in session only.
+- **Everything is traced.** Each change (ban, unban, jail, configuration, user, token) goes to the audit log: who, what, on which instance, when, from which address, and whether it worked.
+- **Fails closed.** A route without a declared access level is admin only; input is validated against a schema at the edge; errors never leak internal details.
+- **Read-only mode** (`READ_ONLY=true`) to look before letting BanviewR change anything, which only the server's environment can lift, never the web interface.
+- **Remote machines decide for themselves.** An agent is read-only by default; bans, configuration, blocklists and logs each need their own switch on the agent's machine, and the agent checks every request again.
+- **Private.** No cloud, no account with us, no telemetry. Nothing reaches a third party unless an admin turns it on (see [Privacy](#privacy)).
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Quick start
+
+On a machine where fail2ban is installed, with Docker:
+
+```bash
+git clone https://github.com/Erreur32/BanviewR.git && cd BanviewR
+docker compose up -d
+```
+
+Open `http://127.0.0.1:3025` on that machine (or through an SSH tunnel: `ssh -L 3025:127.0.0.1:3025 <server>`), create the first admin account, then turn on two-factor sign-in in **Preferences**.
+
+Next steps: [reach it from your network](#reaching-banviewr), [add other machines](#agent-mode), or [try it read-only first](#read-only-mode-to-try-it-first).
+
+## Documentation
+
+- [Installation](#installation)
+- [Managing fail2ban](#managing-fail2ban)
+- [Accounts](#accounts)
+- [Agent mode](#agent-mode) (several machines)
+- [Embedded mode](#embedded-mode) (machines without fail2ban)
+- [Notifications](#notifications)
+- [API access](#api-access) and [MCP](#mcp)
+- [Privacy](#privacy)
+- [Design principles](#design-principles)
+- [Roadmap](#roadmap)
+- [Development](#development)
+
+## Installation
+
+The default `docker-compose.yml` runs in **external mode**: BanviewR drives the fail2ban already installed on the machine (socket, database and configuration mounted from the host).
 
 ```bash
 git clone https://github.com/Erreur32/BanviewR.git && cd BanviewR
@@ -115,11 +127,27 @@ docker compose up -d          # pulls ghcr.io/erreur32/banviewr:latest
 
 Each release `vX.Y.Z` publishes the image for amd64 and arm64, tagged `X.Y.Z`, `X.Y` and `latest`. Pin a version in `docker-compose.yml` to upgrade only when you choose.
 
-Then open `http://127.0.0.1:3025` on that machine and create the first admin account. The container uses the host network and listens on `127.0.0.1` only: put a reverse proxy with HTTPS in front of it to reach it from elsewhere, or set `HOST` in `docker-compose.yml` at your own risk. Data (database, GeoIP files) lives in `./data`.
-
-Reverse proxy on another machine: set `HOST` to this machine's LAN address (not `0.0.0.0`) and `TRUST_PROXY` to the proxy's address, so BanviewR sees the real client addresses. The proxy must allow WebSocket upgrades if agents connect through it. The container health check follows `HOST`.
+Data (database, GeoIP files, blocklist copies) lives in `./data`. Back up that folder to keep accounts, settings and history.
 
 The container runs as root, because fail2ban's socket is root-only. Without `EMBEDDED_ALLOWED=true` it never starts a fail2ban server of its own.
+
+### Reaching BanviewR
+
+By default BanviewR answers on `127.0.0.1:3025` of its machine only. Pick one way to reach it, from the safest:
+
+1. **A VPN** (WireGuard, Tailscale, OpenVPN...): recommended for any access from outside your network. Combine it with one of the next two.
+2. **A reverse proxy with HTTPS** on your network (Nginx Proxy Manager, Caddy, Traefik...): keep `HOST` on `127.0.0.1` if the proxy runs on the same machine. Reverse proxy on another machine: set `HOST` to this machine's LAN address (not `0.0.0.0`) and `TRUST_PROXY` to the proxy's address, so BanviewR sees the real client addresses. The proxy must allow WebSocket upgrades if agents connect through it. The container health check follows `HOST`.
+3. **An SSH tunnel** for occasional use: `ssh -L 3025:127.0.0.1:3025 <server>`, then `http://127.0.0.1:3025`.
+
+Avoid publishing BanviewR directly on the internet. If you have to, restrict the proxy to known addresses and turn on two-factor sign-in for every account.
+
+### Read-only mode, to try it first
+
+Set `READ_ONLY: "true"` in `docker-compose.yml` to look without touching anything: jails, bans, history, statistics, map and firewall audit all work, but BanviewR never changes fail2ban or the firewall. Bans, unbans, jail start, stop and reload, blocklists and the embedded fail2ban are refused by the server, whoever asks (web UI, API, MCP or a background task), the MCP write tools are hidden, and the web UI hides those actions and says why. Accounts, API tokens and settings still work.
+
+Switching to read-only removes nothing either: blocklist rules already in the firewall stay as they are, they are just no longer reloaded. Only the environment lifts it, never the web UI, so a stolen admin account cannot: remove the line and run `docker compose up -d` when you are ready to manage fail2ban with BanviewR. On a central, it also stops changes through its agents, whatever they allow (see [Agent mode](#agent-mode)).
+
+## Managing fail2ban
 
 ### Jail settings
 
@@ -153,11 +181,7 @@ If any step fails, the old file is put back (and fail2ban reloaded again if it h
 
 A manual ban can also be shorter than the jail's `bantime` (10 minutes to 7 days): fail2ban has no per-ban length, so BanviewR unbans it on time. For longer, use **My list** on the Blocklists page with an expiry.
 
-### Read-only mode, to try it first
-
-Set `READ_ONLY: "true"` in `docker-compose.yml` to look without touching anything: jails, bans, history, statistics, map and firewall audit all work, but BanviewR never changes fail2ban or the firewall. Bans, unbans, jail start, stop and reload, blocklists and the embedded fail2ban are refused by the server, whoever asks (web UI, API, MCP or a background task), the MCP write tools are hidden, and the web UI hides those actions and says why. Accounts, API tokens and settings still work.
-
-Switching to read-only removes nothing either: blocklist rules already in the firewall stay as they are, they are just no longer reloaded. Only the environment lifts it, never the web UI, so a stolen admin account cannot: remove the line and run `docker compose up -d` when you are ready to manage fail2ban with BanviewR. On a central, it also stops changes through its agents, whatever they allow (see [Agent mode](#agent-mode)).
+### Firewall audit and blocklists
 
 The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft list ruleset`), which needs the `NET_ADMIN` capability set in `docker-compose.yml`. That capability would also let the container change the host firewall; access to fail2ban's socket already allows as much, since fail2ban runs its actions as root. Blocklists use the same capability to write their ipsets (one per family, `bvr-bl-<id>` and `bvr-bl-<id>-6`) and their iptables and ip6tables rules on the host: `INPUT` drops what comes from a list, `OUTPUT` refuses what goes to it, and when Docker's `DOCKER-USER` chain exists the same rules go there too, since published container ports and containers' own traffic never pass through `INPUT` or `OUTPUT`. Each list has a direction (inbound, outbound or both), changed in one click; the rules move at once. Besides private ranges and signed-in users, a list never holds the machine's DNS servers, so outbound blocking cannot cut name resolution. The last download of each list is kept in `data/blocklists/` (compressed, readable by the container's user only): on start a list loads from it when it is less than 6 hours old, without asking its site, and from it as a last resort when the site does not answer, which the list then says. BanviewR finds out at each read whether ipset and nftables are there: a tool missing, or not allowed to run, is reported on the Blocklists page and in the audit rather than failing silently. Lists do not depend on fail2ban's setup: fail2ban's ban action (iptables, ipset or nftables) only concerns its own bans, BanviewR creates and loads its own sets. Remove `cap_add` to drop the audit and blocklists, the rest keeps working.
 
@@ -244,6 +268,84 @@ A volatile journal (`/run/log/journal`, no `/var/log/journal` folder) is not mou
 
 Limits: IPv6 bans reach `DOCKER-USER` only when Docker manages ip6tables; otherwise they skip it and stay in `INPUT`. Docker's own nftables firewall backend has no `DOCKER-USER` chain.
 
+## Notifications
+
+**Admin, Notifications** sends new bans and manual actions to a webhook (JSON), Discord, Telegram or an MQTT broker. Each destination can be limited, with its **Filters** button:
+
+- **Jails:** only the bans and actions of the ticked jails (none ticked: every jail).
+- **Hours:** only between two times, in the admin's time zone; the range can cross midnight (22:00 to 07:00). Outside it nothing is sent, and bans stay in the history.
+
+A generic webhook can be **signed**. BanviewR makes a secret, shows it once, and adds three headers to each request: `X-BanviewR-Event`, `X-BanviewR-Timestamp` (Unix seconds) and `X-BanviewR-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<raw body>` with the secret. The receiver checks the signature on the raw body and refuses a timestamp more than a few minutes away from its clock, so a message caught on the way cannot be sent again. In Node:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function fromBanviewR(headers, rawBody, secret) {
+  const timestamp = Number(headers['x-banviewr-timestamp']);
+  if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
+  const expected = `sha256=${createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')}`;
+  const given = String(headers['x-banviewr-signature'] ?? '');
+  return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+```
+
+**New secret** replaces it at once; **Stop signing** removes it. Discord, Telegram and MQTT have their own formats and are not signed.
+
+## API access
+
+The web UI uses a session cookie. Scripts and AI agents use an API token created by an admin in the UI:
+
+```bash
+curl -H "Authorization: Bearer bvr_..." http://127.0.0.1:3025/api/auth/status
+```
+
+Tokens carry scopes (`read`, `write`, `admin`) and can be limited to some fail2ban instances.
+
+The global view has its own read routes, with the same answers as their per-instance twins and each row tagged with its `hostId`: `GET /api/all/stats`, `/api/all/history`, `/api/all/threats`, `/api/all/bans` and `/api/all/jails`. They cover the instances the caller may see; the live ones (`bans`, `jails`) list in `unreachable` the instances that did not answer.
+
+The full API is described in OpenAPI, browsable at `/api/docs/` once signed in.
+
+## MCP
+
+AI agents reach BanviewR with an API token, with the same scopes, instance limits and audit log as the API.
+
+- **HTTP:** `POST /api/mcp` (Streamable HTTP, stateless), header `Authorization: Bearer <token>`
+- **stdio:** `BANVIEWR_TOKEN=<token> npx tsx server/mcp/stdio.ts`, from the BanviewR folder with the same environment as the server
+
+Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, `firewall_sets`, `firewall_set_entries`, `blocklist_check`, `fail2ban_log`, `attempts`, and the `banviewr://threats` resource.
+
+Admin tool (`admin` scope): `diagnostics` (fail2ban reachable, database and log readable, history length, growing bans, recidive, firewall tools).
+
+Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the instance's own blocklist), `approval_status`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. By default a change asked through MCP does not run: it waits on the **Approvals** page (menu badge, and a notification on the channels set for actions) for a person to accept or refuse it, and expires after 15 minutes. Accepted, it runs as that person, with the same checks, and the audit log keeps the request, the decision and the change. The model can pass a `reason`, shown quoted as its own words, and follow its request with `approval_status`. Only a signed-in person can decide, never a token. A token created with "Run without approval" skips this step: keep it for a trusted script.
+
+## Privacy
+
+BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand (the larger city database for map points only on its own click), and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
+
+## Design principles
+
+- **Private by design.** Your data stays on your machines, in a local SQLite database. No cloud, no account with us, no subscription, no telemetry. BanviewR contacts no third-party service by default: anything that has to reach outside (blocklist downloads, IP information, webhooks) stays off until you turn it on, and says what it sends and where.
+- **Safe by default.** The server listens on loopback only, there is no default password, passwords are hashed with argon2id, and sessions and API tokens are stored as hashes only. A route that does not declare its access level is admin only: forgetting fails closed, not open.
+- **Least privilege.** Three roles: `viewer` looks, `operator` also bans, unbans and drives jails, `admin` also manages the app. `read` tokens can look but never change anything, whether from the API or MCP, and a token can be limited to some fail2ban instances. Accounts and tokens are managed from a signed-in session only, never with a token.
+- **The host's fail2ban comes first.** When fail2ban is already installed on a machine, BanviewR drives it and never starts its own. The embedded fail2ban is only offered where none exists, and the two never run at the same time.
+- **One API for everyone.** The web UI, scripts and AI agents (MCP) use the same API, with the same permissions and the same audit log. Nothing is UI only.
+- **Multi-instance from day one.** Every piece of data belongs to a fail2ban instance, even when there is only one, so several instances per machine and several machines need no rewrite.
+- **Traceable.** Every change (ban, unban, jail, user, token) is written to an audit log: who, what, on which instance, when, from which IP, and whether it worked.
+- **Explicit errors.** Every response has the same shape, errors carry a stable code (`VALIDATION`, `FORBIDDEN`, `LOCKED`...) and never leak internal details.
+- **Typed end to end.** Each route declares one schema, shared by the server and the web app. Invalid input is rejected at the edge.
+- **Light and self-contained.** One container, SQLite, no external database, no chart library: graphs are hand-written SVG.
+- **Bilingual.** English and French UI.
+
+## Roadmap
+
+BanviewR covers the fail2ban part of [LogviewR](https://github.com/Erreur32/LogviewR), from which it was extracted, and much more: external and embedded modes, agents for remote machines, two-factor sign-in, blocklists, configuration editing, guided jail creation, API and MCP. The [CHANGELOG](CHANGELOG.md) lists every release.
+
+Next:
+
+- [ ] Screenshots and a short demo in this README
+- [ ] Color theme kept with the account rather than the browser, and a light theme
+- [ ] Your ideas and requests: [Discussions](https://github.com/Erreur32/BanviewR/discussions)
+
 ## Development
 
 Requirements: Node.js 22+.
@@ -300,58 +402,16 @@ npm run db:generate  # Create a migration after editing server/db/schema.ts
 npx tsc            # Type check
 ```
 
-## Notifications
+### Stack
 
-**Admin, Notifications** sends new bans and manual actions to a webhook (JSON), Discord, Telegram or an MQTT broker. Each destination can be limited, with its **Filters** button:
+| Layer   | Tools                                                                                |
+| ------- | ------------------------------------------------------------------------------------ |
+| Server  | Fastify 5, zod (schemas shared with the web app), better-sqlite3 + Drizzle ORM, pino |
+| Web     | React 19, Vite, TanStack Query, TanStack Router, Zustand, Tailwind 4, i18next        |
+| Tooling | TypeScript, Biome, Vitest                                                            |
 
-- **Jails:** only the bans and actions of the ticked jails (none ticked: every jail).
-- **Hours:** only between two times, in the admin's time zone; the range can cross midnight (22:00 to 07:00). Outside it nothing is sent, and bans stay in the history.
+Layout: `server/` (API), `web/` (UI), `shared/` (schemas and types used by both).
 
-A generic webhook can be **signed**. BanviewR makes a secret, shows it once, and adds three headers to each request: `X-BanviewR-Event`, `X-BanviewR-Timestamp` (Unix seconds) and `X-BanviewR-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<raw body>` with the secret. The receiver checks the signature on the raw body and refuses a timestamp more than a few minutes away from its clock, so a message caught on the way cannot be sent again. In Node:
+## License
 
-```js
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
-function fromBanviewR(headers, rawBody, secret) {
-  const timestamp = Number(headers['x-banviewr-timestamp']);
-  if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
-  const expected = `sha256=${createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')}`;
-  const given = String(headers['x-banviewr-signature'] ?? '');
-  return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
-}
-```
-
-**New secret** replaces it at once; **Stop signing** removes it. Discord, Telegram and MQTT have their own formats and are not signed.
-
-## API access
-
-The web UI uses a session cookie. Scripts and AI agents use an API token created by an admin in the UI:
-
-```bash
-curl -H "Authorization: Bearer bvr_..." http://127.0.0.1:3025/api/auth/status
-```
-
-Tokens carry scopes (`read`, `write`, `admin`) and can be limited to some fail2ban instances.
-
-The global view has its own read routes, with the same answers as their per-instance twins and each row tagged with its `hostId`: `GET /api/all/stats`, `/api/all/history`, `/api/all/threats`, `/api/all/bans` and `/api/all/jails`. They cover the instances the caller may see; the live ones (`bans`, `jails`) list in `unreachable` the instances that did not answer.
-
-## MCP
-
-AI agents reach BanviewR with an API token, with the same scopes, instance limits and audit log as the API.
-
-- **HTTP:** `POST /api/mcp` (Streamable HTTP, stateless), header `Authorization: Bearer <token>`
-- **stdio:** `BANVIEWR_TOKEN=<token> npx tsx server/mcp/stdio.ts`, from the BanviewR folder with the same environment as the server
-
-Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, `firewall_sets`, `firewall_set_entries`, `blocklist_check`, `fail2ban_log`, `attempts`, and the `banviewr://threats` resource.
-
-Admin tool (`admin` scope): `diagnostics` (fail2ban reachable, database and log readable, history length, growing bans, recidive, firewall tools).
-
-Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the instance's own blocklist), `approval_status`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. By default a change asked through MCP does not run: it waits on the **Approvals** page (menu badge, and a notification on the channels set for actions) for a person to accept or refuse it, and expires after 15 minutes. Accepted, it runs as that person, with the same checks, and the audit log keeps the request, the decision and the change. The model can pass a `reason`, shown quoted as its own words, and follow its request with `approval_status`. Only a signed-in person can decide, never a token. A token created with "Run without approval" skips this step: keep it for a trusted script.
-
-## Privacy
-
-BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand (the larger city database for map points only on its own click), and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
-
-## Security note
-
-BanviewR drives the host firewall through fail2ban. Keep the server bound to loopback and put the UI behind a reverse proxy with authentication when it is exposed.
+[MIT](LICENSE). BanviewR is not affiliated with the fail2ban project.
