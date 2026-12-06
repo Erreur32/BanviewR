@@ -18,8 +18,8 @@ export function Card({ title, children }: { title?: ReactNode; children: ReactNo
 }
 
 const BUTTON_VARIANTS = {
-  primary: 'border-ok/40 bg-ok/15 hover:bg-ok/25',
-  secondary: 'border-border bg-bg2 hover:bg-border',
+  primary: 'border-accent-strong bg-accent-strong text-on-accent hover:brightness-110',
+  secondary: 'border-border bg-bg2 text-text hover:bg-border',
   danger: 'border-danger/40 bg-danger/10 text-danger hover:bg-danger/20',
 };
 
@@ -33,7 +33,7 @@ export function Button({ className = '', variant = 'primary', size = 'md', ...pr
   return (
     <button
       type="button"
-      className={`rounded-md border font-medium text-text disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass} ${BUTTON_VARIANTS[variant]} ${className}`}
+      className={`rounded-md border font-medium disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass} ${BUTTON_VARIANTS[variant]} ${className}`}
       {...props}
     />
   );
@@ -104,7 +104,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className={`rounded-md px-3 py-1.5 text-xs ${option.value === value ? 'bg-bg2 font-semibold text-text' : 'text-muted hover:text-text'}`}
+          className={`rounded-md px-3 py-1.5 text-xs ${option.value === value ? 'bg-accent/15 font-semibold text-accent' : 'text-muted hover:text-text'}`}
         >
           {option.label}
         </button>

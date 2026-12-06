@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-06
+
+### For users
+
+- **Color themes:** Preferences has a **Theme** choice with three palettes built on one dominant color: **Steel blue** (the new default), **Indigo** and **Teal**. The color tints the backgrounds, borders, the active menu entry, buttons, tabs, charts and the countries map; red (ban), orange (warning) and green (OK) keep their meaning in every theme (green is lighter in Teal so it stays apart). Applied at once, remembered in this browser like the language, before the first paint so nothing flashes.
+- Primary buttons now use the theme color instead of green.
+
+### Under the hood
+
+- Theme tokens in `web/index.css`: `accent-strong`, `on-accent` and a five step sequential ramp `seq-1` to `seq-5`, overridden on `html[data-theme]`. Charts and the map read the ramp through CSS variables instead of fixed hex values. `web/theme.ts` keeps the choice (`bvr.theme` in local storage).
+
 ## [0.32.0] - 2026-12-05
 
 ### For users

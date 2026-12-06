@@ -186,7 +186,14 @@
     "avatarSaved": "Profile picture saved.",
     "avatarRemoved": "Profile picture removed.",
     "sessionRevoked": "Session closed.",
-    "sessionsRevoked": "All your other sessions are closed."
+    "sessionsRevoked": "All your other sessions are closed.",
+    "theme": "Theme",
+    "themeHint": "Dominant color of the interface, remembered in this browser. Red (ban), orange (warning) and green (OK) keep their meaning in every theme.",
+    "themes": {
+      "blue": "Steel blue",
+      "indigo": "Indigo",
+      "teal": "Teal"
+    }
   },
   "users": {
     "title": "Users",

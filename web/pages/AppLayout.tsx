@@ -99,7 +99,7 @@ function NavGroup({
             title={rail ? t(item.label) : undefined}
             activeOptions={{ exact: true }}
             className={`${linkClass} relative ${rail ? 'md:justify-center md:px-0' : ''}`}
-            activeProps={{ className: 'bg-bg2 font-medium text-text' }}
+            activeProps={{ className: 'bg-accent/15 font-medium text-accent' }}
           >
             <NavIcon name={item.icon} />
             <span className={rail ? 'md:sr-only' : ''}>{t(item.label)}</span>

@@ -374,9 +374,10 @@ export function ShareBar({ parts }: { parts: Part[] }) {
   );
 }
 
-// One hue, darkest for the fewest bans: on a dark surface magnitude reads as brightness
-export const SEQ_RAMP = ['#0d419d', '#1158c7', '#1f6feb', '#58a6ff', '#a5d6ff'];
-export const SEQ_EMPTY = '#21262d';
+// One hue, darkest for the fewest bans: on a dark surface magnitude reads as brightness.
+// CSS variables so the ramp follows the theme (index.css)
+export const SEQ_RAMP = [1, 2, 3, 4, 5].map((n) => `var(--color-seq-${n})`);
+export const SEQ_EMPTY = 'var(--color-bg2)';
 export const seqColor = (value: number, max: number) =>
   value <= 0
     ? SEQ_EMPTY
