@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-06
+
+### Documentation
+
+- README rewritten: what BanviewR is (a complete fail2ban management interface in one Docker container), features grouped by use, a **Security first** section (local use by default, VPN for access from outside, two-factor sign-in, roles, audit log, read-only mode), a quick start, ways to reach BanviewR from the safest, and the reference sections reordered under a documentation index. Version badge now follows the latest release.
+
 ## [0.33.0] - 2026-12-06
 
 ### For users
