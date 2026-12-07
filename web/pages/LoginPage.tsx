@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { useSearch } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LoginResult, UserInfo } from '../../shared/auth.ts';
@@ -9,7 +10,8 @@ import { errorText } from '../errors.ts';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const signedIn = useSignedIn();
+  const { next } = useSearch({ from: '/login' });
+  const signedIn = useSignedIn(next);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   // Two-factor: after the right password, the server waits for the code with this challenge

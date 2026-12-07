@@ -44,12 +44,13 @@ export function useFormatDateTime() {
   return (iso: string | null) => formatDateTime(iso, timezone, i18n.language);
 }
 
-// After setup or sign-in: store the new user and open the app
-export function useSignedIn() {
+// After setup or sign-in: store the new user and open the app, on the page asked for if any
+// (next is already checked by returnSearch on the route)
+export function useSignedIn(next?: string) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return ({ user }: { user: UserInfo }) => {
     queryClient.setQueryData(authStatusQuery.queryKey, { ok: true, setupRequired: false, user });
-    navigate({ to: '/' });
+    navigate({ href: next ?? '/' });
   };
 }

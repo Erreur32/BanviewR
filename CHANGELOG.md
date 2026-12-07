@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-07
+
+### For users
+
+- **Back to the page you asked for after signing in:** a link to a BanviewR page (from LogviewR, MyServices, a bookmark) opened without a session now goes through the sign-in page, then to that page, instead of the dashboard. Same after a forced password change and when a session expires while the app is open. Only paths of BanviewR itself are followed: any other address falls back to the dashboard.
+
+### Under the hood
+
+- `web/returnTo.ts`: `safeReturnPath()` keeps a `next` search parameter only when it is a path of the app (one leading slash, no `//`, no backslash, no control character, not the sign-in pages). `/login` and `/change-password` validate it with `validateSearch`.
+
 ### Documentation
 
 - README rewritten: what BanviewR is (a complete fail2ban management interface in one Docker container), features grouped by use, a **Security first** section (local use by default, VPN for access from outside, two-factor sign-in, roles, audit log, read-only mode), a quick start, ways to reach BanviewR from the safest, and the reference sections reordered under a documentation index. Version badge now follows the latest release.
