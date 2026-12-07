@@ -3,7 +3,7 @@
 /* Themes: one dominant color tints surfaces, borders, accent and the sequential ramp.
    Steel blue is the default; indigo and teal are picked in Preferences (html[data-theme]).
    danger, warn and ok keep their meaning in every theme */
-@theme {
+@theme static {
   --color-bg0: #0b111c;
   --color-bg1: #111927;
   --color-bg2: #1a2435;
@@ -33,7 +33,7 @@
   --color-accent: #a594ff;
   --color-accent-strong: #6b57e6;
   --color-on-accent: #ffffff;
-  --color-seq-1: #2d2370;
+  --color-seq-1: #3b2e94;
   --color-seq-2: #4433a8;
   --color-seq-3: #6b57e6;
   --color-seq-4: #a594ff;
@@ -52,7 +52,7 @@
   --color-accent: #34d1bf;
   --color-accent-strong: #2bb8a8;
   --color-on-accent: #04201c;
-  --color-seq-1: #0c4a44;
+  --color-seq-1: #0d6159;
   --color-seq-2: #0f6e64;
   --color-seq-3: #1a9c8e;
   --color-seq-4: #34d1bf;

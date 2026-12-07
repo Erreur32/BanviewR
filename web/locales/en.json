@@ -567,6 +567,13 @@
     "attackTypesHint": "Bans per fail2ban filter: jails watching the same service add up.",
     "totalBansBefore_one": "Bans ({{count}} in the previous period)",
     "totalBansBefore_other": "Bans ({{count}} in the previous period)",
+    "mapZoom": {
+      "label": "Map zoom",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "reset": "Whole map",
+      "hint": "Zoom: +/− buttons, double-click, or Ctrl + wheel. Once zoomed, drag the map to move it."
+    },
     "mapMode": "Map display",
     "mapModes": {
       "areas": "Countries",
