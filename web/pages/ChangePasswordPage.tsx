@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.ts';
 import { authStatusQuery } from '../auth.ts';
@@ -11,6 +11,7 @@ export function ChangePasswordPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { next } = useSearch({ from: '/change-password' });
   const logout = useMutation({
     mutationFn: () => api.post('/auth/logout'),
     onSettled: () => {
@@ -23,7 +24,7 @@ export function ChangePasswordPage() {
     queryClient.setQueryData(authStatusQuery.queryKey, (old) =>
       old?.user ? { ...old, user: { ...old.user, mustChangePassword: false } } : old,
     );
-    navigate({ to: '/' });
+    navigate({ href: next ?? '/' });
   }
 
   return (

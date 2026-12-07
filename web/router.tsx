@@ -27,6 +27,7 @@ import { LogPage } from './pages/LogPage.tsx';
 import { PreferencesPage } from './pages/PreferencesPage.tsx';
 import { SetupPage } from './pages/SetupPage.tsx';
 import { StatsPage } from './pages/StatsPage.tsx';
+import { returnSearch } from './returnTo.ts';
 import { notify } from './stores/notificationStore.ts';
 
 export const queryClient = new QueryClient({
@@ -43,7 +44,8 @@ export const queryClient = new QueryClient({
       if (err instanceof ApiError && err.code === 'UNAUTHORIZED') {
         notify('info', i18n.t('auth.sessionExpired'));
         queryClient.clear();
-        router.navigate({ to: '/login' });
+        // Back to the same page once signed in again
+        router.navigate({ to: '/login', search: returnSearch({ next: router.state.location.href }) });
       }
     },
   }),
@@ -71,10 +73,11 @@ const setupRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  beforeLoad: async ({ context }) => {
+  validateSearch: returnSearch,
+  beforeLoad: async ({ context, search }) => {
     const status = await context.queryClient.ensureQueryData(authStatusQuery);
     if (status.setupRequired) throw redirect({ to: '/setup' });
-    if (status.user) throw redirect({ to: '/' });
+    if (status.user) throw redirect({ href: search.next ?? '/' });
   },
   component: LoginPage,
 });
@@ -83,11 +86,13 @@ const loginRoute = createRoute({
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, location }) => {
     const status = await context.queryClient.ensureQueryData(authStatusQuery);
     if (status.setupRequired) throw redirect({ to: '/setup' });
-    if (!status.user) throw redirect({ to: '/login' });
-    if (status.user.mustChangePassword) throw redirect({ to: '/change-password' });
+    // The page asked for (a link from another tool, a bookmark) opens once signed in
+    const search = returnSearch({ next: location.href });
+    if (!status.user) throw redirect({ to: '/login', search });
+    if (status.user.mustChangePassword) throw redirect({ to: '/change-password', search });
   },
   component: AppLayout,
 });
@@ -95,10 +100,11 @@ const appRoute = createRoute({
 const changePasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/change-password',
-  beforeLoad: async ({ context }) => {
+  validateSearch: returnSearch,
+  beforeLoad: async ({ context, search }) => {
     const status = await context.queryClient.ensureQueryData(authStatusQuery);
-    if (!status.user) throw redirect({ to: '/login' });
-    if (!status.user.mustChangePassword) throw redirect({ to: '/' });
+    if (!status.user) throw redirect({ to: '/login', search });
+    if (!status.user.mustChangePassword) throw redirect({ href: search.next ?? '/' });
   },
   component: ChangePasswordPage,
 });

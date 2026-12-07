@@ -141,6 +141,8 @@ By default BanviewR answers on `127.0.0.1:3025` of its machine only. Pick one wa
 
 Avoid publishing BanviewR directly on the internet. If you have to, restrict the proxy to known addresses and turn on two-factor sign-in for every account.
 
+**Links from other tools.** Every page has its own address (`/config`, `/stats`, `/firewall`, `/hosts/<id>/ips/<ip>`, `/hosts/<id>/jails/<jail>`...), so a dashboard or a log viewer can link straight to it. Without a session, BanviewR asks you to sign in, then opens the page that was asked for.
+
 ### Read-only mode, to try it first
 
 Set `READ_ONLY: "true"` in `docker-compose.yml` to look without touching anything: jails, bans, history, statistics, map and firewall audit all work, but BanviewR never changes fail2ban or the firewall. Bans, unbans, jail start, stop and reload, blocklists and the embedded fail2ban are refused by the server, whoever asks (web UI, API, MCP or a background task), the MCP write tools are hidden, and the web UI hides those actions and says why. Accounts, API tokens and settings still work.
