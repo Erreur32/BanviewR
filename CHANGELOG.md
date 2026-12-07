@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-07
+
+### For users
+
+- **Map colors back in the default theme:** with Steel blue, the countries and the points of the Stats map were drawn black since 0.33.0 (the color ramp was missing from the page), so they could not be read. Fixed; the faintest step is also lighter in Indigo and Teal, so countries with few bans stand apart from those with none.
+- **Zoom on the map:** **+** and **-** buttons, **Whole map**, double-click to zoom in, Ctrl (or Cmd) + wheel on the pointer; once zoomed, drag the map to move it. The plain wheel still scrolls the page. Borders stay thin and points shrink slower than the map, so nearby cities come apart.
+
+### Under the hood
+
+- `@theme static` in `web/index.css`: Tailwind 4 drops theme variables no utility class uses, and the ramp `seq-1..5` is only read through `var()` in SVG. `web/mapZoom.ts` (viewBox zoom and pan, kept inside the map, up to 16x) with tests.
+
 ## [0.34.0] - 2026-12-07
 
 ### For users

@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CountryCount, IpGeo, PlaceCount } from '../../shared/geoip.ts';
 import { countryCentres, dotRadius, project } from '../mapPoints.ts';
+import { dotScale, fullView, panBy, type View, ZOOM_STEP, zoomAt, zoomCentre, zoomOf } from '../mapZoom.ts';
 import world from '../world.json';
 import { SEQ_EMPTY as EMPTY, SEQ_RAMP as RAMP } from './charts.tsx';
 import { useCountryName } from './IpOrigin.tsx';
-import { Segmented } from './ui.tsx';
+import { Button, Segmented } from './ui.tsx';
 
 // Small countries (Singapore, Hong Kong...) have no outline at this scale
 const ON_MAP = new Set(world.countries.map((c) => c.code));
@@ -18,6 +19,7 @@ type Hovered = { code: string | null; row: CountryCount | undefined };
 type Dot = { key: string; x: number; y: number; bans: number; label: string };
 const MODES = ['areas', 'points'] as const;
 const DOT_COLOR = RAMP.at(-1);
+const FULL = fullView(world.width, world.height);
 
 // "Paris, France", or the country alone when the database has no city there
 function placeName(p: PlaceCount, countryName: (code: string) => string) {
@@ -43,6 +45,58 @@ export default function WorldMap({
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const [mode, setMode] = useState<(typeof MODES)[number]>('areas');
   const [pointed, setPointed] = useState<Dot | null>(null);
+  const [view, setView] = useState<View>(FULL);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const zoom = zoomOf(view, world.width);
+  const scale = dotScale(zoom);
+
+  // Screen pixels to map units, for the pointer position and drag distances
+  const toMap = (clientX: number, clientY: number): [number, number] => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect?.width) return [view.x + view.w / 2, view.y + view.h / 2];
+    return [
+      view.x + ((clientX - rect.left) / rect.width) * view.w,
+      view.y + ((clientY - rect.top) / rect.height) * view.h,
+    ];
+  };
+
+  // Ctrl (or Cmd) + wheel zooms; the plain wheel keeps scrolling the page.
+  // A native listener: React's wheel handler is passive and cannot stop the browser zoom.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      setView((v) => {
+        const px = v.x + ((e.clientX - rect.left) / rect.width) * v.w;
+        const py = v.y + ((e.clientY - rect.top) / rect.height) * v.h;
+        return zoomAt(v, e.deltaY < 0 ? 1.25 : 1 / 1.25, px, py, world.width, world.height);
+      });
+    };
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (zoom <= 1 || e.button !== 0) return;
+    drag.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    const start = drag.current;
+    if (!start) return;
+    const [x0, y0] = toMap(start.x, start.y);
+    const [x1, y1] = toMap(e.clientX, e.clientY);
+    drag.current = { x: e.clientX, y: e.clientY };
+    setView((v) => panBy(v, x0 - x1, y0 - y1, world.width, world.height));
+  };
+  const onPointerUp = () => {
+    drag.current = null;
+  };
+  const zoomButton = (factor: number) => setView((v) => zoomCentre(v, factor, world.width, world.height));
   const centres = countryCentres(world.countries);
   const dots: Dot[] =
     places.length > 0
@@ -84,19 +138,60 @@ export default function WorldMap({
           {mode === 'points' && pointed?.label}
           {mode === 'areas' && (hovered ? describe(hovered) : top && describe({ code: top.country, row: top }))}
         </p>
-        <Segmented
-          label={t('stats.mapMode')}
-          options={MODES.map((m) => ({ value: m, label: t(`stats.mapModes.${m}`) }))}
-          value={mode}
-          onChange={setMode}
-        />
+        <div className="flex items-center gap-2">
+          <fieldset className="flex gap-1" aria-label={t('stats.mapZoom.label')}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => zoomButton(ZOOM_STEP)}
+              aria-label={t('stats.mapZoom.in')}
+              title={t('stats.mapZoom.in')}
+            >
+              +
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => zoomButton(1 / ZOOM_STEP)}
+              disabled={zoom <= 1}
+              aria-label={t('stats.mapZoom.out')}
+              title={t('stats.mapZoom.out')}
+            >
+              −
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setView(FULL)}
+              disabled={zoom <= 1}
+              title={t('stats.mapZoom.reset')}
+            >
+              {t('stats.mapZoom.reset')}
+            </Button>
+          </fieldset>
+          <Segmented
+            label={t('stats.mapMode')}
+            options={MODES.map((m) => ({ value: m, label: t(`stats.mapModes.${m}`) }))}
+            value={mode}
+            onChange={setMode}
+          />
+        </div>
       </div>
       <svg
-        viewBox={`0 0 ${world.width} ${world.height}`}
-        className="mt-2 w-full"
+        ref={svgRef}
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        className={`mt-2 w-full touch-none select-none ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
         role="img"
         aria-label={top ? `${t('stats.map')}. ${describe({ code: top.country, row: top })}` : t('stats.map')}
         onMouseLeave={() => setHovered(null)}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={(e) => {
+          const [px, py] = toMap(e.clientX, e.clientY);
+          setView((v) => zoomAt(v, ZOOM_STEP * ZOOM_STEP, px, py, world.width, world.height));
+        }}
       >
         {world.countries.map(({ code, d }, i) => {
           const row = code ? byCode.get(code) : undefined;
@@ -110,6 +205,7 @@ export default function WorldMap({
                 stroke: hovered?.code === code && code ? 'var(--color-text)' : 'var(--color-bg0)',
               }}
               strokeWidth={0.5}
+              vectorEffect="non-scaling-stroke"
               strokeLinejoin="round"
               onMouseEnter={() => setHovered({ code, row })}
             />
@@ -122,10 +218,11 @@ export default function WorldMap({
               key={dot.key}
               cx={dot.x}
               cy={dot.y}
-              r={dotRadius(dot.bans, dotMax)}
+              r={dotRadius(dot.bans, dotMax) * scale}
               style={{ fill: DOT_COLOR, stroke: 'var(--color-bg0)' }}
               fillOpacity={0.75}
               strokeWidth={0.4}
+              vectorEffect="non-scaling-stroke"
               onMouseEnter={() => setPointed(dot)}
             />
           ))}
@@ -134,14 +231,16 @@ export default function WorldMap({
             key={p.key}
             cx={p.x}
             cy={p.y}
-            r={3}
+            r={3 * scale}
             fill="none"
             stroke="#f85149"
-            strokeWidth={0.8}
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
             className="origin-center animate-ping [transform-box:fill-box] motion-reduce:animate-none"
           />
         ))}
       </svg>
+      <p className="mt-1 text-xs text-muted">{t('stats.mapZoom.hint')}</p>
       {pulses.length > 0 && (
         <p className="mt-1 text-xs text-muted">{t('stats.recentPulse', { count: pulses.length })}</p>
       )}
