@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Under the hood
+
+- The GitHub release of each version is now created by the `Release image` workflow once the multi-arch image is published, with the CHANGELOG section of that version as notes.
+
 ## [0.35.0] - 2026-12-07
 
 ### For users
