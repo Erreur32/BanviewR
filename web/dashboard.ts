@@ -66,13 +66,14 @@ export function previousWindow(slots: BanStats['slots'], now: number, hours: num
 export type Severity = { info: number; low: number; medium: number; high: number; critical: number };
 export const SEVERITY_LEVELS = ['info', 'low', 'medium', 'high', 'critical'] as const;
 
-// Reds from light to dark, the darkest for the worst; text kept readable on each
+// Tinted tiles on the page background: neutral, then the theme accent, then amber, orange and red
+// for the worst. The colors keep their meaning in every theme; the text stays the theme's text
 export const LEVEL_STYLE: Record<(typeof SEVERITY_LEVELS)[number], string> = {
-  info: 'bg-[#c9d1d9] text-bg0',
-  low: 'bg-[#ffa198] text-bg0',
-  medium: 'bg-[#ff7b72] text-bg0',
-  high: 'bg-[#da3633] text-white',
-  critical: 'bg-[#8e1519] text-white',
+  info: 'border border-border bg-bg2 text-text',
+  low: 'border border-accent/40 bg-accent/10 text-text',
+  medium: 'border border-warn/50 bg-warn/15 text-text',
+  high: 'border border-[#f0883e]/60 bg-[#f0883e]/15 text-text',
+  critical: 'border border-danger/70 bg-danger/25 text-text',
 };
 
 // Addresses by how often they came back: through recidive is critical, then 10+, 4 to 9, 2 or 3 bans.

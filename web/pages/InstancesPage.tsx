@@ -128,6 +128,16 @@ function EmbeddedCard() {
   });
   const embedded = query.data?.embedded;
 
+  // A host fail2ban is used: nothing to start here, the card only says so
+  if (embedded?.blockedBy === 'HOST_FAIL2BAN' && !embedded.running)
+    return (
+      <Card title={t('instances.embedded.title')}>
+        <p className="text-sm text-muted">
+          <Badge>{t('instances.embedded.notNeeded')}</Badge> {t('instances.embedded.blocked.HOST_FAIL2BAN')}
+        </p>
+      </Card>
+    );
+
   return (
     <Card title={t('instances.embedded.title')}>
       <ErrorText>{query.error && errorText(t, query.error)}</ErrorText>

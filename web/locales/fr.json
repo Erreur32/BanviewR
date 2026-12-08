@@ -192,7 +192,8 @@
     "themes": {
       "blue": "Bleu acier",
       "indigo": "Indigo",
-      "teal": "Sarcelle"
+      "teal": "Sarcelle",
+      "graphite": "Graphite (gris)"
     }
   },
   "users": {
@@ -344,6 +345,7 @@
       "intro": "BanviewR lance lui-même fail2ban, dans son conteneur, quand la machine n'en a pas. Le loopback, les plages privées et les réseaux Docker ne sont jamais bannis. Ajoutez vos jails en fichiers .local dans",
       "running": "En marche, pid {{pid}}",
       "stopped": "Arrêté",
+      "notNeeded": "Inutile ici",
       "start": "Démarrer",
       "stop": "Arrêter",
       "startDone": "fail2ban embarqué démarré.",
@@ -355,7 +357,7 @@
         "READ_ONLY": "Indisponible : BanviewR est en lecture seule (READ_ONLY=true).",
         "NOT_CONTAINER": "Indisponible : BanviewR ne tourne pas dans un conteneur.",
         "NOT_ALLOWED": "Indisponible : mettez EMBEDDED_ALLOWED=true dans l'environnement du conteneur pour l'autoriser.",
-        "HOST_FAIL2BAN": "Indisponible : un fail2ban est déjà installé sur la machine, BanviewR l'utilise."
+        "HOST_FAIL2BAN": "Un fail2ban est déjà installé sur cette machine, BanviewR s'en sert (mode externe). Le fail2ban embarqué ne sert que sur une machine qui n'en a pas : jamais les deux à la fois."
       },
       "stopReason": {
         "EXITED": "fail2ban-server s'est arrêté de lui-même.",
@@ -580,8 +582,25 @@
       "points": "Points"
     },
     "placeValue": "{{place}} : {{count}} bans, {{ips}} adresses",
-    "recentPulse_one": "Le cercle qui pulse : {{count}} ban dans la dernière heure.",
-    "recentPulse_other": "Les cercles qui pulsent : {{count}} bans dans la dernière heure."
+    "recentPulse_one": "Cercle rouge qui pulse : {{count}} ban de la dernière heure, à l'endroit d'où vient l'adresse. Survolez-le pour le détail.",
+    "recentPulse_other": "Cercles rouges qui pulsent : {{count}} bans de la dernière heure, à l'endroit d'où viennent les adresses. Survolez-les pour le détail.",
+    "mapBars": {
+      "title": "Pays classés par bans",
+      "show": "Afficher la colonne des pays",
+      "hide": "Masquer la colonne des pays"
+    },
+    "mapTip": {
+      "bans_one": "{{count}} ban",
+      "bans_other": "{{count}} bans",
+      "ips_one": "{{count}} adresse",
+      "ips_other": "{{count}} adresses",
+      "share": "{{share}} % des bans localisés",
+      "none": "Aucun ban",
+      "recent_one": "{{count}} ban dans la dernière heure",
+      "recent_other": "{{count}} bans dans la dernière heure",
+      "more_one": "et {{count}} autre",
+      "more_other": "et {{count}} autres"
+    }
   },
   "geoip": {
     "title": "Géolocalisation",
@@ -621,7 +640,9 @@
       "download": "Télécharger la base Ville",
       "remove": "Mettre de côté",
       "downloaded": "Base Ville installée : la carte place les points à la ville.",
-      "off": "Base Ville mise de côté (city.mmdb.off) : la carte revient aux pays."
+      "off": "Base Ville mise de côté (city.mmdb.off) : la carte revient aux pays.",
+      "autoOn": "Mise à jour automatique : activée, en même temps que les bases Pays et ASN.",
+      "autoOff": "Mise à jour automatique : désactivée. Cochez « Mettre à jour automatiquement » ci-dessus, la base Ville suivra avec les autres."
     }
   },
   "ip": {
@@ -710,7 +731,13 @@
       "renew": "Nouveau secret",
       "stop": "Ne plus signer"
     },
-    "addButton": "+ Nouvelle destination"
+    "addButton": "+ Nouvelle destination",
+    "kindHelp": {
+      "generic": "JSON en POST vers votre URL",
+      "discord": "Message dans un salon",
+      "telegram": "Message par un bot",
+      "mqtt": "Publication sur un broker"
+    }
   },
   "firewall": {
     "title": "Audit du firewall",

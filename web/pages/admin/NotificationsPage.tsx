@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WebhookKind, WebhookRow } from '../../../shared/notifications.ts';
 import { api } from '../../api.ts';
@@ -11,7 +11,6 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
-  SelectField,
   Table,
   TextField,
 } from '../../components/ui.tsx';
@@ -21,6 +20,89 @@ import { type Filters, FiltersFields, filtersSummary, NO_FILTERS, SecretView, us
 
 const KINDS: WebhookKind[] = ['generic', 'discord', 'telegram', 'mqtt'];
 const webhooksKey = ['webhooks'];
+
+// Hand-drawn 24 px line icons (no icon library, no brand asset), tinted per kind
+const KIND_ICONS: Record<WebhookKind, { color: string; paths: ReactNode }> = {
+  generic: {
+    color: 'var(--color-accent)',
+    paths: (
+      <path d="M8 4c-2 0-3 1-3 3v2c0 1.5-1 3-2 3 1 0 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 3 2 3-1 0-2 1.5-2 3v2c0 2-1 3-3 3" />
+    ),
+  },
+  discord: {
+    color: '#5865f2',
+    paths: (
+      <>
+        <path d="M7 6.5C8.5 5.8 10 5.5 12 5.5s3.5.3 5 1c1.6 2.4 2.5 5 2.5 8.5-1.4 1.2-3 2-4.5 2.5l-1-2M7 6.5C5.4 8.9 4.5 11.5 4.5 15c1.4 1.2 3 2 4.5 2.5l1-2M8 15c2.6 1 5.4 1 8 0" />
+        <circle cx="9.5" cy="11.5" r="1.2" />
+        <circle cx="14.5" cy="11.5" r="1.2" />
+      </>
+    ),
+  },
+  telegram: {
+    color: '#26a5e4',
+    paths: <path d="M21 4 3 11l6 2.5M21 4l-3 16-6.5-5M21 4 9 13.5v5.5l2.5-4" />,
+  },
+  mqtt: {
+    color: '#b665c9',
+    paths: (
+      <>
+        <circle cx="5" cy="19" r="1.5" />
+        <path d="M4 13a7 7 0 0 1 7 7M4 8a12 12 0 0 1 12 12M4 3a17 17 0 0 1 17 17" />
+      </>
+    ),
+  },
+};
+
+function KindIcon({ kind, size = 24 }: Readonly<{ kind: WebhookKind; size?: number }>) {
+  const icon = KIND_ICONS[kind];
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke={icon.color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      {icon.paths}
+    </svg>
+  );
+}
+
+// One card per kind, with its icon, instead of a drop-down list
+function KindPicker({ value, onChange }: Readonly<{ value: WebhookKind; onChange: (kind: WebhookKind) => void }>) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="mb-4">
+      <legend className="mb-1 block text-sm text-muted">{t('notifications.kind')}</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {KINDS.map((kind) => (
+          <label
+            key={kind}
+            className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border p-3 text-center text-sm has-[:focus-visible]:outline ${kind === value ? 'border-accent bg-accent/10' : 'border-border hover:bg-bg2'}`}
+          >
+            <input
+              type="radio"
+              name="webhook-kind"
+              value={kind}
+              checked={kind === value}
+              onChange={() => onChange(kind)}
+              className="sr-only"
+            />
+            <KindIcon kind={kind} size={28} />
+            <span className="font-medium">{t(`notifications.kinds.${kind}`)}</span>
+            <span className="text-xs text-muted">{t(`notifications.kindHelp.${kind}`)}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecret: (secret: string) => void }>) {
   const { t } = useTranslation();
@@ -65,17 +147,7 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
     <form onSubmit={submit}>
       <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
       <TextField label={t('notifications.name')} value={name} onChange={(e) => setName(e.target.value)} required />
-      <SelectField
-        label={t('notifications.kind')}
-        value={kind}
-        onChange={(e) => setKind(e.target.value as WebhookKind)}
-      >
-        {KINDS.map((k) => (
-          <option key={k} value={k}>
-            {t(`notifications.kinds.${k}`)}
-          </option>
-        ))}
-      </SelectField>
+      <KindPicker value={kind} onChange={setKind} />
       <TextField
         label={t(kind === 'telegram' ? 'notifications.botToken' : 'notifications.url')}
         hint={t(`notifications.targetHint.${kind}`)}
@@ -189,7 +261,9 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
     <tr>
       <td>
         {webhook.name} {!webhook.enabled && <Badge>{t('notifications.disabled')}</Badge>}
-        <p className="text-xs text-muted">{t(`notifications.kinds.${webhook.kind}`)}</p>
+        <p className="flex items-center gap-1 text-xs text-muted">
+          <KindIcon kind={webhook.kind} size={14} /> {t(`notifications.kinds.${webhook.kind}`)}
+        </p>
         <p className="max-w-xs text-xs text-muted">{filtersSummary(t, webhook)}</p>
       </td>
       <td className="font-mono text-xs text-muted">{webhook.destination}</td>

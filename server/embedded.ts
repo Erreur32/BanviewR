@@ -60,8 +60,9 @@ export function embeddedBlock(lock: {
   // Its whole job is to change the firewall
   if (lock.readOnly) return 'READ_ONLY';
   if (!lock.inContainer) return 'NOT_CONTAINER';
-  if (!lock.allowed) return 'NOT_ALLOWED';
+  // Named before the operator's switch: with a host fail2ban, setting EMBEDDED_ALLOWED would change nothing
   if (lock.detection.mode === 'external') return 'HOST_FAIL2BAN';
+  if (!lock.allowed) return 'NOT_ALLOWED';
   return null;
 }
 

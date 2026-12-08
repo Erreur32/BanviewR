@@ -3,8 +3,9 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 // Hand-written charts, no chart library. Jail colors checked with a palette validator against bg1
 // (#161b22): lightness band, chroma, contrast; the pink and cyan pair sits in the 6 to 8 color-blind
 // band, fine here because every chart also has a legend, tooltips and a table view.
-export const JAIL_PALETTE = ['#388bfd', '#db6d28', '#a371f7', '#2ea043', '#db61a2', '#1f9bb0'];
-export const OTHER_COLOR = '#6e7681';
+// Theme colors (index.css): each theme has its own six, mix them with color-mix(), never by appending hex alpha
+export const JAIL_PALETTE = [1, 2, 3, 4, 5, 6].map((n) => `var(--color-cat-${n})`);
+export const OTHER_COLOR = 'var(--color-cat-other)';
 
 // ranked: the busiest jails first, they take the palette in that order; the other names follow by
 // name. Past the palette they share the "other" gray rather than new hues nobody can tell apart.

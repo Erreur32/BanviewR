@@ -70,7 +70,7 @@ It runs as one Docker container next to the fail2ban already installed on the ma
 
 **Interface**
 
-- English and French, three color themes (steel blue, indigo, teal), a foldable sidebar with badges for what waits, Ctrl K to jump to a page or an address
+- English and French, four color themes (steel blue, indigo, teal, graphite gray), each with its own chart palette, a foldable sidebar with badges for what waits, Ctrl K to jump to a page or an address
 
 ## Security first
 

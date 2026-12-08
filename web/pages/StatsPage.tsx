@@ -329,7 +329,7 @@ function useRecentGeos(hostId: number) {
     refetchInterval: 60_000,
   });
   const since = Date.now() - RECENT_MS;
-  return (history.data?.bans ?? []).filter((b) => new Date(b.bannedAt).getTime() >= since).map((b) => b.geo);
+  return (history.data?.bans ?? []).filter((b) => new Date(b.bannedAt).getTime() >= since);
 }
 
 function Where({ stats, hostId }: Readonly<{ stats: BanStats; hostId: number }>) {

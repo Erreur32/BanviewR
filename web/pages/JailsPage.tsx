@@ -373,7 +373,10 @@ function JailCard({
 
   return (
     <article
-      style={{ borderTopColor: color, borderColor: jail.running ? `${color}55` : undefined }}
+      style={{
+        borderTopColor: color,
+        borderColor: jail.running ? `color-mix(in srgb, ${color} 33%, transparent)` : undefined,
+      }}
       className={`flex flex-col gap-3.5 rounded-lg border border-border border-t-[3px] bg-bg1 p-4 ${jail.running ? '' : 'opacity-75'}`}
     >
       <header className="flex items-center justify-between gap-2">
@@ -405,7 +408,7 @@ function JailCard({
               className="flex-1 rounded-t-[1px]"
               style={{
                 height: `${Math.max(6, Math.round((h.bans / peak) * 100))}%`,
-                background: h.bans ? color : `${color}33`,
+                background: h.bans ? color : `color-mix(in srgb, ${color} 20%, transparent)`,
               }}
             />
           ))}
