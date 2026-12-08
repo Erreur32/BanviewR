@@ -1,6 +1,6 @@
 // Color theme of the interface, remembered in this browser like the language.
 // The palettes live in index.css (html[data-theme]); blue is the default and needs no attribute
-export const THEMES = ['blue', 'indigo', 'teal'] as const;
+export const THEMES = ['blue', 'indigo', 'teal', 'graphite'] as const;
 export type Theme = (typeof THEMES)[number];
 const THEME_KEY = 'bvr.theme';
 
@@ -9,6 +9,7 @@ export const THEME_SWATCHES: Record<Theme, readonly string[]> = {
   blue: ['#111927', '#2f6fe0', '#5b9bff'],
   indigo: ['#151225', '#6b57e6', '#a594ff'],
   teal: ['#0d1c1c', '#2bb8a8', '#34d1bf'],
+  graphite: ['#161b22', '#1f6feb', '#58a6ff'],
 };
 
 export function parseTheme(value: string | null | undefined): Theme {

@@ -52,7 +52,10 @@ describe('embeddedBlock', () => {
 
   it('names the container lock first, it is the one the operator cannot get around', () => {
     expect(embeddedBlock({ inContainer: false, allowed: false, detection: HOST })).toBe('NOT_CONTAINER');
-    expect(embeddedBlock({ inContainer: true, allowed: false, detection: HOST })).toBe('NOT_ALLOWED');
+  });
+
+  it('names the host fail2ban before EMBEDDED_ALLOWED, the switch would change nothing there', () => {
+    expect(embeddedBlock({ inContainer: true, allowed: false, detection: HOST })).toBe('HOST_FAIL2BAN');
   });
 });
 

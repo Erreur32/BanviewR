@@ -26,7 +26,7 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-// Three cards with swatches, applied at once and remembered in this browser
+// Four cards with swatches, applied at once and remembered in this browser
 function ThemePicker() {
   const { t } = useTranslation();
   const [theme, pick] = useState<Theme>(storedTheme);
@@ -38,7 +38,7 @@ function ThemePicker() {
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">{t('prefs.theme')}</legend>
       <p className="text-xs text-muted">{t('prefs.themeHint')}</p>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {THEMES.map((option) => (
           <label
             key={option}

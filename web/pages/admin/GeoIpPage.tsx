@@ -130,6 +130,11 @@ export function GeoIpPage() {
             </ConfirmButton>
           )}
         </div>
+        {cityLoaded && status.data && (
+          <p className={`mt-3 text-xs ${status.data.autoUpdate ? 'text-ok' : 'text-muted'}`}>
+            {t(status.data.autoUpdate ? 'geoip.city.autoOn' : 'geoip.city.autoOff')}
+          </p>
+        )}
       </Card>
       <Card title={t('geoip.manualTitle')}>
         <p className="text-sm text-muted">{t('geoip.manualInfo')}</p>

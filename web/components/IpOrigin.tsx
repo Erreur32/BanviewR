@@ -44,11 +44,12 @@ export function useCountryName() {
   };
 }
 
-export function CountryLabel({ code }: { code: string }) {
+// label: another text after the flag, such as "Paris, France"
+export function CountryLabel({ code, label }: { code: string; label?: string }) {
   const countryName = useCountryName();
   return (
     <span className="whitespace-nowrap">
-      <Flag code={code} /> {countryName(code)}
+      <Flag code={code} /> {label ?? countryName(code)}
     </span>
   );
 }

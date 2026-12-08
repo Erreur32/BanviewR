@@ -192,7 +192,8 @@
     "themes": {
       "blue": "Steel blue",
       "indigo": "Indigo",
-      "teal": "Teal"
+      "teal": "Teal",
+      "graphite": "Graphite (gray)"
     }
   },
   "users": {
@@ -344,6 +345,7 @@
       "intro": "BanviewR runs fail2ban itself, inside its container, when the machine has none. Loopback, private ranges and Docker networks are never banned. Add your jails as .local files in",
       "running": "Running, pid {{pid}}",
       "stopped": "Stopped",
+      "notNeeded": "Not needed here",
       "start": "Start",
       "stop": "Stop",
       "startDone": "Embedded fail2ban started.",
@@ -355,7 +357,7 @@
         "READ_ONLY": "Not available: BanviewR runs read-only (READ_ONLY=true).",
         "NOT_CONTAINER": "Not available: BanviewR does not run in a container.",
         "NOT_ALLOWED": "Not available: set EMBEDDED_ALLOWED=true in the container environment to allow it.",
-        "HOST_FAIL2BAN": "Not available: a fail2ban is already installed on the machine, BanviewR uses it."
+        "HOST_FAIL2BAN": "A fail2ban is already installed on this machine and BanviewR uses it (external mode). The embedded fail2ban is only for a machine without one: never both at once."
       },
       "stopReason": {
         "EXITED": "fail2ban-server stopped on its own.",
@@ -580,8 +582,25 @@
       "points": "Points"
     },
     "placeValue": "{{place}}: {{count}} bans, {{ips}} addresses",
-    "recentPulse_one": "The pulsing circle: {{count}} ban in the last hour.",
-    "recentPulse_other": "The pulsing circles: {{count}} bans in the last hour."
+    "recentPulse_one": "Pulsing red circle: {{count}} ban of the last hour, where the address comes from. Hover it for details.",
+    "recentPulse_other": "Pulsing red circles: {{count}} bans of the last hour, where the addresses come from. Hover them for details.",
+    "mapBars": {
+      "title": "Countries ranked by bans",
+      "show": "Show the countries column",
+      "hide": "Hide the countries column"
+    },
+    "mapTip": {
+      "bans_one": "{{count}} ban",
+      "bans_other": "{{count}} bans",
+      "ips_one": "{{count}} address",
+      "ips_other": "{{count}} addresses",
+      "share": "{{share}}% of located bans",
+      "none": "No ban",
+      "recent_one": "{{count}} ban in the last hour",
+      "recent_other": "{{count}} bans in the last hour",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more"
+    }
   },
   "geoip": {
     "title": "Geolocation",
@@ -621,7 +640,9 @@
       "download": "Download the city database",
       "remove": "Set aside",
       "downloaded": "City database installed: the map places points at the city.",
-      "off": "City database set aside (city.mmdb.off): the map goes back to countries."
+      "off": "City database set aside (city.mmdb.off): the map goes back to countries.",
+      "autoOn": "Automatic update: on, together with the Country and ASN databases.",
+      "autoOff": "Automatic update: off. Tick “Update automatically” above and the City database follows with the others."
     }
   },
   "ip": {
@@ -710,7 +731,13 @@
       "renew": "New secret",
       "stop": "Stop signing"
     },
-    "addButton": "+ New destination"
+    "addButton": "+ New destination",
+    "kindHelp": {
+      "generic": "JSON POSTed to your URL",
+      "discord": "Message in a channel",
+      "telegram": "Message through a bot",
+      "mqtt": "Published to a broker"
+    }
   },
   "firewall": {
     "title": "Firewall audit",

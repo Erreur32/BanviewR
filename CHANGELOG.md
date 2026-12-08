@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-08
+
+### For users
+
+- **Graphite theme:** a fourth theme in Preferences, the neutral dark gray of the first BanviewR versions.
+- **Chart colors follow the theme:** jail series, ranked bars and map shades now use a palette made for each theme, on the dashboard and on the Stats page. The most banned addresses get a calm fill instead of red, and the severity tiles (Info to Critical) are tinted instead of bright red blocks, still from neutral to red.
+- **Stats map:** a tooltip on each country and point (flag, bans, addresses, share of the located bans), and on the pulsing red circles, which are the bans of the last hour (address, jail, time). A column of countries ranked by bans sits left of the map, with a button to fold it; hovering a country there outlines it on the map.
+- **Notifications:** the destination type is picked from four cards with an icon (Webhook, Discord, Telegram, MQTT) instead of a drop-down list; the icon is also shown in the list.
+- **Embedded fail2ban card:** on a machine that already has a fail2ban, the card only says it is not needed there, instead of asking to set `EMBEDDED_ALLOWED`, which would change nothing.
+- **GeoIP City database:** its card says whether it is updated automatically (it follows the **Update automatically** box of the Country and ASN databases).
+
 ### Under the hood
+
+- Theme tokens `cat-1..6`, `cat-other` and `cool` in `web/index.css`; `JAIL_PALETTE` reads them through `var()`, tints use `color-mix()`. `embeddedBlock()` names `HOST_FAIL2BAN` before `NOT_ALLOWED`.
 
 - The GitHub release of each version is now created by the `Release image` workflow once the multi-arch image is published, with the CHANGELOG section of that version as notes.
 

@@ -269,7 +269,7 @@ function FullDashboard({ hostId, data }: { hostId: number; data: HostData }) {
 
       <Panel title={t('dashboard.topIps')} className="lg:col-span-4">
         <BarList
-          fill="bg-danger/30"
+          fill="bg-cool/20"
           empty={t('dashboard.empty')}
           rows={(stats?.topIps ?? []).slice(0, 8).map((r) => ({
             key: r.ip,
@@ -418,7 +418,7 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
                 </p>
                 <div className="h-2 rounded bg-bg2">
                   <div
-                    className="h-full rounded bg-text"
+                    className="h-full rounded bg-seq-4"
                     style={{ width: `${(row.count / (stats.topIps[0]?.count || 1)) * 100}%` }}
                   />
                 </div>

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* Themes: one dominant color tints surfaces, borders, accent and the sequential ramp.
-   Steel blue is the default; indigo and teal are picked in Preferences (html[data-theme]).
+   Steel blue is the default; indigo, teal and graphite are picked in Preferences (html[data-theme]).
    danger, warn and ok keep their meaning in every theme */
 @theme static {
   --color-bg0: #0b111c;
@@ -21,6 +21,16 @@
   --color-seq-3: #2f6fe0;
   --color-seq-4: #5b9bff;
   --color-seq-5: #a9cbff;
+  /* Jail series: six colors that sit well with the theme, then gray for the others.
+     cool: a calm fill for ranked bars next to the accent ones */
+  --color-cat-1: #5b9bff;
+  --color-cat-2: #3ec7d1;
+  --color-cat-3: #9d8cff;
+  --color-cat-4: #52c48e;
+  --color-cat-5: #e8b04b;
+  --color-cat-6: #e27fb3;
+  --color-cat-other: #6b7a90;
+  --color-cool: #3ec7d1;
 }
 
 :root[data-theme="indigo"] {
@@ -38,6 +48,14 @@
   --color-seq-3: #6b57e6;
   --color-seq-4: #a594ff;
   --color-seq-5: #d4ccff;
+  --color-cat-1: #a594ff;
+  --color-cat-2: #5bb4ff;
+  --color-cat-3: #e07fd0;
+  --color-cat-4: #4fd1b5;
+  --color-cat-5: #f0b65a;
+  --color-cat-6: #ff9b85;
+  --color-cat-other: #77708f;
+  --color-cool: #4fd1b5;
 }
 
 /* ok is lighter here so it stays apart from the teal accent */
@@ -57,6 +75,40 @@
   --color-seq-3: #1a9c8e;
   --color-seq-4: #34d1bf;
   --color-seq-5: #9ceee3;
+  --color-cat-1: #34d1bf;
+  --color-cat-2: #5ba8ff;
+  --color-cat-3: #b18cff;
+  --color-cat-4: #9be26b;
+  --color-cat-5: #f2c14e;
+  --color-cat-6: #ff8fa3;
+  --color-cat-other: #5f7a77;
+  --color-cool: #5ba8ff;
+}
+
+/* The first palette of BanviewR (GitHub dark): neutral grays, blue accent */
+:root[data-theme="graphite"] {
+  --color-bg0: #0d1117;
+  --color-bg1: #161b22;
+  --color-bg2: #21262d;
+  --color-border: #30363d;
+  --color-text: #e6edf3;
+  --color-muted: #8b949e;
+  --color-accent: #58a6ff;
+  --color-accent-strong: #1f6feb;
+  --color-on-accent: #ffffff;
+  --color-seq-1: #0d419d;
+  --color-seq-2: #1158c7;
+  --color-seq-3: #1f6feb;
+  --color-seq-4: #58a6ff;
+  --color-seq-5: #a5d6ff;
+  --color-cat-1: #388bfd;
+  --color-cat-2: #db6d28;
+  --color-cat-3: #a371f7;
+  --color-cat-4: #2ea043;
+  --color-cat-5: #db61a2;
+  --color-cat-6: #1f9bb0;
+  --color-cat-other: #6e7681;
+  --color-cool: #1f9bb0;
 }
 
 body {
