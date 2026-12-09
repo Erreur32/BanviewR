@@ -340,7 +340,7 @@ export function ConfigPage() {
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('config.title')}</h1>
       <p className="text-sm text-muted">{t('config.intro')}</p>
-      <HostSwitch tabs>{(hostId) => <HostConfig key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch>{(hostId) => <HostConfig key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

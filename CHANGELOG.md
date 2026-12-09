@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.2] - 2026-12-09
+
+### For users
+
+- **One machine per tab everywhere:** in the all-instances view, the Jails, Firewall and Log pages now show one tab per machine too, like Blocklists and Config, instead of every machine one under the other.
+
 ## [0.37.1] - 2026-12-09
 
 ### For users
