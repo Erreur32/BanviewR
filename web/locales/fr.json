@@ -574,7 +574,7 @@
       "in": "Zoomer",
       "out": "Dézoomer",
       "reset": "Carte entière",
-      "hint": "Zoom : boutons +/−, double-clic, ou Ctrl + molette. Carte zoomée : glisser pour la déplacer."
+      "hint": "Zoom : molette sur la carte, boutons +/− ou double-clic. Carte zoomée : glisser pour la déplacer ; molette arrière sur la carte entière : la page défile."
     },
     "mapMode": "Affichage de la carte",
     "mapModes": {
@@ -587,7 +587,8 @@
     "mapBars": {
       "title": "Pays classés par bans",
       "show": "Afficher la colonne des pays",
-      "hide": "Masquer la colonne des pays"
+      "hide": "Masquer la colonne des pays",
+      "button": "Barres"
     },
     "mapTip": {
       "bans_one": "{{count}} ban",

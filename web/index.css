@@ -115,10 +115,10 @@ body {
   @apply bg-bg0 text-text antialiased;
 }
 
-/* Every content page uses the window's width, capped on very wide screens so it stays readable.
+/* Every content page uses the whole width right of the menu, wide screens included; cards grow with it.
    Never centred: every page starts at the same place next to the menu, nothing shifts between pages */
 .page {
-  @apply w-full max-w-[120rem];
+  @apply w-full;
 }
 
 /* Cards of uneven height packed in columns: no empty space under the short ones */

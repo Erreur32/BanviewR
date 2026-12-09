@@ -574,7 +574,7 @@
       "in": "Zoom in",
       "out": "Zoom out",
       "reset": "Whole map",
-      "hint": "Zoom: +/− buttons, double-click, or Ctrl + wheel. Once zoomed, drag the map to move it."
+      "hint": "Zoom: wheel on the map, +/− buttons or double-click. Once zoomed, drag the map to move it; wheel back on the whole map scrolls the page."
     },
     "mapMode": "Map display",
     "mapModes": {
@@ -587,7 +587,8 @@
     "mapBars": {
       "title": "Countries ranked by bans",
       "show": "Show the countries column",
-      "hide": "Hide the countries column"
+      "hide": "Hide the countries column",
+      "button": "Bars"
     },
     "mapTip": {
       "bans_one": "{{count}} ban",

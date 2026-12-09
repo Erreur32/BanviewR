@@ -45,7 +45,8 @@ const WorldMap = lazy(() => import('../components/WorldMap.tsx'));
 const TIME_FORMATS = ['bars', 'lines', 'table'] as const;
 const SHARE_FORMATS = ['bars', 'segment', 'donut', 'table'] as const;
 const WHEN_FORMATS = ['heat', 'clock', 'table'] as const;
-const WHERE_FORMATS = ['map', 'bars', 'table'] as const;
+// No bars format: the map keeps its ranked countries column, shown or folded from the map itself
+const WHERE_FORMATS = ['map', 'table'] as const;
 
 const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 const scroll = 'max-h-96 overflow-y-auto';
@@ -340,15 +341,7 @@ function Where({ stats, hostId }: Readonly<{ stats: BanStats; hostId: number }>)
     <ChartCard chart="where" title={t('stats.where')} formats={WHERE_FORMATS}>
       {(format) => {
         if (stats.countries.length === 0) return <p className="text-sm text-muted">{t('stats.noGeo')}</p>;
-        if (format === 'bars')
-          return (
-            <BarList
-              empty={t('stats.noGeo')}
-              rows={stats.countries
-                .slice(0, 12)
-                .map((c) => ({ key: c.country, value: c.bans, label: <CountryLabel code={c.country} /> }))}
-            />
-          );
+
         if (format === 'table')
           return (
             <div className={scroll}>
@@ -434,8 +427,48 @@ function Tile({ label, value, extra }: { label: string; value: number; extra?: R
 }
 
 // Bans per filter of the jails: what kind of attack, when several jails watch the same service
+// Ranked horizontal bars: one filter a row, its bans and its share of the total.
+// A long tail is the usual shape (one filter holds most bans), so a row never drops under a sliver
+function AttackBars({ shares }: Readonly<{ shares: { filter: string; bans: number }[] }>) {
+  const { i18n } = useTranslation();
+  const total = sum(shares.map((s) => s.bans));
+  const max = shares[0]?.bans ?? 1;
+  const pct = (bans: number) =>
+    ((bans / Math.max(1, total)) * 100).toLocaleString(i18n.language, {
+      maximumFractionDigits: bans * 10 < total ? 1 : 0,
+    });
+  return (
+    // Columns read top to bottom, so the ranking reads in order
+    <ul className="gap-x-8 lg:columns-2">
+      {shares.map(({ filter, bans }, rank) => (
+        <li
+          key={filter}
+          className="mb-1.5 grid break-inside-avoid grid-cols-[minmax(0,14rem)_1fr_auto] items-center gap-3 text-xs"
+        >
+          <span className="truncate font-mono" title={filter}>
+            {filter}
+          </span>
+          <span className="h-3 overflow-hidden rounded-sm bg-bg2">
+            <span
+              className="block h-full rounded-sm"
+              style={{
+                width: `${Math.max(1.5, (bans / max) * 100)}%`,
+                background: rank === 0 ? 'var(--color-accent-strong)' : 'var(--color-accent)',
+                opacity: rank === 0 ? 1 : 0.75,
+              }}
+            />
+          </span>
+          <span className="w-24 text-right font-mono">
+            {bans.toLocaleString(i18n.language)} <span className="text-muted">{pct(bans)} %</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   // Same query as the Jails page; without fail2ban the jail names stand in for the filters
   const jails = useQuery({
     queryKey: ['hosts', hostId, 'jails'],
@@ -446,13 +479,7 @@ function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
   return (
     <Card title={t('stats.attackTypes')}>
       <p className="mb-3 text-xs text-muted">{t('stats.attackTypesHint')}</p>
-      <ul className="flex flex-wrap gap-2">
-        {shares.map(({ filter, bans }) => (
-          <li key={filter} className="rounded-md border border-border bg-bg2 px-2 py-1 font-mono text-xs">
-            {filter} <span className="text-muted">{bans.toLocaleString(i18n.language)}</span>
-          </li>
-        ))}
-      </ul>
+      <AttackBars shares={shares} />
     </Card>
   );
 }
