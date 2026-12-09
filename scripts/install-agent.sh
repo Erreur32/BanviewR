@@ -7,8 +7,11 @@
 #   install-agent.sh --uninstall                    service and binary removed, settings set aside
 #   --file <binary>   installs a binary already on this machine (no Internet access here): copy
 #                     the one of this machine's platform from the release page, nothing is downloaded
+#   --write --config read|write --blocklists --logs
+#                     turn these rights on in agent.env (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS,
+#                     AGENT_LOGS). Left out, a right keeps its current value: off on a first install
 #
-# The central's Instances page ("Add an agent", tab "Without Docker") writes the first line for you.
+# The central's Instances page ("Add an agent", Binary) writes the first line for you, rights included.
 # Without --file, it downloads the binary of that exact version from the project's GitHub releases and checks it
 # against the SHA256SUMS file of the same release. Nothing updates by itself afterwards.
 set -eu
@@ -26,6 +29,8 @@ CENTRAL=""
 CODE=""
 FILE=""
 ACTION="install"
+# Rights asked on the command line, "KEY=value" lines; empty = leave agent.env as it is
+RIGHTS=""
 
 fail() {
   echo "Error: $*" >&2
@@ -38,9 +43,19 @@ while [ $# -gt 0 ]; do
     --central) CENTRAL="${2:-}"; shift 2 ;;
     --code) CODE="${2:-}"; shift 2 ;;
     --file) FILE="${2:-}"; shift 2 ;;
+    --write) RIGHTS="$RIGHTS AGENT_WRITE=true"; shift ;;
+    --config)
+      case "${2:-}" in
+        read) RIGHTS="$RIGHTS AGENT_CONFIG=read" ;;
+        write) RIGHTS="$RIGHTS AGENT_CONFIG=true" ;;
+        *) fail "--config takes read or write" ;;
+      esac
+      shift 2 ;;
+    --blocklists) RIGHTS="$RIGHTS AGENT_BLOCKLISTS=true"; shift ;;
+    --logs) RIGHTS="$RIGHTS AGENT_LOGS=true"; shift ;;
     --upgrade) ACTION="upgrade"; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
-    -h | --help) sed -n '2,13p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,16p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option $1" ;;
   esac
 done
@@ -157,9 +172,9 @@ if [ ! -f "$ENV_FILE" ]; then
   cat >"$ENV_FILE" <<EOF
 # BanviewR agent settings, read by systemd (banviewr-agent.service). Root only: after a change,
 #   systemctl restart banviewr-agent
-CENTRAL_URL=$CENTRAL
+#CENTRAL_URL=https://banviewr.example.org
 # One-time code, valid 15 minutes, only needed for the first start
-ENROLL_CODE=$CODE
+#ENROLL_CODE=bvre_...
 DATA_DIR=$STATE
 
 # Lets the central ban, unban and start, stop or reload jails here, each change written in this
@@ -178,17 +193,25 @@ DATA_DIR=$STATE
 # A central with a self-signed certificate: its CA, in PEM
 #NODE_EXTRA_CA_CERTS=$ETC/central-ca.pem
 EOF
-elif [ -n "$CENTRAL$CODE" ]; then
-  # A new code (re-enrolment) or a moved central: only these lines change
+elif [ -n "$CENTRAL$CODE$RIGHTS" ]; then
   cp -p "$ENV_FILE" "$ENV_FILE.bak.$(stamp)"
-  umask 077
-  {
-    grep -v -e "^CENTRAL_URL=${CENTRAL:+.*}\$" -e "^ENROLL_CODE=${CODE:+.*}\$" "$ENV_FILE" || true
-    if [ -n "$CENTRAL" ]; then echo "CENTRAL_URL=$CENTRAL"; fi
-    if [ -n "$CODE" ]; then echo "ENROLL_CODE=$CODE"; fi
-  } >"$tmp/agent.env"
-  cat "$tmp/agent.env" >"$ENV_FILE"
 fi
+# Sets KEY=value in agent.env: in place of its line, commented or not, else at the end. Only what
+# was asked changes; the values were checked above and hold no quote, backslash or line break.
+set_key() {
+  awk -v key="$1" -v value="$2" '
+    !done && ($0 ~ "^#?" key "=") { print key "=" value; done = 1; next }
+    $0 ~ "^" key "=" { next }
+    { print }
+    END { if (!done) print key "=" value }
+  ' "$ENV_FILE" >"$tmp/agent.env"
+  cat "$tmp/agent.env" >"$ENV_FILE"
+}
+if [ -n "$CENTRAL" ]; then set_key CENTRAL_URL "$CENTRAL"; fi
+if [ -n "$CODE" ]; then set_key ENROLL_CODE "$CODE"; fi
+for right in $RIGHTS; do
+  set_key "${right%%=*}" "${right#*=}"
+done
 chmod 600 "$ENV_FILE"
 
 # Root, because fail2ban's socket and the firewall are root-only, but held in: the whole system is

@@ -385,7 +385,7 @@
     },
     "agent": {
       "title": "Ajouter un agent (autre machine)",
-      "intro": "Un agent tourne sur une autre machine qui a fail2ban, dans Docker ou en service systemd sans Docker. Il se connecte lui-même à ce serveur, en chiffré, sans port à ouvrir chez lui. Par défaut il ne fait que lire (jails, bans en cours, historique, pare-feu) ; c'est sa machine qui décide d'autoriser plus (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS dans ses propres réglages), jamais ce serveur.",
+      "intro": "Un agent tourne sur une autre machine qui a fail2ban, dans Docker ou en service systemd sans Docker. Il se connecte lui-même à ce serveur, en chiffré, sans port à ouvrir chez lui. Par défaut il ne fait que lire (jails, bans en cours, historique, pare-feu).",
       "nameHint": "Le nom de la machine, par exemple myoueb.",
       "create": "Créer le code d'inscription",
       "codeTitle": "Agent {{name}} : fichier à installer",
@@ -406,9 +406,7 @@
       "lastSeen": "Vu le {{time}}",
       "codeUntil": "Code valable jusqu'à {{time}}",
       "newCode": "Nouveau code",
-      "way": "Façon d'installer l'agent",
-      "wayDocker": "Docker",
-      "wayBinary": "Sans Docker (systemd)",
+      "way": "Comment il tourne sur cette machine",
       "binaryStep1": "Sur la machine qui a fail2ban, lancez cette commande en root.",
       "binaryNote": "La commande télécharge l'installateur et l'agent de la version de ce serveur depuis les releases GitHub du projet, vérifie l'agent avec le fichier de sommes de contrôle de la release, puis l'installe en service systemd (banviewr-agent), lancé par root avec une vue restreinte du système. Linux amd64 ou arm64 avec systemd et glibc 2.28 ou plus récente. Rien ne se met à jour tout seul ensuite.",
       "copyCommand": "Copier la commande",
@@ -417,7 +415,46 @@
         "container": "Tourne dans Docker",
         "binary": "Tourne sans Docker (systemd)"
       },
-      "outdated": "Plus ancien que ce serveur : mettez l'agent à jour pour que tout ce qui existe ici fonctionne aussi là-bas."
+      "outdated": "Plus ancien que ce serveur : mettez l'agent à jour pour que tout ce qui existe ici fonctionne aussi là-bas.",
+      "ways": {
+        "docker": {
+          "title": "Docker",
+          "hint": "Un docker-compose.yml à enregistrer et lancer"
+        },
+        "binary": {
+          "title": "Binaire (systemd)",
+          "hint": "Une commande à lancer en root, sans Docker"
+        }
+      },
+      "rights": {
+        "title": "Ce que ce serveur peut faire là-bas",
+        "intro": "Cocher ne fait que remplir le fichier ou la commande que vous lancez sur cette machine : c'est elle qui décide, jamais ce serveur. Tout se change là-bas ensuite.",
+        "write": "Bannir, débannir, démarrer, arrêter et recharger les jails (AGENT_WRITE)",
+        "writeHint": "Chaque changement est écrit dans le journal de l'agent et dans le journal d'audit de ce serveur.",
+        "config": "Configuration de fail2ban (AGENT_CONFIG)",
+        "configHint": "Fichiers et réglages des jails. Les secrets sont masqués avant de quitter la machine. Les modifier demande le premier droit.",
+        "configOff": "Aucun accès",
+        "configRead": "Lecture seule",
+        "configWrite": "Lecture et modification",
+        "blocklists": "Charger les blocklists de ce serveur dans son pare-feu (AGENT_BLOCKLISTS)",
+        "blocklistsHint": "Demande le premier droit. Son réseau local, ses serveurs DNS et ce serveur ne sont jamais bloqués.",
+        "logs": "Lire le journal de fail2ban (AGENT_LOGS)",
+        "logsHint": "Page Journal, tentatives en cours, lignes de log d'une adresse. Le journal cite des adresses et des utilisateurs.",
+        "short": {
+          "none": "lecture seule",
+          "write": "bans et jails",
+          "configRead": "config en lecture",
+          "configWrite": "config en lecture et modification",
+          "blocklists": "blocklists",
+          "logs": "journal"
+        }
+      },
+      "change": "Modifier",
+      "later": {
+        "title": "Changer les droits plus tard",
+        "docker": "Sur cette machine, dans le dossier de l'agent : modifiez les lignes AGENT_ du docker-compose.yml, puis relancez-le.",
+        "binary": "Sur cette machine : modifiez les lignes AGENT_ de /etc/banviewr-agent/agent.env, puis redémarrez le service."
+      }
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
     "newButton": "+ Nouvelle instance",

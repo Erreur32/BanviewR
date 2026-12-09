@@ -1,8 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EmbeddedStatus, HostRow } from '../../shared/hosts.ts';
-import { agentCompose, agentInstallCommand } from '../agentSetup.ts';
+import {
+  type AgentRights,
+  type AgentWay,
+  agentCompose,
+  agentInstallCommand,
+  effectiveRights,
+  NO_RIGHTS,
+} from '../agentSetup.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { useHost } from '../components/HostSwitch.tsx';
@@ -14,7 +22,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
-  Segmented,
+  SelectField,
   Table,
   TextField,
 } from '../components/ui.tsx';
@@ -214,18 +222,105 @@ function EmbeddedCard() {
   );
 }
 
-export type AgentCode = { name: string; code: string; expiresAt: string };
+export type AgentCode = { name: string; code: string; expiresAt: string; way?: AgentWay; rights?: AgentRights };
 
-// Shown once: the server only keeps the code's hash
+// Docker or the single binary, as two big buttons: the first thing asked
+function WayPicker({ way, onChange }: { way: AgentWay; onChange: (way: AgentWay) => void }) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="mb-4">
+      <legend className="mb-1 text-sm text-muted">{t('instances.agent.way')}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {(['docker', 'binary'] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={way === value}
+            onClick={() => onChange(value)}
+            className={`rounded-lg border p-3 text-left ${way === value ? 'border-accent bg-accent/10' : 'border-border hover:border-accent/60'}`}
+          >
+            <span className="block text-sm font-semibold">{t(`instances.agent.ways.${value}.title`)}</span>
+            <span className="block text-xs text-muted">{t(`instances.agent.ways.${value}.hint`)}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+// The rights ticked only fill the file or the command: the agent's machine applies them
+function RightsPicker({ rights, onChange }: { rights: AgentRights; onChange: (rights: AgentRights) => void }) {
+  const { t } = useTranslation();
+  const set = (change: Partial<AgentRights>) => onChange({ ...rights, ...change });
+  const hint = (key: string) => (
+    <p className="mb-2 ml-6 text-xs text-muted">{t(`instances.agent.rights.${key}Hint`)}</p>
+  );
+  return (
+    <fieldset className="mb-4">
+      <legend className="mb-1 text-sm text-muted">{t('instances.agent.rights.title')}</legend>
+      <p className="mb-2 text-xs text-muted">{t('instances.agent.rights.intro')}</p>
+      <CheckboxField
+        label={t('instances.agent.rights.write')}
+        checked={rights.write}
+        onChange={(e) => set(e.target.checked ? { write: true } : effectiveRights({ ...rights, write: false }))}
+      />
+      {hint('write')}
+      <SelectField
+        label={t('instances.agent.rights.config')}
+        hint={t('instances.agent.rights.configHint')}
+        value={rights.config}
+        onChange={(e) => set({ config: e.target.value as AgentRights['config'] })}
+      >
+        <option value="off">{t('instances.agent.rights.configOff')}</option>
+        <option value="read">{t('instances.agent.rights.configRead')}</option>
+        <option value="write" disabled={!rights.write}>
+          {t('instances.agent.rights.configWrite')}
+        </option>
+      </SelectField>
+      <CheckboxField
+        label={t('instances.agent.rights.blocklists')}
+        checked={rights.blocklists && rights.write}
+        disabled={!rights.write}
+        onChange={(e) => set({ blocklists: e.target.checked })}
+      />
+      {hint('blocklists')}
+      <CheckboxField
+        label={t('instances.agent.rights.logs')}
+        checked={rights.logs}
+        onChange={(e) => set({ logs: e.target.checked })}
+      />
+      {hint('logs')}
+    </fieldset>
+  );
+}
+
+// The rights in one line, under the way chosen
+function rightsSummary(t: TFunction, rights: AgentRights) {
+  const on = [
+    rights.write && t('instances.agent.rights.short.write'),
+    rights.config === 'read' && t('instances.agent.rights.short.configRead'),
+    rights.config === 'write' && t('instances.agent.rights.short.configWrite'),
+    rights.blocklists && t('instances.agent.rights.short.blocklists'),
+    rights.logs && t('instances.agent.rights.short.logs'),
+  ].filter(Boolean);
+  return on.length > 0 ? on.join(', ') : t('instances.agent.rights.short.none');
+}
+
+// Shown once: the server only keeps the code's hash. A new code from an instance row comes
+// without choices: they are asked here, open.
 function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => void }) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
   const [central, setCentral] = useState(window.location.origin);
-  // Docker by default; the single binary with its systemd service for machines without Docker
-  const [way, setWay] = useState<'docker' | 'binary'>('docker');
+  const [way, setWay] = useState<AgentWay>(agent.way ?? 'docker');
+  const [rights, setRights] = useState<AgentRights>(agent.rights ?? NO_RIGHTS);
+  const [choosing, setChoosing] = useState(!agent.way);
   const version = useQuery(healthQuery).data?.version ?? '';
+  const effective = effectiveRights(rights);
   const binary = way === 'binary';
-  const text = binary ? agentInstallCommand(central, agent.code, version) : agentCompose(central, agent.code);
+  const text = binary
+    ? agentInstallCommand(central, agent.code, version, effective)
+    : agentCompose(central, agent.code, effective);
   // The clipboard API only exists on HTTPS or localhost, the field stays selectable otherwise
   const canCopy = window.isSecureContext && 'clipboard' in navigator;
 
@@ -239,17 +334,20 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
       <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 p-3 text-sm">
         {t('instances.agent.codeWarning', { time: formatDateTime(agent.expiresAt) })}
       </p>
-      <div className="mb-3">
-        <Segmented
-          label={t('instances.agent.way')}
-          value={way}
-          onChange={setWay}
-          options={[
-            { value: 'docker', label: t('instances.agent.wayDocker') },
-            { value: 'binary', label: t('instances.agent.wayBinary') },
-          ]}
-        />
-      </div>
+      {choosing ? (
+        <>
+          <WayPicker way={way} onChange={setWay} />
+          <RightsPicker rights={rights} onChange={setRights} />
+        </>
+      ) : (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <Badge tone="neutral">{t(`instances.agent.ways.${way}.title`)}</Badge>
+          <span className="text-muted">{rightsSummary(t, effective)}</span>
+          <Button variant="secondary" size="sm" onClick={() => setChoosing(true)}>
+            {t('instances.agent.change')}
+          </Button>
+        </p>
+      )}
       <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm">
         {binary ? (
           <li>{t('instances.agent.binaryStep1')}</li>
@@ -274,10 +372,19 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
         readOnly
         value={text}
         rows={binary ? 4 : text.split('\n').length}
-        aria-label={binary ? t('instances.agent.wayBinary') : 'docker-compose.yml'}
+        aria-label={binary ? t('instances.agent.ways.binary.title') : 'docker-compose.yml'}
         onFocus={(e) => e.target.select()}
         className="mb-3 w-full rounded-md border border-border bg-bg0 px-3 py-2 font-mono text-xs"
       />
+      <div className="mb-3 rounded-md border border-border bg-bg1 p-3 text-xs">
+        <p className="mb-1 font-semibold">{t('instances.agent.later.title')}</p>
+        <p className="mb-1 text-muted">{t(`instances.agent.later.${way}`)}</p>
+        <code className="block font-mono">
+          {binary
+            ? 'sudo nano /etc/banviewr-agent/agent.env && sudo systemctl restart banviewr-agent'
+            : 'nano docker-compose.yml && docker compose up -d'}
+        </code>
+      </div>
       <div className="flex gap-2">
         {canCopy && (
           <Button variant="secondary" onClick={copy}>
@@ -292,15 +399,18 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   );
 }
 
+// Name, Docker or binary, rights: asked before the code is made
 function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => void; onCancel: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
+  const [way, setWay] = useState<AgentWay>('docker');
+  const [rights, setRights] = useState<AgentRights>(NO_RIGHTS);
   const create = useMutation({
     mutationFn: () => api.post<{ code: string; expiresAt: string }>('/agents', { name }),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
-      onCreated({ name, ...res });
+      onCreated({ name, ...res, way, rights });
       notify('warning', t('instances.codeCopyNow', { name }));
       setName('');
     },
@@ -324,6 +434,8 @@ function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => v
           maxLength={64}
           required
         />
+        <WayPicker way={way} onChange={setWay} />
+        <RightsPicker rights={rights} onChange={setRights} />
         <div className="flex gap-2">
           <Button type="submit" disabled={create.isPending}>
             {t('instances.agent.create')}
@@ -337,7 +449,7 @@ function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => v
   );
 }
 
-// Name first, then the code and its compose file, shown once in the same window
+// Name and choices first, then the code and what to run, shown once in the same window
 function AgentDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const [agent, setAgent] = useState<AgentCode | null>(null);
@@ -348,7 +460,7 @@ function AgentDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   return (
     <Modal
       open={open}
-      size={agent ? 'lg' : 'md'}
+      size="lg"
       title={agent ? t('instances.agent.codeTitle', { name: agent.name }) : t('instances.agent.title')}
       onClose={close}
     >
