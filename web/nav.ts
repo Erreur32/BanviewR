@@ -21,6 +21,7 @@ export const NAV_GROUPS = [
       { to: '/firewall', label: 'nav.firewall', icon: 'firewall' },
       { to: '/blocklists', label: 'nav.blocklists', icon: 'blocklists' },
       { to: '/config', label: 'nav.config', icon: 'config', adminOnly: true },
+      { to: '/library', label: 'nav.library', icon: 'library', adminOnly: true },
     ],
   },
   {

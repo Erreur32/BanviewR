@@ -134,6 +134,13 @@
       "when": 1796844150797,
       "tag": "0018_calm_brood",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796850573168,
+      "tag": "0019_wooden_wrecker",
+      "breakpoints": true
     }
   ]
 }

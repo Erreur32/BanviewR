@@ -42,7 +42,8 @@
     "changelog": "Nouveautés de chaque version (CHANGELOG sur GitHub)",
     "approvals": "À valider",
     "config": "Configuration",
-    "log": "Journal"
+    "log": "Journal",
+    "library": "Bibliothèque"
   },
   "roles": {
     "admin": "Admin",
@@ -1475,5 +1476,31 @@
     "ok": "banni",
     "failed": "refusé",
     "done": "Banni sur {{done}} instances sur {{total}}"
+  },
+  "library": {
+    "title": "Bibliothèque de config",
+    "intro": "Des fichiers jail.d et filter.d gardés ici, chacun relié aux instances qui doivent l'avoir. Rien ne part tout seul : la page montre où une copie diffère, vous l'envoyez (test, rechargement, retour arrière sur chaque instance). Ajoutez un fichier depuis la page Configuration, bouton « Ajouter à la bibliothèque ».",
+    "empty": "Bibliothèque vide : sur la page Configuration, ouvrez un fichier jail.d ou filter.d puis « Ajouter à la bibliothèque ».",
+    "updated": "modifié le {{time}}",
+    "linked": "Instances reliées",
+    "noLink": "Reliée à aucune instance",
+    "state": {
+      "same": "identique",
+      "differs": "diffère",
+      "missing": "absent",
+      "unreachable": "injoignable"
+    },
+    "push": "Envoyer à {{count}} instances",
+    "upToDate": "Tout est à jour",
+    "edit": "Modifier",
+    "remove": "Retirer",
+    "removeConfirm": "Retirer ?",
+    "pull": "prendre celui-ci",
+    "pullHint": "Remplacer le modèle par la version de {{name}}",
+    "pulled": "Modèle remplacé",
+    "pushed": "Envoyé sur {{done}} instances sur {{total}}",
+    "saved": "{{file}} enregistré",
+    "add": "Ajouter à la bibliothèque",
+    "added": "{{file}} ajouté à la bibliothèque"
   }
 }
