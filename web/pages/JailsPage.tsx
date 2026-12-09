@@ -555,7 +555,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {hostWritable && <NewJailButton hostId={hostId} />}
+          <NewJailButton hostId={hostId} />
           {canWrite && running.length > 0 && (
             <Button variant="danger" size="sm" onClick={() => setBanning(true)}>
               {t('jails.banButton')}

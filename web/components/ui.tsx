@@ -124,7 +124,7 @@ export function Notice({
   tone = 'warn',
   children,
 }: Readonly<{ tone?: keyof typeof NOTICE_TONES; children: ReactNode }>) {
-  return <p className={`rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[tone]}`}>{children}</p>;
+  return <div className={`rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[tone]}`}>{children}</div>;
 }
 
 // Horizontal scroll on small screens, header cells from `columns`

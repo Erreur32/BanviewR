@@ -1254,7 +1254,6 @@
     "settingsHint": "Une adresse est bannie après {{maxretry}} échecs en {{findtime}}, pour {{bantime}}.",
     "saved": "Réglages appliqués et enregistrés.",
     "appliedOnly": "Appliqué à chaud seulement : fail2ban l'oubliera à son prochain rechargement.",
-    "notPersistable": "Les changements s'appliquent à chaud, mais fail2ban les oubliera à son prochain rechargement : le dossier jail.d n'est pas inscriptible par BanviewR. Pour les garder, montez /etc/fail2ban/jail.d en écriture (voir le README, section Jail settings). BanviewR écrit alors uniquement son propre fichier jail.d/zz-banviewr.local.",
     "ignoreTitle": "Liste blanche (ignoreip)",
     "ignoreIntro": "Adresses et réseaux que cette jail ne bannit jamais.",
     "ignoreEmpty": "Aucune adresse.",
@@ -1355,5 +1354,28 @@
     "create": "Créer la jail",
     "creating": "Création…",
     "created": "Jail {{name}} créée et démarrée."
+  },
+  "configAccess": {
+    "full": {
+      "edit": "Accès complet : les changements s'appliquent tout de suite et restent après un rechargement de fail2ban (fichier propre à BanviewR, jail.d/zz-banviewr.local).",
+      "create": "Accès complet : BanviewR peut écrire la jail dans jail.d et un nouveau filtre dans filter.d, puis recharger fail2ban."
+    },
+    "blocked": {
+      "edit": "Ces réglages ne peuvent pas être modifiés ici :",
+      "create": "Pas de nouvelle jail sur cette instance :"
+    },
+    "partial": "Accès partiel :",
+    "issues": {
+      "readOnly": "BanviewR tourne en lecture seule (READ_ONLY=true) : aucun changement, pour personne.",
+      "notAdmin": "Votre compte n'est pas admin : demandez à un admin, ou le rôle admin (page Utilisateurs).",
+      "agentOffline": "L'agent de cette instance n'est pas connecté : relancez-le sur sa machine.",
+      "agentNoWrite": "Les changements ne sont pas autorisés sur la machine de l'agent : mettez AGENT_WRITE=true là-bas (docker-compose.yml de l'agent, ou /etc/banviewr-agent/agent.env pour le binaire), puis relancez-le.",
+      "agentConfigOff": "La configuration est fermée sur la machine de l'agent : mettez AGENT_CONFIG=true là-bas, puis relancez-le.",
+      "agentConfigRead": "La configuration est en lecture seule sur la machine de l'agent (AGENT_CONFIG=read) : mettez AGENT_CONFIG=true là-bas pour autoriser les changements, puis relancez-le.",
+      "agentOld": "Cet agent est trop ancien pour les réglages de jail : mettez-le à la version de ce serveur.",
+      "jailDirReadOnly": "BanviewR ne peut pas écrire dans /etc/fail2ban/jail.d : montez-le en écriture (Docker : le volume jail.d du compose), puis relancez.",
+      "notPersistable": "Les changements s'appliquent tout de suite, mais fail2ban les oublie à son prochain rechargement : BanviewR ne peut pas écrire dans /etc/fail2ban/jail.d. Montez-le en écriture pour les garder (Docker : le volume jail.d du compose).",
+      "filterDirReadOnly": "BanviewR ne peut pas écrire dans /etc/fail2ban/filter.d : seul un filtre déjà présent peut servir. Montez-le en écriture pour un nouveau filtre."
+    }
   }
 }

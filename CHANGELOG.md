@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-09
+
+### For users
+
+- **Jail pages say whether you can change them, and why not:** at the top of a jail's page, a green note when everything is in place (changes apply at once and are kept across a fail2ban reload), or an amber one listing what is missing and how to fix it: read-only mode, an account that is not admin, an agent not connected, `AGENT_WRITE` or `AGENT_CONFIG=true` missing on the agent's machine, an agent too old, or `jail.d` not writable (changes then lost at the next reload). Every reason is listed at once.
+- **New jail:** the button no longer disappears without a word. An admin always sees it; the window says first whether a jail can be created there, lists what is missing if not, and offers only an existing filter when `filter.d` is read-only.
+- An agent that is not connected now counts as not changeable, instead of the last state it announced.
+
 ## [0.39.1] - 2026-12-09
 
 ### For users

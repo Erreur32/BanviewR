@@ -5,10 +5,10 @@ import type { ConfigFile } from '../../shared/config.ts';
 import type { JailCreate } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
+import { ConfigAccessNotice, useConfigAccess } from '../components/ConfigAccessNotice.tsx';
 import { DurationField } from '../components/DurationField.tsx';
 import { Button, ErrorText, Modal, Segmented, SelectField, TextAreaField, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
-import { useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
 
 type Listing = { files: ConfigFile[]; writable: string[] };
@@ -22,10 +22,17 @@ export const filterNames = (files: ConfigFile[]) =>
 function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  // The listing needs the config access itself: not asked while the instance already says no
+  const ready = useConfigAccess(hostId, { purpose: 'create' }).blocked.length === 0;
   const listing = useQuery({
     queryKey: ['hosts', hostId, 'config', 'files'],
     queryFn: () => api.get<Listing>(`/hosts/${hostId}/config/files`),
+    enabled: ready,
   });
+  const access = useConfigAccess(hostId, { purpose: 'create', writable: listing.data?.writable });
+  const blocked = access.blocked.length > 0;
+  // filter.d read-only: only a filter already there
+  const newFilterAllowed = !access.warnings.includes('filterDirReadOnly');
   const filters = filterNames(listing.data?.files ?? []);
   const [name, setName] = useState('');
   const [source, setSource] = useState<'existing' | 'new'>('existing');
@@ -37,12 +44,13 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
   const [findtime, setFindtime] = useState(600);
   const [bantime, setBantime] = useState(3600);
   const chosen = filter || filters[0] || '';
+  const existingFilter = source === 'existing' || !newFilterAllowed;
 
   const create = useMutation({
     mutationFn: () => {
       const body: JailCreate = {
         name: name.trim(),
-        ...(source === 'existing' ? { filter: chosen } : { failregex }),
+        ...(existingFilter ? { filter: chosen } : { failregex }),
         logpath: logpath.trim(),
         ...(port.trim() && { port: port.trim() }),
         maxretry: Number(maxretry),
@@ -65,76 +73,85 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
   return (
     <form onSubmit={submit}>
       <p className="mb-4 text-sm text-muted">{t('newJail.intro')}</p>
+      {(listing.data || blocked) && (
+        <div className="mb-4">
+          <ConfigAccessNotice access={access} purpose="create" />
+        </div>
+      )}
       <ErrorText>
         {(create.error && errorText(t, create.error)) || (listing.error && errorText(t, listing.error))}
       </ErrorText>
-      <TextField
-        label={t('newJail.name')}
-        hint={t('newJail.nameHint')}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        pattern="[A-Za-z0-9][\w.\-]{0,40}"
-        required
-        autoFocus
-      />
-      <div className="mb-4">
-        <Segmented
-          label={t('newJail.filter')}
-          options={[
-            { value: 'existing', label: t('newJail.existing') },
-            { value: 'new', label: t('newJail.newFilter') },
-          ]}
-          value={source}
-          onChange={setSource}
+      <fieldset disabled={blocked} className="disabled:opacity-60">
+        <TextField
+          label={t('newJail.name')}
+          hint={t('newJail.nameHint')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          pattern="[A-Za-z0-9][\w.\-]{0,40}"
+          required
+          autoFocus
         />
-      </div>
-      {source === 'existing' ? (
-        <SelectField label={t('newJail.filterName')} value={chosen} onChange={(e) => setFilter(e.target.value)}>
-          {filters.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-        </SelectField>
-      ) : (
-        <TextAreaField
-          label="failregex"
-          hint={t('newJail.failregexHint')}
-          value={failregex}
-          onChange={(e) => setFailregex(e.target.value)}
-          rows={4}
-          className="font-mono"
+        {newFilterAllowed && (
+          <div className="mb-4">
+            <Segmented
+              label={t('newJail.filter')}
+              options={[
+                { value: 'existing', label: t('newJail.existing') },
+                { value: 'new', label: t('newJail.newFilter') },
+              ]}
+              value={source}
+              onChange={setSource}
+            />
+          </div>
+        )}
+        {existingFilter ? (
+          <SelectField label={t('newJail.filterName')} value={chosen} onChange={(e) => setFilter(e.target.value)}>
+            {filters.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </SelectField>
+        ) : (
+          <TextAreaField
+            label="failregex"
+            hint={t('newJail.failregexHint')}
+            value={failregex}
+            onChange={(e) => setFailregex(e.target.value)}
+            rows={4}
+            className="font-mono"
+            required
+          />
+        )}
+        <TextField
+          label="logpath"
+          hint={t('newJail.logpathHint')}
+          value={logpath}
+          onChange={(e) => setLogpath(e.target.value)}
+          placeholder="/var/log/app/access.log"
           required
         />
-      )}
-      <TextField
-        label="logpath"
-        hint={t('newJail.logpathHint')}
-        value={logpath}
-        onChange={(e) => setLogpath(e.target.value)}
-        placeholder="/var/log/app/access.log"
-        required
-      />
-      <TextField
-        label="port"
-        hint={t('newJail.portHint')}
-        value={port}
-        onChange={(e) => setPort(e.target.value)}
-        placeholder="http,https"
-      />
-      <TextField
-        label="maxretry"
-        type="number"
-        min={1}
-        max={1000}
-        value={maxretry}
-        onChange={(e) => setMaxretry(e.target.value)}
-      />
-      <DurationField label="findtime" value={findtime} onChange={setFindtime} disabled={false} />
-      <DurationField label="bantime" value={bantime} onChange={setBantime} permanent disabled={false} />
-      <p className="mb-3 text-xs text-muted">{t('newJail.after')}</p>
+        <TextField
+          label="port"
+          hint={t('newJail.portHint')}
+          value={port}
+          onChange={(e) => setPort(e.target.value)}
+          placeholder="http,https"
+        />
+        <TextField
+          label="maxretry"
+          type="number"
+          min={1}
+          max={1000}
+          value={maxretry}
+          onChange={(e) => setMaxretry(e.target.value)}
+        />
+        <DurationField label="findtime" value={findtime} onChange={setFindtime} disabled={false} />
+        <DurationField label="bantime" value={bantime} onChange={setBantime} permanent disabled={false} />
+        <p className="mb-3 text-xs text-muted">{t('newJail.after')}</p>
+      </fieldset>
       <div className="flex gap-2">
-        <Button type="submit" disabled={create.isPending || (source === 'existing' && !chosen)}>
+        <Button type="submit" disabled={blocked || !listing.data || create.isPending || (existingFilter && !chosen)}>
           {create.isPending ? t('newJail.creating') : t('newJail.create')}
         </Button>
         <Button variant="secondary" onClick={onDone}>
@@ -145,13 +162,13 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
   );
 }
 
-// Admins, on an instance whose config BanviewR can write (agent: AGENT_CONFIG=true there)
+// Admins, outside read-only mode. On an instance that cannot take a new jail (agent without
+// AGENT_WRITE or AGENT_CONFIG=true, jail.d read-only) the window says why instead of the button hiding.
 export function NewJailButton({ hostId }: Readonly<{ hostId: number }>) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const isAdmin = useCanChangeFail2ban('admin');
-  const configWritable = useHostWritable(hostId, 'config');
-  if (!isAdmin || !configWritable) return null;
+  if (!isAdmin) return null;
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
