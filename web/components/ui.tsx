@@ -27,15 +27,20 @@ const BUTTON_VARIANTS = {
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: keyof typeof BUTTON_VARIANTS;
-  size?: 'md' | 'sm';
+  // icon: a square for one icon, labelled by its aria-label and title; grows to fit a text
+  size?: 'md' | 'sm' | 'icon';
+};
+const BUTTON_SIZES = {
+  md: 'px-4 py-2 text-sm',
+  sm: 'px-2.5 py-1 text-xs',
+  icon: 'inline-flex h-8 min-w-8 items-center justify-center px-1.5 text-xs',
 };
 
 export function Button({ className = '', variant = 'primary', size = 'md', ...props }: ButtonProps) {
-  const sizeClass = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-4 py-2 text-sm';
   return (
     <button
       type="button"
-      className={`rounded-md border font-medium disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass} ${BUTTON_VARIANTS[variant]} ${className}`}
+      className={`rounded-md border font-medium disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]} ${className}`}
       {...props}
     />
   );
