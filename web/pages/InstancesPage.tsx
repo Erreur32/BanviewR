@@ -689,7 +689,7 @@ function AgentUpdate({ agent }: { agent: NonNullable<HostRow['agent']> }) {
   const { t } = useTranslation();
   const version = useQuery(healthQuery).data?.version ?? '';
   return (
-    <div className="my-1">
+    <div className="col-span-full">
       <p className="text-warn">{t('instances.agent.outdated', { version })}</p>
       {version && !agent.autoUpdate.allowed && (
         <>
@@ -730,7 +730,7 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
   return (
-    <div className="text-xs text-muted">
+    <div className={DETAILS_GRID}>
       {agent.enrolled ? (
         <>
           <p>
@@ -754,6 +754,9 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
     </div>
   );
 }
+
+// Details on up to three columns, two lines high: every row of the table keeps the same height
+const DETAILS_GRID = 'grid min-h-8 grid-cols-[repeat(3,max-content)] content-center gap-x-5 text-xs text-muted';
 
 // A row action as one icon, named by its tooltip; on: a switch in its on position (green frame)
 function IconAction({
@@ -859,6 +862,22 @@ function InstanceRow({
 
   return (
     <tr>
+      {isAdmin && (
+        // Diagnose and main instance first, where the eye starts reading the line
+        <td>
+          <div className="flex gap-1.5">
+            <IconAction icon="live" label={t('diagnostics.button')} onClick={() => setDiagnosing(true)} />
+            <IconAction
+              icon="star"
+              on={host.primary}
+              label={t(host.primary ? 'instances.primary' : 'instances.makePrimary')}
+              onClick={() => makePrimary.mutate()}
+              disabled={host.primary || makePrimary.isPending}
+            />
+          </div>
+          {diagnosing && <DiagnosticsModal hostId={host.id} name={host.name} onClose={() => setDiagnosing(false)} />}
+        </td>
+      )}
       <td>
         <span className="font-medium">{host.name}</span>{' '}
         <Badge tone={host.mode === 'agent' ? 'neutral' : 'ok'}>{t(`instances.place.${placeOf(host)}`)}</Badge>{' '}
@@ -871,11 +890,11 @@ function InstanceRow({
         {host.agent ? (
           <AgentDetails agent={host.agent} />
         ) : (
-          <>
+          <div className={DETAILS_GRID}>
             <p>{host.socketPath}</p>
             <p>{host.dbPath}</p>
             <p>{host.confPath}</p>
-          </>
+          </div>
         )}
       </td>
       <td>
@@ -883,17 +902,6 @@ function InstanceRow({
           // One icon per action, always at the same place on every line (an empty slot when it does
           // not apply), as GpuViewR does: the columns of icons line up down the table
           <div className="flex justify-end gap-1.5">
-            <IconAction icon="live" label={t('diagnostics.button')} onClick={() => setDiagnosing(true)} />
-            {host.primary ? (
-              <Slot />
-            ) : (
-              <IconAction
-                icon="star"
-                label={t('instances.makePrimary')}
-                onClick={() => makePrimary.mutate()}
-                disabled={makePrimary.isPending}
-              />
-            )}
             {isAgentHost(host) && host.agent.runtime === 'binary' ? (
               <>
                 <IconAction
@@ -953,7 +961,6 @@ function InstanceRow({
             </ConfirmButton>
           </div>
         )}
-        {diagnosing && <DiagnosticsModal hostId={host.id} name={host.name} onClose={() => setDiagnosing(false)} />}
       </td>
     </tr>
   );
@@ -995,7 +1002,9 @@ export function InstancesPage() {
       <ErrorText>{hosts.error && errorText(t, hosts.error)}</ErrorText>
       {hosts.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {hosts.data && (
-        <Table columns={[t('instances.name'), t('instances.status'), t('instances.paths'), '']}>
+        <Table
+          columns={[...(isAdmin ? [''] : []), t('instances.name'), t('instances.status'), t('instances.paths'), '']}
+        >
           {hosts.data.hosts.map((host) => (
             <InstanceRow
               key={host.id}

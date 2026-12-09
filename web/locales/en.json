@@ -450,7 +450,7 @@
           "autoUpdate": "automatic updates"
         },
         "autoUpdate": "Automatic updates",
-        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks it (SHA256SUMS). The central only picks the version number, never the code. Turn it on on its line too, Instances page."
+        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks it (SHA256SUMS). The central only picks the version number, never the code. The switch on its line, Instances page, turns on by itself once the agent connects; you can turn it off there."
       },
       "change": "Change",
       "later": {

@@ -474,9 +474,22 @@ describe('agent updates', () => {
 
   it('updates an agent behind this server only with the switch here and AGENT_AUTO_UPDATE there', async () => {
     const { hostId, secret } = await addAgent();
+    const first = runAgent(secret, fakeConnector(), false, undefined, {
+      version: '0.1.0',
+      runtime: 'binary',
+      selfUpdate: update,
+    });
+    await waitOnline(hostId);
+    // Installed with --auto-update: the switch here turned on with it
+    const autoUpdateOf = async (id: number) => (await asAdmin('GET', `/api/hosts/${id}`)).host.agent.autoUpdate;
+    expect(await autoUpdateOf(hostId)).toMatchObject({ enabled: true, allowed: true });
+    // Turned off by the admin: nothing on its own, even when the agent comes back
+    expect(await asAdmin('PUT', `/api/agents/${hostId}/auto-update`, { enabled: false })).toMatchObject({ ok: true });
+    first.close();
+    await vi.waitFor(() => expect(app.agents.online(hostId)).toBeNull());
     runAgent(secret, fakeConnector(), false, undefined, { version: '0.1.0', runtime: 'binary', selfUpdate: update });
     await waitOnline(hostId);
-    // Switch off here: nothing on its own
+    expect(await autoUpdateOf(hostId)).toMatchObject({ enabled: false, allowed: true });
     expect(await updateAgent(app, hostId, false, '0.42.0')).toBeNull();
     expect(asked).toEqual([]);
 
