@@ -405,7 +405,7 @@
       "online": "En ligne",
       "lastSeen": "Vu le {{time}}",
       "codeUntil": "Code valable jusqu'à {{time}}",
-      "newCode": "Nouveau code",
+      "newCode": "Réinstaller l'agent",
       "way": "Comment il tourne sur cette machine",
       "binaryStep1": "Sur la machine qui a fail2ban, lancez cette commande en root.",
       "binaryNote": "La commande télécharge l'installateur et l'agent de la version de ce serveur depuis les releases GitHub du projet, vérifie l'agent avec le fichier de sommes de contrôle de la release, puis l'installe en service systemd (banviewr-agent), lancé par root avec une vue restreinte du système. Linux amd64 ou arm64 avec systemd et glibc 2.28 ou plus récente. Rien ne se met à jour tout seul ensuite.",
@@ -415,7 +415,7 @@
         "container": "Tourne dans Docker (chaque dossier de logs des jails doit être monté ; le binaire est recommandé)",
         "binary": "Tourne sans Docker (systemd)"
       },
-      "outdated": "Plus ancien que ce serveur : mettez l'agent à jour pour que tout ce qui existe ici fonctionne aussi là-bas.",
+      "outdated": "Plus ancien que ce serveur : passez l'agent en {{version}}, sur sa machine, avec :",
       "ways": {
         "docker": {
           "title": "Docker",
@@ -456,7 +456,23 @@
         "binary": "Sur cette machine : modifiez les lignes AGENT_ de /etc/banviewr-agent/agent.env, puis redémarrez le service."
       },
       "recommended": "Recommandé",
-      "dockerWarning": "Pas le meilleur moyen : le conteneur ne voit que les dossiers montés dedans. Chaque dossier qui contient le log d'une jail doit y être monté en lecture seule, au même chemin (seul /var/log l'est par défaut) : un seul log invisible et fail2ban refuse tout changement de config et tout rechargement. Les bans, les blocklists et la lecture continuent de marcher. Le binaire voit tous les logs sans montage et utilise le fail2ban-client de la machine : préférez-le quand c'est possible."
+      "dockerWarning": "Pas le meilleur moyen : le conteneur ne voit que les dossiers montés dedans. Chaque dossier qui contient le log d'une jail doit y être monté en lecture seule, au même chemin (seul /var/log l'est par défaut) : un seul log invisible et fail2ban refuse tout changement de config et tout rechargement. Les bans, les blocklists et la lecture continuent de marcher. Le binaire voit tous les logs sans montage et utilise le fail2ban-client de la machine : préférez-le quand c'est possible.",
+      "toBinary": "Passer en binaire",
+      "stopContainer": "Une fois le binaire en ligne, arrêtez l'ancien conteneur dans son dossier sur cette machine :",
+      "target": "Pour quelle machine ?",
+      "targetNew": "Une nouvelle machine (nouvelle instance, vide)",
+      "targetReplace": "Remplacer l'agent de « {{name}} »",
+      "targetNewHint": "Pour une machine déjà là (réinstallation, passage en binaire), choisissez-la : elle garde son historique et ses listes.",
+      "targetReplaceHint": "Le code est créé sur cette instance : son historique et ses listes de blocage restent.",
+      "lookalike": "« {{name}} » existe déjà. Si c'est la même machine, remplacez son agent : une nouvelle instance repartirait de zéro, sans historique ni listes de blocage.",
+      "replaceIt": "Remplacer l'agent de « {{name}} »",
+      "replaceNote": "Le nouvel agent prendra la place de l'actuel sur « {{name}} » : l'ancien secret ne servira plus dès que le nouveau s'inscrit. Droits repris du dernier agent.",
+      "replaceCreate": "Créer le code de remplacement",
+      "revoke": "Couper l'agent",
+      "revokeConfirm": "Couper ?",
+      "revoked": "Agent coupé",
+      "revokedNote": "Coupé : son secret ne sert plus. Historique et listes gardés ; « Réinstaller l'agent » le ramène.",
+      "revokedDone": "Agent de « {{name}} » coupé. Sur sa machine, il retire ses listes de blocage puis réessaie de loin en loin, refusé : arrêtez-le là-bas (sudo systemctl disable --now banviewr-agent, ou docker compose down)."
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
     "newButton": "+ Nouvelle instance",

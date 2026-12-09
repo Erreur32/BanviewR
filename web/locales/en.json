@@ -405,7 +405,7 @@
       "online": "Online",
       "lastSeen": "Seen {{time}}",
       "codeUntil": "Code valid until {{time}}",
-      "newCode": "New code",
+      "newCode": "Reinstall the agent",
       "way": "How it runs on that machine",
       "binaryStep1": "On the machine that has fail2ban, run this command as root.",
       "binaryNote": "The command downloads the installer and the agent of this server's version from the project's GitHub releases, checks the agent against the release's checksum file, then installs it as a systemd service (banviewr-agent) run by root with a restricted view of the system. Linux amd64 or arm64 with systemd and glibc 2.28 or later. Nothing updates by itself afterwards.",
@@ -415,7 +415,7 @@
         "container": "Runs in Docker (every jail's log folder must be mounted; the binary is recommended)",
         "binary": "Runs without Docker (systemd)"
       },
-      "outdated": "Older than this server: update the agent so that everything here works there too.",
+      "outdated": "Older than this server: bring the agent to {{version}}, on its machine, with:",
       "ways": {
         "docker": {
           "title": "Docker",
@@ -456,7 +456,23 @@
         "binary": "On that machine: edit the AGENT_ lines of /etc/banviewr-agent/agent.env, then restart the service."
       },
       "recommended": "Recommended",
-      "dockerWarning": "Not the best way: the container sees only the folders mounted in it. Every folder holding a jail's log must be mounted read-only at the same path (only /var/log is by default): a single log it cannot see makes fail2ban refuse every config change and reload. Bans, blocklists and reading keep working. The binary sees every log with no mount and uses the machine's own fail2ban-client: prefer it when you can."
+      "dockerWarning": "Not the best way: the container sees only the folders mounted in it. Every folder holding a jail's log must be mounted read-only at the same path (only /var/log is by default): a single log it cannot see makes fail2ban refuse every config change and reload. Bans, blocklists and reading keep working. The binary sees every log with no mount and uses the machine's own fail2ban-client: prefer it when you can.",
+      "toBinary": "Move to the binary",
+      "stopContainer": "Once the binary is online, stop the old container in its folder on that machine:",
+      "target": "Which machine?",
+      "targetNew": "A new machine (new, empty instance)",
+      "targetReplace": "Replace the agent of \"{{name}}\"",
+      "targetNewHint": "For a machine already here (reinstall, move to the binary), pick it: it keeps its history and lists.",
+      "targetReplaceHint": "The code is made on this instance: its history and blocklists stay.",
+      "lookalike": "\"{{name}}\" already exists. If it is the same machine, replace its agent: a new instance would start from nothing, without history or blocklists.",
+      "replaceIt": "Replace the agent of \"{{name}}\"",
+      "replaceNote": "The new agent takes the place of the current one on \"{{name}}\": the old secret stops working as soon as the new one enrols. Rights taken from the last agent.",
+      "replaceCreate": "Create the replacement code",
+      "revoke": "Cut the agent off",
+      "revokeConfirm": "Cut off?",
+      "revoked": "Agent cut off",
+      "revokedNote": "Cut off: its secret no longer works. History and lists kept; \"Reinstall the agent\" brings it back.",
+      "revokedDone": "Agent of \"{{name}}\" cut off. On its machine it removes its blocklists, then retries now and then, refused: stop it there (sudo systemctl disable --now banviewr-agent, or docker compose down)."
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
     "newButton": "+ New instance",

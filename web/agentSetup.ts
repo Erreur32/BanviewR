@@ -61,3 +61,32 @@ export function agentInstallCommand(centralUrl: string, code: string, version: s
   ].filter(Boolean);
   return `curl -fsSL ${RELEASES}/v${v}/install-agent.sh | sh -s -- ${options.join(' ')}`;
 }
+
+// Words people add to a machine's name when they add its agent again: "myoueb-agent", "Myoueb bin"
+const NOISE = /(agent|docker|binaire|binary|bin|systemd|new|nouveau|old|ancien)/g;
+const machineKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(NOISE, '')
+    .replace(/[^a-z0-9]/g, '');
+
+// The agent instances whose name looks like the one typed: probably the same machine, whose agent
+// should be replaced (history and blocklists kept) rather than added as a new, empty instance
+export function sameMachine<T extends { name: string }>(typed: string, instances: readonly T[]): T[] {
+  const key = machineKey(typed);
+  if (key.length < 3) return [];
+  return instances.filter((instance) => {
+    const other = machineKey(instance.name);
+    return other.length >= 3 && (other.includes(key) || key.includes(other));
+  });
+}
+
+// What to run on the agent's machine to bring it to this server's version. Nothing updates by
+// itself: the admin runs it there.
+export function agentUpdateCommand(runtime: 'container' | 'binary' | null, version: string) {
+  const v = shellSafe(version);
+  if (runtime === 'binary') {
+    return `curl -fsSL ${RELEASES}/v${v}/install-agent.sh | sh -s -- --version ${v} --upgrade`;
+  }
+  return 'docker compose pull && docker compose up -d';
+}

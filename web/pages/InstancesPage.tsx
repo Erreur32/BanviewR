@@ -8,8 +8,10 @@ import {
   type AgentWay,
   agentCompose,
   agentInstallCommand,
+  agentUpdateCommand,
   effectiveRights,
   NO_RIGHTS,
+  sameMachine,
 } from '../agentSetup.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
@@ -223,7 +225,18 @@ function EmbeddedCard() {
   );
 }
 
-export type AgentCode = { name: string; code: string; expiresAt: string; way?: AgentWay; rights?: AgentRights };
+export type AgentCode = {
+  name: string;
+  code: string;
+  expiresAt: string;
+  way?: AgentWay;
+  rights?: AgentRights;
+  // The agent it replaces ran in Docker: its container must be stopped once the new one is up
+  fromContainer?: boolean;
+};
+
+type AgentHost = HostRow & { agent: NonNullable<HostRow['agent']> };
+const isAgentHost = (host: HostRow): host is AgentHost => host.agent !== null;
 
 // Docker or the single binary, as two big buttons: the first thing asked
 function WayPicker({ way, onChange }: { way: AgentWay; onChange: (way: AgentWay) => void }) {
@@ -371,6 +384,13 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
         <li>{t('instances.agent.step3')}</li>
       </ol>
       {binary && <p className="mb-3 text-xs text-muted">{t('instances.agent.binaryNote')}</p>}
+      {binary && agent.fromContainer && (
+        <div className="mb-3">
+          <Notice>
+            {t('instances.agent.stopContainer')} <code className="font-mono">docker compose down</code>
+          </Notice>
+        </div>
+      )}
       {!binary && !choosing && (
         <div className="mb-3">
           <Notice>{t('instances.agent.dockerWarning')}</Notice>
@@ -413,19 +433,44 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   );
 }
 
-// Name, Docker or binary, rights: asked before the code is made
-function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => void; onCancel: () => void }) {
+// A new machine, or the agent of an instance already here (reinstalled, moved to the binary):
+// then the code is made on that instance, which keeps its history and blocklists
+function AgentForm({
+  replace,
+  onCreated,
+  onCancel,
+}: {
+  replace: AgentHost | null;
+  onCreated: (agent: AgentCode) => void;
+  onCancel: () => void;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const agentHosts = (useQuery(hostsQuery).data?.hosts ?? []).filter(isAgentHost);
+  const [target, setTarget] = useState<number | 'new'>(replace?.id ?? 'new');
   const [name, setName] = useState('');
   const [way, setWay] = useState<AgentWay>('binary');
-  const [rights, setRights] = useState<AgentRights>(NO_RIGHTS);
+  const [rights, setRights] = useState<AgentRights>(replace?.agent.lastRights ?? NO_RIGHTS);
+  const replaced = target === 'new' ? null : (agentHosts.find((host) => host.id === target) ?? null);
+  const lookalikes = target === 'new' ? sameMachine(name, agentHosts) : [];
+
+  // Replacing starts from the rights its agent last had
+  function pick(next: number | 'new') {
+    setTarget(next);
+    const host = agentHosts.find((h) => h.id === next);
+    setRights(host ? host.agent.lastRights : NO_RIGHTS);
+  }
+
   const create = useMutation({
-    mutationFn: () => api.post<{ code: string; expiresAt: string }>('/agents', { name }),
+    mutationFn: () =>
+      replaced
+        ? api.post<{ code: string; expiresAt: string }>(`/agents/${replaced.id}/code`)
+        : api.post<{ code: string; expiresAt: string }>('/agents', { name }),
     onSuccess: (res) => {
+      const shown = replaced?.name ?? name;
       queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
-      onCreated({ name, ...res, way, rights });
-      notify('warning', t('instances.codeCopyNow', { name }));
+      onCreated({ name: shown, ...res, way, rights, fromContainer: replaced?.agent.runtime === 'container' });
+      notify('warning', t('instances.codeCopyNow', { name: shown }));
       setName('');
     },
   });
@@ -440,19 +485,51 @@ function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => v
       <p className="mb-3 text-sm text-muted">{t('instances.agent.intro')}</p>
       <form onSubmit={submit}>
         <ErrorText>{create.error && conflictText(t, create.error, 'instances.conflict')}</ErrorText>
-        <TextField
-          label={t('instances.name')}
-          hint={t('instances.agent.nameHint')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={64}
-          required
-        />
+        {agentHosts.length > 0 && (
+          <SelectField
+            label={t('instances.agent.target')}
+            hint={t(replaced ? 'instances.agent.targetReplaceHint' : 'instances.agent.targetNewHint')}
+            value={String(target)}
+            onChange={(e) => pick(e.target.value === 'new' ? 'new' : Number(e.target.value))}
+          >
+            <option value="new">{t('instances.agent.targetNew')}</option>
+            {agentHosts.map((host) => (
+              <option key={host.id} value={host.id}>
+                {t('instances.agent.targetReplace', { name: host.name })}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        {!replaced && (
+          <TextField
+            label={t('instances.name')}
+            hint={t('instances.agent.nameHint')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={64}
+            required
+          />
+        )}
+        {lookalikes.map((host) => (
+          <div key={host.id} className="mb-4">
+            <Notice>
+              <p className="mb-2">{t('instances.agent.lookalike', { name: host.name })}</p>
+              <Button size="sm" variant="secondary" onClick={() => pick(host.id)}>
+                {t('instances.agent.replaceIt', { name: host.name })}
+              </Button>
+            </Notice>
+          </div>
+        ))}
+        {replaced && (
+          <div className="mb-4">
+            <Notice tone="accent">{t('instances.agent.replaceNote', { name: replaced.name })}</Notice>
+          </div>
+        )}
         <WayPicker way={way} onChange={setWay} />
         <RightsPicker rights={rights} onChange={setRights} />
         <div className="flex gap-2">
           <Button type="submit" disabled={create.isPending}>
-            {t('instances.agent.create')}
+            {t(replaced ? 'instances.agent.replaceCreate' : 'instances.agent.create')}
           </Button>
           <Button variant="secondary" onClick={onCancel}>
             {t('common.cancel')}
@@ -464,7 +541,7 @@ function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => v
 }
 
 // Name and choices first, then the code and what to run, shown once in the same window
-function AgentDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function AgentDialog({ open, replace, onClose }: { open: boolean; replace: AgentHost | null; onClose: () => void }) {
   const { t } = useTranslation();
   const [agent, setAgent] = useState<AgentCode | null>(null);
   function close() {
@@ -478,7 +555,12 @@ function AgentDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
       title={agent ? t('instances.agent.codeTitle', { name: agent.name }) : t('instances.agent.title')}
       onClose={close}
     >
-      {agent ? <AgentCodeCard agent={agent} onClose={close} /> : <AgentForm onCreated={setAgent} onCancel={close} />}
+      {agent ? (
+        <AgentCodeCard agent={agent} onClose={close} />
+      ) : (
+        // key starts the form again for another instance
+        <AgentForm key={replace?.id ?? 'new'} replace={replace} onCreated={setAgent} onCancel={close} />
+      )}
     </Modal>
   );
 }
@@ -572,10 +654,29 @@ function StatusBadge({ host }: { host: HostRow }) {
   const { t } = useTranslation();
   const { reachable, version, error } = host.status;
   if (reachable) return <Badge tone="ok">{t('instances.reachable', { version })}</Badge>;
+  // A code made since then: waiting for the agent again
+  if (host.agent?.revoked && !host.agent.codeExpiresAt)
+    return <Badge tone="neutral">{t('instances.agent.revoked')}</Badge>;
   if (host.agent && !host.agent.enrolled) return <Badge tone="neutral">{t('instances.agent.pending')}</Badge>;
   // Without a socket the database is still read: not an error to colour red
   return (
     <Badge tone={error === 'NO_SOCKET' ? 'neutral' : 'danger'}>{t(`instances.error.${error ?? 'UNREACHABLE'}`)}</Badge>
+  );
+}
+
+// Behind this server's version: nothing updates by itself, this says what to run on its machine
+function AgentUpdate({ agent }: { agent: NonNullable<HostRow['agent']> }) {
+  const { t } = useTranslation();
+  const version = useQuery(healthQuery).data?.version ?? '';
+  return (
+    <div className="my-1">
+      <p className="text-warn">{t('instances.agent.outdated', { version })}</p>
+      {version && (
+        <code className="block select-all whitespace-pre-wrap break-all text-text">
+          {agentUpdateCommand(agent.runtime, version)}
+        </code>
+      )}
+    </div>
   );
 }
 
@@ -593,7 +694,7 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
             })}
           </p>
           {agent.runtime && <p>{t(`instances.agent.runtime.${agent.runtime}`)}</p>}
-          {agent.outdated && <p className="text-warn">{t('instances.agent.outdated')}</p>}
+          {agent.outdated && <AgentUpdate agent={agent} />}
           <p>
             {agent.online
               ? t('instances.agent.online')
@@ -601,7 +702,7 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
           </p>
         </>
       ) : (
-        <p>{t('instances.agent.waiting')}</p>
+        <p>{t(agent.revoked ? 'instances.agent.revokedNote' : 'instances.agent.waiting')}</p>
       )}
       {agent.codeExpiresAt && <p>{t('instances.agent.codeUntil', { time: formatDateTime(agent.codeExpiresAt) })}</p>}
     </div>
@@ -613,22 +714,22 @@ function InstanceRow({
   isAdmin,
   onEdit,
   onDeleted,
-  onCode,
+  onReplace,
 }: {
   host: HostRow;
   isAdmin: boolean;
   onEdit: () => void;
   onDeleted: () => void;
-  onCode: (agent: AgentCode) => void;
+  onReplace: (host: AgentHost) => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const newCode = useMutation({
-    mutationFn: () => api.post<{ code: string; expiresAt: string }>(`/agents/${host.id}/code`),
-    onSuccess: (res) => {
+  // Its secret stops working, the instance, history and lists stay: a new code brings it back
+  const revoke = useMutation({
+    mutationFn: () => api.post(`/agents/${host.id}/revoke`),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
-      onCode({ name: host.name, ...res });
-      notify('warning', t('instances.codeCopyNow', { name: host.name }));
+      notify('success', t('instances.agent.revokedDone', { name: host.name }));
     },
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
@@ -691,10 +792,22 @@ function InstanceRow({
             <Button variant="secondary" size="sm" onClick={() => setDiagnosing(true)}>
               {t('diagnostics.button')}
             </Button>
-            {host.agent && (
-              <Button variant="secondary" size="sm" onClick={() => newCode.mutate()} disabled={newCode.isPending}>
-                {t('instances.agent.newCode')}
-              </Button>
+            {isAgentHost(host) && (
+              <>
+                <Button variant="secondary" size="sm" onClick={() => onReplace(host)}>
+                  {t(host.agent.runtime === 'container' ? 'instances.agent.toBinary' : 'instances.agent.newCode')}
+                </Button>
+                {(host.agent.enrolled || host.agent.codeExpiresAt) && (
+                  <ConfirmButton
+                    size="sm"
+                    confirmLabel={t('instances.agent.revokeConfirm')}
+                    onConfirm={() => revoke.mutate()}
+                    disabled={revoke.isPending}
+                  >
+                    {t('instances.agent.revoke')}
+                  </ConfirmButton>
+                )}
+              </>
             )}
             <Button variant="secondary" size="sm" onClick={onEdit}>
               {t('instances.edit')}
@@ -721,8 +834,8 @@ export function InstancesPage() {
   const hosts = useQuery(hostsQuery);
   // The instance being changed, 'new' for a new one, null when the window is closed
   const [editing, setEditing] = useState<HostRow | 'new' | null>(null);
-  const [agentOpen, setAgentOpen] = useState(false);
-  const [agentCode, setAgentCode] = useState<AgentCode | null>(null);
+  // The add-agent window: 'new', or the instance whose agent is replaced
+  const [agentFor, setAgentFor] = useState<AgentHost | 'new' | null>(null);
   const edited = editing === 'new' ? null : editing;
 
   return (
@@ -735,7 +848,7 @@ export function InstancesPage() {
               <Button size="sm" onClick={() => setEditing('new')}>
                 {t('instances.newButton')}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setAgentOpen(true)}>
+              <Button size="sm" variant="secondary" onClick={() => setAgentFor('new')}>
                 {t('instances.agentButton')}
               </Button>
             </>
@@ -759,7 +872,7 @@ export function InstancesPage() {
               isAdmin={isAdmin}
               onEdit={() => setEditing(host)}
               onDeleted={() => setEditing((current) => (current !== 'new' && current?.id === host.id ? null : current))}
-              onCode={setAgentCode}
+              onReplace={setAgentFor}
             />
           ))}
         </Table>
@@ -774,15 +887,11 @@ export function InstancesPage() {
             {/* key resets the fields when switching between create and edit */}
             <InstanceForm key={edited?.id ?? 'new'} host={edited} onDone={() => setEditing(null)} />
           </Modal>
-          <AgentDialog open={agentOpen} onClose={() => setAgentOpen(false)} />
-          <Modal
-            open={agentCode !== null}
-            size="lg"
-            title={agentCode ? t('instances.agent.codeTitle', { name: agentCode.name }) : ''}
-            onClose={() => setAgentCode(null)}
-          >
-            {agentCode && <AgentCodeCard agent={agentCode} onClose={() => setAgentCode(null)} />}
-          </Modal>
+          <AgentDialog
+            open={agentFor !== null}
+            replace={agentFor === 'new' ? null : agentFor}
+            onClose={() => setAgentFor(null)}
+          />
         </>
       )}
     </div>

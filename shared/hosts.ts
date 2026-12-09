@@ -38,8 +38,17 @@ export const agentInfo = z.object({
   configWrite: z.boolean(),
   // AGENT_BLOCKLISTS=true (with AGENT_WRITE) on its machine: blocklists loaded there (when connected)
   blocklists: z.boolean(),
-  // Docker image or single binary under systemd, known while it is connected (0.38.0 or later)
+  // Docker image or single binary under systemd, as it last said (0.38.0 or later), kept offline
   runtime: z.enum(['container', 'binary']).nullable(),
+  // Rights it last announced, connected or not: a new code's choices start from them
+  lastRights: z.object({
+    write: z.boolean(),
+    config: z.enum(['off', 'read', 'write']),
+    blocklists: z.boolean(),
+    logs: z.boolean(),
+  }),
+  // Cut off by an admin: its secret no longer works, the instance and its history stay
+  revoked: z.boolean(),
   // Older than this server: something new here may be refused there until it is updated
   outdated: z.boolean(),
   lastSeenAt: z.string().nullable(),
