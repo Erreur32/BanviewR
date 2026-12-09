@@ -8,8 +8,16 @@ export type AgentRights = {
   config: 'off' | 'read' | 'write';
   blocklists: boolean;
   logs: boolean;
+  // Binary only: the central may update it to its own version (AGENT_AUTO_UPDATE, --auto-update)
+  autoUpdate: boolean;
 };
-export const NO_RIGHTS: AgentRights = { write: false, config: 'off', blocklists: false, logs: false };
+export const NO_RIGHTS: AgentRights = {
+  write: false,
+  config: 'off',
+  blocklists: false,
+  logs: false,
+  autoUpdate: false,
+};
 
 // What the agent itself accepts: changing config and loading blocklists also need AGENT_WRITE
 export const effectiveRights = (rights: AgentRights): AgentRights => ({
@@ -58,6 +66,7 @@ export function agentInstallCommand(centralUrl: string, code: string, version: s
     rights.config !== 'off' && `--config ${rights.config}`,
     rights.blocklists && '--blocklists',
     rights.logs && '--logs',
+    rights.autoUpdate && '--auto-update',
   ].filter(Boolean);
   return `curl -fsSL ${RELEASES}/v${v}/install-agent.sh | sh -s -- ${options.join(' ')}`;
 }

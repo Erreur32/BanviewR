@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { startAgentUpdates } from './agentUpdates.ts';
 import { buildApp } from './app.ts';
 import { startBanSync } from './banEvents.ts';
 import { startBlocklistRefresh } from './blocklists.ts';
@@ -52,6 +53,7 @@ app.log.info(detection, 'Local fail2ban detection');
 startBanSync(app, config.banHistoryDays);
 startBlocklistRefresh(app);
 startManualExpiry(app);
+startAgentUpdates(app);
 startTimedUnbans(app);
 startGeoIpUpdates(app);
 app.embedded.startWatch();

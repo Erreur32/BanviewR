@@ -2,9 +2,11 @@ import { and, eq, gt } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { agentBody, enrollResult } from '../../shared/agents.ts';
+import pkg from '../../package.json' with { type: 'json' };
+import { agentAutoUpdateBody, agentBody, enrollResult, olderThan } from '../../shared/agents.ts';
 import { okResponse } from '../../shared/api.ts';
 import { hostRow } from '../../shared/hosts.ts';
+import { updateAgent } from '../agentUpdates.ts';
 import { audit } from '../audit.ts';
 import { newSecret, sha256 } from '../auth/crypto.ts';
 import { getHost } from '../db/queries.ts';
@@ -82,6 +84,54 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
       const code = newCode(host.id);
       audit(req, { action: 'agent.code', ok: true, hostId: host.id, target: host.name });
       return ok(code);
+    },
+  );
+
+  // Updates to this server's version, when the agent is behind: on its own when it connects and
+  // every hour (agentUpdates.ts), only once its machine allows it too (AGENT_AUTO_UPDATE)
+  app.put(
+    '/agents/:hostId/auto-update',
+    {
+      config: SENSITIVE,
+      schema: { params: hostParams, body: agentAutoUpdateBody, response: { 200: okResponse() } },
+    },
+    async (req) => {
+      const host = getHost(db, req.params.hostId);
+      if (host.mode !== 'agent') throw new AppError('BAD_REQUEST', 'This instance has no agent');
+      const { enabled } = req.body;
+      db.update(agents).set({ autoUpdate: enabled }).where(eq(agents.hostId, host.id)).run();
+      audit(req, {
+        action: 'agent.autoUpdate',
+        ok: true,
+        hostId: host.id,
+        target: host.name,
+        detail: enabled ? 'on' : 'off',
+      });
+      if (enabled) void updateAgent(app, host.id);
+      return ok({});
+    },
+  );
+
+  // "Update now": started here, the download takes a while on the agent's side; its outcome shows on
+  // the Instances page (updatedTo or updateError)
+  app.post(
+    '/agents/:hostId/update',
+    {
+      config: SENSITIVE,
+      schema: { params: hostParams, response: { 200: okResponse({ version: z.string() }) } },
+    },
+    async (req) => {
+      const host = getHost(db, req.params.hostId);
+      if (host.mode !== 'agent') throw new AppError('BAD_REQUEST', 'This instance has no agent');
+      const presence = app.agents.online(host.id);
+      if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+      if (!presence.autoUpdate) {
+        throw new AppError('FORBIDDEN', 'AGENT_AUTO_UPDATE is off on the agent: run its installer with --auto-update');
+      }
+      if (!olderThan(presence.version, pkg.version)) throw new AppError('CONFLICT', 'Agent already up to date');
+      audit(req, { action: 'agent.update', ok: true, hostId: host.id, target: host.name, detail: pkg.version });
+      void updateAgent(app, host.id, true).catch(() => undefined);
+      return ok({ version: pkg.version });
     },
   );
 

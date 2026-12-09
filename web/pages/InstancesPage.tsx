@@ -271,7 +271,15 @@ function WayPicker({ way, onChange }: { way: AgentWay; onChange: (way: AgentWay)
 }
 
 // The rights ticked only fill the file or the command: the agent's machine applies them
-function RightsPicker({ rights, onChange }: { rights: AgentRights; onChange: (rights: AgentRights) => void }) {
+function RightsPicker({
+  way,
+  rights,
+  onChange,
+}: {
+  way: AgentWay;
+  rights: AgentRights;
+  onChange: (rights: AgentRights) => void;
+}) {
   const { t } = useTranslation();
   const set = (change: Partial<AgentRights>) => onChange({ ...rights, ...change });
   const hint = (key: string) => (
@@ -312,18 +320,29 @@ function RightsPicker({ rights, onChange }: { rights: AgentRights; onChange: (ri
         onChange={(e) => set({ logs: e.target.checked })}
       />
       {hint('logs')}
+      {way === 'binary' && (
+        <>
+          <CheckboxField
+            label={t('instances.agent.rights.autoUpdate')}
+            checked={rights.autoUpdate}
+            onChange={(e) => set({ autoUpdate: e.target.checked })}
+          />
+          {hint('autoUpdate')}
+        </>
+      )}
     </fieldset>
   );
 }
 
 // The rights in one line, under the way chosen
-function rightsSummary(t: TFunction, rights: AgentRights) {
+function rightsSummary(t: TFunction, rights: AgentRights, way: AgentWay) {
   const on = [
     rights.write && t('instances.agent.rights.short.write'),
     rights.config === 'read' && t('instances.agent.rights.short.configRead'),
     rights.config === 'write' && t('instances.agent.rights.short.configWrite'),
     rights.blocklists && t('instances.agent.rights.short.blocklists'),
     rights.logs && t('instances.agent.rights.short.logs'),
+    way === 'binary' && rights.autoUpdate && t('instances.agent.rights.short.autoUpdate'),
   ].filter(Boolean);
   return on.length > 0 ? on.join(', ') : t('instances.agent.rights.short.none');
 }
@@ -359,12 +378,12 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
       {choosing ? (
         <>
           <WayPicker way={way} onChange={setWay} />
-          <RightsPicker rights={rights} onChange={setRights} />
+          <RightsPicker way={way} rights={rights} onChange={setRights} />
         </>
       ) : (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           <Badge tone="neutral">{t(`instances.agent.ways.${way}.title`)}</Badge>
-          <span className="text-muted">{rightsSummary(t, effective)}</span>
+          <span className="text-muted">{rightsSummary(t, effective, way)}</span>
           <Button variant="secondary" size="sm" onClick={() => setChoosing(true)}>
             {t('instances.agent.change')}
           </Button>
@@ -526,7 +545,7 @@ function AgentForm({
           </div>
         )}
         <WayPicker way={way} onChange={setWay} />
-        <RightsPicker rights={rights} onChange={setRights} />
+        <RightsPicker way={way} rights={rights} onChange={setRights} />
         <div className="flex gap-2">
           <Button type="submit" disabled={create.isPending}>
             {t(replaced ? 'instances.agent.replaceCreate' : 'instances.agent.create')}
@@ -671,12 +690,37 @@ function AgentUpdate({ agent }: { agent: NonNullable<HostRow['agent']> }) {
   return (
     <div className="my-1">
       <p className="text-warn">{t('instances.agent.outdated', { version })}</p>
-      {version && (
-        <code className="block select-all whitespace-pre-wrap break-all text-text">
-          {agentUpdateCommand(agent.runtime, version)}
-        </code>
+      {version && !agent.autoUpdate.allowed && (
+        <>
+          <code className="block select-all whitespace-pre-wrap break-all text-text">
+            {agentUpdateCommand(agent.runtime, version)}
+          </code>
+          {agent.runtime === 'binary' && <p>{t('instances.agent.autoUpdate.hint')}</p>}
+        </>
       )}
     </div>
+  );
+}
+
+// A binary agent's updates: switch here, permission there, last outcome
+function AutoUpdateState({ agent }: { agent: NonNullable<HostRow['agent']> }) {
+  const { t } = useTranslation();
+  const formatDateTime = useFormatDateTime();
+  const { enabled, allowed, checkedAt, updatedAt, updatedTo, error } = agent.autoUpdate;
+  let state = 'off';
+  if (!allowed) state = enabled ? 'notAllowed' : 'offThere';
+  else if (enabled) state = 'on';
+  return (
+    <>
+      <p className={state === 'notAllowed' ? 'text-warn' : undefined}>{t(`instances.agent.autoUpdate.${state}`)}</p>
+      {updatedAt && updatedTo && (
+        <p>{t('instances.agent.autoUpdate.done', { version: updatedTo, time: formatDateTime(updatedAt) })}</p>
+      )}
+      {error && <p className="text-warn">{t('instances.agent.autoUpdate.failed', { error })}</p>}
+      {enabled && allowed && checkedAt && (
+        <p>{t('instances.agent.autoUpdate.checked', { time: formatDateTime(checkedAt) })}</p>
+      )}
+    </>
   );
 }
 
@@ -695,6 +739,7 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
           </p>
           {agent.runtime && <p>{t(`instances.agent.runtime.${agent.runtime}`)}</p>}
           {agent.outdated && <AgentUpdate agent={agent} />}
+          {agent.runtime === 'binary' && <AutoUpdateState agent={agent} />}
           <p>
             {agent.online
               ? t('instances.agent.online')
@@ -724,6 +769,21 @@ function InstanceRow({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
+  const autoUpdate = useMutation({
+    mutationFn: (enabled: boolean) => api.put(`/agents/${host.id}/auto-update`, { enabled }),
+    onSuccess: refresh,
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
+  const updateNow = useMutation({
+    mutationFn: () => api.post<{ version: string }>(`/agents/${host.id}/update`),
+    onSuccess: (res) => {
+      notify('success', t('instances.agent.autoUpdate.started', { name: host.name, version: res.version }));
+      // The agent restarts on its new version within a minute or two
+      setTimeout(refresh, 60_000);
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
   // Its secret stops working, the instance, history and lists stay: a new code brings it back
   const revoke = useMutation({
     mutationFn: () => api.post(`/agents/${host.id}/revoke`),
@@ -794,6 +854,25 @@ function InstanceRow({
             </Button>
             {isAgentHost(host) && (
               <>
+                {host.agent.runtime === 'binary' && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => autoUpdate.mutate(!host.agent.autoUpdate.enabled)}
+                    disabled={autoUpdate.isPending}
+                  >
+                    {t(
+                      host.agent.autoUpdate.enabled
+                        ? 'instances.agent.autoUpdate.turnOff'
+                        : 'instances.agent.autoUpdate.turnOn',
+                    )}
+                  </Button>
+                )}
+                {host.agent.outdated && host.agent.online && host.agent.autoUpdate.allowed && (
+                  <Button size="sm" onClick={() => updateNow.mutate()} disabled={updateNow.isPending}>
+                    {t('instances.agent.autoUpdate.now')}
+                  </Button>
+                )}
                 <Button variant="secondary" size="sm" onClick={() => onReplace(host)}>
                   {t(host.agent.runtime === 'container' ? 'instances.agent.toBinary' : 'instances.agent.newCode')}
                 </Button>

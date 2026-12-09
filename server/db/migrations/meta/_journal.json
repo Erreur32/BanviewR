@@ -127,6 +127,13 @@
       "when": 1796843609607,
       "tag": "0017_purple_shadow_king",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796844150797,
+      "tag": "0018_calm_brood",
+      "breakpoints": true
     }
   ]
 }

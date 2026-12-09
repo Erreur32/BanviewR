@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { agentCompose, agentInstallCommand, agentUpdateCommand, NO_RIGHTS, sameMachine } from './agentSetup.ts';
 
-const ALL = { write: true, config: 'write', blocklists: true, logs: true } as const;
+const ALL = { write: true, config: 'write', blocklists: true, logs: true, autoUpdate: true } as const;
 // The uncommented lines of a compose file, indentation dropped
 const active = (yml: string) =>
   yml
@@ -55,7 +55,7 @@ describe('agentInstallCommand', () => {
 
   it('passes the rights ticked as options', () => {
     expect(agentInstallCommand('https://c', 'bvre_abc', '0.39.0', ALL)).toMatch(
-      / --write --config write --blocklists --logs$/,
+      / --write --config write --blocklists --logs --auto-update$/,
     );
     expect(agentInstallCommand('https://c', 'bvre_abc', '0.39.0', { ...NO_RIGHTS, config: 'read' })).toMatch(
       /'bvre_abc' --config read$/,

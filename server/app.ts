@@ -87,6 +87,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
             configAccess: configAccessOf(presence),
             blocklistsEnabled: presence.blocklists,
             logsEnabled: presence.logs,
+            autoUpdateAllowed: presence.autoUpdate,
           }
         : seen;
       db.update(agents).set(values).where(eq(agents.hostId, hostId)).run();

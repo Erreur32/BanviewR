@@ -10,14 +10,21 @@
 #   --write --config read|write --blocklists --logs
 #                     turn these rights on in agent.env (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS,
 #                     AGENT_LOGS). Left out, a right keeps its current value: off on a first install
+#   --auto-update | --no-auto-update
+#                     lets the central update this agent to its own version (AGENT_AUTO_UPDATE): the
+#                     agent then downloads and checks that release itself, as this script does
 #
 # The central's Instances page ("Add an agent", Binary) writes the first line for you, rights included.
 # Without --file, it downloads the binary of that exact version from the project's GitHub releases and checks it
-# against the SHA256SUMS file of the same release. Nothing updates by itself afterwards.
+# against the SHA256SUMS file of the same release. It updates by itself only with --auto-update.
 set -eu
 
 REPO="https://github.com/Erreur32/BanviewR"
-BIN="/usr/local/bin/banviewr-agent"
+# Its own folder, which the service may write only with --auto-update; a link keeps the command at
+# its old place (before 0.42.0 the binary itself was there)
+BIN_DIR="/opt/banviewr-agent"
+BIN="$BIN_DIR/banviewr-agent"
+LINK="/usr/local/bin/banviewr-agent"
 ETC="/etc/banviewr-agent"
 ENV_FILE="$ETC/agent.env"
 STATE="/var/lib/banviewr-agent"
@@ -53,9 +60,11 @@ while [ $# -gt 0 ]; do
       shift 2 ;;
     --blocklists) RIGHTS="$RIGHTS AGENT_BLOCKLISTS=true"; shift ;;
     --logs) RIGHTS="$RIGHTS AGENT_LOGS=true"; shift ;;
+    --auto-update) RIGHTS="$RIGHTS AGENT_AUTO_UPDATE=true"; shift ;;
+    --no-auto-update) RIGHTS="$RIGHTS AGENT_AUTO_UPDATE=false"; shift ;;
     --upgrade) ACTION="upgrade"; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
-    -h | --help) sed -n '2,16p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option $1" ;;
   esac
 done
@@ -70,16 +79,19 @@ uninstall() {
     systemctl disable --now "$SERVICE" >/dev/null 2>&1 || true
   fi
   # The blocklists the central loaded here: nobody would keep them up to date any more
-  if [ -x "$BIN" ] && [ -f "$ENV_FILE" ]; then
+  agent_bin="$BIN"
+  [ -x "$agent_bin" ] || agent_bin="$LINK"
+  if [ -x "$agent_bin" ] && [ -f "$ENV_FILE" ]; then
     (
       set -a
       # shellcheck disable=SC1090 # the agent's own settings, root-only
       . "$ENV_FILE"
       set +a
-      "$BIN" --drop-blocklists
+      "$agent_bin" --drop-blocklists
     ) || echo "Could not remove the blocklists (ipsets bvr-ag-*): check the firewall by hand" >&2
   fi
-  rm -f "$UNIT" "$BIN"
+  # The earlier binaries (.bak) stay in $BIN_DIR
+  rm -f "$UNIT" "$BIN" "$BIN.new" "$LINK"
   systemctl daemon-reload
   # Set aside, never erased: the settings and the agent's secret
   aside=$(stamp)
@@ -160,10 +172,17 @@ chmod 755 "$tmp/$file"
 got=$("$tmp/$file" --version 2>/dev/null) || fail "the binary does not run on this machine"
 [ "$got" = "$VERSION" ] || fail "the binary says version $got, $VERSION expected"
 
+mkdir -p "$BIN_DIR"
+chmod 755 "$BIN_DIR"
 if [ -f "$BIN" ]; then
   cp -p "$BIN" "$BIN.bak.$(stamp)"
 fi
+# Before 0.42.0: the binary itself at the link's place, set aside next to the new one
+if [ -f "$LINK" ] && [ ! -L "$LINK" ]; then
+  mv "$LINK" "$BIN.bak.$(stamp)"
+fi
 install -m 755 "$tmp/$file" "$BIN"
+ln -sfn "$BIN" "$LINK"
 
 mkdir -p "$ETC"
 chmod 700 "$ETC"
@@ -190,6 +209,10 @@ DATA_DIR=$STATE
 # Lets the central read fail2ban's own log here (Log page, attempts in progress, log lines of an
 # address). Off by default: the log names addresses and users.
 #AGENT_LOGS=true
+# Lets the central update this agent to its own version: the agent downloads that release from the
+# project's GitHub releases and checks it against SHA256SUMS. Set by install-agent.sh --auto-update,
+# which also lets the service write $BIN_DIR (run it again to change this).
+#AGENT_AUTO_UPDATE=true
 # A central with a self-signed certificate: its CA, in PEM
 #NODE_EXTRA_CA_CERTS=$ETC/central-ca.pem
 EOF
@@ -213,6 +236,9 @@ for right in $RIGHTS; do
   set_key "${right%%=*}" "${right#*=}"
 done
 chmod 600 "$ENV_FILE"
+# Only then may the service write its own folder: to put a new binary there
+WRITABLE_BIN=""
+if grep -q '^AGENT_AUTO_UPDATE=true$' "$ENV_FILE"; then WRITABLE_BIN="ReadWritePaths=$BIN_DIR"; fi
 
 # Root, because fail2ban's socket and the firewall are root-only, but held in: the whole system is
 # read-only for this service (/home included: fail2ban checks that every jail's log exists, some live
@@ -243,6 +269,7 @@ PrivateTmp=yes
 PrivateDevices=yes
 ReadWritePaths=-/run/fail2ban -/run/xtables.lock
 ReadWritePaths=-/etc/fail2ban/jail.d -/etc/fail2ban/filter.d -/etc/fail2ban/fail2ban.d
+$WRITABLE_BIN
 # NET_ADMIN and NET_RAW read and change the firewall, DAC_READ_SEARCH reads the logs of other
 # services (fail2ban's client checks that every jail's log exists)
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_DAC_READ_SEARCH
@@ -272,6 +299,11 @@ else
   echo "BanviewR agent $VERSION is installed but did not stay up:" >&2
   journalctl -u "$SERVICE" -n 15 --no-pager >&2 || true
   exit 1
+fi
+if [ -n "$WRITABLE_BIN" ]; then
+  echo "  Updates:  by the central (AGENT_AUTO_UPDATE=true)"
+else
+  echo "  Updates:  by hand (install-agent.sh --version X.Y.Z --upgrade), or run again with --auto-update"
 fi
 echo "  Settings: $ENV_FILE (then: systemctl restart banviewr-agent)"
 echo "  Log:      journalctl -u banviewr-agent -f"

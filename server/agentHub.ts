@@ -19,6 +19,8 @@ export type AgentPresence = {
   blocklists: boolean;
   logs: boolean;
   runtime: 'container' | 'binary' | null;
+  // AGENT_AUTO_UPDATE=true on a binary agent that may write its folder
+  autoUpdate: boolean;
 };
 type Link = { socket: WebSocket; pending: Map<number, Pending>; presence: AgentPresence; alive: boolean };
 
@@ -98,6 +100,7 @@ export function createAgentHub(
             blocklists: hello.data.blocklists,
             logs: hello.data.logs,
             runtime: hello.data.runtime ?? null,
+            autoUpdate: hello.data.autoUpdate,
           },
           alive: true,
         };
