@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import type { ConfigTemplate, TemplatePushResult } from '../../shared/config.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
-import { Badge, Button, Card, ConfirmButton, ErrorText, Modal, TextAreaField } from '../components/ui.tsx';
+import { NavIcon } from '../components/NavIcon.tsx';
+import { Button, ConfirmButton, ErrorText, Modal, TextAreaField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
 
 const templatesKey = ['config', 'templates'];
-const STATE_TONE = { same: 'ok', differs: 'danger', missing: 'neutral', unreachable: 'danger' } as const;
+const STATE_DOT = { same: 'bg-ok', differs: 'bg-danger', missing: 'bg-muted', unreachable: 'bg-warn' } as const;
 
 // Content and linked instances, changed together
 function EditTemplate({ template, onClose }: Readonly<{ template: ConfigTemplate; onClose: () => void }>) {
@@ -33,7 +34,7 @@ function EditTemplate({ template, onClose }: Readonly<{ template: ConfigTemplate
       <TextAreaField
         label={t('config.content')}
         hint={t(template.dir === 'jail.d' ? 'config.jailHint' : 'config.filterHint')}
-        rows={16}
+        rows={20}
         spellCheck={false}
         value={content}
         onChange={(e) => setContent(e.target.value)}
@@ -105,29 +106,64 @@ function TemplateCard({ template }: Readonly<{ template: ConfigTemplate }>) {
   const file = `${template.dir}/${template.name}`;
 
   return (
-    <Card
-      title={
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="font-mono">{file}</span>
-          <span className="text-xs font-normal text-muted">
-            {t('library.updated', { time: formatDateTime(template.updatedAt) })}
-          </span>
-        </span>
-      }
-    >
-      <ul className="mb-3 flex flex-wrap gap-2">
+    <section className="flex flex-col gap-2 rounded-md border border-border bg-bg1 p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-mono text-sm font-semibold" title={file}>
+            {template.name.replace(/\.local$/, '')}
+          </p>
+          <p className="text-xs text-muted">{t('library.updated', { time: formatDateTime(template.updatedAt) })}</p>
+        </div>
+        {canWrite && (
+          <div className="flex shrink-0 gap-1">
+            {behind.length > 0 && (
+              <Button
+                size="icon"
+                aria-label={t('library.push', { count: behind.length })}
+                title={t('library.push', { count: behind.length })}
+                disabled={push.isPending}
+                onClick={() => push.mutate(behind)}
+              >
+                <NavIcon name="download" />
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="secondary"
+              aria-label={t('library.edit')}
+              title={t('library.edit')}
+              onClick={() => setEditing(true)}
+            >
+              <NavIcon name="edit" />
+            </Button>
+            <ConfirmButton
+              size="icon"
+              aria-label={t('library.remove')}
+              title={t('library.remove')}
+              confirmLabel={t('library.removeConfirm')}
+              disabled={remove.isPending}
+              onConfirm={() => remove.mutate()}
+            >
+              <NavIcon name="trash" />
+            </ConfirmButton>
+          </div>
+        )}
+      </div>
+      {/* One chip per linked instance: a coloured dot says how its copy compares, the word only when not the same */}
+      <ul className="flex flex-wrap gap-1">
         {template.hosts.map((h) => (
           <li
             key={h.hostId}
-            title={h.error ?? undefined}
-            className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-sm"
+            title={[t(`library.state.${h.state}`), h.error].filter(Boolean).join(' : ')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs"
           >
-            <span>{nameOf(h.hostId)}</span>
-            <Badge tone={STATE_TONE[h.state]}>{t(`library.state.${h.state}`)}</Badge>
+            <span aria-hidden="true" className={`size-2 rounded-full ${STATE_DOT[h.state]}`} />
+            {nameOf(h.hostId)}
+            {h.state !== 'same' && <span className="text-muted">{t(`library.state.${h.state}`)}</span>}
             {canWrite && h.state === 'differs' && (
               <button
                 type="button"
-                className="text-xs text-accent hover:underline"
+                className="text-accent hover:underline"
                 disabled={pull.isPending}
                 onClick={() => pull.mutate(h.hostId)}
                 title={t('library.pullHint', { name: nameOf(h.hostId) })}
@@ -137,41 +173,19 @@ function TemplateCard({ template }: Readonly<{ template: ConfigTemplate }>) {
             )}
           </li>
         ))}
-        {template.hosts.length === 0 && <li className="text-sm text-muted">{t('library.noLink')}</li>}
+        {template.hosts.length === 0 && <li className="text-xs text-muted">{t('library.noLink')}</li>}
       </ul>
-      {results && (
-        <ul className="mb-3 space-y-1 text-xs">
-          {results
-            .filter((r) => !r.ok)
-            .map((r) => (
-              <li key={r.hostId} className="text-danger">
-                {nameOf(r.hostId)} : {r.error}
-              </li>
-            ))}
-        </ul>
-      )}
-      {canWrite && (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={behind.length === 0 || push.isPending} onClick={() => push.mutate(behind)}>
-            {behind.length ? t('library.push', { count: behind.length }) : t('library.upToDate')}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-            {t('library.edit')}
-          </Button>
-          <ConfirmButton
-            size="sm"
-            confirmLabel={t('library.removeConfirm')}
-            disabled={remove.isPending}
-            onConfirm={() => remove.mutate()}
-          >
-            {t('library.remove')}
-          </ConfirmButton>
-        </div>
-      )}
-      <Modal open={editing} title={file} onClose={() => setEditing(false)}>
+      {results
+        ?.filter((r) => !r.ok)
+        .map((r) => (
+          <p key={r.hostId} className="text-xs text-danger">
+            {nameOf(r.hostId)} : {r.error}
+          </p>
+        ))}
+      <Modal open={editing} title={file} size="xl" onClose={() => setEditing(false)}>
         {editing && <EditTemplate template={template} onClose={() => setEditing(false)} />}
       </Modal>
-    </Card>
+    </section>
   );
 }
 
@@ -181,6 +195,9 @@ export function LibraryPage() {
     queryKey: templatesKey,
     queryFn: () => api.get<{ templates: ConfigTemplate[] }>('/config/templates'),
   });
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
+  const shown = (templates.data?.templates ?? []).filter((tpl) => !needle || tpl.name.toLowerCase().includes(needle));
   return (
     <div className="page space-y-4">
       <div className="flex items-center justify-between gap-4">
@@ -197,11 +214,33 @@ export function LibraryPage() {
           {t('library.empty')}
         </p>
       )}
-      <div className="space-y-4">
-        {templates.data?.templates.map((tpl) => (
-          <TemplateCard key={tpl.id} template={tpl} />
-        ))}
-      </div>
+      {(templates.data?.templates.length ?? 0) > 0 && (
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('library.search')}
+          aria-label={t('library.search')}
+          className="w-full max-w-sm rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+        />
+      )}
+      {/* One grid per folder, small cards side by side */}
+      {(['jail.d', 'filter.d'] as const).map((dir) => {
+        const inDir = shown.filter((tpl) => tpl.dir === dir);
+        if (inDir.length === 0) return null;
+        return (
+          <div key={dir} className="space-y-2">
+            <h2 className="font-mono text-sm text-muted">
+              {dir}/ <span className="font-sans">({inDir.length})</span>
+            </h2>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+              {inDir.map((tpl) => (
+                <TemplateCard key={tpl.id} template={tpl} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
