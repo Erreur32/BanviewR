@@ -2,10 +2,10 @@ import { lookup } from 'node:dns/promises';
 import { networkInterfaces } from 'node:os';
 import { AGENT_BLOCKLIST_MAX } from '../shared/agents.ts';
 import type { BlocklistDirection } from '../shared/blocklists.ts';
-import { checkEntry, guardedRanges } from './blocklists.ts';
+import { AppError } from './appError.ts';
+import { checkEntry, guardedRanges } from './blocklistGuards.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { dump } from './connectors/local.ts';
-import { AppError } from './errors.ts';
 import { formatRange, ipRange } from './ipRange.ts';
 
 // Agent side of the blocklists, served only with AGENT_BLOCKLISTS=true. The central names a list

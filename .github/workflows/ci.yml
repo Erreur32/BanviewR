@@ -23,6 +23,10 @@ jobs:
       - run: npm run check
       # Moderate advisories come through @fastify/swagger-ui and have no safe fix yet
       - run: npm audit --omit=dev --audit-level=high
+      # The agent without Docker: its single binary must still build (no native module, no web
+      # server dragged in by an import) and start, and its installer must stay clean
+      - run: npm run build:agent && dist-agent/banviewr-agent --version
+      - run: shellcheck scripts/install-agent.sh
 
   docker:
     runs-on: ubuntu-latest

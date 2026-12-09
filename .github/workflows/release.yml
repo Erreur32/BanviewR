@@ -124,22 +124,61 @@ jobs:
           DOCKER_METADATA_OUTPUT_JSON: ${{ steps.meta.outputs.json }}
       - run: docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:${{ steps.meta.outputs.version }}
 
+  # The agent without Docker: one binary per platform, built on its own native runner from the
+  # Node binary setup-node installs (the official build, glibc 2.28 or later)
+  agent:
+    if: github.event_name == 'push'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/build-agent.mjs --out "dist-agent/banviewr-agent-linux-${{ matrix.arch }}"
+      - run: test "v$(dist-agent/banviewr-agent-linux-${{ matrix.arch }} --version)" = "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: agent-${{ matrix.arch }}
+          path: dist-agent/banviewr-agent-linux-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 1
+
   # Once the image is published, the GitHub release is created from the CHANGELOG section of
-  # that version. Skipped if the release already exists (made by hand or a rerun of this job).
+  # that version, with the agent binaries, their checksums and the installer attached. If the
+  # release already exists (made by hand or a rerun of this job), only the files are sent again.
   release:
-    needs: merge
+    needs: [merge, agent]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: assets
+          pattern: agent-*
+          merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          cp scripts/install-agent.sh assets/
+          (cd assets && sha256sum banviewr-agent-linux-* install-agent.sh > SHA256SUMS && cat SHA256SUMS)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists, nothing to do"
+            echo "Release $TAG already exists: files sent again"
+            gh release upload "$TAG" assets/* --clobber
             exit 0
           fi
           version="${TAG#v}"
@@ -152,4 +191,4 @@ jobs:
             echo "::error::No CHANGELOG section for $version"
             exit 1
           fi
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md --latest
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md --latest assets/*

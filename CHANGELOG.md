@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-09
+
+### For users
+
+- **Agent without Docker:** a machine that has fail2ban but no Docker can now join a central. On the Instances page, **Add an agent** offers **Without Docker (systemd)**: one command to run as root on that machine, which downloads the agent of this server's version from the GitHub release, checks it against the release's checksums and installs it as a systemd service. Same agent as the Docker one: read-only by default, with `AGENT_WRITE`, `AGENT_CONFIG`, `AGENT_BLOCKLISTS` and `AGENT_LOGS` decided on its machine, in `/etc/banviewr-agent/agent.env`. Linux amd64 and arm64, systemd, glibc 2.28 or later.
+- **The service runs as root but confined** by systemd (read-only system except its own folders, no `/home`, private `/tmp`, firewall and log-reading capabilities only), and uses the machine's own `fail2ban-client`.
+- **Update, offline install, removal:** `install-agent.sh --upgrade` keeps settings and secret and the previous binary; `--file` installs a binary copied by hand, with no download; `--uninstall` removes the service and the blocklists loaded there, and sets settings and secret aside. Nothing updates by itself.
+- **Instances page:** each agent says how it runs (Docker or without Docker) and is flagged when it is older than this server.
+
+### Under the hood
+
+- Each release now carries `banviewr-agent-linux-amd64`, `banviewr-agent-linux-arm64`, `install-agent.sh` and `SHA256SUMS`. The binary is a Node.js single executable built by `npm run build:agent` (esbuild + `postject`, both dev dependencies), on a native runner per platform.
+- The agent reads fail2ban's database with Node's built-in SQLite (`node:sqlite`), in the Docker image too; the central keeps `better-sqlite3`. Both are tested against the same cases.
+- `AppError` and the blocklist entry checks moved to modules without database or web server (`server/appError.ts`, `server/blocklistGuards.ts`), so the agent no longer drags them in. The build fails if a native module, Fastify or Drizzle ends up in the agent, and CI builds and starts the binary on every pull request.
+- The agent says how it runs in its hello (`runtime`), and `/api/hosts` adds `agent.runtime` and `agent.outdated`. New agent options: `--version`, `--drop-blocklists`.
+
 ## [0.37.2] - 2026-12-09
 
 ### For users

@@ -1,7 +1,7 @@
 {
   "name": "banviewr",
   "private": true,
-  "version": "0.37.2",
+  "version": "0.38.0",
   "type": "module",
   "scripts": {
     "predev": "lsof -ti:3025 2>/dev/null | xargs -r kill -9; lsof -ti:5185 2>/dev/null | xargs -r kill -9; true",
@@ -10,6 +10,7 @@
     "dev:embedded": "bash scripts/dev-embedded.sh",
     "dev:server": "cross-env NODE_ENV=development tsx watch --clear-screen=false server/index.ts",
     "build": "vite build",
+    "build:agent": "node scripts/build-agent.mjs",
     "start": "cross-env NODE_ENV=production tsx server/index.ts",
     "test": "vitest",
     "test:run": "vitest run",
@@ -60,8 +61,10 @@
     "concurrently": "^10.1.0",
     "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "flag-icons": "7.6.0",
     "pino-pretty": "^13.2.0",
+    "postject": "^1.0.0-alpha.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

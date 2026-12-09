@@ -1,0 +1,247 @@
+#!/bin/sh
+# BanviewR agent without Docker: one binary and a systemd service, on a machine that runs fail2ban.
+# The agent opens the connection to the central itself: nothing listens here, no port to open.
+#
+#   install-agent.sh --version X.Y.Z --central https://banviewr.example.org --code bvre_...
+#   install-agent.sh --version X.Y.Z --upgrade      new binary, settings and secret kept
+#   install-agent.sh --uninstall                    service and binary removed, settings set aside
+#   --file <binary>   installs a binary already on this machine (no Internet access here): copy
+#                     the one of this machine's platform from the release page, nothing is downloaded
+#
+# The central's Instances page ("Add an agent", tab "Without Docker") writes the first line for you.
+# Without --file, it downloads the binary of that exact version from the project's GitHub releases and checks it
+# against the SHA256SUMS file of the same release. Nothing updates by itself afterwards.
+set -eu
+
+REPO="https://github.com/Erreur32/BanviewR"
+BIN="/usr/local/bin/banviewr-agent"
+ETC="/etc/banviewr-agent"
+ENV_FILE="$ETC/agent.env"
+STATE="/var/lib/banviewr-agent"
+UNIT="/etc/systemd/system/banviewr-agent.service"
+SERVICE="banviewr-agent.service"
+
+VERSION=""
+CENTRAL=""
+CODE=""
+FILE=""
+ACTION="install"
+
+fail() {
+  echo "Error: $*" >&2
+  exit 1
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --version) VERSION="${2:-}"; shift 2 ;;
+    --central) CENTRAL="${2:-}"; shift 2 ;;
+    --code) CODE="${2:-}"; shift 2 ;;
+    --file) FILE="${2:-}"; shift 2 ;;
+    --upgrade) ACTION="upgrade"; shift ;;
+    --uninstall) ACTION="uninstall"; shift ;;
+    -h | --help) sed -n '2,13p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) fail "unknown option $1" ;;
+  esac
+done
+
+[ "$(id -u)" -eq 0 ] || fail "run this as root (fail2ban's socket and the firewall are root-only)"
+[ -d /run/systemd/system ] || fail "systemd is not running here: this installer only knows systemd"
+
+stamp() { date +%Y%m%d_%H%M%S; }
+
+uninstall() {
+  if systemctl list-unit-files "$SERVICE" >/dev/null 2>&1; then
+    systemctl disable --now "$SERVICE" >/dev/null 2>&1 || true
+  fi
+  # The blocklists the central loaded here: nobody would keep them up to date any more
+  if [ -x "$BIN" ] && [ -f "$ENV_FILE" ]; then
+    (
+      set -a
+      # shellcheck disable=SC1090 # the agent's own settings, root-only
+      . "$ENV_FILE"
+      set +a
+      "$BIN" --drop-blocklists
+    ) || echo "Could not remove the blocklists (ipsets bvr-ag-*): check the firewall by hand" >&2
+  fi
+  rm -f "$UNIT" "$BIN"
+  systemctl daemon-reload
+  # Set aside, never erased: the settings and the agent's secret
+  aside=$(stamp)
+  if [ -d "$ETC" ]; then mv "$ETC" "$ETC.removed.$aside"; fi
+  if [ -d "$STATE" ]; then mv "$STATE" "$STATE.removed.$aside"; fi
+  echo "BanviewR agent removed. Settings and secret set aside with the suffix .removed.$aside"
+  echo "On the central, delete this instance (Instances page) so that its secret stops being valid."
+}
+
+if [ "$ACTION" = "uninstall" ]; then
+  uninstall
+  exit 0
+fi
+
+# grep reads line by line: a value holding a line break would pass on its first line, then write
+# lines of its own into agent.env
+for value in "$VERSION" "$CENTRAL" "$CODE"; do
+  [ "$(printf '%s' "$value" | wc -l)" -eq 0 ] || fail "an option holds a line break"
+done
+echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "--version X.Y.Z is required (the central's version)"
+if [ "$ACTION" = "upgrade" ] && [ ! -f "$ENV_FILE" ]; then
+  fail "no agent installed here ($ENV_FILE is missing): nothing to upgrade"
+fi
+if [ "$ACTION" = "install" ] && [ ! -f "$ENV_FILE" ]; then
+  if [ -z "$CENTRAL" ] || [ -z "$CODE" ]; then
+    fail "--central and --code are required for a first install"
+  fi
+fi
+if [ -n "$CENTRAL" ]; then
+  echo "$CENTRAL" | grep -Eq '^https?://[][A-Za-z0-9._:/-]+$' || fail "--central is not an http(s) address"
+fi
+if [ -n "$CODE" ]; then
+  echo "$CODE" | grep -Eq '^bvre_[A-Za-z0-9_-]+$' || fail "--code is not an enrolment code (bvre_...)"
+fi
+
+case "$(uname -m)" in
+  x86_64 | amd64) ARCH="amd64" ;;
+  aarch64 | arm64) ARCH="arm64" ;;
+  *) fail "no binary for $(uname -m) (amd64 and arm64 only): use the Docker agent" ;;
+esac
+
+# The binary is Node's official build: glibc 2.28 or later (Debian 10, Ubuntu 20.04, RHEL 8)
+libc=$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}') || libc=""
+[ -n "$libc" ] || fail "this system does not use glibc (Alpine?): use the Docker agent"
+if [ "$(printf '%s\n2.28\n' "$libc" | sort -V | head -n 1)" != "2.28" ]; then
+  fail "glibc $libc is too old (2.28 needed): use the Docker agent"
+fi
+
+command -v fail2ban-client >/dev/null 2>&1 || fail "fail2ban-client not found: the agent serves an installed fail2ban"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+file="banviewr-agent-linux-$ARCH"
+if [ -n "$FILE" ]; then
+  [ -f "$FILE" ] || fail "--file $FILE: no such file"
+  cp "$FILE" "$tmp/$file"
+else
+  if command -v curl >/dev/null 2>&1; then
+    fetch() { curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1"; }
+  elif command -v wget >/dev/null 2>&1; then
+    fetch() { wget -q --https-only -O "$2" "$1"; }
+  else
+    fail "curl or wget is needed to download the binary (or copy it here and pass --file)"
+  fi
+  base="$REPO/releases/download/v$VERSION"
+  echo "Downloading $file $VERSION"
+  fetch "$base/$file" "$tmp/$file" || fail "download failed: $base/$file"
+  fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "download failed: $base/SHA256SUMS"
+  (cd "$tmp" && grep " $file\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1) || fail "checksum mismatch for $file"
+fi
+chmod 755 "$tmp/$file"
+got=$("$tmp/$file" --version 2>/dev/null) || fail "the binary does not run on this machine"
+[ "$got" = "$VERSION" ] || fail "the binary says version $got, $VERSION expected"
+
+if [ -f "$BIN" ]; then
+  cp -p "$BIN" "$BIN.bak.$(stamp)"
+fi
+install -m 755 "$tmp/$file" "$BIN"
+
+mkdir -p "$ETC"
+chmod 700 "$ETC"
+if [ ! -f "$ENV_FILE" ]; then
+  umask 077
+  cat >"$ENV_FILE" <<EOF
+# BanviewR agent settings, read by systemd (banviewr-agent.service). Root only: after a change,
+#   systemctl restart banviewr-agent
+CENTRAL_URL=$CENTRAL
+# One-time code, valid 15 minutes, only needed for the first start
+ENROLL_CODE=$CODE
+DATA_DIR=$STATE
+
+# Lets the central ban, unban and start, stop or reload jails here, each change written in this
+# agent's log (journalctl -u banviewr-agent). Only this machine decides it, never the central.
+#AGENT_WRITE=true
+# Lets the central read fail2ban's files here (secrets masked) and, with AGENT_WRITE, change jail
+# settings and the .local files of jail.d and filter.d. "read" shows the files only, never a change.
+#AGENT_CONFIG=true
+# Lets the central load its blocklists into this machine's firewall (ipsets bvr-ag-*), with
+# AGENT_WRITE. Every entry is checked again here: never this machine's LAN, its DNS servers or
+# the central. Off again, the agent removes them at its next start.
+#AGENT_BLOCKLISTS=true
+# Lets the central read fail2ban's own log here (Log page, attempts in progress, log lines of an
+# address). Off by default: the log names addresses and users.
+#AGENT_LOGS=true
+# A central with a self-signed certificate: its CA, in PEM
+#NODE_EXTRA_CA_CERTS=$ETC/central-ca.pem
+EOF
+elif [ -n "$CENTRAL$CODE" ]; then
+  # A new code (re-enrolment) or a moved central: only these lines change
+  cp -p "$ENV_FILE" "$ENV_FILE.bak.$(stamp)"
+  umask 077
+  {
+    grep -v -e "^CENTRAL_URL=${CENTRAL:+.*}\$" -e "^ENROLL_CODE=${CODE:+.*}\$" "$ENV_FILE" || true
+    if [ -n "$CENTRAL" ]; then echo "CENTRAL_URL=$CENTRAL"; fi
+    if [ -n "$CODE" ]; then echo "ENROLL_CODE=$CODE"; fi
+  } >"$tmp/agent.env"
+  cat "$tmp/agent.env" >"$ENV_FILE"
+fi
+chmod 600 "$ENV_FILE"
+
+# Root, because fail2ban's socket and the firewall are root-only, but held in: the whole system is
+# read-only for this service except its own folder, fail2ban's run folder, the firewall lock and
+# the three folders AGENT_CONFIG may write (which the agent refuses unless agent.env allows it).
+cat >"$UNIT" <<EOF
+[Unit]
+Description=BanviewR agent (serves this machine's fail2ban to a central BanviewR)
+Documentation=$REPO
+After=network-online.target fail2ban.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=$ENV_FILE
+ExecStart=$BIN
+Restart=always
+RestartSec=5
+User=root
+StateDirectory=banviewr-agent
+StateDirectoryMode=0700
+WorkingDirectory=$STATE
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=-/run/fail2ban -/run/xtables.lock
+ReadWritePaths=-/etc/fail2ban/jail.d -/etc/fail2ban/filter.d -/etc/fail2ban/fail2ban.d
+# NET_ADMIN and NET_RAW read and change the firewall, DAC_READ_SEARCH reads the logs of other
+# services (fail2ban's client checks that every jail's log exists)
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable "$SERVICE" >/dev/null 2>&1
+systemctl restart "$SERVICE"
+sleep 2
+if systemctl is-active --quiet "$SERVICE"; then
+  echo "BanviewR agent $VERSION is running."
+else
+  echo "BanviewR agent $VERSION is installed but did not stay up:" >&2
+  journalctl -u "$SERVICE" -n 15 --no-pager >&2 || true
+  exit 1
+fi
+echo "  Settings: $ENV_FILE (then: systemctl restart banviewr-agent)"
+echo "  Log:      journalctl -u banviewr-agent -f"

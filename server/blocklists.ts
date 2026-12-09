@@ -3,7 +3,8 @@ import { resolve, sep } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { BlocklistRow, EntryProblem } from '../shared/blocklists.ts';
+import type { BlocklistRow } from '../shared/blocklists.ts';
+import { checkEntry, guardedRanges } from './blocklistGuards.ts';
 import { config } from './config.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { toIso } from './dates.ts';
@@ -11,8 +12,8 @@ import type { Db } from './db/index.ts';
 import { getHost } from './db/queries.ts';
 import { blocklistEntries, blocklists } from './db/schema.ts';
 import { AppError } from './errors.ts';
-import { formatRange, type IpRange, ipRange, overlaps } from './ipRange.ts';
-import { PRIVATE_RANGES, signedInIps } from './jailOps.ts';
+import { ipRange } from './ipRange.ts';
+import { signedInIps } from './jailOps.ts';
 
 type Blocklist = typeof blocklists.$inferSelect;
 
@@ -21,9 +22,6 @@ const DOWNLOAD_TIMEOUT_MS = 60_000;
 const MAX_BYTES = 50 * 1024 * 1024;
 // Past this a set is slow to load, and the list is likely not what was meant
 export const MAX_ENTRIES = 500_000;
-// A network wider than this in a list is a mistake, or a trap: a /8 of IPv4, a /20 of IPv6
-const MIN_PREFIX = { 4: 8, 6: 20 } as const;
-
 export const setName = (id: number) => `bvr-bl-${id}`;
 
 // The set as the instance's firewall names it: an agent keeps its lists as bvr-ag-<id>
@@ -42,36 +40,6 @@ export const toBlocklistRow = (b: Blocklist, onAgent = false): BlocklistRow => (
   lastError: b.lastError,
   copyAt: b.kind === 'url' ? toIso(copyAt(b.id)) : null,
 });
-
-// What no list may hold: the LAN, the machine itself, signed-in users and the person adding
-// The machine's DNS servers: a list blocking one outbound would cut name resolution, and the
-// downloads of the lists with it. Read once; the container sees the host's file in host mode.
-let resolvers: string[] | null = null;
-export function readResolvers(file = '/etc/resolv.conf') {
-  try {
-    resolvers = readFileSync(file, 'utf8')
-      .split('\n')
-      .map((line) => line.trim().split(/\s+/))
-      .filter(([word, address]) => word === 'nameserver' && address)
-      .map(([, address]) => address as string);
-  } catch {
-    resolvers = [];
-  }
-  return resolvers;
-}
-const dnsResolvers = () => resolvers ?? readResolvers();
-
-export const guardedRanges = (protectedIps: string[]) =>
-  [...PRIVATE_RANGES, ...dnsResolvers(), ...protectedIps].map(ipRange).filter((r) => r !== null);
-
-// The entry as the firewall writes it (network address, no /32 or /128), or why it cannot go in
-export function checkEntry(text: string, guarded: IpRange[]): { entry: string } | { problem: EntryProblem } {
-  const range = text.length <= 64 ? ipRange(text) : null;
-  if (!range) return { problem: 'invalid' };
-  if (range.bits < MIN_PREFIX[range.version]) return { problem: 'tooWide' };
-  if (guarded.some((g) => overlaps(g, range))) return { problem: 'protected' };
-  return { entry: formatRange(range) };
-}
 
 // The first word of a line that is an address or a network: lists put comments, names or
 // counts next to it (Spamhaus: "192.0.2.0/24 ; SBL123")

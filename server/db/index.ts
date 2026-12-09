@@ -3,7 +3,11 @@ import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { setSqliteDriver } from '../connectors/sqliteDriver.ts';
 import * as schema from './schema.ts';
+
+// fail2ban's own database is read with the same module as ours
+setSqliteDriver((path) => new Database(path, { readonly: true, fileMustExist: true }));
 
 export type Db = ReturnType<typeof openDb>;
 

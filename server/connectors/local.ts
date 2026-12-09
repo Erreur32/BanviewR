@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
 import type { JailStatus } from '../../shared/fail2ban.ts';
-import { AppError } from '../errors.ts';
+import { AppError } from '../appError.ts';
 import { logReader } from '../fail2banLog.ts';
 import { formatRange, ipRange } from '../ipRange.ts';
 import {

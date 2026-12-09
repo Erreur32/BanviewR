@@ -38,6 +38,10 @@ export const agentInfo = z.object({
   configWrite: z.boolean(),
   // AGENT_BLOCKLISTS=true (with AGENT_WRITE) on its machine: blocklists loaded there (when connected)
   blocklists: z.boolean(),
+  // Docker image or single binary under systemd, known while it is connected (0.38.0 or later)
+  runtime: z.enum(['container', 'binary']).nullable(),
+  // Older than this server: something new here may be refused there until it is updated
+  outdated: z.boolean(),
   lastSeenAt: z.string().nullable(),
   // A pending enrolment code is valid until then
   codeExpiresAt: z.string().nullable(),

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { detectLocalFail2ban } from './detect.ts';
 import { jailExtraChanges, parseDuration, parseJailExtras, readJailConfigs, setIniKeys } from './jailConfig.ts';
 import { localConnector, parseJailList, parseJailStatus } from './local.ts';
+import { nodeSqlite, type OpenReadOnly, setSqliteDriver } from './sqliteDriver.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
 let dir: string;
@@ -284,8 +285,15 @@ describe('localConnector commands', () => {
   });
 });
 
-describe('fail2ban database', () => {
+// The central reads with better-sqlite3, the agent with Node's own SQLite: same answers from both
+const betterSqlite: OpenReadOnly = (path) => new Database(path, { readonly: true, fileMustExist: true });
+
+describe.each([
+  ['better-sqlite3', betterSqlite],
+  ['node:sqlite', nodeSqlite],
+])('fail2ban database read with %s', (_name, driver) => {
   const NOW = Math.floor(Date.now() / 1000);
+  beforeEach(() => setSqliteDriver(driver));
 
   function fail2banDb() {
     const path = join(dir, 'f2b.sqlite3');

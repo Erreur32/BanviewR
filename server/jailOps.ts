@@ -4,6 +4,7 @@ import { AGENT_BY_MAX } from '../shared/agents.ts';
 import type { JailAction } from '../shared/fail2ban.ts';
 import { audited, type Caller, recordAudit } from './audit.ts';
 import { syncBans } from './banEvents.ts';
+import { PRIVATE_RANGES } from './blocklistGuards.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
 import { sessions, timedUnbans } from './db/schema.ts';
@@ -44,20 +45,6 @@ export function covers(target: string, ip: string) {
 }
 
 type BanChange = { hostId: number; jail: string; target: string };
-
-// Local, private and link-local ranges: an agent misled by some text could cut the LAN off
-export const PRIVATE_RANGES = [
-  '0.0.0.0/8',
-  '10.0.0.0/8',
-  '100.64.0.0/10',
-  '127.0.0.0/8',
-  '169.254.0.0/16',
-  '172.16.0.0/12',
-  '192.168.0.0/16',
-  '::/127',
-  'fc00::/7',
-  'fe80::/10',
-];
 
 // Addresses users are signed in from right now
 export const signedInIps = (db: Db) =>

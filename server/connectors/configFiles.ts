@@ -8,7 +8,7 @@ import {
   configFileName,
   EDITABLE_DIRS,
 } from '../../shared/config.ts';
-import { AppError } from '../errors.ts';
+import { AppError } from '../appError.ts';
 
 // fail2ban's config as the editor sees it: jail.conf and jail.local, then jail.d and filter.d.
 // action.d stays out: its files hold the root commands fail2ban runs.

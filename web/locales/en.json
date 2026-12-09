@@ -385,7 +385,7 @@
     },
     "agent": {
       "title": "Add an agent (another machine)",
-      "intro": "An agent runs in Docker on another machine that has fail2ban. It connects to this server by itself, encrypted, with no port to open on its side. By default it only reads (jails, current bans, history, firewall); its own machine decides to allow more (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS in its docker-compose.yml), never this server.",
+      "intro": "An agent runs on another machine that has fail2ban, in Docker or as a systemd service without Docker. It connects to this server by itself, encrypted, with no port to open on its side. By default it only reads (jails, current bans, history, firewall); its own machine decides to allow more (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS in its own settings), never this server.",
       "nameHint": "The machine's name, for example myoueb.",
       "create": "Create the enrolment code",
       "codeTitle": "Agent {{name}}: file to install",
@@ -405,7 +405,19 @@
       "online": "Online",
       "lastSeen": "Seen {{time}}",
       "codeUntil": "Code valid until {{time}}",
-      "newCode": "New code"
+      "newCode": "New code",
+      "way": "How the agent is installed",
+      "wayDocker": "Docker",
+      "wayBinary": "Without Docker (systemd)",
+      "binaryStep1": "On the machine that has fail2ban, run this command as root.",
+      "binaryNote": "The command downloads the installer and the agent of this server's version from the project's GitHub releases, checks the agent against the release's checksum file, then installs it as a systemd service (banviewr-agent) run by root with a restricted view of the system. Linux amd64 or arm64 with systemd and glibc 2.28 or later. Nothing updates by itself afterwards.",
+      "copyCommand": "Copy the command",
+      "copiedCommand": "Command copied.",
+      "runtime": {
+        "container": "Runs in Docker",
+        "binary": "Runs without Docker (systemd)"
+      },
+      "outdated": "Older than this server: update the agent so that everything here works there too."
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
     "newButton": "+ New instance",

@@ -1,8 +1,8 @@
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
 import { firewallDump } from '../shared/agents.ts';
+import { AppError } from './appError.ts';
 import type { FirewallDump } from './connectors/connector.ts';
-import { AppError } from './errors.ts';
 
 // An agent's firewall dump travels compressed: a machine holding large sets prints tens of
 // megabytes from `ipset list`, past what one WebSocket message may carry. The text packs about 5:1.
