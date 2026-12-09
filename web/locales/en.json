@@ -1406,6 +1406,16 @@
       "hint": ".conf filter, not editable: a .local copy wins over it and can be edited.",
       "button": "Make editable",
       "done": "{{file}} created: it wins over the .conf"
+    },
+    "copy": {
+      "button": "Copy to…",
+      "title": "Copy {{file}}",
+      "intro": "{{file}} is copied as it is to each ticked instance, as the .local of the same name: config test, reload and rollback on each. Then check the log paths (logpath), often different from one machine to another.",
+      "filters": "With the filters the jail uses, where they are missing (an existing filter never changes)",
+      "overwrite": "Replace the file where it already exists",
+      "submit": "Copy to {{count}} instances",
+      "ok": "copied",
+      "failed": "refused"
     }
   },
   "toast": {

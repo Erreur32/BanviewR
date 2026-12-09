@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ConfigFile, SplitJailLocalResult } from '../../shared/config.ts';
+import type { ConfigCopyResult, ConfigFile, SplitJailLocalResult } from '../../shared/config.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
@@ -89,6 +89,77 @@ function SplitJailLocal({ hostId, onClose }: Readonly<{ hostId: number; onClose:
   );
 }
 
+// A jail.d or filter.d file copied to other instances; a jail brings the filters they lack
+function CopyTo({ hostId, file, onClose }: Readonly<{ hostId: number; file: Ref; onClose: () => void }>) {
+  const { t } = useTranslation();
+  const others = (useQuery(hostsQuery).data?.hosts ?? []).filter((h) => h.id !== hostId);
+  const [to, setTo] = useState<number[]>(others.map((h) => h.id));
+  const [overwrite, setOverwrite] = useState(false);
+  const [filters, setFilters] = useState(true);
+  const copy = useMutation({
+    mutationFn: () => api.post<ConfigCopyResult>('/config/copy', { from: { hostId, ...file }, to, overwrite, filters }),
+  });
+  const nameOf = (id: number) => others.find((h) => h.id === id)?.name ?? `#${id}`;
+  const results = copy.data?.results;
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-muted">{t('config.copy.intro', { file: pathOf(file) })}</p>
+      <ErrorText>{copy.error && errorText(t, copy.error)}</ErrorText>
+      {results ? (
+        <ul className="divide-y divide-border rounded-md border border-border">
+          {results.map((r) => (
+            <li key={r.hostId} className="space-y-1 px-3 py-2">
+              <p className="flex items-center gap-2">
+                <Badge tone={r.ok ? 'ok' : 'danger'}>{t(r.ok ? 'config.copy.ok' : 'config.copy.failed')}</Badge>
+                <span className="font-medium">{nameOf(r.hostId)}</span>
+              </p>
+              {r.written.length > 0 && <p className="font-mono text-xs text-muted">{r.written.join(', ')}</p>}
+              {r.error && <p className="text-xs text-danger">{r.error}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {others.map((h) => (
+              <li key={h.id} className="px-3 py-2">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={to.includes(h.id)}
+                    onChange={(e) => setTo(e.target.checked ? [...to, h.id] : to.filter((id) => id !== h.id))}
+                  />
+                  {h.name}
+                </label>
+              </li>
+            ))}
+          </ul>
+          {file.dir === 'jail.d' && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={filters} onChange={(e) => setFilters(e.target.checked)} />
+              {t('config.copy.filters')}
+            </label>
+          )}
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
+            {t('config.copy.overwrite')}
+          </label>
+        </>
+      )}
+      <div className="flex gap-2">
+        {!results && (
+          <Button disabled={to.length === 0 || copy.isPending} onClick={() => copy.mutate()}>
+            {t('config.copy.submit', { count: to.length })}
+          </Button>
+        )}
+        <Button variant="secondary" onClick={onClose}>
+          {t(results ? 'common.close' : 'common.cancel')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // One file: read-only for .conf and fail2ban's own files, editable for the .local files of a writable folder.
 // jail.local and the .conf filters offer to become editable when the folder can be written.
 function Editor({
@@ -120,6 +191,9 @@ function Editor({
     writable.includes('filter.d') &&
     !listing?.files.some((f) => f.dir === 'filter.d' && f.name === localTwin);
   const [splitting, setSplitting] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const instances = useQuery(hostsQuery).data?.hosts.length ?? 0;
+  const canCopy = canWrite && !isNew && file.dir !== '' && instances > 1;
   const content = useQuery({
     queryKey: ['hosts', hostId, 'config', 'file', file.dir, file.name],
     queryFn: () => api.get<{ content: string }>(`/hosts/${hostId}/config/file?${query(file)}`),
@@ -181,6 +255,16 @@ function Editor({
           </Button>
         </div>
       )}
+      {canCopy && (
+        <div className="mb-3">
+          <Button size="sm" variant="secondary" onClick={() => setCopying(true)}>
+            {t('config.copy.button')}
+          </Button>
+        </div>
+      )}
+      <Modal open={copying} title={t('config.copy.title', { file: pathOf(file) })} onClose={() => setCopying(false)}>
+        {copying && <CopyTo hostId={hostId} file={file} onClose={() => setCopying(false)} />}
+      </Modal>
       <Modal open={splitting} title={t('config.split.title')} onClose={() => setSplitting(false)}>
         <SplitJailLocal hostId={hostId} onClose={() => setSplitting(false)} />
       </Modal>

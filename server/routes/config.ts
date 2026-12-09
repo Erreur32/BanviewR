@@ -2,6 +2,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
 import {
+  configCopyBody,
+  configCopyResult,
   configFileRef,
   configFilesResult,
   configWriteBody,
@@ -10,7 +12,7 @@ import {
   splitJailLocalResult,
 } from '../../shared/config.ts';
 import { audited } from '../audit.ts';
-import { isEditable, planJailLocalSplit } from '../connectors/configFiles.ts';
+import { filtersNamed, isEditable, planJailLocalSplit } from '../connectors/configFiles.ts';
 import { getHost } from '../db/queries.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, hostParams, ok } from '../http.ts';
@@ -153,6 +155,91 @@ export const configRoutes: FastifyPluginAsyncZod = async (app) => {
         c.writeConfigFile('filter.d', local, content, callerLabel(req)),
       );
       return ok({ name: local });
+    },
+  );
+
+  // A jail.d or filter.d file copied to other instances, as the .local of the same name, content
+  // unchanged. With filters, the filters a jail file names come first, from the source, wherever the
+  // target has none of that name (an existing filter is never replaced). Each instance answers on its
+  // own, every write tested, reloaded and rolled back there as in the editor.
+  app.post(
+    '/config/copy',
+    { config: WRITE, schema: { body: configCopyBody, response: { 200: okResponse(configCopyResult.shape) } } },
+    async (req) => {
+      const { from, to, overwrite, filters } = req.body;
+      const sourceName = getHost(app.db, from.hostId).name;
+      const source = connector(from.hostId);
+      const listing = (await source.configFiles()).files;
+      const exists = (files: typeof listing, dir: string, name: string) =>
+        files.some((f) => f.dir === dir && f.name === name);
+      if (!exists(listing, from.dir, from.name)) throw new AppError('NOT_FOUND', 'File not found');
+      const content = await source.readConfigFile(from.dir, from.name);
+      const name = from.name.replace(/\.conf$/, '.local');
+      const named: { filter: string; name: string; content: string }[] = [];
+      if (filters && from.dir === 'jail.d') {
+        for (const filter of filtersNamed(content)) {
+          const pick = [`${filter}.local`, `${filter}.conf`].find((n) => exists(listing, 'filter.d', n));
+          if (pick)
+            named.push({ filter, name: `${filter}.local`, content: await source.readConfigFile('filter.d', pick) });
+        }
+      }
+      const by = callerLabel(req);
+      const results = await Promise.all(
+        to
+          .filter((hostId) => hostId !== from.hostId)
+          .map(async (hostId) => {
+            const written: string[] = [];
+            try {
+              const target = connector(hostId);
+              const there = (await target.configFiles()).files;
+              if (!overwrite && exists(there, from.dir, name)) {
+                throw new AppError('CONFLICT', `${from.dir}/${name} already exists there`);
+              }
+              const missing = named.filter(
+                (f) => !exists(there, 'filter.d', `${f.filter}.conf`) && !exists(there, 'filter.d', f.name),
+              );
+              if (missing.length) {
+                const detail = `from ${sourceName}`;
+                await audited(
+                  app.db,
+                  req,
+                  {
+                    action: 'config.copy',
+                    hostId,
+                    target: missing.map((f) => `filter.d/${f.name}`).join(', '),
+                    detail,
+                  },
+                  () =>
+                    target.writeConfigFiles(
+                      'filter.d',
+                      missing.map(({ name: n, content: c }) => ({ name: n, content: c })),
+                      by,
+                    ),
+                );
+                written.push(...missing.map((f) => `filter.d/${f.name}`));
+              }
+              await audited(
+                app.db,
+                req,
+                { action: 'config.copy', hostId, target: `${from.dir}/${name}`, detail: `from ${sourceName}` },
+                () => target.writeConfigFile(from.dir, name, content, by),
+              );
+              written.push(`${from.dir}/${name}`);
+              return { hostId, ok: true, written, code: null, error: null };
+            } catch (err) {
+              const known = err instanceof AppError;
+              if (!known) app.log.warn({ hostId, err }, 'Config copy failed on one instance');
+              return {
+                hostId,
+                ok: false,
+                written,
+                code: known ? err.code : 'INTERNAL',
+                error: known ? err.message : 'Unexpected error',
+              };
+            }
+          }),
+      );
+      return ok({ results });
     },
   );
 };
