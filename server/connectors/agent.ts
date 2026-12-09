@@ -6,6 +6,7 @@ import {
   AGENT_LOGS_VERSION,
   BLOCKLIST_CHUNK,
   jailExtraKeys,
+  olderThan,
 } from '../../shared/agents.ts';
 import type { AgentHub } from '../agentHub.ts';
 import type { hosts } from '../db/schema.ts';
@@ -29,16 +30,6 @@ const chunks = (entries: string[]) => {
   for (let at = 0; at < entries.length; at += BLOCKLIST_CHUNK) parts.push(entries.slice(at, at + BLOCKLIST_CHUNK));
   return parts;
 };
-
-// "0.11.1" before "0.17.0": numbers compared one by one
-export function olderThan(version: string, wanted: string) {
-  const a = version.split('.').map((n) => Number.parseInt(n, 10) || 0);
-  const b = wanted.split('.').map((n) => Number.parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
-  }
-  return false;
-}
 
 export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): Fail2banConnector {
   const id = host.id;

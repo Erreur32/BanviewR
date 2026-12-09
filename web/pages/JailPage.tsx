@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { type JailSettings, type JailSettingsChange, type JailStatus, USEDNS } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
+import { ConfigAccessNotice, useConfigAccess } from '../components/ConfigAccessNotice.tsx';
 import { DurationField } from '../components/DurationField.tsx';
 import {
   Badge,
@@ -320,10 +321,8 @@ export function JailPage() {
   const { hostId: param, jail } = route.useParams();
   const hostId = Number(param);
   const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
-  const isAdmin = useCanChangeFail2ban('admin');
   const isOperator = useCanChangeFail2ban();
   const banWritable = useHostWritable(hostId);
-  const configWritable = useHostWritable(hostId, 'config');
   const status = useQuery({
     queryKey: ['hosts', hostId, 'jails', jail, 'status'],
     queryFn: () => api.get<{ jail: JailStatus }>(`/hosts/${hostId}/jails/${jail}`),
@@ -333,8 +332,9 @@ export function JailPage() {
     queryKey: settingsKey(hostId, jail),
     queryFn: () => api.get<SettingsResult>(`/hosts/${hostId}/jails/${jail}/settings`),
   });
-  // An agent changes settings only with AGENT_WRITE=true on its machine
-  const canEdit = isAdmin && configWritable;
+  // Role, read-only mode and, for an agent, AGENT_WRITE and AGENT_CONFIG=true on its machine
+  const access = useConfigAccess(hostId, { purpose: 'edit', persistable: settings.data?.persistable });
+  const canEdit = access.blocked.length === 0;
 
   return (
     <div className="page space-y-4">
@@ -349,9 +349,7 @@ export function JailPage() {
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
       </div>
       <ErrorText>{status.error && errorText(t, status.error)}</ErrorText>
-      {settings.data && !settings.data.persistable && canEdit && (
-        <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('jail.notPersistable')}</p>
-      )}
+      {(settings.data || access.blocked.length > 0) && <ConfigAccessNotice access={access} purpose="edit" />}
       <div className="masonry">
         {status.data && (
           <BansCard hostId={hostId} jail={jail} status={status.data.jail} canUnban={isOperator && banWritable} />

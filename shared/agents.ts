@@ -197,6 +197,17 @@ export const agentConfigMethods: readonly AgentMethod[] = [
 export const agentConfigChanges: readonly AgentMethod[] = ['writeConfigFile', 'setJailSettings', 'setLoglevel'];
 // Older agents do not know the methods above jailSettings: they would not answer them
 export const AGENT_CONFIG_VERSION = '0.17.0';
+
+// "0.11.1" before "0.17.0": numbers compared one by one
+export function olderThan(version: string, wanted: string) {
+  const a = version.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const b = wanted.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  }
+  return false;
+}
+
 export const AGENT_DIAGNOSTICS_VERSION = '0.27.0';
 // Served only with AGENT_LOGS=true on the agent's machine: the log names addresses and, in some
 // filters' lines, user names

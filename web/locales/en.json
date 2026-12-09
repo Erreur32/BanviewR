@@ -1254,7 +1254,6 @@
     "settingsHint": "An address is banned after {{maxretry}} failures within {{findtime}}, for {{bantime}}.",
     "saved": "Settings applied and saved.",
     "appliedOnly": "Applied live only: fail2ban will forget it on its next reload.",
-    "notPersistable": "Changes apply live, but fail2ban will forget them on its next reload: BanviewR cannot write to the jail.d folder. To keep them, mount /etc/fail2ban/jail.d read-write (see the README, Jail settings). BanviewR then writes only its own file, jail.d/zz-banviewr.local.",
     "ignoreTitle": "Allow list (ignoreip)",
     "ignoreIntro": "Addresses and networks this jail never bans.",
     "ignoreEmpty": "No address.",
@@ -1355,5 +1354,28 @@
     "create": "Create the jail",
     "creating": "Creating…",
     "created": "Jail {{name}} created and started."
+  },
+  "configAccess": {
+    "full": {
+      "edit": "Full access: changes apply at once and are kept when fail2ban reloads (BanviewR's own file, jail.d/zz-banviewr.local).",
+      "create": "Full access: BanviewR can write the jail in jail.d and a new filter in filter.d, then reload fail2ban."
+    },
+    "blocked": {
+      "edit": "These settings cannot be changed here:",
+      "create": "No new jail on this instance:"
+    },
+    "partial": "Partial access:",
+    "issues": {
+      "readOnly": "BanviewR runs in read-only mode (READ_ONLY=true): no change at all, from anyone.",
+      "notAdmin": "Your account is not an admin: ask an admin, or for the admin role (Users page).",
+      "agentOffline": "The agent of this instance is not connected: start it again on its machine.",
+      "agentNoWrite": "Changes are not allowed on the agent's machine: set AGENT_WRITE=true there (docker-compose.yml of the agent, or /etc/banviewr-agent/agent.env for the binary), then restart it.",
+      "agentConfigOff": "Configuration is closed on the agent's machine: set AGENT_CONFIG=true there, then restart it.",
+      "agentConfigRead": "Configuration is read only on the agent's machine (AGENT_CONFIG=read): set AGENT_CONFIG=true there to allow changes, then restart it.",
+      "agentOld": "This agent is too old for jail settings: update it to the version of this server.",
+      "jailDirReadOnly": "BanviewR cannot write to /etc/fail2ban/jail.d: mount it read-write (Docker: the jail.d volume of the compose file), then restart.",
+      "notPersistable": "Changes apply at once, but fail2ban forgets them at its next reload: BanviewR cannot write to /etc/fail2ban/jail.d. Mount it read-write to keep them (Docker: the jail.d volume of the compose file).",
+      "filterDirReadOnly": "BanviewR cannot write to /etc/fail2ban/filter.d: only a filter already there can be used. Mount it read-write for a new filter."
+    }
   }
 }
