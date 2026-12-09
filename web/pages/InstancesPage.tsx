@@ -855,16 +855,24 @@ function InstanceRow({
             {isAgentHost(host) && (
               <>
                 {host.agent.runtime === 'binary' && (
+                  // A switch: says its position, green when on; the tooltip says what a click does
                   <Button
-                    variant="secondary"
+                    variant={host.agent.autoUpdate.enabled ? 'on' : 'secondary'}
                     size="sm"
-                    onClick={() => autoUpdate.mutate(!host.agent.autoUpdate.enabled)}
-                    disabled={autoUpdate.isPending}
-                  >
-                    {t(
+                    aria-pressed={host.agent.autoUpdate.enabled}
+                    title={t(
                       host.agent.autoUpdate.enabled
                         ? 'instances.agent.autoUpdate.turnOff'
                         : 'instances.agent.autoUpdate.turnOn',
+                    )}
+                    onClick={() => autoUpdate.mutate(!host.agent.autoUpdate.enabled)}
+                    disabled={autoUpdate.isPending}
+                  >
+                    {host.agent.autoUpdate.enabled ? '● ' : '○ '}
+                    {t(
+                      host.agent.autoUpdate.enabled
+                        ? 'instances.agent.autoUpdate.switchOn'
+                        : 'instances.agent.autoUpdate.switchOff',
                     )}
                   </Button>
                 )}

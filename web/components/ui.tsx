@@ -21,6 +21,8 @@ const BUTTON_VARIANTS = {
   primary: 'border-accent-strong bg-accent-strong text-on-accent hover:brightness-110',
   secondary: 'border-border bg-bg2 text-text hover:bg-border',
   danger: 'border-danger/40 bg-danger/10 text-danger hover:bg-danger/20',
+  // A switch in its on position: green frame
+  on: 'border-ok bg-ok/10 text-ok hover:bg-ok/20',
 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

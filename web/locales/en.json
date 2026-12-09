@@ -485,10 +485,12 @@
         "failed": "Last update failed: {{error}}",
         "checked": "Last check: {{time}}",
         "started": "Update of \"{{name}}\" to {{version}} started: the agent downloads, checks, then restarts (one or two minutes).",
-        "turnOn": "Turn on auto update",
-        "turnOff": "Turn off auto update",
+        "turnOn": "Click to turn automatic updates on",
+        "turnOff": "Click to turn automatic updates off",
         "now": "Update now",
-        "hint": "Add --auto-update to this command so that it updates by itself afterwards."
+        "hint": "Add --auto-update to this command so that it updates by itself afterwards.",
+        "switchOn": "Auto update: on",
+        "switchOff": "Auto update: off"
       }
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",

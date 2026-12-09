@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-09
+
+## [0.42.1] - 2026-12-09
+
+### For users
+
+- **The auto update switch on an agent's line says its position:** **Auto update: on** with a green frame (●), or **Auto update: off** (○); its tooltip says what a click does. It used to show the action ("Turn on", "Turn off"), which read like the opposite of the state.
+
 ## [0.42.0] - 2026-12-09
 
 ## [0.42.0] - 2026-12-09

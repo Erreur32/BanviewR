@@ -485,10 +485,12 @@
         "failed": "Échec de la dernière mise à jour : {{error}}",
         "checked": "Dernière vérification : {{time}}",
         "started": "Mise à jour de « {{name}} » en {{version}} lancée : l'agent télécharge, vérifie, puis redémarre (une à deux minutes).",
-        "turnOn": "Activer la mise à jour auto",
-        "turnOff": "Couper la mise à jour auto",
+        "turnOn": "Cliquer pour activer la mise à jour automatique",
+        "turnOff": "Cliquer pour couper la mise à jour automatique",
         "now": "Mettre à jour maintenant",
-        "hint": "Ajoutez --auto-update à cette commande pour qu'il se mette ensuite à jour tout seul."
+        "hint": "Ajoutez --auto-update à cette commande pour qu'il se mette ensuite à jour tout seul.",
+        "switchOn": "Mise à jour auto : activée",
+        "switchOff": "Mise à jour auto : désactivée"
       }
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
