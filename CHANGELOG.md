@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-09
+
+## [0.42.1] - 2026-12-09
+
+### For users
+
+- **Instances page: one icon per action, aligned as in GpuViewR.** Diagnostics, make main, update now, auto update, reinstall (or move to the binary), cut off, edit and delete are 32 px icons, each always in the same column (an empty slot where it does not apply), named by their tooltip. An action that cannot run here stays visible but greyed out, its tooltip says why (agent offline, not allowed on the machine, already up to date).
+- **The auto update switch shows its position:** a green frame when it is on; its tooltip says **Auto update: on** or **off**, what a click does, and when the machine does not allow it. It used to show the action ("Turn on auto update"), which read like the state.
+
 ## [0.42.0] - 2026-12-09
 
 ## [0.42.0] - 2026-12-09

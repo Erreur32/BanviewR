@@ -21,19 +21,26 @@ const BUTTON_VARIANTS = {
   primary: 'border-accent-strong bg-accent-strong text-on-accent hover:brightness-110',
   secondary: 'border-border bg-bg2 text-text hover:bg-border',
   danger: 'border-danger/40 bg-danger/10 text-danger hover:bg-danger/20',
+  // A switch in its on position: green frame
+  on: 'border-ok bg-ok/10 text-ok hover:bg-ok/20',
 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: keyof typeof BUTTON_VARIANTS;
-  size?: 'md' | 'sm';
+  // icon: a square for one icon, labelled by its aria-label and title; grows to fit a text
+  size?: 'md' | 'sm' | 'icon';
+};
+const BUTTON_SIZES = {
+  md: 'px-4 py-2 text-sm',
+  sm: 'px-2.5 py-1 text-xs',
+  icon: 'inline-flex h-8 min-w-8 items-center justify-center px-1.5 text-xs',
 };
 
 export function Button({ className = '', variant = 'primary', size = 'md', ...props }: ButtonProps) {
-  const sizeClass = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-4 py-2 text-sm';
   return (
     <button
       type="button"
-      className={`rounded-md border font-medium disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass} ${BUTTON_VARIANTS[variant]} ${className}`}
+      className={`rounded-md border font-medium disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]} ${className}`}
       {...props}
     />
   );

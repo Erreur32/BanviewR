@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type ButtonHTMLAttributes, type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EmbeddedStatus, HostRow } from '../../shared/hosts.ts';
 import {
@@ -16,6 +16,7 @@ import {
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { useHost } from '../components/HostSwitch.tsx';
+import { type IconName, NavIcon } from '../components/NavIcon.tsx';
 import {
   Badge,
   Button,
@@ -754,6 +755,47 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
   );
 }
 
+// A row action as one icon, named by its tooltip; on: a switch in its on position (green frame)
+function IconAction({
+  icon,
+  label,
+  on = false,
+  ...props
+}: { icon: IconName; label: string; on?: boolean } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>) {
+  return (
+    <Button
+      variant={on ? 'on' : 'secondary'}
+      size="icon"
+      aria-label={label}
+      title={label}
+      aria-pressed={on || undefined}
+      {...props}
+    >
+      <NavIcon name={icon} />
+    </Button>
+  );
+}
+
+// An action that does not apply to this line: keeps the next icons in their column
+const Slot = () => <span className="inline-block w-8 shrink-0" aria-hidden="true" />;
+
+// What "Update now" can do on this agent, as the key of its tooltip
+function updateNowState(agent: AgentHost['agent']) {
+  if (!agent.online) return 'nowOffline';
+  if (!agent.autoUpdate.allowed) return 'nowNotAllowed';
+  return agent.outdated ? 'now' : 'nowUpToDate';
+}
+
+// The switch's tooltip: its position, what a click does, then the last check and update
+function autoUpdateTitle(t: TFunction, state: AgentHost['agent']['autoUpdate']) {
+  const lines = [
+    t(state.enabled ? 'instances.agent.autoUpdate.switchOn' : 'instances.agent.autoUpdate.switchOff'),
+    t(state.enabled ? 'instances.agent.autoUpdate.turnOff' : 'instances.agent.autoUpdate.turnOn'),
+  ];
+  if (!state.allowed) lines.push(t('instances.agent.autoUpdate.offThere'));
+  return lines.join('\n');
+}
+
 function InstanceRow({
   host,
   isAdmin,
@@ -838,66 +880,76 @@ function InstanceRow({
       </td>
       <td>
         {isAdmin && (
-          <div className="flex justify-end gap-2">
-            {!host.primary && (
-              <Button
-                variant="secondary"
-                size="sm"
+          // One icon per action, always at the same place on every line (an empty slot when it does
+          // not apply), as GpuViewR does: the columns of icons line up down the table
+          <div className="flex justify-end gap-1.5">
+            <IconAction icon="live" label={t('diagnostics.button')} onClick={() => setDiagnosing(true)} />
+            {host.primary ? (
+              <Slot />
+            ) : (
+              <IconAction
+                icon="star"
+                label={t('instances.makePrimary')}
                 onClick={() => makePrimary.mutate()}
                 disabled={makePrimary.isPending}
-              >
-                {t('instances.makePrimary')}
-              </Button>
+              />
             )}
-            <Button variant="secondary" size="sm" onClick={() => setDiagnosing(true)}>
-              {t('diagnostics.button')}
-            </Button>
-            {isAgentHost(host) && (
+            {isAgentHost(host) && host.agent.runtime === 'binary' ? (
               <>
-                {host.agent.runtime === 'binary' && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => autoUpdate.mutate(!host.agent.autoUpdate.enabled)}
-                    disabled={autoUpdate.isPending}
-                  >
-                    {t(
-                      host.agent.autoUpdate.enabled
-                        ? 'instances.agent.autoUpdate.turnOff'
-                        : 'instances.agent.autoUpdate.turnOn',
-                    )}
-                  </Button>
-                )}
-                {host.agent.outdated && host.agent.online && host.agent.autoUpdate.allowed && (
-                  <Button size="sm" onClick={() => updateNow.mutate()} disabled={updateNow.isPending}>
-                    {t('instances.agent.autoUpdate.now')}
-                  </Button>
-                )}
-                <Button variant="secondary" size="sm" onClick={() => onReplace(host)}>
-                  {t(host.agent.runtime === 'container' ? 'instances.agent.toBinary' : 'instances.agent.newCode')}
-                </Button>
-                {(host.agent.enrolled || host.agent.codeExpiresAt) && (
-                  <ConfirmButton
-                    size="sm"
-                    confirmLabel={t('instances.agent.revokeConfirm')}
-                    onConfirm={() => revoke.mutate()}
-                    disabled={revoke.isPending}
-                  >
-                    {t('instances.agent.revoke')}
-                  </ConfirmButton>
-                )}
+                <IconAction
+                  icon="download"
+                  label={t(`instances.agent.autoUpdate.${updateNowState(host.agent)}`)}
+                  onClick={() => updateNow.mutate()}
+                  disabled={updateNowState(host.agent) !== 'now' || updateNow.isPending}
+                />
+                <IconAction
+                  icon="autoUpdate"
+                  on={host.agent.autoUpdate.enabled}
+                  label={autoUpdateTitle(t, host.agent.autoUpdate)}
+                  onClick={() => autoUpdate.mutate(!host.agent.autoUpdate.enabled)}
+                  disabled={autoUpdate.isPending}
+                />
+              </>
+            ) : (
+              <>
+                <Slot />
+                <Slot />
               </>
             )}
-            <Button variant="secondary" size="sm" onClick={onEdit}>
-              {t('instances.edit')}
-            </Button>
+            {isAgentHost(host) ? (
+              <>
+                <IconAction
+                  icon="replace"
+                  label={t(host.agent.runtime === 'container' ? 'instances.agent.toBinary' : 'instances.agent.newCode')}
+                  onClick={() => onReplace(host)}
+                />
+                <ConfirmButton
+                  size="icon"
+                  aria-label={t('instances.agent.revoke')}
+                  title={t('instances.agent.revoke')}
+                  confirmLabel={t('instances.agent.revokeConfirm')}
+                  onConfirm={() => revoke.mutate()}
+                  disabled={revoke.isPending || !(host.agent.enrolled || host.agent.codeExpiresAt)}
+                >
+                  <NavIcon name="power" />
+                </ConfirmButton>
+              </>
+            ) : (
+              <>
+                <Slot />
+                <Slot />
+              </>
+            )}
+            <IconAction icon="edit" label={t('instances.edit')} onClick={onEdit} />
             <ConfirmButton
-              size="sm"
+              size="icon"
+              aria-label={t('common.delete')}
+              title={t('common.delete')}
               confirmLabel={t('common.confirm')}
               onConfirm={() => remove.mutate()}
               disabled={remove.isPending}
             >
-              {t('common.delete')}
+              <NavIcon name="trash" />
             </ConfirmButton>
           </div>
         )}
