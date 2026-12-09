@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { apiErrorCode } from './api.ts';
 import { blocklistDirection } from './blocklists.ts';
-import { CONFIG_FILE_MAX, configDir, configFileName, configFilesResult, EDITABLE_DIRS } from './config.ts';
+import { CONFIG_FILE_MAX, configBatch, configDir, configFileName, configFilesResult, EDITABLE_DIRS } from './config.ts';
 import { machineFacts } from './diagnostics.ts';
 import {
   banRow,
@@ -133,6 +133,8 @@ export const agentMethods = {
     params: z.tuple([z.enum(EDITABLE_DIRS), configFileName, z.string().max(CONFIG_FILE_MAX).nullable(), by]),
     result: done,
   },
+  // Since 0.43.0 (AGENT_CONFIG_BATCH_VERSION): several files, one test and one reload, all or none
+  writeConfigFiles: { params: z.tuple([z.enum(EDITABLE_DIRS), configBatch, by]), result: done },
   // Since 0.22.0 (AGENT_BLOCKLISTS_VERSION): a list arrives in chunks (offset = entries sent before),
   // then blocklistLoad swaps it in whole once the agent has them all
   blocklistStage: {
@@ -170,6 +172,7 @@ export const agentWrites: readonly AgentMethod[] = [
   'setJailSettings',
   'setLoglevel',
   'writeConfigFile',
+  'writeConfigFiles',
   'blocklistStage',
   'blocklistLoad',
   'blocklistAdd',
@@ -198,12 +201,19 @@ export const agentConfigMethods: readonly AgentMethod[] = [
   'configFiles',
   'readConfigFile',
   'writeConfigFile',
+  'writeConfigFiles',
   'setJailSettings',
   'setLoglevel',
 ];
-export const agentConfigChanges: readonly AgentMethod[] = ['writeConfigFile', 'setJailSettings', 'setLoglevel'];
+export const agentConfigChanges: readonly AgentMethod[] = [
+  'writeConfigFile',
+  'writeConfigFiles',
+  'setJailSettings',
+  'setLoglevel',
+];
 // Older agents do not know the methods above jailSettings: they would not answer them
 export const AGENT_CONFIG_VERSION = '0.17.0';
+export const AGENT_CONFIG_BATCH_VERSION = '0.43.0';
 
 // "0.11.1" before "0.17.0": numbers compared one by one
 export function olderThan(version: string, wanted: string) {

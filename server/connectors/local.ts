@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
+import type { ConfigDir } from '../../shared/config.ts';
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { AppError } from '../appError.ts';
 import { logReader } from '../fail2banLog.ts';
@@ -393,6 +394,67 @@ export function localConnector(
     return false;
   }
 
+  // Files of jail.d or filter.d written together (content null: set aside), then one config test and
+  // one reload. Anything wrong, a jail lost on reload included, puts every old file back.
+  async function writeConfigFiles(dir: ConfigDir, files: { name: string; content: string | null }[]) {
+    if (files.length === 0) throw new AppError('VALIDATION', 'No file to write');
+    if (new Set(files.map((f) => f.name)).size !== files.length) throw new AppError('VALIDATION', 'Same file twice');
+    for (const { name } of files) {
+      if (!isEditable(dir, name)) throw new AppError('FORBIDDEN', 'Only .local files in jail.d and filter.d');
+    }
+    const folder = dir as 'jail.d' | 'filter.d';
+    if (!(await writableDirs(host.confPath)).includes(folder)) {
+      throw new AppError('FORBIDDEN', `${dir} is not writable: mount it read-write`);
+    }
+    for (const { content } of files) if (content !== null) checkConfigContent(folder, content);
+    const planned = [];
+    for (const { name, content } of files) {
+      const file = configPath(host.confPath, dir, name);
+      const before = await snapshot(file);
+      if (content === null && before === null) throw new AppError('NOT_FOUND', `${name}: file not found`);
+      // Set aside rather than deleted: fail2ban reads only .conf and .local, the copy stays on disk
+      planned.push({ file, content, before, aside: `${file}.removed-${Date.now()}` });
+    }
+    const running = parseJailList(await command(['status']));
+    const done: typeof planned = [];
+    const putBack = async () => {
+      for (const { file, content, before, aside } of done.reverse()) {
+        if (content === null) await rename(aside, file);
+        else if (before === null) await rm(file, { force: true });
+        else await writeAtomic(file, before);
+      }
+    };
+    let reloaded = false;
+    try {
+      for (const step of planned) {
+        if (step.content === null) await rename(step.file, step.aside);
+        else await writeAtomic(step.file, step.content);
+        done.push(step);
+      }
+      // A removed filter is not loaded: fail2ban's test says if a jail still needs it. Each written
+      // filter is compiled too
+      const filters = folder === 'filter.d' ? files.filter((f) => f.content !== null) : [];
+      if (filters.length === 0) await checkConfig(null);
+      for (const f of filters) await checkConfig(f.name.replace(/\.local$/, ''));
+      reloaded = true;
+      await configCommand(['reload']);
+      // A filter that does not compile makes fail2ban drop its jail on reload, without an error
+      const wanted = new Set(
+        readJailConfigs(host.confPath)
+          .filter((c) => c.enabled)
+          .map((c) => c.name),
+      );
+      const now = parseJailList(await command(['status']));
+      const lost = running.filter((j) => wanted.has(j) && !now.includes(j));
+      if (lost.length) throw new AppError('VALIDATION', `fail2ban dropped ${lost.join(', ')} on reload`);
+    } catch (err) {
+      await putBack();
+      // Only if fail2ban read the new files: otherwise it still runs the old ones
+      if (reloaded) await configCommand(['reload']).catch(() => {});
+      throw err;
+    }
+  }
+
   return {
     async status() {
       try {
@@ -433,47 +495,8 @@ export function localConnector(
     },
     configFiles: () => listConfigFiles(host.confPath),
     readConfigFile: (dir, name) => readConfigFile(host.confPath, dir, name),
-    async writeConfigFile(dir, name, content) {
-      if (!isEditable(dir, name)) throw new AppError('FORBIDDEN', 'Only .local files in jail.d and filter.d');
-      if (!(await writableDirs(host.confPath)).includes(dir)) {
-        throw new AppError('FORBIDDEN', `${dir} is not writable: mount it read-write`);
-      }
-      if (content !== null) checkConfigContent(dir, content);
-      const file = configPath(host.confPath, dir, name);
-      const before = await snapshot(file);
-      if (content === null && before === null) throw new AppError('NOT_FOUND', 'File not found');
-      const running = parseJailList(await command(['status']));
-      // Set aside rather than deleted: fail2ban reads only .conf and .local, the copy stays on disk
-      const aside = `${file}.removed-${Date.now()}`;
-      const putBack = async () => {
-        if (content === null) await rename(aside, file);
-        else if (before === null) await rm(file, { force: true });
-        else await writeAtomic(file, before);
-      };
-      if (content === null) await rename(file, aside);
-      else await writeAtomic(file, content);
-      let reloaded = false;
-      try {
-        // A removed filter is not loaded: fail2ban's test says if a jail still needs it
-        await checkConfig(dir === 'filter.d' && content !== null ? name.replace(/\.local$/, '') : null);
-        reloaded = true;
-        await configCommand(['reload']);
-        // A filter that does not compile makes fail2ban drop its jail on reload, without an error
-        const wanted = new Set(
-          readJailConfigs(host.confPath)
-            .filter((c) => c.enabled)
-            .map((c) => c.name),
-        );
-        const now = parseJailList(await command(['status']));
-        const lost = running.filter((j) => wanted.has(j) && !now.includes(j));
-        if (lost.length) throw new AppError('VALIDATION', `fail2ban dropped ${lost.join(', ')} on reload`);
-      } catch (err) {
-        await putBack();
-        // Only if fail2ban read the new file: otherwise it still runs the old one
-        if (reloaded) await configCommand(['reload']).catch(() => {});
-        throw err;
-      }
-    },
+    writeConfigFile: (dir, name, content) => writeConfigFiles(dir, [{ name, content }]),
+    writeConfigFiles: (dir, files) => writeConfigFiles(dir, files),
     async setJailSettings(name, change) {
       const changed: Record<string, string> = {};
       for (const key of ['bantime', 'findtime', 'maxretry'] as const) {

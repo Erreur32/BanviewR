@@ -29,3 +29,37 @@ export const configFilesResult = z.object({
 export const configWriteBody = configFileRef.extend({
   content: z.string().max(CONFIG_FILE_MAX),
 });
+
+// Several files of one folder written at once (content null: set aside), within one file's size
+export const configBatch = z
+  .array(z.object({ name: configFileName, content: z.string().max(CONFIG_FILE_MAX).nullable() }))
+  .min(1)
+  .max(100)
+  .refine((files) => files.reduce((n, f) => n + (f.content?.length ?? 0), 0) <= CONFIG_FILE_MAX, 'Too large');
+
+// jail.local made editable: each jail's editable keys copied to jail.d/<jail>.local, read after it,
+// so fail2ban runs the same values. jail.local itself is left as it is.
+export const splitJailLocalBody = z.object({
+  // false: only the plan, nothing written
+  apply: z.boolean(),
+  // Only these jails; all the ones that can move when left out
+  jails: z.array(z.string().max(80)).max(200).optional(),
+});
+export const splitJailLocalResult = z.object({
+  jails: z.array(
+    z.object({
+      jail: z.string(),
+      file: z.string(),
+      // Keys copied to the new file, and keys left in jail.local only (actions and other root commands)
+      keys: z.array(z.string()),
+      kept: z.array(z.string()),
+      // Why it cannot move, null when it can
+      skipped: z.enum(['EXISTS', 'NAME', 'NO_KEYS']).nullable(),
+    }),
+  ),
+  written: z.array(z.string()),
+});
+export type SplitJailLocalResult = z.infer<typeof splitJailLocalResult>;
+
+// A .conf filter made editable: copied to the .local of the same name, which fail2ban reads after it
+export const filterLocalBody = z.object({ name: configFileName.refine((n) => n.endsWith('.conf'), 'A .conf file') });

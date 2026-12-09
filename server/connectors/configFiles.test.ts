@@ -12,7 +12,14 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkConfigContent, listConfigFiles, MASKED, maskSecrets, readConfigFile } from './configFiles.ts';
+import {
+  checkConfigContent,
+  listConfigFiles,
+  MASKED,
+  maskSecrets,
+  planJailLocalSplit,
+  readConfigFile,
+} from './configFiles.ts';
 import { localConnector } from './local.ts';
 
 let dir: string;
@@ -210,6 +217,97 @@ esac`,
     chmodSync(join(dir, 'filter.d'), 0o755);
     // root ignores the mode bits: only a read-only mount says no there
     if (process.getuid?.() !== 0) expect(writable).toEqual(['jail.d']);
+  });
+});
+
+describe('several files at once', () => {
+  it('writes them with one test and one reload, and puts every one back when one fails', async () => {
+    const host = localConnector(
+      { socketPath: '/run/x.sock', dbPath: join(dir, 'none.sqlite3'), confPath: dir },
+      script(
+        'client',
+        `echo "$*" >> ${dir}/calls
+case "$*" in
+  *" -t") if grep -rqs BROKEN ${dir}/jail.d; then echo "ERROR: test configuration failed"; else echo "OK: configuration test is successful"; fi;;
+  *" status") printf 'Status\\n\`- Jail list:\\tsshd, nginx\\n';;
+esac`,
+      ),
+    );
+    const calls = () => readFileSync(join(dir, 'calls'), 'utf8').split('\n');
+    await host.writeConfigFiles('jail.d', [
+      { name: 'sshd.local', content: '[sshd]\nmaxretry = 3\n' },
+      { name: 'nginx.local', content: '[nginx]\nmaxretry = 4\n' },
+    ]);
+    expect(readFileSync(join(dir, 'jail.d', 'nginx.local'), 'utf8')).toBe('[nginx]\nmaxretry = 4\n');
+    expect(calls().filter((l) => l.endsWith(' -t'))).toHaveLength(1);
+    expect(calls().filter((l) => l.endsWith(' reload'))).toHaveLength(1);
+
+    await expect(
+      host.writeConfigFiles('jail.d', [
+        { name: 'sshd.local', content: '[sshd]\nmaxretry = 9\n' },
+        { name: 'new.local', content: '[new]\nfilter = BROKEN\n' },
+      ]),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readFileSync(join(dir, 'jail.d', 'sshd.local'), 'utf8')).toBe('[sshd]\nmaxretry = 3\n');
+    expect(existsSync(join(dir, 'jail.d', 'new.local'))).toBe(false);
+    await expect(
+      host.writeConfigFiles('jail.d', [
+        { name: 'a.local', content: '[a]\n' },
+        { name: 'a.local', content: '[a]\n' },
+      ]),
+    ).rejects.toMatchObject({ message: 'Same file twice' });
+  });
+});
+
+describe('jail.local split into jail.d', () => {
+  const jailLocal = [
+    '[DEFAULT]',
+    'bantime = 1h',
+    'banaction = nftables',
+    '',
+    '[sshd]',
+    'enabled = true',
+    'port    = ssh,2222',
+    'logpath = %(sshd_log)s',
+    'action  = %(action_mwl)s',
+    '          abuseipdb[abuseipdb_apikey="k"]',
+    'ignoreip = 127.0.0.1/8',
+    '           192.168.0.0/16',
+    '',
+    '[nginx-x]',
+    'action = iptables[name=x]',
+    '',
+    '[web]',
+    'enabled = true',
+    'port = 80 -j ACCEPT',
+    'maxretry = 3',
+    '',
+    '[bad/name]',
+    'enabled = true',
+  ].join('\n');
+
+  it('copies the editable keys of each jail, verbatim, and leaves actions and [DEFAULT] behind', () => {
+    const plan = planJailLocalSplit(jailLocal, new Set(['web.local']), '# note');
+    const sshd = plan.find((e) => e.jail === 'sshd');
+    expect(sshd).toMatchObject({
+      file: 'sshd.local',
+      keys: ['enabled', 'port', 'logpath', 'ignoreip'],
+      kept: ['action'],
+    });
+    expect(sshd?.skipped).toBeNull();
+    expect(sshd?.content).toBe(
+      '# note\n[sshd]\nenabled = true\nport    = ssh,2222\nlogpath = %(sshd_log)s\nignoreip = 127.0.0.1/8\n           192.168.0.0/16\n',
+    );
+    expect(() => checkConfigContent('jail.d', sshd?.content ?? '')).not.toThrow();
+    expect(plan.find((e) => e.jail === 'nginx-x')).toMatchObject({ skipped: 'NO_KEYS', kept: ['action'] });
+    // Already in jail.d: never overwritten; a port with a second argument stays behind
+    expect(plan.find((e) => e.jail === 'web')).toMatchObject({
+      skipped: 'EXISTS',
+      keys: ['enabled', 'maxretry'],
+      kept: ['port'],
+    });
+    expect(plan.find((e) => e.jail === 'bad/name')).toMatchObject({ skipped: 'NAME' });
+    expect(plan.map((e) => e.jail)).not.toContain('DEFAULT');
   });
 });
 

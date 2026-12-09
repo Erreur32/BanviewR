@@ -39,6 +39,12 @@ export interface Fail2banConnector {
   // A .local file of jail.d or filter.d written (null: set aside), the config tested, fail2ban reloaded.
   // Anything wrong, a jail lost on reload included, puts the old file back.
   writeConfigFile(dir: 'jail.d' | 'filter.d', name: string, content: string | null, by?: string): Promise<void>;
+  // Several files of one folder at once (content null: set aside): one test, one reload, all or none
+  writeConfigFiles(
+    dir: 'jail.d' | 'filter.d',
+    files: { name: string; content: string | null }[],
+    by?: string,
+  ): Promise<void>;
   // Whether a change can also be written to the instance's jail.d, so a fail2ban reload keeps it
   configWritable(): Promise<boolean>;
   // Applied at once, then written to jail.d when it can be

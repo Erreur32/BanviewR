@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-09
+
+### For users
+
+- **Make the existing config editable.** On `jail.local`, **Make editable** shows the plan, then copies each jail's editable keys (enabled, filter, logpath, maxretry, findtime, bantime, ignoreip...) to its own `jail.d/<jail>.local`; actions and other root commands stay in `jail.local`, which is not changed (jail.d is read after it, so fail2ban runs the same values). One config test, one reload, everything removed if anything fails. On a `.conf` filter, **Make editable** copies it to the `.local` of the same name, which wins over it, and opens it.
+
+### Under the hood
+
+- Connectors write several config files at once (`writeConfigFiles`): one test, one reload, all put back on failure; single writes go through it too. New agent method of the same name (agents 0.43.0 and later; older ones are told to update).
+- Routes `POST /hosts/:hostId/config/split-jail-local` (`apply: false` for the plan) and `POST /hosts/:hostId/config/filter-local`, admin session, password asked again, audited (`config.splitJailLocal`, `config.filterLocal`).
+
 ## [0.42.3] - 2026-12-09
 
 ### For users

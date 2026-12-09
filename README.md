@@ -175,6 +175,13 @@ Each save asks your password again if your sign-in is not recent, then BanviewR:
 
 fail2ban's client checks that each jail's log files exist when it reads the config, for this test and for any reload (starting a stopped jail too). The default compose files mount `/var/log` read-only for that; if a jail reads logs elsewhere (for example `/home/docker/nginx/logs`), mount that folder read-only at the same path too, or the page shows "Have not found any log file".
 
+**Making existing config editable.** Many machines keep their jails in `jail.local` and their own filters as `.conf` files, which the editor only shows:
+
+- on `jail.local`, **Make editable** copies each jail's editable keys (the list above, with values the editor accepts) to its own `jail.d/<jail>.local`, after showing the plan: what each jail gets, what stays in `jail.local` (actions and other root commands), and the jails left out (already in `jail.d`, no editable key). `jail.local` itself is not changed: `jail.d` is read after it, so fail2ban runs the same values, now changed from the `jail.d` files. All files are written together, with one config test and one reload, and all removed if anything fails;
+- on a `.conf` filter, **Make editable** copies it to the `.local` of the same name, which wins over it, and opens that copy.
+
+An agent needs 0.43.0 or later for the `jail.local` copy (several files in one write).
+
 If any step fails, the old file is put back (and fail2ban reloaded again if it had read the new one), and the page shows fail2ban's error. Every save and removal goes to the audit log.
 
 **Secrets.** API keys, passwords and tokens in jail files (`abuseipdb_apikey`, `smtp_password`, action parameters such as `abuseipdb[abuseipdb_apikey="..."]`) are shown as `********(hidden by BanviewR)`: they never leave the machine, through the web or an agent. A file holding one cannot be saved from the editor. Reading a file's content asks your password again too when your sign-in is not recent.
