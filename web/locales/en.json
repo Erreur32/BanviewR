@@ -412,7 +412,7 @@
       "copyCommand": "Copy the command",
       "copiedCommand": "Command copied.",
       "runtime": {
-        "container": "Runs in Docker",
+        "container": "Runs in Docker (every jail's log folder must be mounted; the binary is recommended)",
         "binary": "Runs without Docker (systemd)"
       },
       "outdated": "Older than this server: update the agent so that everything here works there too.",
@@ -454,7 +454,9 @@
         "title": "Changing the rights later",
         "docker": "On that machine, in the agent's folder: edit the AGENT_ lines of docker-compose.yml, then start it again.",
         "binary": "On that machine: edit the AGENT_ lines of /etc/banviewr-agent/agent.env, then restart the service."
-      }
+      },
+      "recommended": "Recommended",
+      "dockerWarning": "Not the best way: the container sees only the folders mounted in it. Every folder holding a jail's log must be mounted read-only at the same path (only /var/log is by default): a single log it cannot see makes fail2ban refuse every config change and reload. Bans, blocklists and reading keep working. The binary sees every log with no mount and uses the machine's own fail2ban-client: prefer it when you can."
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
     "newButton": "+ New instance",
