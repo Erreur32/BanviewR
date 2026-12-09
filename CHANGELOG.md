@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-09
+
+### For users
+
+- **Ban everywhere.** An address's page has a **Ban everywhere** button (with two instances or more): it bans the address on every ticked instance at once, each in the jail chosen for it (recidive first, else sshd). Each instance answers on its own; the window then lists where it worked and why not elsewhere. Own address refused, every ban audited and notified, as for a ban on one instance.
+
+### API
+
+- `POST /api/all/ban` (scope `write`): `{ target, on: [{ hostId, jail }] }`, up to 50 instances, one jail each, answered with one result per instance (`ok`, `code`, `error`). A token limited to some instances gets `FORBIDDEN` for the others.
+
 ## [0.43.0] - 2026-12-09
 
 ### For users

@@ -59,7 +59,7 @@ It runs as one Docker container next to the fail2ban already installed on the ma
 **Several machines**
 
 - **Agents** show the fail2ban of other machines in the same interface; nothing to open on their side, read-only unless the machine itself allows more
-- **All instances** in one view (dashboard, statistics, addresses, live), with a main instance chosen by an admin
+- **All instances** in one view (dashboard, statistics, addresses, live), with a main instance chosen by an admin, and **Ban everywhere** from an address's page
 - **Embedded mode** for machines without fail2ban
 
 **Automation**
@@ -238,6 +238,8 @@ To build the binary yourself, on the platform you target: `npm ci && npm run bui
 
 With several instances, the sidebar picker adds **All instances**, and labels each one _this server_ (the machine BanviewR runs on) or _agent_. On the Instances page an admin can make one instance the **main** one, typically the fail2ban that guards the network: it is listed first and the app opens on it.
 
+**Ban everywhere.** On an address's page, **Ban everywhere** bans it on every instance at once, each in the jail chosen for it (recidive first, else sshd, else the first running jail; untick an instance to leave it out). Each instance answers on its own, and the window lists where it worked and why not elsewhere (read-only agent, jail missing, instance out of reach). The same checks as a ban on one instance apply: your own address is refused, every ban goes to the audit log and to the notifications.
+
 How it is kept safe:
 
 - **Read-only by default.** The agent answers reads (jails, bans, history, configuration, firewall). Ban, unban and jail start, stop or reload are refused, by the server before anything is sent and by the agent itself.
@@ -330,7 +332,7 @@ curl -H "Authorization: Bearer bvr_..." http://127.0.0.1:3025/api/auth/status
 
 Tokens carry scopes (`read`, `write`, `admin`) and can be limited to some fail2ban instances.
 
-The global view has its own read routes, with the same answers as their per-instance twins and each row tagged with its `hostId`: `GET /api/all/stats`, `/api/all/history`, `/api/all/threats`, `/api/all/bans` and `/api/all/jails`. They cover the instances the caller may see; the live ones (`bans`, `jails`) list in `unreachable` the instances that did not answer.
+The global view has its own read routes, with the same answers as their per-instance twins and each row tagged with its `hostId`: `GET /api/all/stats`, `/api/all/history`, `/api/all/threats`, `/api/all/bans` and `/api/all/jails`. They cover the instances the caller may see; the live ones (`bans`, `jails`) list in `unreachable` the instances that did not answer. `POST /api/all/ban` (scope `write`) bans one address on several instances: `{ "target": "203.0.113.7", "on": [{ "hostId": 1, "jail": "recidive" }, { "hostId": 2, "jail": "sshd" }] }`, one result per instance; a token limited to some instances gets `FORBIDDEN` for the others.
 
 The full API is described in OpenAPI, browsable at `/api/docs/` once signed in.
 

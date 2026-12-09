@@ -126,6 +126,29 @@ export const banBody = z.object({
   duration: z.number().int().min(60).max(BANTIME_MAX).optional(),
 });
 
+// One address banned on several instances at once, each in the jail chosen for it. Every instance
+// answers on its own: one refusing or out of reach never stops the others.
+export const banEverywhereBody = z.object({
+  target: banTarget,
+  on: z
+    .array(z.object({ hostId: z.number().int().positive(), jail: z.string().min(1).max(80) }))
+    .min(1)
+    .max(50)
+    .refine((list) => new Set(list.map((o) => o.hostId)).size === list.length, 'One jail per instance'),
+});
+export const banEverywhereResult = z.object({
+  results: z.array(
+    z.object({
+      hostId: z.number().int(),
+      jail: z.string(),
+      ok: z.boolean(),
+      code: z.string().nullable(),
+      error: z.string().nullable(),
+    }),
+  ),
+});
+export type BanEverywhereResult = z.infer<typeof banEverywhereResult>;
+
 // Several addresses at once: each one checked on its own, the refused ones listed in the answer
 export const BAN_MANY_MAX = 500;
 export const banManyBody = z.object({

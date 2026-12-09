@@ -3,6 +3,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
 import {
+  banEverywhereBody,
+  banEverywhereResult,
   banStats,
   jailRow,
   locatedBan,
@@ -10,13 +12,14 @@ import {
   type UnreachableHost,
   unreachableHost,
 } from '../../shared/fail2ban.ts';
+import { AppError } from '../appError.ts';
 import { canAccessHost } from '../auth/access.ts';
 import { readBanHistory, readBanStats, readThreats } from '../banEvents.ts';
-import { listHosts } from '../db/queries.ts';
+import { getHost, listHosts } from '../db/queries.ts';
 import type { hosts } from '../db/schema.ts';
 import { located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, ok } from '../http.ts';
-import { listJailRows } from '../jailOps.ts';
+import { changeBan, listJailRows } from '../jailOps.ts';
 
 const READ = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
 const MAX_ACTIVE = 5000;
@@ -121,6 +124,42 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
         return jails.map((jail) => ({ ...jail, name: `${host.name}/${jail.name}`, hostId: host.id }));
       });
       return ok({ jails: rows, unreachable });
+    },
+  );
+
+  // One address on several instances, each in its jail, in parallel. Same checks as a ban on one
+  // instance (own address refused, audit, notification), and a token restricted to some instances
+  // only reaches those: the others answer FORBIDDEN.
+  app.post(
+    '/all/ban',
+    {
+      config: { access: 'write', rateLimit: { max: 10, timeWindow: '1 minute' }, changesFail2ban: true },
+      schema: { body: banEverywhereBody, response: { 200: okResponse(banEverywhereResult.shape) } },
+    },
+    async (req) => {
+      const { target, on } = req.body;
+      const results = await Promise.all(
+        on.map(async ({ hostId, jail }) => {
+          try {
+            if (!req.principal || !canAccessHost(req.principal, hostId)) {
+              throw new AppError('FORBIDDEN', 'This token cannot reach this instance');
+            }
+            await changeBan(app.db, req, app.connect(getHost(app.db, hostId)), 'ban', { hostId, jail, target });
+            return { hostId, jail, ok: true, code: null, error: null };
+          } catch (err) {
+            const known = err instanceof AppError;
+            if (!known) app.log.warn({ hostId, err }, 'Ban on all instances failed on one');
+            return {
+              hostId,
+              jail,
+              ok: false,
+              code: known ? err.code : 'INTERNAL',
+              error: known ? err.message : 'Unexpected error',
+            };
+          }
+        }),
+      );
+      return ok({ results });
     },
   );
 };

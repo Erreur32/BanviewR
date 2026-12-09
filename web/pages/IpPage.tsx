@@ -12,6 +12,7 @@ import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { repeatOffence, stripPosition } from '../ipHistory.ts';
 import { useJailColors } from '../jailColors.ts';
+import { BanEverywhere } from './BanEverywhere.tsx';
 import { BanForm, BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
 import { IpLog } from './LogPage.tsx';
 import { IpBlocklistsCard } from './ManualBlocklist.tsx';
@@ -135,6 +136,7 @@ export function IpPage() {
             {offence.repeat && <Badge tone="danger">{t('ip.repeat')}</Badge>}
           </h1>
           {canWrite && hostId !== ALL_HOSTS && <BanThisAddress hostId={hostId} ip={ip} />}
+          {canWrite && <BanEverywhere ip={ip} />}
         </div>
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
         {hostId === ALL_HOSTS && <p className="text-sm text-muted">{t('ip.onAllInstances')}</p>}
