@@ -88,10 +88,8 @@ echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "--version X.Y.Z i
 if [ "$ACTION" = "upgrade" ] && [ ! -f "$ENV_FILE" ]; then
   fail "no agent installed here ($ENV_FILE is missing): nothing to upgrade"
 fi
-if [ "$ACTION" = "install" ] && [ ! -f "$ENV_FILE" ]; then
-  if [ -z "$CENTRAL" ] || [ -z "$CODE" ]; then
-    fail "--central and --code are required for a first install"
-  fi
+if [ "$ACTION" = "install" ] && [ ! -f "$ENV_FILE" ] && { [ -z "$CENTRAL" ] || [ -z "$CODE" ]; }; then
+  fail "--central and --code are required for a first install"
 fi
 if [ -n "$CENTRAL" ]; then
   echo "$CENTRAL" | grep -Eq '^https?://[][A-Za-z0-9._:/-]+$' || fail "--central is not an http(s) address"
@@ -123,9 +121,17 @@ if [ -n "$FILE" ]; then
   cp "$FILE" "$tmp/$file"
 else
   if command -v curl >/dev/null 2>&1; then
-    fetch() { curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1"; }
+    fetch() {
+      url=$1
+      target=$2
+      curl -fsSL --proto '=https' --tlsv1.2 -o "$target" "$url"
+    }
   elif command -v wget >/dev/null 2>&1; then
-    fetch() { wget -q --https-only -O "$2" "$1"; }
+    fetch() {
+      url=$1
+      target=$2
+      wget -q --https-only -O "$target" "$url"
+    }
   else
     fail "curl or wget is needed to download the binary (or copy it here and pass --file)"
   fi

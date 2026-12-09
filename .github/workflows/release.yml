@@ -145,7 +145,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node scripts/build-agent.mjs --out "dist-agent/banviewr-agent-linux-${{ matrix.arch }}"
+      - run: npm run build:agent && mv dist-agent/banviewr-agent "dist-agent/banviewr-agent-linux-${{ matrix.arch }}"
       - run: test "v$(dist-agent/banviewr-agent-linux-${{ matrix.arch }} --version)" = "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

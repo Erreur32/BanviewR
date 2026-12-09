@@ -224,7 +224,7 @@ For a machine that has fail2ban but no Docker, the agent also comes as a single 
 - **No Internet access on that machine?** Copy `install-agent.sh` and the binary of its platform from the release page, then add `--file ./banviewr-agent-linux-amd64`: nothing is downloaded.
 - **Removing it:** `install-agent.sh --uninstall` stops the service, removes the blocklists the central had loaded there and the binary, and sets the settings and the secret aside (`.removed.<date>`) rather than erase them. Then delete the instance on this server.
 
-To build the binary yourself: `npm ci && npm run build:agent` (result in `dist-agent/`).
+To build the binary yourself, on the platform you target: `npm ci && npm run build:agent` (result in `dist-agent/`).
 
 With several instances, the sidebar picker adds **All instances**, and labels each one _this server_ (the machine BanviewR runs on) or _agent_. On the Instances page an admin can make one instance the **main** one, typically the fail2ban that guards the network: it is listed first and the app opens on it.
 
