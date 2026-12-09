@@ -29,6 +29,8 @@ type Options = {
   blocklists?: AgentBlocklists | null;
   // AGENT_LOGS=true on this machine: fail2ban's log is served
   logs?: boolean;
+  // AGENT_AUTO_UPDATE=true on a binary agent that may write its folder: replaces it by that release
+  selfUpdate?: ((version: string) => Promise<{ from: string; to: string }>) | null;
   onWrite?: (entry: AgentWriteLog) => void;
 };
 
@@ -53,7 +55,7 @@ export function replyText(reply: AgentReply) {
 export async function answerCall(
   connector: Fail2banConnector,
   data: unknown,
-  { write, config = false, configWrite = config, blocklists = null, logs = false, onWrite }: Options,
+  { write, config = false, configWrite = config, blocklists = null, logs = false, selfUpdate = null, onWrite }: Options,
 ): Promise<AgentReply | null> {
   const call = agentCall.safeParse(parseJson(data));
   if (!call.success) return null;
@@ -62,9 +64,10 @@ export async function answerCall(
   if (!params.success) return { type: 'reply', id, ok: false, code: 'VALIDATION', error: 'Invalid parameters' };
   const isWrite = agentWrites.includes(method);
   const isBlocklist = agentBlocklistMethods.includes(method);
+  const isUpdate = method === 'selfUpdate';
   const trace = (ok: boolean, error?: string) => {
     // Each chunk of a list arriving is not worth a line: its load is
-    if (!isWrite || (ok && method === 'blocklistStage')) return;
+    if (!(isWrite || isUpdate) || (ok && method === 'blocklistStage')) return;
     // A config file's content or a list would fill the log: its length says enough
     const shown = params.data.map((p) => {
       if (typeof p === 'string' && p.length > 200) return `<${p.length} chars>`;
@@ -87,12 +90,18 @@ export async function answerCall(
     trace(false, 'AGENT_BLOCKLISTS is off');
     return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_BLOCKLISTS is off on the agent' };
   }
+  if (isUpdate && !selfUpdate) {
+    trace(false, 'AGENT_AUTO_UPDATE is off');
+    return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'AGENT_AUTO_UPDATE is off on the agent' };
+  }
   if (isWrite && !write) {
     trace(false, 'AGENT_WRITE is off');
     return { type: 'reply', id, ok: false, code: 'FORBIDDEN', error: 'Read-only agent: AGENT_WRITE is off' };
   }
   try {
-    const served = (isBlocklist ? blocklists : connector) as unknown as Served;
+    let served = connector as unknown as Served;
+    if (isBlocklist) served = blocklists as unknown as Served;
+    else if (isUpdate) served = { selfUpdate } as unknown as Served;
     const raw = await served[method]?.(...params.data);
     const value = method === 'firewall' ? await packDump(raw as FirewallDump) : raw;
     trace(true);

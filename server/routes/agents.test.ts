@@ -1,9 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
+import pkg from '../../package.json' with { type: 'json' };
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { agentBlocklists } from '../agentBlocklists.ts';
 import { type AgentWriteLog, answerCall } from '../agentRpc.ts';
+import { updateAgent } from '../agentUpdates.ts';
+import { AppError } from '../appError.ts';
 import { resumeAgentBlocklists } from '../blocklists.ts';
 import type { Fail2banConnector } from '../connectors/connector.ts';
 import { agents, auditLog } from '../db/schema.ts';
@@ -65,6 +68,8 @@ function runAgent(
     blocklists = false,
     ownSets = async () => [] as string[],
     runtime = undefined as 'container' | 'binary' | undefined,
+    // Given: AGENT_AUTO_UPDATE=true on this agent, which serves selfUpdate with it
+    selfUpdate = null as ((version: string) => Promise<{ from: string; to: string }>) | null,
   } = {},
 ) {
   const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
@@ -80,6 +85,7 @@ function runAgent(
         configWrite: configWrite ?? config,
         blocklists,
         runtime,
+        autoUpdate: selfUpdate !== null,
       }),
     ),
   );
@@ -89,6 +95,7 @@ function runAgent(
       config,
       configWrite: configWrite ?? config,
       blocklists: lists,
+      selfUpdate,
       onWrite,
     });
     if (reply) ws.send(JSON.stringify(reply));
@@ -452,6 +459,68 @@ describe('agent connection', () => {
         .all()
         .map((e) => e.action),
     ).toContain('agent.revoke');
+  });
+});
+
+describe('agent updates', () => {
+  const asked: string[] = [];
+  const update = async (version: string) => {
+    asked.push(version);
+    return { from: '0.41.0', to: version };
+  };
+  beforeEach(() => {
+    asked.length = 0;
+  });
+
+  it('updates an agent behind this server only with the switch here and AGENT_AUTO_UPDATE there', async () => {
+    const { hostId, secret } = await addAgent();
+    runAgent(secret, fakeConnector(), false, undefined, { version: '0.1.0', runtime: 'binary', selfUpdate: update });
+    await waitOnline(hostId);
+    // Switch off here: nothing on its own
+    expect(await updateAgent(app, hostId, false, '0.42.0')).toBeNull();
+    expect(asked).toEqual([]);
+
+    expect(await asAdmin('PUT', `/api/agents/${hostId}/auto-update`, { enabled: true })).toMatchObject({ ok: true });
+    // Turned on: at once to this server's version
+    await vi.waitFor(() => expect(asked).toEqual([pkg.version]));
+    asked.length = 0;
+    expect(await updateAgent(app, hostId, false, '0.42.0')).toEqual({ from: '0.41.0', to: '0.42.0' });
+    expect(asked).toEqual(['0.42.0']);
+    // Already there or newer: nothing
+    expect(await updateAgent(app, hostId, false, '0.1.0')).toBeNull();
+    expect(await updateAgent(app, hostId, false, '0.0.9')).toBeNull();
+
+    const { host } = await asAdmin('GET', `/api/hosts/${hostId}`);
+    expect(host.agent.autoUpdate).toMatchObject({ enabled: true, allowed: true, updatedTo: '0.42.0', error: null });
+    expect(host.agent.autoUpdate.checkedAt).not.toBeNull();
+    const actions = app.db
+      .select()
+      .from(auditLog)
+      .all()
+      .map((e) => `${e.action}:${e.detail}`);
+    expect(actions).toContain('agent.autoUpdate:on');
+  });
+
+  it('keeps the failure, waits before trying again, and refuses where the machine did not allow it', async () => {
+    const { hostId, secret } = await addAgent();
+    const failing = async () => {
+      asked.push('try');
+      throw new AppError('UNAVAILABLE', 'Checksum mismatch for banviewr-agent-linux-amd64 0.42.0');
+    };
+    runAgent(secret, fakeConnector(), false, undefined, { version: '0.41.0', runtime: 'binary', selfUpdate: failing });
+    await waitOnline(hostId);
+    app.db.update(agents).set({ autoUpdate: true }).run();
+    expect(await updateAgent(app, hostId, false, '0.42.0')).toBeNull();
+    expect(await updateAgent(app, hostId, false, '0.42.0')).toBeNull();
+    expect(asked).toEqual(['try']);
+    const { host } = await asAdmin('GET', `/api/hosts/${hostId}`);
+    expect(host.agent.autoUpdate.error).toContain('Checksum mismatch');
+
+    const other = await addAgent('tower');
+    runAgent(other.secret, fakeConnector(), false, undefined, { version: '0.41.0', runtime: 'binary' });
+    await waitOnline(other.hostId);
+    expect(await asAdmin('POST', `/api/agents/${other.hostId}/update`)).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    await expect(updateAgent(app, other.hostId, true, '0.42.0')).rejects.toThrow('AGENT_AUTO_UPDATE is off');
   });
 });
 

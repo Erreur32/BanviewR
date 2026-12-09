@@ -71,6 +71,9 @@ const loaded = z.object({
   refused6: z.number().int().min(0),
 });
 
+// A release number, nothing else: it ends up in a download address on the agent
+export const agentVersion = z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/, 'Invalid version');
+
 // The connector methods an agent serves: parameters checked on the agent, results on the central.
 // Writes are only served when AGENT_WRITE=true on the agent's machine (see agentWrites).
 export const agentMethods = {
@@ -154,6 +157,10 @@ export const agentMethods = {
     params: z.tuple([z.array(blocklistSet).max(100), ip]),
     result: z.array(blocklistSet),
   },
+  // Since 0.42.0, with AGENT_AUTO_UPDATE=true on a binary agent: it
+  // downloads that version from the project's releases itself and checks it against SHA256SUMS.
+  // The central picks the version, never the code. The agent restarts on it right after replying.
+  selfUpdate: { params: z.tuple([agentVersion]), result: z.object({ from: agentVersion, to: agentVersion }) },
 } as const;
 // The methods that change fail2ban or the firewall
 export const agentWrites: readonly AgentMethod[] = [
@@ -231,6 +238,8 @@ export const agentHello = z.object({
   logs: z.boolean().default(false),
   // How it runs: in the Docker image or as the single binary under systemd. Older agents do not say.
   runtime: z.enum(['container', 'binary']).optional(),
+  // AGENT_AUTO_UPDATE=true on a binary agent whose folder it may write: it serves selfUpdate
+  autoUpdate: z.boolean().default(false),
 });
 
 export const agentCall = z.object({
@@ -263,5 +272,6 @@ export const parseJson = (data: unknown) => {
 };
 
 export const agentBody = z.object({ name: z.string().trim().min(1).max(64) });
+export const agentAutoUpdateBody = z.object({ enabled: z.boolean() });
 
 export const enrollResult = z.object({ hostId: z.number(), secret: z.string() });

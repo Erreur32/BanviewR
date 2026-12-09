@@ -10,6 +10,9 @@
 //                 firewall (ipsets bvr-ag-*, default false). Off, the ones left from before are removed.
 //   AGENT_LOGS    true lets the central read fail2ban's log here (attempts in progress, lines of an
 //                 address, the log reader). Default false: the log names addresses and users.
+//   AGENT_AUTO_UPDATE true lets the central update this binary agent to its own version: the agent
+//                 downloads it from the project's releases and checks it (default false; the
+//                 installer's --auto-update sets it and lets the service write its folder)
 // The secret it gets for that code is kept in DATA_DIR/agent-secret. A self-signed central:
 // NODE_EXTRA_CA_CERTS=/data/central-ca.pem. Plain http only with AGENT_ALLOW_INSECURE=true (tests).
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,6 +24,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { enrollResult } from '../shared/agents.ts';
 import { agentBlocklists, dropOwnSets } from './agentBlocklists.ts';
 import { answerCall, replyText } from './agentRpc.ts';
+import { canSelfUpdate, selfUpdate } from './agentUpdate.ts';
 import { config } from './config.ts';
 import { localConnector } from './connectors/local.ts';
 import { nodeSqlite, setSqliteDriver } from './connectors/sqliteDriver.ts';
@@ -42,6 +46,7 @@ const env = z
     AGENT_CONFIG: z.union([z.literal('read'), z.stringbool()]).default(false),
     AGENT_BLOCKLISTS: z.stringbool().default(false),
     AGENT_LOGS: z.stringbool().default(false),
+    AGENT_AUTO_UPDATE: z.stringbool().default(false),
   })
   .parse(process.env);
 // Decided on this machine only: the central cannot turn it on. READ_ONLY=true wins.
@@ -53,6 +58,8 @@ const blocklistAccess = env.AGENT_BLOCKLISTS && write;
 
 // The single binary (systemd, no Docker) or the Docker image: the central shows which
 const runtime = process.getBuiltinModule('node:sea').isSea() ? 'binary' : 'container';
+// A Docker agent is updated with its image: docker compose pull && docker compose up -d
+const autoUpdate = env.AGENT_AUTO_UPDATE && runtime === 'binary' && canSelfUpdate(process.execPath);
 
 const log = pino({ base: undefined });
 const central = new URL(env.CENTRAL_URL);
@@ -123,6 +130,7 @@ function connect(secret: string) {
         blocklists: blocklistAccess,
         logs: env.AGENT_LOGS,
         runtime,
+        autoUpdate,
       }),
     );
     log.info({ central: central.origin }, 'Connected to the central');
@@ -136,6 +144,7 @@ function connect(secret: string) {
       configWrite,
       blocklists,
       logs: env.AGENT_LOGS,
+      selfUpdate: autoUpdate ? updateTo : null,
       onWrite: ({ method, params, ok, error }) =>
         log.info({ method, params, ok, error }, ok ? 'Change made for the central' : 'Change refused or failed'),
     });
@@ -159,6 +168,15 @@ function connect(secret: string) {
     }
     void reconnect(secret, refused);
   });
+}
+
+// The new binary is in place: systemd (Restart=always) starts it once this one exits, after the
+// reply has left
+async function updateTo(version: string) {
+  const done = await selfUpdate(version, { current: pkg.version, binary: process.execPath });
+  log.info(done, 'Agent updated, restarting on the new version');
+  setTimeout(() => process.exit(0), 1000);
+  return done;
 }
 
 async function reconnect(secret: string, refused: boolean) {
@@ -197,9 +215,17 @@ async function main() {
     const dropped = await dropOwnSets(connector).catch(() => 0);
     if (dropped) log.info({ dropped }, 'AGENT_BLOCKLISTS is off: blocklists left from before removed');
   }
+  if (env.AGENT_AUTO_UPDATE && !autoUpdate) {
+    log.warn(
+      runtime === 'binary'
+        ? 'AGENT_AUTO_UPDATE is on but this folder is read-only: run install-agent.sh again with --auto-update'
+        : 'AGENT_AUTO_UPDATE only applies to the binary: update the Docker agent with its image',
+    );
+  }
   log.info(
     {
       version: pkg.version,
+      autoUpdate,
       socket: config.f2bSocket,
       write,
       config: env.AGENT_CONFIG,

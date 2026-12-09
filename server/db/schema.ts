@@ -128,6 +128,14 @@ export const agents = sqliteTable('agents', {
   logsEnabled: integer('logs_enabled', { mode: 'boolean' }).notNull().default(false),
   // Cut off by an admin: secret revoked, instance and history kept until a new code
   revokedAt: integer('revoked_at', { mode: 'timestamp' }),
+  // Updates: turned on here by an admin, and allowed on the agent's machine (AGENT_AUTO_UPDATE)
+  autoUpdate: integer('auto_update', { mode: 'boolean' }).notNull().default(false),
+  autoUpdateAllowed: integer('auto_update_allowed', { mode: 'boolean' }).notNull().default(false),
+  // Last look (agent connected and allowed), last update done, last failure (NULL: none since)
+  updateCheckedAt: integer('update_checked_at', { mode: 'timestamp' }),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }),
+  updatedTo: text('updated_to'),
+  updateError: text('update_error'),
 });
 
 export const apiTokens = sqliteTable('api_tokens', {

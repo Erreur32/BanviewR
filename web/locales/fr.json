@@ -446,8 +446,11 @@
           "configRead": "config en lecture",
           "configWrite": "config en lecture et modification",
           "blocklists": "blocklists",
-          "logs": "journal"
-        }
+          "logs": "journal",
+          "autoUpdate": "mise à jour automatique"
+        },
+        "autoUpdate": "Mise à jour automatique",
+        "autoUpdateHint": "Le serveur central met l'agent à sa propre version : l'agent télécharge lui-même cette version depuis les releases GitHub du projet et la vérifie (SHA256SUMS). Le serveur central ne choisit que le numéro de version, jamais le code. À activer aussi sur sa ligne, page Instances."
       },
       "change": "Modifier",
       "later": {
@@ -472,7 +475,21 @@
       "revokeConfirm": "Couper ?",
       "revoked": "Agent coupé",
       "revokedNote": "Coupé : son secret ne sert plus. Historique et listes gardés ; « Réinstaller l'agent » le ramène.",
-      "revokedDone": "Agent de « {{name}} » coupé. Sur sa machine, il retire ses listes de blocage puis réessaie de loin en loin, refusé : arrêtez-le là-bas (sudo systemctl disable --now banviewr-agent, ou docker compose down)."
+      "revokedDone": "Agent de « {{name}} » coupé. Sur sa machine, il retire ses listes de blocage puis réessaie de loin en loin, refusé : arrêtez-le là-bas (sudo systemctl disable --now banviewr-agent, ou docker compose down).",
+      "autoUpdate": {
+        "off": "Mise à jour automatique : désactivée ici",
+        "offThere": "Mise à jour automatique : non permise sur la machine",
+        "notAllowed": "Mise à jour automatique activée ici, mais non permise sur la machine : relancez-y l'installateur avec --auto-update",
+        "on": "Mise à jour automatique : activée",
+        "done": "Mis à jour en {{version}} le {{time}}",
+        "failed": "Échec de la dernière mise à jour : {{error}}",
+        "checked": "Dernière vérification : {{time}}",
+        "started": "Mise à jour de « {{name}} » en {{version}} lancée : l'agent télécharge, vérifie, puis redémarre (une à deux minutes).",
+        "turnOn": "Activer la mise à jour auto",
+        "turnOff": "Couper la mise à jour auto",
+        "now": "Mettre à jour maintenant",
+        "hint": "Ajoutez --auto-update à cette commande pour qu'il se mette ensuite à jour tout seul."
+      }
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
     "newButton": "+ Nouvelle instance",

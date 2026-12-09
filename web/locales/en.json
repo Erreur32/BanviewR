@@ -446,8 +446,11 @@
           "configRead": "config read",
           "configWrite": "config read and change",
           "blocklists": "blocklists",
-          "logs": "log"
-        }
+          "logs": "log",
+          "autoUpdate": "automatic updates"
+        },
+        "autoUpdate": "Automatic updates",
+        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks it (SHA256SUMS). The central only picks the version number, never the code. Turn it on on its line too, Instances page."
       },
       "change": "Change",
       "later": {
@@ -472,7 +475,21 @@
       "revokeConfirm": "Cut off?",
       "revoked": "Agent cut off",
       "revokedNote": "Cut off: its secret no longer works. History and lists kept; \"Reinstall the agent\" brings it back.",
-      "revokedDone": "Agent of \"{{name}}\" cut off. On its machine it removes its blocklists, then retries now and then, refused: stop it there (sudo systemctl disable --now banviewr-agent, or docker compose down)."
+      "revokedDone": "Agent of \"{{name}}\" cut off. On its machine it removes its blocklists, then retries now and then, refused: stop it there (sudo systemctl disable --now banviewr-agent, or docker compose down).",
+      "autoUpdate": {
+        "off": "Automatic updates: off here",
+        "offThere": "Automatic updates: not allowed on the machine",
+        "notAllowed": "Automatic updates on here, but not allowed on the machine: run the installer there again with --auto-update",
+        "on": "Automatic updates: on",
+        "done": "Updated to {{version}} on {{time}}",
+        "failed": "Last update failed: {{error}}",
+        "checked": "Last check: {{time}}",
+        "started": "Update of \"{{name}}\" to {{version}} started: the agent downloads, checks, then restarts (one or two minutes).",
+        "turnOn": "Turn on auto update",
+        "turnOff": "Turn off auto update",
+        "now": "Update now",
+        "hint": "Add --auto-update to this command so that it updates by itself afterwards."
+      }
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
     "newButton": "+ New instance",

@@ -46,6 +46,16 @@ export const agentInfo = z.object({
     config: z.enum(['off', 'read', 'write']),
     blocklists: z.boolean(),
     logs: z.boolean(),
+    autoUpdate: z.boolean(),
+  }),
+  // Updates to the central's version: switch here, AGENT_AUTO_UPDATE there, last outcome
+  autoUpdate: z.object({
+    enabled: z.boolean(),
+    allowed: z.boolean(),
+    checkedAt: z.string().nullable(),
+    updatedAt: z.string().nullable(),
+    updatedTo: z.string().nullable(),
+    error: z.string().nullable(),
   }),
   // Cut off by an admin: its secret no longer works, the instance and its history stay
   revoked: z.boolean(),

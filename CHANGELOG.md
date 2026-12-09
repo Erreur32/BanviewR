@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-09
+
+## [0.42.0] - 2026-12-09
+
+### For users
+
+- **Binary agents can update themselves.** When this server is newer than an agent, it asks the agent to move to its own version: as soon as the agent connects (so a central update is followed within a minute), then every hour. It needs two agreements: **Turn on auto update** on the agent's line (Instances page), and `AGENT_AUTO_UPDATE=true` on its machine, set by `install-agent.sh --auto-update` (new box **Automatic updates** in the add-agent window, for the binary). The central only sends a version number: the agent downloads that release from the project's GitHub releases itself, checks it against `SHA256SUMS` and runs `--version` before swapping it in, never goes back to an older version, keeps the previous binary as `.bak`, then systemd restarts it. **Update now** on the line does it at once.
+- The agent's line shows whether updates are on here and allowed there, the last update, the last failure and the last check. Without permission on the machine, the outdated line keeps the command to run, with a hint to add `--auto-update`.
+- Docker agents keep updating with their image (`docker compose pull && docker compose up -d`).
+
+### Under the hood
+
+- The installer puts the binary in `/opt/banviewr-agent/` (`/usr/local/bin/banviewr-agent` becomes a link; an older binary found there is set aside as `.bak.<date>`), and lets the service write that folder only with `--auto-update` (`ReadWritePaths`); `--no-auto-update` closes it again. Run it once with `--upgrade --auto-update` to move an existing agent over.
+- New agent method `selfUpdate` (release number only, checked on both sides), routes `PUT /api/agents/:hostId/auto-update` and `POST /api/agents/:hostId/update` (admin session, audited `agent.autoUpdate`, `agent.update`), migration 0018. The binary is written to disk as it downloads, hashed on the way; a redirect from https to http is refused.
+- Tested on the test VM: an agent built as 0.40.9 and installed with `--auto-update` downloaded the real v0.41.0 release, checked it, swapped it in and was back online 27 s after the switch was turned on.
+
 ## [0.41.0] - 2026-12-09
 
 ## [0.41.0] - 2026-12-09
