@@ -1,14 +1,63 @@
 import template from '../docker-compose.agent.yml?raw';
 
-// The repository's agent compose file, filled with this central's address and a fresh code
-export const agentCompose = (centralUrl: string, code: string) =>
-  template.replace('https://banviewr.example.org', centralUrl).replace('bvre_paste-the-code-here', code);
+export type AgentWay = 'docker' | 'binary';
+// What the admin ticks when adding an agent. It only fills the file or the command run on the
+// agent's machine: that machine still decides, the central cannot turn any of it on.
+export type AgentRights = {
+  write: boolean;
+  config: 'off' | 'read' | 'write';
+  blocklists: boolean;
+  logs: boolean;
+};
+export const NO_RIGHTS: AgentRights = { write: false, config: 'off', blocklists: false, logs: false };
+
+// What the agent itself accepts: changing config and loading blocklists also need AGENT_WRITE
+export const effectiveRights = (rights: AgentRights): AgentRights => ({
+  ...rights,
+  config: rights.config === 'write' && !rights.write ? 'read' : rights.config,
+  blocklists: rights.blocklists && rights.write,
+});
+
+// Turns "      # KEY: value" into "      KEY: value", keeping the indentation
+const uncomment = (text: string, line: string) => text.replace(`# ${line}`, line);
+
+// The repository's agent compose file, filled with this central's address, a fresh code and the
+// rights ticked (their commented lines turned on, with the volumes they need)
+export function agentCompose(centralUrl: string, code: string, chosen: AgentRights = NO_RIGHTS) {
+  const rights = effectiveRights(chosen);
+  let yml = template.replace('https://banviewr.example.org', centralUrl).replace('bvre_paste-the-code-here', code);
+  if (rights.write) yml = uncomment(yml, 'AGENT_WRITE: "true"');
+  if (rights.config !== 'off') {
+    yml = uncomment(yml, 'AGENT_CONFIG: "true"');
+    if (rights.config === 'read') yml = yml.replace('AGENT_CONFIG: "true"', 'AGENT_CONFIG: "read"');
+  }
+  if (rights.config === 'write') {
+    for (const dir of ['jail.d', 'filter.d', 'fail2ban.d']) {
+      yml = uncomment(yml, `- /etc/fail2ban/${dir}:/etc/fail2ban/${dir}`);
+    }
+  }
+  if (rights.blocklists) yml = uncomment(yml, 'AGENT_BLOCKLISTS: "true"');
+  if (rights.logs) yml = uncomment(yml, 'AGENT_LOGS: "true"');
+  return yml;
+}
 
 const RELEASES = 'https://github.com/Erreur32/BanviewR/releases/download';
 // Typed by hand, then pasted into a root shell: only what an address is made of goes through
 const shellSafe = (text: string) => text.replace(/[^A-Za-z0-9._:/[\]-]/g, '');
 
 // Without Docker: the installer of this central's own version, which downloads the agent binary of
-// that version, checks it and sets up the systemd service
-export const agentInstallCommand = (centralUrl: string, code: string, version: string) =>
-  `curl -fsSL ${RELEASES}/v${shellSafe(version)}/install-agent.sh | sh -s -- --version ${shellSafe(version)} --central '${shellSafe(centralUrl)}' --code '${shellSafe(code)}'`;
+// that version, checks it, writes the rights ticked into its settings and sets up the service
+export function agentInstallCommand(centralUrl: string, code: string, version: string, chosen = NO_RIGHTS) {
+  const rights = effectiveRights(chosen);
+  const v = shellSafe(version);
+  const options = [
+    `--version ${v}`,
+    `--central '${shellSafe(centralUrl)}'`,
+    `--code '${shellSafe(code)}'`,
+    rights.write && '--write',
+    rights.config !== 'off' && `--config ${rights.config}`,
+    rights.blocklists && '--blocklists',
+    rights.logs && '--logs',
+  ].filter(Boolean);
+  return `curl -fsSL ${RELEASES}/v${v}/install-agent.sh | sh -s -- ${options.join(' ')}`;
+}

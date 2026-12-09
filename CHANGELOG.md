@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-09
+
+### For users
+
+- **Adding an agent asks everything first:** in Instances, **+ Add an agent** now asks the name, then **Docker** or **Binary (systemd)** as two big buttons, then what this server may do there: bans and jails, configuration (no access, read only, read and change), blocklists, fail2ban's log. Each right says in one line what it opens. All are off by default.
+- **The file or the command comes filled in:** for Docker, the `docker-compose.yml` with those rights already on and the volumes they need (`jail.d`, `filter.d`, `fail2ban.d` for config changes); for the binary, one command carrying them as options. A right that needs another (config changes and blocklists need bans) is left out until that one is ticked.
+- **Changing them later** is explained under the command: which file to edit on that machine and what to run. A new code from an instance row asks the same choices.
+- **Installer options** `--write`, `--config read|write`, `--blocklists` and `--logs`: they set the matching lines of `/etc/banviewr-agent/agent.env`, on a first install or a later run (a new code, for example). A right left out keeps its current value.
+
 ## [0.38.0] - 2026-12-09
 
 ### For users
