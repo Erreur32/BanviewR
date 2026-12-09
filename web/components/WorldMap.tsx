@@ -81,10 +81,14 @@ export default function WorldMap({
   const formatDateTime = useFormatDateTime();
   // Ranked countries in a column left of the map, shown or folded, remembered in this browser
   const [side, setSide] = usePersisted('bvr.stats.mapBars', SIDE, 'shown');
+  const toggleSide = () => setSide(side === 'shown' ? 'hidden' : 'shown');
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const zoom = zoomOf(view, world.width);
   const scale = dotScale(zoom);
+  // Read by the wheel listener, set up once
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
 
   // Screen pixels to map units, for the pointer position and drag distances
   const toMap = (clientX: number, clientY: number): [number, number] => {
@@ -96,15 +100,15 @@ export default function WorldMap({
     ];
   };
 
-  // Ctrl (or Cmd) + wheel zooms; the plain wheel keeps scrolling the page.
-  // A native listener: React's wheel handler is passive and cannot stop the browser zoom.
+  // The wheel zooms on the pointer. Turning it back on the whole map scrolls the page again, so the map
+  // never traps the scroll. A native listener: React's wheel handler is passive and cannot stop it.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
       const rect = svg.getBoundingClientRect();
+      if (e.deltaY > 0 && zoomRef.current <= 1) return;
+      e.preventDefault();
       setView((v) => {
         const px = v.x + ((e.clientX - rect.left) / rect.width) * v.w;
         const py = v.y + ((e.clientY - rect.top) / rect.height) * v.h;
@@ -209,6 +213,15 @@ export default function WorldMap({
           {mode === 'areas' && (hovered ? describe(hovered) : top && describe({ code: top.country, row: top }))}
         </p>
         <div className="flex items-center gap-2">
+          <Button
+            variant={side === 'shown' ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={toggleSide}
+            aria-pressed={side === 'shown'}
+            title={t(`stats.mapBars.${side === 'shown' ? 'hide' : 'show'}`)}
+          >
+            {t('stats.mapBars.button')}
+          </Button>
           <fieldset className="flex gap-1" aria-label={t('stats.mapZoom.label')}>
             <Button
               variant="secondary"
@@ -249,33 +262,33 @@ export default function WorldMap({
       </div>
       <div className="mt-2 flex gap-2">
         {side === 'shown' && (
-          <ul
-            className="max-h-[28rem] w-48 shrink-0 space-y-1 overflow-y-auto pr-1"
-            aria-label={t('stats.mapBars.title')}
-          >
-            {countries.map((c) => (
-              <li
-                key={c.country}
-                className={`relative flex h-6 items-center gap-2 overflow-hidden rounded px-1.5 text-xs ${hovered?.code === c.country ? 'ring-1 ring-text' : ''}`}
-                onMouseEnter={() => setHovered({ code: c.country, row: c })}
-                onMouseLeave={() => setHovered(null)}
-                title={t('stats.countryValue', { country: countryName(c.country), count: c.bans, ips: c.ips })}
-              >
-                <span
-                  className="absolute inset-y-0 left-0 rounded bg-accent/25"
-                  style={{ width: `${(c.bans / max) * 100}%` }}
-                />
-                <span className="relative w-9 shrink-0 font-mono font-semibold">{c.bans}</span>
-                <span className="relative min-w-0 truncate">
-                  <CountryLabel code={c.country} />
-                </span>
-              </li>
-            ))}
-          </ul>
+          // As tall as the map whatever its width: the list scrolls inside
+          <div className="relative w-52 shrink-0">
+            <ul className="absolute inset-0 space-y-1 overflow-y-auto pr-1" aria-label={t('stats.mapBars.title')}>
+              {countries.map((c) => (
+                <li
+                  key={c.country}
+                  className={`relative flex h-6 items-center gap-2 overflow-hidden rounded px-1.5 text-xs ${hovered?.code === c.country ? 'ring-1 ring-text' : ''}`}
+                  onMouseEnter={() => setHovered({ code: c.country, row: c })}
+                  onMouseLeave={() => setHovered(null)}
+                  title={t('stats.countryValue', { country: countryName(c.country), count: c.bans, ips: c.ips })}
+                >
+                  <span
+                    className="absolute inset-y-0 left-0 rounded bg-accent/25"
+                    style={{ width: `${(c.bans / max) * 100}%` }}
+                  />
+                  <span className="relative w-9 shrink-0 font-mono font-semibold">{c.bans}</span>
+                  <span className="relative min-w-0 truncate">
+                    <CountryLabel code={c.country} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <button
           type="button"
-          onClick={() => setSide(side === 'shown' ? 'hidden' : 'shown')}
+          onClick={toggleSide}
           className="w-4 shrink-0 rounded border border-border text-xs text-muted hover:bg-bg2 hover:text-text"
           title={t(`stats.mapBars.${side === 'shown' ? 'hide' : 'show'}`)}
           aria-label={t(`stats.mapBars.${side === 'shown' ? 'hide' : 'show'}`)}
@@ -296,7 +309,7 @@ export default function WorldMap({
           <svg
             ref={svgRef}
             viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-            className={`w-full touch-none select-none ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+            className={`max-h-[75vh] w-full touch-none select-none ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
             role="img"
             aria-label={top ? `${t('stats.map')}. ${describe({ code: top.country, row: top })}` : t('stats.map')}
             onMouseLeave={() => setHovered(null)}

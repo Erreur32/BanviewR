@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-09
+
+## [Unreleased]
+
+### For users
+
+- **Mouse wheel zooms the Stats map** on the pointer, no Ctrl needed. Turning it back on the whole map scrolls the page again, so the map never traps the scroll.
+- **The map always stays on screen:** **Bars** is now a button on the map that shows or folds the ranked countries column (it used to replace the map). The column is as tall as the map and scrolls inside.
+- **Attack types as a chart:** one ranked bar per fail2ban filter, with its bans and its share of the total, in two columns read top to bottom, instead of a row of chips.
+- **Pages use the whole width** right of the menu, also on very wide screens (the 120rem cap is gone); the map height is capped at 75% of the window.
+
 ## [0.36.0] - 2026-12-08
 
 ### For users
