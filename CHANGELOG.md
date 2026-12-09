@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-09
+
+### For users
+
+- **Blocklists, one machine per tab:** in the all-instances view, the Blocklists page shows one tab per machine instead of every machine one under the other.
+
 ## [0.37.0] - 2026-12-09
 
 ### For users
