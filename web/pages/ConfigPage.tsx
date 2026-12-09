@@ -194,6 +194,17 @@ function Editor({
   const [copying, setCopying] = useState(false);
   const instances = useQuery(hostsQuery).data?.hosts.length ?? 0;
   const canCopy = canWrite && !isNew && file.dir !== '' && instances > 1;
+  const addToLibrary = useMutation({
+    mutationFn: () => api.post('/config/templates', { from: { hostId, ...file } }),
+    onSuccess: () => {
+      notify(
+        'success',
+        t('library.added', { file: pathOf({ ...file, name: file.name.replace(/\.conf$/, '.local') }) }),
+      );
+      queryClient.invalidateQueries({ queryKey: ['config', 'templates'] });
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
   const content = useQuery({
     queryKey: ['hosts', hostId, 'config', 'file', file.dir, file.name],
     queryFn: () => api.get<{ content: string }>(`/hosts/${hostId}/config/file?${query(file)}`),
@@ -255,10 +266,15 @@ function Editor({
           </Button>
         </div>
       )}
-      {canCopy && (
-        <div className="mb-3">
-          <Button size="sm" variant="secondary" onClick={() => setCopying(true)}>
-            {t('config.copy.button')}
+      {canWrite && !isNew && file.dir !== '' && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {canCopy && (
+            <Button size="sm" variant="secondary" onClick={() => setCopying(true)}>
+              {t('config.copy.button')}
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" disabled={addToLibrary.isPending} onClick={() => addToLibrary.mutate()}>
+            {t('library.add')}
           </Button>
         </div>
       )}

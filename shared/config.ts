@@ -85,3 +85,32 @@ export const configCopyResult = z.object({
   ),
 });
 export type ConfigCopyResult = z.infer<typeof configCopyResult>;
+
+// The config library: files kept on the central and linked to instances. Each link says how the
+// instance's copy compares: same, differs, missing, or unreachable (the error says why).
+export const templateState = z.enum(['same', 'differs', 'missing', 'unreachable']);
+export const configTemplate = z.object({
+  id: z.number().int(),
+  dir: z.enum(EDITABLE_DIRS),
+  name: z.string(),
+  content: z.string(),
+  updatedAt: z.string(),
+  hosts: z.array(z.object({ hostId: z.number().int(), state: templateState, error: z.string().nullable() })),
+});
+export type ConfigTemplate = z.infer<typeof configTemplate>;
+// Made from an instance's file (its content, that instance linked); a .conf becomes a .local
+export const templateCreateBody = z.object({
+  from: z.object({ hostId: z.number().int().positive(), dir: z.enum(EDITABLE_DIRS), name: configFileName }),
+});
+export const templateUpdateBody = z.object({
+  content: z.string().min(1).max(CONFIG_FILE_MAX),
+  hostIds: z.array(z.number().int().positive()).max(200),
+});
+export const templateHostsBody = z.object({ hostIds: z.array(z.number().int().positive()).min(1).max(200) });
+export const templatePullBody = z.object({ hostId: z.number().int().positive() });
+export const templatePushResult = z.object({
+  results: z.array(
+    z.object({ hostId: z.number().int(), ok: z.boolean(), code: z.string().nullable(), error: z.string().nullable() }),
+  ),
+});
+export type TemplatePushResult = z.infer<typeof templatePushResult>;

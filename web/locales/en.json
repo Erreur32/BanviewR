@@ -42,7 +42,8 @@
     "changelog": "What changed in each version (CHANGELOG on GitHub)",
     "approvals": "Approvals",
     "config": "Configuration",
-    "log": "Log"
+    "log": "Log",
+    "library": "Library"
   },
   "roles": {
     "admin": "Admin",
@@ -1475,5 +1476,31 @@
     "ok": "banned",
     "failed": "refused",
     "done": "Banned on {{done}} of {{total}} instances"
+  },
+  "library": {
+    "title": "Config library",
+    "intro": "jail.d and filter.d files kept here, each linked to the instances that should hold it. Nothing goes out by itself: the page shows where a copy differs, you send it (test, reload and rollback on each instance). Add a file from the Configuration page, button \"Add to library\".",
+    "empty": "Empty library: on the Configuration page, open a jail.d or filter.d file, then \"Add to library\".",
+    "updated": "changed {{time}}",
+    "linked": "Linked instances",
+    "noLink": "Linked to no instance",
+    "state": {
+      "same": "same",
+      "differs": "differs",
+      "missing": "missing",
+      "unreachable": "out of reach"
+    },
+    "push": "Send to {{count}} instances",
+    "upToDate": "All up to date",
+    "edit": "Edit",
+    "remove": "Remove",
+    "removeConfirm": "Remove?",
+    "pull": "take this one",
+    "pullHint": "Replace the template with {{name}}'s version",
+    "pulled": "Template replaced",
+    "pushed": "Sent to {{done}} of {{total}} instances",
+    "saved": "{{file}} saved",
+    "add": "Add to library",
+    "added": "{{file}} added to the library"
   }
 }

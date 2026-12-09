@@ -317,3 +317,33 @@ export const timedUnbans = sqliteTable(
   },
   (t) => [index('timed_unbans_due').on(t.unbanAt)],
 );
+
+// The config library: jail.d and filter.d files kept on the central, each linked to the instances
+// that should hold it. Nothing is written anywhere by itself: an admin pushes it, the page shows
+// where a copy differs.
+export const configTemplates = sqliteTable(
+  'config_templates',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    dir: text('dir', { enum: ['jail.d', 'filter.d'] }).notNull(),
+    // Always a .local: the name it is written under on each instance
+    name: text('name').notNull(),
+    content: text('content').notNull(),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  },
+  (t) => [uniqueIndex('config_templates_file').on(t.dir, t.name)],
+);
+
+export const configTemplateHosts = sqliteTable(
+  'config_template_hosts',
+  {
+    templateId: integer('template_id')
+      .notNull()
+      .references(() => configTemplates.id, { onDelete: 'cascade' }),
+    hostId: integer('host_id')
+      .notNull()
+      .references(() => hosts.id, { onDelete: 'cascade' }),
+  },
+  (t) => [uniqueIndex('config_template_hosts_pair').on(t.templateId, t.hostId)],
+);

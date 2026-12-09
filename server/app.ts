@@ -29,6 +29,7 @@ import { authRoutes } from './routes/auth.ts';
 import { avatarRoutes } from './routes/avatars.ts';
 import { blocklistRoutes } from './routes/blocklists.ts';
 import { configRoutes } from './routes/config.ts';
+import { configLibraryRoutes } from './routes/configLibrary.ts';
 import { embeddedRoutes } from './routes/embedded.ts';
 import { firewallSetRoutes } from './routes/firewallSets.ts';
 import { geoipRoutes } from './routes/geoip.ts';
@@ -188,6 +189,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(twoFactorRoutes);
       await api.register(approvalRoutes);
       await api.register(configRoutes);
+      await api.register(configLibraryRoutes);
       await api.register(userRoutes);
       await api.register(avatarRoutes);
       await api.register(tokenRoutes);

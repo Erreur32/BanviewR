@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-09
+
+### For users
+
+- **Config library.** A new **Library** page keeps `jail.d` and `filter.d` files on the central, each linked to the instances that should hold it, and shows for each one whether its copy is the same, differs, is missing or is out of reach. **Send** writes the template where it differs or is missing; **take this one** makes an instance's version the template. Nothing is synced by itself. Files are added from the config editor (**Add to library**).
+
+### API
+
+- `GET/POST /api/config/templates`, `PUT/DELETE /api/config/templates/:id`, `POST /api/config/templates/:id/push` and `/pull` (admin session, password asked again for changes), audited as `library.*`.
+
+### Under the hood
+
+- Tables `config_templates` and `config_template_hosts` (migration 0019).
+
 ## [0.45.0] - 2026-12-09
 
 ### For users
