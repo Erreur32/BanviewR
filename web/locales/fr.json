@@ -296,7 +296,7 @@
     "loadMore": "Charger plus"
   },
   "instances": {
-    "primary": "principale",
+    "primaryHint": "Instance principale : l'appli s'ouvre dessus, elle est listée en premier",
     "makePrimary": "Définir comme principale",
     "primarySet": "{{name}} est maintenant l'instance principale",
     "place": {
@@ -320,7 +320,7 @@
     "name": "Nom",
     "status": "État",
     "paths": "Socket et base",
-    "reachable": "Connecté, v{{version}}",
+    "reachable": "Connecté, fail2ban {{version}}",
     "error": {
       "UNREACHABLE": "Injoignable (accès au socket refusé ou fail2ban arrêté)",
       "CLIENT_MISSING": "fail2ban-client manquant",
@@ -494,6 +494,22 @@
         "nowOffline": "Mettre à jour maintenant : l'agent est hors ligne",
         "nowNotAllowed": "Mettre à jour maintenant : non permis sur la machine (installateur avec --auto-update)",
         "nowUpToDate": "Mettre à jour maintenant : déjà à jour"
+      },
+      "short": {
+        "version": "agent {{version}}",
+        "binary": "binaire",
+        "container": "Docker",
+        "write": "écriture",
+        "readOnly": "lecture seule",
+        "online": "en ligne",
+        "offline": "hors ligne",
+        "auto": {
+          "on": "MAJ auto",
+          "off": "MAJ auto coupée",
+          "offThere": "MAJ auto non permise",
+          "notAllowed": "MAJ auto non permise"
+        },
+        "outdated": "à passer en {{version}}"
       }
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
