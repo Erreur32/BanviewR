@@ -1454,5 +1454,16 @@
       "notPersistable": "Changes apply at once, but fail2ban forgets them at its next reload: BanviewR cannot write to /etc/fail2ban/jail.d. Mount it read-write to keep them (Docker: the jail.d volume of the compose file).",
       "filterDirReadOnly": "BanviewR cannot write to /etc/fail2ban/filter.d: only a filter already there can be used. Mount it read-write for a new filter."
     }
+  },
+  "banEverywhere": {
+    "button": "Ban everywhere",
+    "title": "Ban {{ip}} on every instance",
+    "intro": "{{ip}} is banned on each ticked instance, in the jail chosen for it (recidive first, else sshd). Each instance answers on its own: one refusing does not stop the others.",
+    "jailOf": "Jail on {{name}}",
+    "noJail": "no running jail, or out of reach",
+    "submit": "Ban on {{count}} instances",
+    "ok": "banned",
+    "failed": "refused",
+    "done": "Banned on {{done}} of {{total}} instances"
   }
 }

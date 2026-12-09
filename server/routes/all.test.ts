@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import { AppError } from '../appError.ts';
 import { auditLog, banEvents, hosts } from '../db/schema.ts';
 import { buildTestApp, fakeConnector, pw } from '../test-utils.ts';
 
@@ -9,6 +10,8 @@ const now = Math.floor(Date.now() / 1000);
 
 let app: FastifyInstance;
 let cookie: string;
+// Bans asked through the fake connectors, as "hostId/jail/target"
+const banned: string[] = [];
 afterEach(() => app.close());
 
 const jail = (name: string, banned: string[]) => ({
@@ -36,6 +39,10 @@ async function start() {
         listJails: async () => [jail('sshd', host.id === 1 ? [] : ['203.0.113.5'])],
         jailConfigs: async () => [],
         activeBans: async () => (host.id === 1 ? [] : [ban('203.0.113.5', 'sshd')]),
+        ban: async (jailName, target) => {
+          if (jailName === 'missing') throw new AppError('NOT_FOUND', 'No such jail');
+          banned.push(`${host.id}/${jailName}/${target}`);
+        },
       }),
   });
   const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: ORIGIN, payload: ADMIN });
@@ -172,5 +179,75 @@ describe('global view', () => {
     expect((await get('/api/all/bans', asToken)).unreachable).toEqual([]);
     const { threats } = await get('/api/all/threats?hours=1', asToken);
     expect(threats).toEqual([]);
+  });
+
+  it('bans one address on several instances, each in its jail, each answering on its own', async () => {
+    await start();
+    banned.length = 0;
+    const post = (payload: object, headers: Record<string, string> = { ...ORIGIN, cookie }) =>
+      app.inject({ method: 'POST', url: '/api/all/ban', headers, payload }).then((r) => r.json().result);
+    const { results } = await post({
+      target: '203.0.113.9',
+      on: [
+        { hostId: 1, jail: 'sshd' },
+        { hostId: 2, jail: 'missing' },
+        { hostId: 3, jail: 'sshd' },
+      ],
+    });
+    expect(results).toEqual([
+      { hostId: 1, jail: 'sshd', ok: true, code: null, error: null },
+      { hostId: 2, jail: 'missing', ok: false, code: 'NOT_FOUND', error: 'No such jail' },
+      // An agent that never connected
+      { hostId: 3, jail: 'sshd', ok: false, code: 'UNAVAILABLE', error: 'Agent not connected' },
+    ]);
+    expect(banned).toEqual(['1/sshd/203.0.113.9']);
+    const audits = app.db
+      .select()
+      .from(auditLog)
+      .all()
+      .filter((a) => a.action === 'jail.ban')
+      .map((a) => [a.hostId, a.ok]);
+    expect(audits).toEqual([
+      [1, true],
+      [2, false],
+      [3, false],
+    ]);
+    // Own address refused everywhere, one jail per instance
+    expect((await post({ target: '127.0.0.1', on: [{ hostId: 1, jail: 'sshd' }] })).results[0].code).toBe('CONFLICT');
+    expect(
+      (
+        await post({
+          target: '203.0.113.9',
+          on: [
+            { hostId: 1, jail: 'a' },
+            { hostId: 1, jail: 'b' },
+          ],
+        })
+      ).code,
+    ).toBe('VALIDATION');
+
+    // A token limited to instance 2 bans only there
+    const created = await app
+      .inject({
+        method: 'POST',
+        url: '/api/tokens',
+        headers: { ...ORIGIN, cookie },
+        payload: { name: 'remote only', scopes: ['write'], hostIds: [2] },
+      })
+      .then((r) => r.json().result);
+    const limited = await post(
+      {
+        target: '203.0.113.10',
+        on: [
+          { hostId: 1, jail: 'sshd' },
+          { hostId: 2, jail: 'sshd' },
+        ],
+      },
+      { authorization: `Bearer ${created.secret}` },
+    );
+    expect(limited.results.map((r: { ok: boolean; code: string | null }) => [r.ok, r.code])).toEqual([
+      [false, 'FORBIDDEN'],
+      [true, null],
+    ]);
   });
 });

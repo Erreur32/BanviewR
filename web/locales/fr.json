@@ -1454,5 +1454,16 @@
       "notPersistable": "Les changements s'appliquent tout de suite, mais fail2ban les oublie à son prochain rechargement : BanviewR ne peut pas écrire dans /etc/fail2ban/jail.d. Montez-le en écriture pour les garder (Docker : le volume jail.d du compose).",
       "filterDirReadOnly": "BanviewR ne peut pas écrire dans /etc/fail2ban/filter.d : seul un filtre déjà présent peut servir. Montez-le en écriture pour un nouveau filtre."
     }
+  },
+  "banEverywhere": {
+    "button": "Bannir partout",
+    "title": "Bannir {{ip}} sur toutes les instances",
+    "intro": "{{ip}} est banni sur chaque instance cochée, dans la jail choisie pour elle (recidive d'abord, sinon sshd). Chaque instance répond à part : une qui refuse n'empêche pas les autres.",
+    "jailOf": "Jail sur {{name}}",
+    "noJail": "aucune jail en marche, ou injoignable",
+    "submit": "Bannir sur {{count}} instances",
+    "ok": "banni",
+    "failed": "refusé",
+    "done": "Banni sur {{done}} instances sur {{total}}"
   }
 }
