@@ -63,6 +63,12 @@ declare module 'fastify' {
   }
 }
 
+// The config right an agent announced, as one value
+function configAccessOf(p: { config: boolean; configWrite: boolean }): 'off' | 'read' | 'write' {
+  if (p.configWrite) return 'write';
+  return p.config ? 'read' : 'off';
+}
+
 export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
   app.setValidatorCompiler(validatorCompiler);
@@ -72,7 +78,17 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
     'agents',
     createAgentHub(app.log, (hostId, presence) => {
       const seen = { lastSeenAt: new Date() };
-      const values = presence ? { ...seen, version: presence.version, writeEnabled: presence.write } : seen;
+      const values = presence
+        ? {
+            ...seen,
+            version: presence.version,
+            writeEnabled: presence.write,
+            runtime: presence.runtime,
+            configAccess: configAccessOf(presence),
+            blocklistsEnabled: presence.blocklists,
+            logsEnabled: presence.logs,
+          }
+        : seen;
       db.update(agents).set(values).where(eq(agents.hostId, hostId)).run();
     }),
   );

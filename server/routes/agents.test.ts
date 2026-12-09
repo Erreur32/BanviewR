@@ -419,6 +419,40 @@ describe('agent connection', () => {
     expect(await closed).toBe(4001);
     expect(app.db.select().from(agents).all()).toEqual([]);
   });
+  it('cuts an agent off but keeps its instance, its last mode and rights, until a new code', async () => {
+    const { hostId, secret } = await addAgent();
+    const ws = runAgent(secret, fakeConnector(), true, undefined, { config: true, runtime: 'binary' });
+    await waitOnline(hostId);
+    const closed = new Promise<number>((resolve) => ws.on('close', resolve));
+    expect(await asAdmin('POST', `/api/agents/${hostId}/revoke`)).toMatchObject({ ok: true });
+    // Refused: the agent removes its blocklists and stops using that secret
+    expect(await closed).toBe(4001);
+    const { host } = await asAdmin('GET', `/api/hosts/${hostId}`);
+    expect(host.agent).toMatchObject({
+      revoked: true,
+      enrolled: false,
+      online: false,
+      runtime: 'binary',
+      lastRights: { write: true, config: 'write', blocklists: false, logs: false },
+    });
+    const again = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
+    // Refused before it opens: nothing to close afterwards
+    again.on('error', () => {});
+    expect(
+      await new Promise((resolve) => again.on('unexpected-response', (_req, res) => resolve(res.statusCode))),
+    ).toBe(401);
+
+    const { code } = await asAdmin('POST', `/api/agents/${hostId}/code`);
+    await enroll(code);
+    expect((await asAdmin('GET', `/api/hosts/${hostId}`)).host.agent).toMatchObject({ revoked: false, enrolled: true });
+    expect(
+      app.db
+        .select()
+        .from(auditLog)
+        .all()
+        .map((e) => e.action),
+    ).toContain('agent.revoke');
+  });
 });
 
 describe('agent side', () => {

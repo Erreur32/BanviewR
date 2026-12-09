@@ -85,6 +85,28 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  // Cuts an agent off without removing its instance: its secret and any pending code stop working,
+  // its connection closes as refused (the agent then removes its blocklists from its machine), the
+  // history and lists stay here. A new code brings it back.
+  app.post(
+    '/agents/:hostId/revoke',
+    {
+      config: SENSITIVE,
+      schema: { params: hostParams, response: { 200: okResponse() } },
+    },
+    async (req) => {
+      const host = getHost(db, req.params.hostId);
+      if (host.mode !== 'agent') throw new AppError('BAD_REQUEST', 'This instance has no agent');
+      db.update(agents)
+        .set({ secretHash: null, enrollHash: null, enrollExpiresAt: null, revokedAt: new Date() })
+        .where(eq(agents.hostId, host.id))
+        .run();
+      app.agents.disconnect(host.id);
+      audit(req, { action: 'agent.revoke', ok: true, hostId: host.id, target: host.name });
+      return ok({});
+    },
+  );
+
   // The agent trades its one-time code for its own secret. The code comes as a Bearer header:
   // no cookie, no body, nothing a browser would send on its own.
   app.post(
@@ -108,7 +130,13 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const secret = SECRET_PREFIX + newSecret();
       db.update(agents)
-        .set({ secretHash: sha256(secret), enrollHash: null, enrollExpiresAt: null, enrolledAt: new Date() })
+        .set({
+          secretHash: sha256(secret),
+          enrollHash: null,
+          enrollExpiresAt: null,
+          enrolledAt: new Date(),
+          revokedAt: null,
+        })
         .where(eq(agents.hostId, row.hostId))
         .run();
       // An agent enrolled before with the old secret is cut off

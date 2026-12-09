@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentCompose, agentInstallCommand, NO_RIGHTS } from './agentSetup.ts';
+import { agentCompose, agentInstallCommand, agentUpdateCommand, NO_RIGHTS, sameMachine } from './agentSetup.ts';
 
 const ALL = { write: true, config: 'write', blocklists: true, logs: true } as const;
 // The uncommented lines of a compose file, indentation dropped
@@ -66,5 +66,30 @@ describe('agentInstallCommand', () => {
     const hostile = ['https://x', "'", '; reboot #', '$', '(id)', '`id`'].join('');
     const options = agentInstallCommand(hostile, 'bvre_abc', '0.38.0').split('--central ')[1];
     expect(options).toBe("'https://xrebootidid' --code 'bvre_abc'");
+  });
+});
+
+describe('sameMachine', () => {
+  const instances = [{ name: 'Myoueb' }, { name: 'Monitor' }, { name: 'vm' }];
+
+  it('finds the instance a new agent most likely replaces', () => {
+    expect(sameMachine('Myoueb_agent', instances)).toEqual([{ name: 'Myoueb' }]);
+    expect(sameMachine('myoueb bin', instances)).toEqual([{ name: 'Myoueb' }]);
+    expect(sameMachine('MONITOR-docker', instances)).toEqual([{ name: 'Monitor' }]);
+  });
+
+  it('stays quiet for another machine or a name too short to tell', () => {
+    expect(sameMachine('tower', instances)).toEqual([]);
+    expect(sameMachine('vm', instances)).toEqual([]);
+    expect(sameMachine('agent', instances)).toEqual([]);
+  });
+});
+
+describe('agentUpdateCommand', () => {
+  it('upgrades a binary to this version, a container by pulling its image', () => {
+    expect(agentUpdateCommand('binary', '0.41.0')).toBe(
+      'curl -fsSL https://github.com/Erreur32/BanviewR/releases/download/v0.41.0/install-agent.sh | sh -s -- --version 0.41.0 --upgrade',
+    );
+    expect(agentUpdateCommand('container', '0.41.0')).toBe('docker compose pull && docker compose up -d');
   });
 });

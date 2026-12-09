@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-09
+
+## [0.41.0] - 2026-12-09
+
+### For users
+
+- **Replace an agent instead of adding a new instance by mistake.** The add-agent window first asks for which machine: a new one, or the agent of an instance already here (reinstall, move to the binary). Replacing makes the code on that instance, which keeps its history and blocklists, and starts from the rights its last agent had. Typing a name that looks like an existing agent's (`Myoueb_agent` for `Myoueb`) shows a warning with a button to replace that one instead.
+- **"Move to the binary"** on a Docker agent's line opens that window on its instance, with Binary chosen, and recalls to stop the old container once the binary is online.
+- **"Cut the agent off"** on an agent's line: its secret and any pending code stop working, it is disconnected and removes its blocklists from its machine; the instance, its history and lists stay, shown as cut off. "Reinstall the agent" brings it back.
+- **Outdated agent: the line shows the command to run** on its machine, `install-agent.sh --upgrade` for the binary, `docker compose pull && docker compose up -d` for Docker.
+- An agent's last mode (Docker or binary) and rights stay shown while it is offline.
+
+### Under the hood
+
+- Table `agents`: last runtime, config access, blocklists and logs announced by the agent, and `revoked_at` (migration 0017). New route `POST /api/agents/:hostId/revoke` (admin, session, audited as `agent.revoke`).
+
 ## [0.40.2] - 2026-12-09
 
 ### For users

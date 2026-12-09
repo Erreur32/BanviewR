@@ -120,6 +120,14 @@ export const agents = sqliteTable('agents', {
   // Last version and write switch the agent announced
   version: text('version'),
   writeEnabled: integer('write_enabled', { mode: 'boolean' }).notNull().default(false),
+  // Docker image or single binary, as it last said (kept while it is offline)
+  runtime: text('runtime', { enum: ['container', 'binary'] }),
+  // Rights it last announced, kept to fill a new code's choices with the same
+  configAccess: text('config_access', { enum: ['off', 'read', 'write'] }),
+  blocklistsEnabled: integer('blocklists_enabled', { mode: 'boolean' }).notNull().default(false),
+  logsEnabled: integer('logs_enabled', { mode: 'boolean' }).notNull().default(false),
+  // Cut off by an admin: secret revoked, instance and history kept until a new code
+  revokedAt: integer('revoked_at', { mode: 'timestamp' }),
 });
 
 export const apiTokens = sqliteTable('api_tokens', {
