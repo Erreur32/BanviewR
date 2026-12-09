@@ -9,8 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.37.0] - 2026-12-09
 
-## [Unreleased]
-
 ### For users
 
 - **Mouse wheel zooms the Stats map** on the pointer, no Ctrl needed. Turning it back on the whole map scrolls the page again, so the map never traps the scroll.
