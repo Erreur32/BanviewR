@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ConfigFile } from '../../shared/config.ts';
+import type { ConfigFile, SplitJailLocalResult } from '../../shared/config.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
@@ -33,14 +33,93 @@ const TEMPLATES = {
     '[INCLUDES]\nbefore = common.conf\n\n[Definition]\nfailregex = ^Failed password for .* from <HOST>\nignoreregex =\n',
 };
 
-// One file: read-only for .conf and fail2ban's own files, editable for the .local files of a writable folder
-function Editor({ hostId, file, isNew, onDone }: { hostId: number; file: Ref; isNew: boolean; onDone: () => void }) {
+// jail.local made editable: the plan first (what moves, what stays), then one write for all
+function SplitJailLocal({ hostId, onClose }: Readonly<{ hostId: number; onClose: () => void }>) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const plan = useQuery({
+    queryKey: ['hosts', hostId, 'config', 'split-plan'],
+    queryFn: () => api.post<SplitJailLocalResult>(`/hosts/${hostId}/config/split-jail-local`, { apply: false }),
+  });
+  const movable = plan.data?.jails.filter((j) => j.skipped === null) ?? [];
+  const apply = useMutation({
+    mutationFn: () => api.post<SplitJailLocalResult>(`/hosts/${hostId}/config/split-jail-local`, { apply: true }),
+    onSuccess: (res) => {
+      notify('success', t('config.split.done', { count: res.written.length }));
+      queryClient.invalidateQueries({ queryKey: ['hosts', hostId, 'config'] });
+      onClose();
+    },
+  });
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-muted">{t('config.split.intro')}</p>
+      <ErrorText>{(plan.error && errorText(t, plan.error)) || (apply.error && errorText(t, apply.error))}</ErrorText>
+      {plan.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      {plan.data && (
+        <ul className="max-h-96 divide-y divide-border overflow-y-auto rounded-md border border-border">
+          {plan.data.jails.map((j) => (
+            <li key={j.jail} className="space-y-0.5 px-3 py-2">
+              <p className="flex items-center gap-2">
+                <span className="font-mono">{j.jail}</span>
+                {j.skipped ? (
+                  <Badge>{t(`config.split.skipped.${j.skipped}`)}</Badge>
+                ) : (
+                  <span className="font-mono text-xs text-muted">jail.d/{j.file}</span>
+                )}
+              </p>
+              {j.keys.length > 0 && (
+                <p className="text-xs text-muted">{t('config.split.keys', { keys: j.keys.join(', ') })}</p>
+              )}
+              {j.kept.length > 0 && (
+                <p className="text-xs text-warn">{t('config.split.kept', { keys: j.kept.join(', ') })}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <Button disabled={movable.length === 0 || apply.isPending} onClick={() => apply.mutate()}>
+          {movable.length ? t('config.split.apply', { count: movable.length }) : t('config.split.none')}
+        </Button>
+        <Button variant="secondary" onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// One file: read-only for .conf and fail2ban's own files, editable for the .local files of a writable folder.
+// jail.local and the .conf filters offer to become editable when the folder can be written.
+function Editor({
+  hostId,
+  file,
+  isNew,
+  onDone,
+  onOpen,
+}: {
+  hostId: number;
+  file: Ref;
+  isNew: boolean;
+  onDone: () => void;
+  onOpen: (file: Ref) => void;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const canWrite = useCanChangeFail2ban('admin');
   const listing = queryClient.getQueryData<Listing>(filesKey(hostId));
   const listed = listing?.files.find((f) => f.dir === file.dir && f.name === file.name);
   const editable = canWrite && (isNew || (listed?.editable ?? false));
+  const writable = canWrite ? (listing?.writable ?? []) : [];
+  const canSplit = !editable && file.dir === '' && file.name === 'jail.local' && writable.includes('jail.d');
+  const localTwin = file.name.replace(/\.conf$/, '.local');
+  const canCopyFilter =
+    !editable &&
+    file.dir === 'filter.d' &&
+    file.name.endsWith('.conf') &&
+    writable.includes('filter.d') &&
+    !listing?.files.some((f) => f.dir === 'filter.d' && f.name === localTwin);
+  const [splitting, setSplitting] = useState(false);
   const content = useQuery({
     queryKey: ['hosts', hostId, 'config', 'file', file.dir, file.name],
     queryFn: () => api.get<{ content: string }>(`/hosts/${hostId}/config/file?${query(file)}`),
@@ -58,6 +137,15 @@ function Editor({ hostId, file, isNew, onDone }: { hostId: number; file: Ref; is
       refresh();
       if (isNew) onDone();
     },
+  });
+  const copyFilter = useMutation({
+    mutationFn: () => api.post<{ name: string }>(`/hosts/${hostId}/config/filter-local`, { name: file.name }),
+    onSuccess: async (res) => {
+      notify('success', t('config.filterLocal.done', { file: `filter.d/${res.name}` }));
+      await refresh();
+      onOpen({ dir: 'filter.d', name: res.name });
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
   });
   const remove = useMutation({
     mutationFn: () => api.delete(`/hosts/${hostId}/config/file?${query(file)}`),
@@ -81,6 +169,21 @@ function Editor({ hostId, file, isNew, onDone }: { hostId: number; file: Ref; is
       <ErrorText>
         {(content.error && errorText(t, content.error)) || (save.error && errorText(t, save.error))}
       </ErrorText>
+      {(canSplit || canCopyFilter) && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-border bg-bg2 px-3 py-2 text-sm">
+          <span className="text-muted">{t(canSplit ? 'config.split.hint' : 'config.filterLocal.hint')}</span>
+          <Button
+            size="sm"
+            disabled={copyFilter.isPending}
+            onClick={() => (canSplit ? setSplitting(true) : copyFilter.mutate())}
+          >
+            {t(canSplit ? 'config.split.button' : 'config.filterLocal.button')}
+          </Button>
+        </div>
+      )}
+      <Modal open={splitting} title={t('config.split.title')} onClose={() => setSplitting(false)}>
+        <SplitJailLocal hostId={hostId} onClose={() => setSplitting(false)} />
+      </Modal>
       <TextAreaField
         label={t('config.content')}
         hint={editable ? t(file.dir === 'jail.d' ? 'config.jailHint' : 'config.filterHint') : t('config.readOnlyHint')}
@@ -307,6 +410,7 @@ function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
               file={open}
               isNew={open.isNew && !files.some((f) => f.dir === open.dir && f.name === open.name)}
               onDone={() => setOpen(null)}
+              onOpen={(f) => setOpen({ ...f, isNew: false })}
             />
           ) : (
             <div className="rounded-lg border border-border border-dashed p-8 text-center">

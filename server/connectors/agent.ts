@@ -1,5 +1,6 @@
 import {
   AGENT_BLOCKLISTS_VERSION,
+  AGENT_CONFIG_BATCH_VERSION,
   AGENT_CONFIG_VERSION,
   AGENT_DIAGNOSTICS_VERSION,
   AGENT_JAIL_EXTRA_VERSION,
@@ -245,6 +246,18 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       writable();
       changesConfig();
       await hub.call(id, 'writeConfigFile', [dir, name, content, who(by)], CONFIG_TIMEOUT_MS);
+    },
+    writeConfigFiles: async (dir, files, by) => {
+      writable();
+      const presence = knowsConfig();
+      changesConfig();
+      if (olderThan(presence.version, AGENT_CONFIG_BATCH_VERSION)) {
+        throw new AppError(
+          'FORBIDDEN',
+          `Update this agent to ${AGENT_CONFIG_BATCH_VERSION} or later to write several files at once (it runs ${presence.version})`,
+        );
+      }
+      await hub.call(id, 'writeConfigFiles', [dir, files, who(by)], CONFIG_TIMEOUT_MS);
     },
   };
 }

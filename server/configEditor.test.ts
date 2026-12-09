@@ -63,4 +63,69 @@ describe('config editor routes', () => {
       ['config.remove', 'jail.d/mine.local', true],
     ]);
   });
+
+  it('makes jail.local and a .conf filter editable, in one write each', async () => {
+    const writeConfigFiles = vi.fn(async () => {});
+    const writeConfigFile = vi.fn(async () => {});
+    app = await buildTestApp({
+      connect: () =>
+        fakeConnector({
+          configFiles: async () => ({
+            files: [
+              { dir: '', name: 'jail.local', size: 1, editable: false },
+              { dir: 'jail.d', name: 'web.local', size: 1, editable: true },
+              { dir: 'filter.d', name: 'custom.conf', size: 1, editable: false },
+              { dir: 'filter.d', name: 'taken.conf', size: 1, editable: false },
+              { dir: 'filter.d', name: 'taken.local', size: 1, editable: true },
+            ],
+            writable: ['jail.d', 'filter.d'],
+          }),
+          readConfigFile: async (_dir, name) =>
+            name === 'jail.local'
+              ? '[sshd]\nmaxretry = 3\naction = x\n\n[web]\nmaxretry = 4\n\n[nginx]\nbantime = 1h\n'
+              : '[Definition]\nfailregex = ^x <HOST>$\n',
+          writeConfigFiles,
+          writeConfigFile,
+        }),
+    });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/setup',
+      headers: ORIGIN,
+      payload: { username: 'admin', password: pw('config-admin') },
+    });
+    const cookie = `bvr_session=${res.cookies.find((c) => c.name === 'bvr_session')?.value}`;
+    const post = (url: string, payload: object) =>
+      app
+        .inject({ method: 'POST', url: `/api${url}`, headers: { ...ORIGIN, cookie }, payload })
+        .then((r) => r.json().result);
+
+    const plan = await post('/hosts/1/config/split-jail-local', { apply: false });
+    expect(plan.written).toEqual([]);
+    expect(plan.jails.map((j: { jail: string; skipped: string | null }) => [j.jail, j.skipped])).toEqual([
+      ['sshd', null],
+      ['web', 'EXISTS'],
+      ['nginx', null],
+    ]);
+    expect(writeConfigFiles).not.toHaveBeenCalled();
+
+    expect((await post('/hosts/1/config/split-jail-local', { apply: true, jails: ['sshd'] })).written).toEqual([
+      'sshd.local',
+    ]);
+    expect(writeConfigFiles).toHaveBeenCalledWith(
+      'jail.d',
+      [{ name: 'sshd.local', content: expect.stringMatching(/\[sshd\]\nmaxretry = 3\n$/) }],
+      'user admin from 127.0.0.1',
+    );
+
+    expect(await post('/hosts/1/config/filter-local', { name: 'custom.conf' })).toMatchObject({ name: 'custom.local' });
+    expect(writeConfigFile).toHaveBeenCalledWith(
+      'filter.d',
+      'custom.local',
+      expect.stringContaining('failregex = ^x <HOST>$'),
+      'user admin from 127.0.0.1',
+    );
+    expect((await post('/hosts/1/config/filter-local', { name: 'taken.conf' })).code).toBe('CONFLICT');
+    expect((await post('/hosts/1/config/filter-local', { name: 'custom.local' })).code).toBe('VALIDATION');
+  });
 });

@@ -1385,7 +1385,28 @@
     "newHint": "Un nom simple (sshd, nginx-perso…) : .local est ajouté. Le fichier s'ouvre avec un exemple, rien n'est écrit avant d'enregistrer.",
     "noMatch": "Aucun fichier ne correspond.",
     "summary": "jail.d : {{jail}} fichiers · filter.d : {{filter}} filtres. Les .conf restent intacts : un .local du même nom passe après eux.",
-    "noFiles": "Aucun fichier lisible dans ce dossier de configuration."
+    "noFiles": "Aucun fichier lisible dans ce dossier de configuration.",
+    "split": {
+      "hint": "jail.local n'est pas modifiable d'ici : copiez chaque jail dans son propre fichier jail.d.",
+      "button": "Rendre éditable",
+      "title": "jail.local vers jail.d",
+      "intro": "Chaque jail reçoit son fichier jail.d/<jail>.local avec ses réglages modifiables. jail.local ne change pas : jail.d est lu après lui, fail2ban garde les mêmes valeurs. Les actions restent dans jail.local (commandes root, jamais modifiables d'ici). Un seul test de config, un seul rechargement, retour arrière si quelque chose casse.",
+      "keys": "copiés : {{keys}}",
+      "kept": "restent dans jail.local : {{keys}}",
+      "skipped": {
+        "EXISTS": "déjà dans jail.d",
+        "NAME": "nom de fichier impossible",
+        "NO_KEYS": "rien de modifiable"
+      },
+      "apply": "Copier {{count}} jails",
+      "none": "Aucune jail à copier",
+      "done": "{{count}} jails copiées dans jail.d : elles sont modifiables"
+    },
+    "filterLocal": {
+      "hint": "Filtre .conf, pas modifiable : une copie en .local prime sur lui et se modifie.",
+      "button": "Rendre éditable",
+      "done": "{{file}} créé : il prime sur le .conf"
+    }
   },
   "toast": {
     "success": "C'est fait",

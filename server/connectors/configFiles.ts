@@ -251,3 +251,71 @@ export function checkConfigContent(dir: EditableDir, content: string) {
   }
   if (problems.length) throw new AppError('VALIDATION', `Not saved: ${problems.slice(0, 5).join('; ')}`);
 }
+
+type SplitEntry = {
+  jail: string;
+  file: string;
+  keys: string[];
+  kept: string[];
+  skipped: 'EXISTS' | 'NAME' | 'NO_KEYS' | null;
+  content: string;
+};
+
+// jail.local cut into one jail.d/<jail>.local per jail, as the editor may write them: only the keys of
+// JAIL_KEYS with values it accepts are copied, verbatim, continuation lines included; actions, their
+// parameters and anything else stay in jail.local alone. jail.d is read after jail.local, so fail2ban
+// runs the same values. Works on the masked copy too: these keys are never masked.
+export function planJailLocalSplit(jailLocal: string, inJailD: ReadonlySet<string>, note: string): SplitEntry[] {
+  const jails = new Map<string, { lines: string[]; keys: string[]; kept: string[] }>();
+  let current: { lines: string[]; keys: string[]; kept: string[] } | null = null;
+  let pending: { key: string; lines: string[]; values: string[] } | null = null;
+  const flush = () => {
+    if (!current || !pending) return;
+    const { key, lines, values } = pending;
+    const safe =
+      JAIL_KEYS.has(key) &&
+      values.every((v) => !UNSAFE_VALUE.test(v)) &&
+      (key !== 'port' || PORT_VALUE.test(values.join(' ').trim()));
+    if (safe) {
+      current.lines.push(...lines);
+      if (!current.keys.includes(key)) current.keys.push(key);
+    } else if (!current.kept.includes(key)) current.kept.push(key);
+    pending = null;
+  };
+  for (const line of scanIni(jailLocal)) {
+    if (line.kind === 'header') {
+      flush();
+      const raw = line.raw.trim();
+      const name = raw.slice(1, raw.indexOf(']')).trim();
+      // [DEFAULT] and [INCLUDES] belong to the whole file: they stay there
+      if (line.section === 'default' || line.section === 'includes') current = null;
+      else {
+        current = jails.get(name) ?? { lines: [], keys: [], kept: [] };
+        jails.set(name, current);
+      }
+    } else if (line.kind === 'key') {
+      flush();
+      if (current) pending = { key: line.key, lines: [line.raw.trimStart()], values: [line.value] };
+    } else if (line.kind === 'more' && pending) {
+      pending.lines.push(line.raw);
+      pending.values.push(line.value);
+    }
+  }
+  flush();
+  return [...jails].map(([jail, { lines, keys, kept }]) => {
+    const file = `${jail}.local`;
+    const content = `${note}\n[${jail}]\n${lines.join('\n')}\n`;
+    let skipped: SplitEntry['skipped'] = null;
+    if (!configFileName.safeParse(file).success) skipped = 'NAME';
+    else if (inJailD.has(file)) skipped = 'EXISTS';
+    else if (lines.length === 0) skipped = 'NO_KEYS';
+    else {
+      try {
+        checkConfigContent('jail.d', content);
+      } catch {
+        skipped = 'NO_KEYS';
+      }
+    }
+    return { jail, file, keys, kept, skipped, content };
+  });
+}

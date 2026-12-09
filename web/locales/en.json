@@ -1385,7 +1385,28 @@
     "newHint": "A plain name (sshd, my-nginx…): .local is added. The file opens with an example, nothing is written until you save.",
     "noMatch": "No file matches.",
     "summary": "jail.d: {{jail}} files · filter.d: {{filter}} filters. The .conf files stay untouched: a .local of the same name is read after them.",
-    "noFiles": "No readable file in this configuration folder."
+    "noFiles": "No readable file in this configuration folder.",
+    "split": {
+      "hint": "jail.local cannot be changed from here: copy each jail to its own jail.d file.",
+      "button": "Make editable",
+      "title": "jail.local to jail.d",
+      "intro": "Each jail gets its jail.d/<jail>.local file with its editable settings. jail.local does not change: jail.d is read after it, fail2ban keeps the same values. Actions stay in jail.local (root commands, never editable from here). One config test, one reload, rolled back if anything breaks.",
+      "keys": "copied: {{keys}}",
+      "kept": "stay in jail.local: {{keys}}",
+      "skipped": {
+        "EXISTS": "already in jail.d",
+        "NAME": "impossible file name",
+        "NO_KEYS": "nothing editable"
+      },
+      "apply": "Copy {{count}} jails",
+      "none": "No jail to copy",
+      "done": "{{count}} jails copied to jail.d: they can be edited"
+    },
+    "filterLocal": {
+      "hint": ".conf filter, not editable: a .local copy wins over it and can be edited.",
+      "button": "Make editable",
+      "done": "{{file}} created: it wins over the .conf"
+    }
   },
   "toast": {
     "success": "Done",
