@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.1] - 2026-12-09
+
+### For users
+
+- **Library as small cards.** Templates are now small cards side by side, grouped by folder (`jail.d/`, `filter.d/`), with a search field. Each card shows one chip per linked instance, a coloured dot saying how its copy compares (the word only when it is not the same), and its actions as icons: send (only when a copy is behind), edit, remove. The edit window is wider and taller.
+
 ## [0.46.0] - 2026-12-09
 
 ### For users

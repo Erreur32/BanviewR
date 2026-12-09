@@ -1501,6 +1501,7 @@
     "pushed": "Envoyé sur {{done}} instances sur {{total}}",
     "saved": "{{file}} enregistré",
     "add": "Ajouter à la bibliothèque",
-    "added": "{{file}} ajouté à la bibliothèque"
+    "added": "{{file}} ajouté à la bibliothèque",
+    "search": "Chercher un fichier"
   }
 }
