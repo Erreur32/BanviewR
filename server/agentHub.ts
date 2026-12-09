@@ -18,6 +18,7 @@ export type AgentPresence = {
   configWrite: boolean;
   blocklists: boolean;
   logs: boolean;
+  runtime: 'container' | 'binary' | null;
 };
 type Link = { socket: WebSocket; pending: Map<number, Pending>; presence: AgentPresence; alive: boolean };
 
@@ -96,6 +97,7 @@ export function createAgentHub(
             configWrite: hello.data.configWrite ?? hello.data.config,
             blocklists: hello.data.blocklists,
             logs: hello.data.logs,
+            runtime: hello.data.runtime ?? null,
           },
           alive: true,
         };

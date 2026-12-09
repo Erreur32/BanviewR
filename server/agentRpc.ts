@@ -11,8 +11,8 @@ import {
   parseJson,
 } from '../shared/agents.ts';
 import type { AgentBlocklists } from './agentBlocklists.ts';
+import { AppError } from './appError.ts';
 import type { Fail2banConnector, FirewallDump } from './connectors/connector.ts';
-import { AppError } from './errors.ts';
 import { packDump } from './firewallDump.ts';
 
 // A change the central asked, for this machine's log: the trace on the agent's side

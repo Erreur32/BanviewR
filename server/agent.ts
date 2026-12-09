@@ -23,6 +23,15 @@ import { agentBlocklists, dropOwnSets } from './agentBlocklists.ts';
 import { answerCall, replyText } from './agentRpc.ts';
 import { config } from './config.ts';
 import { localConnector } from './connectors/local.ts';
+import { nodeSqlite, setSqliteDriver } from './connectors/sqliteDriver.ts';
+
+setSqliteDriver(nodeSqlite);
+
+// For the install script and for checking a downloaded binary, before any setting is read
+if (process.argv.includes('--version')) {
+  process.stdout.write(`${pkg.version}\n`);
+  process.exit(0);
+}
 
 const env = z
   .object({
@@ -41,6 +50,9 @@ const configAccess = env.AGENT_CONFIG !== false;
 const configWrite = env.AGENT_CONFIG === true;
 // Loading a list writes the firewall: only with changes allowed too
 const blocklistAccess = env.AGENT_BLOCKLISTS && write;
+
+// The single binary (systemd, no Docker) or the Docker image: the central shows which
+const runtime = process.getBuiltinModule('node:sea').isSea() ? 'binary' : 'container';
 
 const log = pino({ base: undefined });
 const central = new URL(env.CENTRAL_URL);
@@ -110,6 +122,7 @@ function connect(secret: string) {
         configWrite,
         blocklists: blocklistAccess,
         logs: env.AGENT_LOGS,
+        runtime,
       }),
     );
     log.info({ central: central.origin }, 'Connected to the central');
@@ -164,6 +177,12 @@ async function reconnect(secret: string, refused: boolean) {
 }
 
 async function main() {
+  // For the uninstaller: the lists the central loaded here go away with the agent
+  if (process.argv.includes('--drop-blocklists')) {
+    const dropped = await dropOwnSets(connector);
+    process.stdout.write(`${dropped} blocklist set(s) removed\n`);
+    process.exit(0);
+  }
   let secret = savedSecret();
   if (!secret) {
     if (!codeLeft) {

@@ -218,6 +218,8 @@ export const agentHello = z.object({
   configWrite: z.boolean().optional(),
   blocklists: z.boolean().default(false),
   logs: z.boolean().default(false),
+  // How it runs: in the Docker image or as the single binary under systemd. Older agents do not say.
+  runtime: z.enum(['container', 'binary']).optional(),
 });
 
 export const agentCall = z.object({

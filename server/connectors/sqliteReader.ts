@@ -1,14 +1,14 @@
 import { statSync } from 'node:fs';
-import Database from 'better-sqlite3';
 import type { BanRow } from '../../shared/fail2ban.ts';
-import { AppError } from '../errors.ts';
+import { AppError } from '../appError.ts';
+import { openReadOnly, type SqliteDb } from './sqliteDriver.ts';
 
 // fail2ban.sqlite3 belongs to fail2ban: always opened read-only, never migrated.
 // An unreadable database is an error, an empty list would read as "no bans".
-function withDb<T>(dbPath: string, read: (db: Database.Database) => T) {
-  let db: Database.Database | undefined;
+function withDb<T>(dbPath: string, read: (db: SqliteDb) => T) {
+  let db: SqliteDb | undefined;
   try {
-    db = new Database(dbPath, { readonly: true, fileMustExist: true });
+    db = openReadOnly(dbPath);
     return read(db);
   } catch {
     throw new AppError('UNAVAILABLE', 'fail2ban database not readable');

@@ -2,12 +2,14 @@ import { and, count, eq, ne, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import pkg from '../../package.json' with { type: 'json' };
 import { okResponse } from '../../shared/api.ts';
 import { diagnosticResult } from '../../shared/diagnostics.ts';
 import { type AgentInfo, type HostRow, hostBody, hostPatch, hostRow } from '../../shared/hosts.ts';
 import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
 import { removeCopy, setName } from '../blocklists.ts';
+import { olderThan } from '../connectors/agent.ts';
 import type { Db } from '../db/index.ts';
 import { getHost, listHosts, primaryHostId, setPrimaryHost } from '../db/queries.ts';
 import { agents, blocklists, hosts } from '../db/schema.ts';
@@ -31,14 +33,17 @@ function agentInfo(app: FastifyInstance, hostId: number): AgentInfo | null {
   if (!row) return null;
   const presence = app.agents.online(hostId);
   const codeExpires = row.enrollHash ? row.enrollExpiresAt : null;
+  const version = presence?.version ?? row.version;
   return {
     enrolled: row.secretHash !== null,
     online: presence !== null,
-    version: presence?.version ?? row.version,
+    version,
     write: presence?.write ?? row.writeEnabled,
     config: presence?.config ?? false,
     configWrite: presence?.configWrite ?? false,
     blocklists: presence?.blocklists ?? false,
+    runtime: presence?.runtime ?? null,
+    outdated: version !== null && olderThan(version, pkg.version),
     lastSeenAt: presence ? new Date().toISOString() : (row.lastSeenAt?.toISOString() ?? null),
     codeExpiresAt: codeExpires && codeExpires.getTime() > Date.now() ? codeExpires.toISOString() : null,
   };

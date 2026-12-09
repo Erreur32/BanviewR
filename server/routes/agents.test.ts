@@ -64,13 +64,24 @@ function runAgent(
     configWrite = undefined as boolean | undefined,
     blocklists = false,
     ownSets = async () => [] as string[],
+    runtime = undefined as 'container' | 'binary' | undefined,
   } = {},
 ) {
   const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
   sockets.push(ws);
   const lists = blocklists ? agentBlocklists(connector, '127.0.0.1', ownSets) : null;
   ws.on('open', () =>
-    ws.send(JSON.stringify({ type: 'hello', version, write, config, configWrite: configWrite ?? config, blocklists })),
+    ws.send(
+      JSON.stringify({
+        type: 'hello',
+        version,
+        write,
+        config,
+        configWrite: configWrite ?? config,
+        blocklists,
+        runtime,
+      }),
+    ),
   );
   ws.on('message', async (data) => {
     const reply = await answerCall(connector, data, {
@@ -159,7 +170,8 @@ describe('agent connection', () => {
     const { host } = await asAdmin('GET', `/api/hosts/${hostId}`);
     expect(host).toMatchObject({
       status: { reachable: true },
-      agent: { online: true, version: '9.9.9', write: false },
+      // An agent that does not say how it runs (before 0.38.0): unknown, and 9.9.9 is not older
+      agent: { online: true, version: '9.9.9', write: false, runtime: null, outdated: false },
     });
     const { jails } = await asAdmin('GET', `/api/hosts/${hostId}/jails`);
     expect(jails).toMatchObject([{ name: 'sshd', currentlyBanned: 1 }]);
@@ -254,8 +266,12 @@ describe('agent connection', () => {
 
     // An agent older than the protocol: told to update instead of waiting for an answer
     const old = await addAgent('old');
-    runAgent(old.secret, connector, true, undefined, { version: '0.11.1', config: true });
+    runAgent(old.secret, connector, true, undefined, { version: '0.11.1', config: true, runtime: 'binary' });
     await waitOnline(old.hostId);
+    expect((await asAdmin('GET', `/api/hosts/${old.hostId}`)).host.agent).toMatchObject({
+      runtime: 'binary',
+      outdated: true,
+    });
     expect(await asAdmin('GET', settingsUrl(old.hostId))).toMatchObject({
       code: 'FORBIDDEN',
       error: expect.stringContaining('Update this agent'),

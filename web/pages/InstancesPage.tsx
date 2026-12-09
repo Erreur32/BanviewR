@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EmbeddedStatus, HostRow } from '../../shared/hosts.ts';
-import { agentCompose } from '../agentSetup.ts';
+import { agentCompose, agentInstallCommand } from '../agentSetup.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { useHost } from '../components/HostSwitch.tsx';
@@ -14,6 +14,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
+  Segmented,
   Table,
   TextField,
 } from '../components/ui.tsx';
@@ -220,13 +221,17 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
   const [central, setCentral] = useState(window.location.origin);
-  const yml = agentCompose(central, agent.code);
+  // Docker by default; the single binary with its systemd service for machines without Docker
+  const [way, setWay] = useState<'docker' | 'binary'>('docker');
+  const version = useQuery(healthQuery).data?.version ?? '';
+  const binary = way === 'binary';
+  const text = binary ? agentInstallCommand(central, agent.code, version) : agentCompose(central, agent.code);
   // The clipboard API only exists on HTTPS or localhost, the field stays selectable otherwise
   const canCopy = window.isSecureContext && 'clipboard' in navigator;
 
   async function copy() {
-    await navigator.clipboard.writeText(yml);
-    notify('success', t('instances.agent.copied'));
+    await navigator.clipboard.writeText(text);
+    notify('success', t(binary ? 'instances.agent.copiedCommand' : 'instances.agent.copied'));
   }
 
   return (
@@ -234,13 +239,31 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
       <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 p-3 text-sm">
         {t('instances.agent.codeWarning', { time: formatDateTime(agent.expiresAt) })}
       </p>
+      <div className="mb-3">
+        <Segmented
+          label={t('instances.agent.way')}
+          value={way}
+          onChange={setWay}
+          options={[
+            { value: 'docker', label: t('instances.agent.wayDocker') },
+            { value: 'binary', label: t('instances.agent.wayBinary') },
+          ]}
+        />
+      </div>
       <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm">
-        <li>{t('instances.agent.step1')}</li>
-        <li>
-          {t('instances.agent.step2')} <code className="font-mono">docker compose up -d</code>
-        </li>
+        {binary ? (
+          <li>{t('instances.agent.binaryStep1')}</li>
+        ) : (
+          <>
+            <li>{t('instances.agent.step1')}</li>
+            <li>
+              {t('instances.agent.step2')} <code className="font-mono">docker compose up -d</code>
+            </li>
+          </>
+        )}
         <li>{t('instances.agent.step3')}</li>
       </ol>
+      {binary && <p className="mb-3 text-xs text-muted">{t('instances.agent.binaryNote')}</p>}
       <TextField
         label={t('instances.agent.centralUrl')}
         hint={t('instances.agent.centralHint')}
@@ -249,16 +272,16 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
       />
       <textarea
         readOnly
-        value={yml}
-        rows={yml.split('\n').length}
-        aria-label="docker-compose.yml"
+        value={text}
+        rows={binary ? 4 : text.split('\n').length}
+        aria-label={binary ? t('instances.agent.wayBinary') : 'docker-compose.yml'}
         onFocus={(e) => e.target.select()}
         className="mb-3 w-full rounded-md border border-border bg-bg0 px-3 py-2 font-mono text-xs"
       />
       <div className="flex gap-2">
         {canCopy && (
           <Button variant="secondary" onClick={copy}>
-            {t('instances.agent.copy')}
+            {t(binary ? 'instances.agent.copyCommand' : 'instances.agent.copy')}
           </Button>
         )}
         <Button variant="secondary" onClick={onClose}>
@@ -443,6 +466,8 @@ function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
               version: agent.version ?? '?',
             })}
           </p>
+          {agent.runtime && <p>{t(`instances.agent.runtime.${agent.runtime}`)}</p>}
+          {agent.outdated && <p className="text-warn">{t('instances.agent.outdated')}</p>}
           <p>
             {agent.online
               ? t('instances.agent.online')

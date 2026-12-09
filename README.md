@@ -203,11 +203,28 @@ docker exec -it banviewr node --import tsx server/cli.ts reset-password <usernam
 
 ## Agent mode
 
-Shows the fail2ban of another machine in this BanviewR, next to the local one. A small agent (the same image) runs on that machine and connects to this server by itself, over an encrypted WebSocket: nothing listens on the agent's side, there is no port to open there.
+Shows the fail2ban of another machine in this BanviewR, next to the local one. A small agent runs on that machine (the same Docker image, or [one binary without Docker](#agent-without-docker)) and connects to this server by itself, over an encrypted WebSocket: nothing listens on the agent's side, there is no port to open there.
 
 1. On this server, Instances, **Add an agent**: give the machine a name. You get a one-time code, valid 15 minutes, inside a ready `docker-compose.yml` (the same as [`docker-compose.agent.yml`](docker-compose.agent.yml)).
 2. On the other machine, save that file in a folder and run `docker compose up -d`.
 3. The instance shows as online within seconds: jails, current bans, history, statistics and firewall audit, as for a local instance.
+
+### Agent without Docker
+
+For a machine that has fail2ban but no Docker, the agent also comes as a single binary run by systemd. Same agent, same switches, same checks: only the packaging differs.
+
+1. On this server, Instances, **Add an agent**, then **Without Docker (systemd)**: you get one command, with this server's version, its address and the one-time code filled in.
+2. On the other machine, run it as root. It downloads [`install-agent.sh`](scripts/install-agent.sh) and the agent binary of that exact version from this project's GitHub releases, checks the binary against the release's `SHA256SUMS`, then installs `/usr/local/bin/banviewr-agent` and the `banviewr-agent` service.
+
+- **Requirements:** Linux amd64 or arm64, systemd, glibc 2.28 or later (Debian 10, Ubuntu 20.04, RHEL 8 and later; not Alpine), fail2ban installed. The binary is about 120 MB: it carries its own Node.js runtime, nothing else to install.
+- **Settings** are in `/etc/banviewr-agent/agent.env` (root only), with the same names as in the compose file (`AGENT_WRITE`, `AGENT_CONFIG`, `AGENT_BLOCKLISTS`, `AGENT_LOGS`), all off by default; `systemctl restart banviewr-agent` after a change. The log is `journalctl -u banviewr-agent`. The secret is kept in `/var/lib/banviewr-agent` (mode 600).
+- **Root, but held in.** fail2ban's socket and the firewall are root-only, so the service runs as root, with systemd's sandbox around it: the whole system is read-only except its own folder, fail2ban's run folder, the firewall lock and the `jail.d`, `filter.d` and `fail2ban.d` folders (written only with `AGENT_CONFIG=true` and `AGENT_WRITE=true`); no access to `/home`, a private `/tmp`, and only the capabilities needed to read and change the firewall and to read logs.
+- **It uses the machine's own `fail2ban-client`,** so the client always speaks the same protocol as the server, whatever the distribution.
+- **Nothing updates by itself.** To update: `install-agent.sh --version X.Y.Z --upgrade` (the previous binary is kept next to it as `.bak.<date>`; settings and secret are untouched). The Instances page tells when an agent is older than this server.
+- **No Internet access on that machine?** Copy `install-agent.sh` and the binary of its platform from the release page, then add `--file ./banviewr-agent-linux-amd64`: nothing is downloaded.
+- **Removing it:** `install-agent.sh --uninstall` stops the service, removes the blocklists the central had loaded there and the binary, and sets the settings and the secret aside (`.removed.<date>`) rather than erase them. Then delete the instance on this server.
+
+To build the binary yourself, on the platform you target: `npm ci && npm run build:agent` (result in `dist-agent/`).
 
 With several instances, the sidebar picker adds **All instances**, and labels each one _this server_ (the machine BanviewR runs on) or _agent_. On the Instances page an admin can make one instance the **main** one, typically the fail2ban that guards the network: it is listed first and the app opens on it.
 
@@ -322,7 +339,7 @@ Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the
 
 ## Privacy
 
-BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand (the larger city database for map points only on its own click), and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
+BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand (the larger city database for map points only on its own click), and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Installing an agent without Docker downloads its installer and binary from this project's GitHub releases, on the machine where you run the command: GitHub sees that machine's address, nothing else is sent, and nothing is checked or downloaded again afterwards. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
 
 ## Design principles
 

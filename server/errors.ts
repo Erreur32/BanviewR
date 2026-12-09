@@ -1,16 +1,9 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import type { ApiErrorCode, ApiErrorResult, ApiResponse } from '../shared/api.ts';
+import { AppError } from './appError.ts';
 
-// Expected failures thrown by routes and hooks, answered as { ok: false, code, error }
-export class AppError extends Error {
-  constructor(
-    readonly code: ApiErrorCode,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { AppError };
 
 function sendError(reply: FastifyReply, code: ApiErrorCode, error: string) {
   const body: ApiResponse<ApiErrorResult> = { success: true, result: { ok: false, code, error } };
