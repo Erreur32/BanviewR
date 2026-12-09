@@ -22,6 +22,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
+  Notice,
   SelectField,
   Table,
   TextField,
@@ -239,11 +240,19 @@ function WayPicker({ way, onChange }: { way: AgentWay; onChange: (way: AgentWay)
             onClick={() => onChange(value)}
             className={`rounded-lg border p-3 text-left ${way === value ? 'border-accent bg-accent/10' : 'border-border hover:border-accent/60'}`}
           >
-            <span className="block text-sm font-semibold">{t(`instances.agent.ways.${value}.title`)}</span>
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              {t(`instances.agent.ways.${value}.title`)}
+              {value === 'binary' && <Badge tone="ok">{t('instances.agent.recommended')}</Badge>}
+            </span>
             <span className="block text-xs text-muted">{t(`instances.agent.ways.${value}.hint`)}</span>
           </button>
         ))}
       </div>
+      {way === 'docker' && (
+        <div className="mt-2">
+          <Notice>{t('instances.agent.dockerWarning')}</Notice>
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -362,6 +371,11 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
         <li>{t('instances.agent.step3')}</li>
       </ol>
       {binary && <p className="mb-3 text-xs text-muted">{t('instances.agent.binaryNote')}</p>}
+      {!binary && !choosing && (
+        <div className="mb-3">
+          <Notice>{t('instances.agent.dockerWarning')}</Notice>
+        </div>
+      )}
       <TextField
         label={t('instances.agent.centralUrl')}
         hint={t('instances.agent.centralHint')}

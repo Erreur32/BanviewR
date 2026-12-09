@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.2] - 2026-12-09
+
+### For users
+
+- **The add-agent window says Docker is not the best way:** the Binary choice is marked **Recommended**, and picking Docker shows a warning: the container sees only the folders mounted in it, every jail's log folder must be mounted, and a single log it cannot see blocks every config change and reload. The same warning stays above the compose file. On the Instances page, a Docker agent's line recalls it.
+
 ## [0.40.1] - 2026-12-09
 
 ### For users
