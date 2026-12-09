@@ -68,20 +68,18 @@ export function HostPicker() {
 // Per-instance pages render for the instance chosen in the sidebar.
 // children should key on hostId, to drop the state of the previous instance.
 // In the global view, a page with `global` gets ALL_HOSTS (its data comes from /api/all);
-// the others are shown once per instance, one under the other, or with `tabs` one at a time.
+// the others show one tab per instance, one instance at a time.
 export function HostSwitch({
   children,
   global = false,
-  tabs = false,
 }: {
   children: (hostId: number) => ReactNode;
   global?: boolean;
-  tabs?: boolean;
 }) {
   const { t } = useTranslation();
   const { hosts, list, hostId } = useHost();
   const [tab, setTab] = useState<number | null>(null);
-  if (hostId === ALL_HOSTS && !global && tabs) {
+  if (hostId === ALL_HOSTS && !global) {
     const shown = list.find((h) => h.id === tab) ?? list[0];
     return (
       <div className="space-y-4">
@@ -105,18 +103,6 @@ export function HostSwitch({
           ))}
         </div>
         {shown && children(shown.id)}
-      </div>
-    );
-  }
-  if (hostId === ALL_HOSTS && !global) {
-    return (
-      <div className="space-y-8">
-        {list.map((host) => (
-          <section key={host.id} className="space-y-4">
-            <h2 className="border-border border-b pb-1 font-mono text-base font-semibold">{host.name}</h2>
-            {children(host.id)}
-          </section>
-        ))}
       </div>
     );
   }

@@ -480,7 +480,7 @@ export function BlocklistsPage() {
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('blocklists.title')}</h1>
       <p className="max-w-4xl text-sm text-muted">{t('blocklists.intro')}</p>
-      <HostSwitch tabs>{(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch>{(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }
