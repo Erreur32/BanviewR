@@ -18,6 +18,7 @@ import {
   ErrorText,
   Modal,
   Notice,
+  Segmented,
   SelectField,
   Table,
   TextField,
@@ -352,7 +353,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
   const [manualOpen, setManualOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<number | null>(null);
   const [addressesOf, setAddressesOf] = useState<BlocklistRow | null>(null);
-  const [setsOpen, setSetsOpen] = useState(false);
+  const [view, setView] = useState<'lists' | 'sets'>('lists');
   // Without ipset on the machine no list can load: said before anyone tries
   const sets = useQuery(firewallSetsQuery(hostId));
   const noIpset = sets.data?.readable.ipset === false;
@@ -377,8 +378,29 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
     '',
   ];
 
+  const tabs = (
+    <Segmented
+      label={t('firewallSets.view')}
+      value={view}
+      onChange={setView}
+      options={[
+        { value: 'lists', label: t('firewallSets.tabLists') },
+        { value: 'sets', label: t('firewallSets.tabSets') },
+      ]}
+    />
+  );
+  if (view === 'sets') {
+    return (
+      <div className="space-y-3">
+        {tabs}
+        <FirewallSets hostId={hostId} listName={listName} canCopy={canWrite} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
+      {tabs}
       <ErrorText>{lists.error && errorText(t, lists.error)}</ErrorText>
       {noIpset && <Notice>{t('firewallSets.noIpset')}</Notice>}
       {isAgent && !hostWritable && (
@@ -394,9 +416,6 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
           <span className="block text-xs">{t('blocklists.autoRefresh')}</span>
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setSetsOpen(true)}>
-            {t('firewallSets.title')}
-          </Button>
           <Button variant="secondary" onClick={() => setManualOpen(true)}>
             {t('manual.title')}
             {manual ? ` (${manual.entries.toLocaleString(i18n.language)})` : ''}
@@ -427,9 +446,6 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
       </Modal>
       <Modal open={manualOpen} title={t('manual.title')} size="xl" onClose={() => setManualOpen(false)}>
         <ManualBlocklist hostId={hostId} />
-      </Modal>
-      <Modal open={setsOpen} title={t('firewallSets.title')} size="xl" onClose={() => setSetsOpen(false)}>
-        <FirewallSets hostId={hostId} listName={listName} canCopy={canWrite} />
       </Modal>
       <Modal
         open={addressesOf !== null}
@@ -464,7 +480,7 @@ export function BlocklistsPage() {
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('blocklists.title')}</h1>
       <p className="max-w-4xl text-sm text-muted">{t('blocklists.intro')}</p>
-      <HostSwitch>{(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch tabs>{(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

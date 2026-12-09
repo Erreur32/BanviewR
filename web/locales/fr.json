@@ -839,7 +839,9 @@
     "addOn": "Ajouter et activer"
   },
   "firewallSets": {
-    "title": "Sets du firewall",
+    "view": "Vue",
+    "tabLists": "Listes",
+    "tabSets": "Sets du firewall",
     "intro": "Tous les sets d'adresses de la machine de cette instance, qui que ce soit qui les ait créés : ipsets et sets nftables, lus tels que le noyau les a maintenant. Lecture seule : rien n'est modifié ici.",
     "noIpset": "ipset est introuvable sur cette machine, ou BanviewR n'a pas le droit de le lancer (pas root, pas de NET_ADMIN dans Docker) : aucune liste ne peut y être chargée.",
     "toolsUnreadable": "Illisible sur cette machine (outil absent ou pas les droits) : {{tools}}.",

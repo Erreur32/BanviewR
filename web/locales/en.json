@@ -839,7 +839,9 @@
     "addOn": "Add and turn on"
   },
   "firewallSets": {
-    "title": "Firewall sets",
+    "view": "View",
+    "tabLists": "Lists",
+    "tabSets": "Firewall sets",
     "intro": "Every address set on this instance's machine, whoever made it: ipsets and nftables sets, read as the kernel has them now. Read-only: nothing is changed here.",
     "noIpset": "ipset is missing on this machine, or BanviewR may not run it (not root, no NET_ADMIN in Docker): no list can load there.",
     "toolsUnreadable": "Unreadable on this machine (tool missing or no permission): {{tools}}.",

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### For users
 
-- **Firewall sets open in a window:** the **Lists / Firewall sets** switch at the top of the Blocklists page is gone. A **Firewall sets** button sits next to **My list** and **+ Add a list**, at the top of the page, and opens the sets in a window, so the lists stay in view behind it.
+- **Blocklists, one machine per tab:** in the all-instances view, the Blocklists page shows one tab per machine instead of every machine one under the other.
 
 ## [0.37.0] - 2026-12-09
 
