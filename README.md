@@ -182,6 +182,8 @@ fail2ban's client checks that each jail's log files exist when it reads the conf
 
 An agent needs 0.43.0 or later for the `jail.local` copy (several files in one write).
 
+**Copy to other instances.** On a `jail.d` or `filter.d` file, **Copy to…** writes it, unchanged, to the instances you tick, as the `.local` of the same name (a `.conf` filter becomes a `.local` there). For a jail file, the filters it names come along from the source where the target has none of that name; an existing filter is never replaced, and an existing jail file only with **Replace**. Each instance answers on its own, with the same test, reload and rollback as the editor, and every write goes to the audit log (`config.copy`). Check the log paths afterwards: `logpath` often differs from one machine to another.
+
 If any step fails, the old file is put back (and fail2ban reloaded again if it had read the new one), and the page shows fail2ban's error. Every save and removal goes to the audit log.
 
 **Secrets.** API keys, passwords and tokens in jail files (`abuseipdb_apikey`, `smtp_password`, action parameters such as `abuseipdb[abuseipdb_apikey="..."]`) are shown as `********(hidden by BanviewR)`: they never leave the machine, through the web or an agent. A file holding one cannot be saved from the editor. Reading a file's content asks your password again too when your sign-in is not recent.

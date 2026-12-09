@@ -1406,6 +1406,16 @@
       "hint": "Filtre .conf, pas modifiable : une copie en .local prime sur lui et se modifie.",
       "button": "Rendre éditable",
       "done": "{{file}} créé : il prime sur le .conf"
+    },
+    "copy": {
+      "button": "Copier vers…",
+      "title": "Copier {{file}}",
+      "intro": "{{file}} est copié tel quel sur chaque instance cochée, en .local du même nom : test de config, rechargement et retour arrière sur chacune. Vérifiez ensuite les chemins de logs (logpath), souvent différents d'une machine à l'autre.",
+      "filters": "Avec les filtres que la jail utilise, là où ils manquent (un filtre existant ne change jamais)",
+      "overwrite": "Remplacer le fichier là où il existe déjà",
+      "submit": "Copier sur {{count}} instances",
+      "ok": "copié",
+      "failed": "refusé"
     }
   },
   "toast": {

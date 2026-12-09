@@ -319,3 +319,15 @@ export function planJailLocalSplit(jailLocal: string, inJailD: ReadonlySet<strin
     return { jail, file, keys, kept, skipped, content };
   });
 }
+
+// The filters a jail file names (filter = sshd[mode=aggressive] gives sshd), once each; values
+// built from %(...)s or holding anything but a file name are left out
+export function filtersNamed(content: string) {
+  const names = new Set<string>();
+  for (const line of scanIni(content)) {
+    if (line.kind !== 'key' || line.key !== 'filter') continue;
+    const name = line.value.split('[')[0]?.trim() ?? '';
+    if (/^[\w-][\w.-]*$/.test(name)) names.add(name);
+  }
+  return [...names];
+}

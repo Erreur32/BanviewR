@@ -63,3 +63,25 @@ export type SplitJailLocalResult = z.infer<typeof splitJailLocalResult>;
 
 // A .conf filter made editable: copied to the .local of the same name, which fail2ban reads after it
 export const filterLocalBody = z.object({ name: configFileName.refine((n) => n.endsWith('.conf'), 'A .conf file') });
+
+// A jail.d or filter.d file copied to other instances, as the .local of the same name. With
+// filters, the filters a jail file names come along where the target has none of that name.
+export const configCopyBody = z.object({
+  from: z.object({ hostId: z.number().int().positive(), dir: z.enum(EDITABLE_DIRS), name: configFileName }),
+  to: z.array(z.number().int().positive()).min(1).max(50),
+  overwrite: z.boolean(),
+  filters: z.boolean(),
+});
+export const configCopyResult = z.object({
+  results: z.array(
+    z.object({
+      hostId: z.number().int(),
+      ok: z.boolean(),
+      // Files written there, filters first
+      written: z.array(z.string()),
+      code: z.string().nullable(),
+      error: z.string().nullable(),
+    }),
+  ),
+});
+export type ConfigCopyResult = z.infer<typeof configCopyResult>;

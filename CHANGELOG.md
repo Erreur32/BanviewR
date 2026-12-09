@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-09
+
+### For users
+
+- **Copy jails and filters to other instances.** On a `jail.d` or `filter.d` file of the config editor, **Copy to…** writes it unchanged to the ticked instances, as the `.local` of the same name. A jail brings the filters it names where the target has none of that name (an existing filter never changes); an existing jail file is replaced only when asked. Each instance answers on its own, tested, reloaded and rolled back there as in the editor.
+
+### API
+
+- `POST /api/config/copy` (admin session): `{ from: { hostId, dir, name }, to: [hostId], overwrite, filters }`, one result per instance with the files written. Audited as `config.copy`.
+
 ## [0.44.0] - 2026-12-09
 
 ### For users
