@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-09
+
+### For users
+
+- **Agent without Docker: config changes work with jails logging under /home.** Its service hid `/home` (`ProtectHome=yes`), so fail2ban's config test, run before every config change and reload, failed as soon as one jail read a log there. It now sees `/home` read only (`ProtectHome=read-only`), still without writing there. To get it, run the installer again with `--upgrade`.
+- **Binary is now the first choice** in the add-agent window (Docker stays one click away), and the README recommends it: it uses the machine's own `fail2ban-client` and needs no mount for the jails' logs.
+- **Docker agent:** the compose file says that a single jail whose log the container cannot see blocks every config change and reload, with an example line to mount another log folder; fail2ban's refusal now says the same for an agent.
+
+### Under the hood
+
+- Full-rights test of both agents on the test VM, with a jail logging under /home: jails, settings kept in `jail.d`, log level kept in `fail2ban.d`, config editor, jail creation with a new filter, ban and unban, jail reload, blocklists, log, firewall audit. Binary 12 of 12; Docker 9 of 12 until that log folder is mounted, then 12 of 12. Each right removed in turn (`AGENT_CONFIG=read`, `AGENT_WRITE` off, agent stopped) is seen by the central and refused with its reason.
+
 ## [0.40.0] - 2026-12-09
 
 ### For users

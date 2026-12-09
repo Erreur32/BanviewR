@@ -282,7 +282,7 @@ const errorLines = (text: string) =>
 function configFailure(text: string) {
   if (!/Failed during configuration|test configuration failed/.test(text)) return;
   const hint = text.includes('Have not found any log file')
-    ? " (BanviewR's container must see the jails' log files: mount their folder read-only at the same path, see the README)"
+    ? " (fail2ban checks that every jail's log exists: in Docker, BanviewR's or its agent's container must see them, mount their folders read-only at the same path; see the README)"
     : '';
   throw new AppError('VALIDATION', `fail2ban refused the config: ${errorLines(text)}${hint}`);
 }

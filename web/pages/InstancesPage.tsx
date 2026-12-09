@@ -231,7 +231,7 @@ function WayPicker({ way, onChange }: { way: AgentWay; onChange: (way: AgentWay)
     <fieldset className="mb-4">
       <legend className="mb-1 text-sm text-muted">{t('instances.agent.way')}</legend>
       <div className="grid grid-cols-2 gap-2">
-        {(['docker', 'binary'] as const).map((value) => (
+        {(['binary', 'docker'] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -312,7 +312,7 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
   const [central, setCentral] = useState(window.location.origin);
-  const [way, setWay] = useState<AgentWay>(agent.way ?? 'docker');
+  const [way, setWay] = useState<AgentWay>(agent.way ?? 'binary');
   const [rights, setRights] = useState<AgentRights>(agent.rights ?? NO_RIGHTS);
   const [choosing, setChoosing] = useState(!agent.way);
   const version = useQuery(healthQuery).data?.version ?? '';
@@ -404,7 +404,7 @@ function AgentForm({ onCreated, onCancel }: { onCreated: (agent: AgentCode) => v
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
-  const [way, setWay] = useState<AgentWay>('docker');
+  const [way, setWay] = useState<AgentWay>('binary');
   const [rights, setRights] = useState<AgentRights>(NO_RIGHTS);
   const create = useMutation({
     mutationFn: () => api.post<{ code: string; expiresAt: string }>('/agents', { name }),

@@ -247,7 +247,7 @@ describe('localConnector commands', () => {
     const body = `echo "ERROR   Failed during configuration: Have not found any log file for nginx jail" >&2; exit 0`;
     await expect(connector(body).jailAction('x', 'start')).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('mount their folder read-only'),
+      message: expect.stringContaining('mount their folders read-only'),
     });
   });
 

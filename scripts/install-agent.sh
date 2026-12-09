@@ -215,7 +215,8 @@ done
 chmod 600 "$ENV_FILE"
 
 # Root, because fail2ban's socket and the firewall are root-only, but held in: the whole system is
-# read-only for this service except its own folder, fail2ban's run folder, the firewall lock and
+# read-only for this service (/home included: fail2ban checks that every jail's log exists, some live
+# there) except its own folder, fail2ban's run folder, the firewall lock and
 # the three folders AGENT_CONFIG may write (which the agent refuses unless agent.env allows it).
 cat >"$UNIT" <<EOF
 [Unit]
@@ -237,7 +238,7 @@ WorkingDirectory=$STATE
 
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome=read-only
 PrivateTmp=yes
 PrivateDevices=yes
 ReadWritePaths=-/run/fail2ban -/run/xtables.lock
