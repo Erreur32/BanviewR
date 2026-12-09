@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-09
+
+### For users
+
+- **Agents in the menu:** the menu entry and the page are now called **Instances and agents**, so adding an agent (button **+ Add an agent** on that page) is easier to find.
+
 ## [0.39.0] - 2026-12-09
 
 ### For users

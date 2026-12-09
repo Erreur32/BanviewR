@@ -14,7 +14,7 @@
   },
   "nav": {
     "dashboard": "Tableau de bord",
-    "instances": "Instances",
+    "instances": "Instances et agents",
     "jails": "Jails",
     "preferences": "Préférences",
     "menu": "Navigation",
@@ -303,7 +303,7 @@
       "local": "ce serveur",
       "agent": "agent"
     },
-    "title": "Instances",
+    "title": "Instances et agents",
     "intro": "Chaque instance est un fail2ban piloté par BanviewR, avec son propre socket et sa propre base.",
     "detectionTitle": "Fail2ban sur cette machine",
     "mode": {
