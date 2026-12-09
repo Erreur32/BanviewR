@@ -205,7 +205,7 @@ docker exec -it banviewr node --import tsx server/cli.ts reset-password <usernam
 
 Shows the fail2ban of another machine in this BanviewR, next to the local one. A small agent runs on that machine (the same Docker image, or [one binary without Docker](#agent-without-docker)) and connects to this server by itself, over an encrypted WebSocket: nothing listens on the agent's side, there is no port to open there.
 
-1. On this server, Instances, **Add an agent**: give the machine a name, pick **Docker** or **Binary (systemd)** and tick what this server may do there (all off by default). You get a one-time code, valid 15 minutes, inside a ready `docker-compose.yml` (the same as [`docker-compose.agent.yml`](docker-compose.agent.yml), with the rights ticked turned on) or a ready command.
+1. On this server, **Instances and agents** (menu Configure), **Add an agent**: give the machine a name, pick **Docker** or **Binary (systemd)** and tick what this server may do there (all off by default). You get a one-time code, valid 15 minutes, inside a ready `docker-compose.yml` (the same as [`docker-compose.agent.yml`](docker-compose.agent.yml), with the rights ticked turned on) or a ready command.
 2. On the other machine, save that file in a folder and run `docker compose up -d`.
 3. The instance shows as online within seconds: jails, current bans, history, statistics and firewall audit, as for a local instance.
 
@@ -213,7 +213,7 @@ Shows the fail2ban of another machine in this BanviewR, next to the local one. A
 
 For a machine that has fail2ban but no Docker, the agent also comes as a single binary run by systemd. Same agent, same switches, same checks: only the packaging differs.
 
-1. On this server, Instances, **Add an agent**, then **Binary (systemd)**: you get one command, with this server's version, its address, the one-time code and the rights ticked (`--write`, `--config read|write`, `--blocklists`, `--logs`) filled in.
+1. On this server, **Instances and agents** (menu Configure), **Add an agent**, then **Binary (systemd)**: you get one command, with this server's version, its address, the one-time code and the rights ticked (`--write`, `--config read|write`, `--blocklists`, `--logs`) filled in.
 2. On the other machine, run it as root. It downloads [`install-agent.sh`](scripts/install-agent.sh) and the agent binary of that exact version from this project's GitHub releases, checks the binary against the release's `SHA256SUMS`, then installs `/usr/local/bin/banviewr-agent` and the `banviewr-agent` service.
 
 - **Requirements:** Linux amd64 or arm64, systemd, glibc 2.28 or later (Debian 10, Ubuntu 20.04, RHEL 8 and later; not Alpine), fail2ban installed. The binary is about 120 MB: it carries its own Node.js runtime, nothing else to install.
