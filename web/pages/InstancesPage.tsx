@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { type ButtonHTMLAttributes, type FormEvent, useEffect, useRef, useState } from 'react';
+import { type ButtonHTMLAttributes, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EmbeddedStatus, HostRow } from '../../shared/hosts.ts';
 import {
@@ -684,79 +684,114 @@ function StatusBadge({ host }: { host: HostRow }) {
   );
 }
 
-// Behind this server's version: nothing updates by itself, this says what to run on its machine
+// Behind this server's version: one short warning; the command to run there only when the central
+// cannot update it itself
 function AgentUpdate({ agent }: { agent: NonNullable<HostRow['agent']> }) {
   const { t } = useTranslation();
   const version = useQuery(healthQuery).data?.version ?? '';
+  const command = version && !agent.autoUpdate.allowed ? agentUpdateCommand(agent.runtime, version) : null;
   return (
-    <div className="col-span-full">
-      <p className="text-warn">{t('instances.agent.outdated', { version })}</p>
-      {version && !agent.autoUpdate.allowed && (
-        <>
-          <code className="block select-all whitespace-pre-wrap break-all text-text">
-            {agentUpdateCommand(agent.runtime, version)}
-          </code>
-          {agent.runtime === 'binary' && <p>{t('instances.agent.autoUpdate.hint')}</p>}
-        </>
+    <>
+      <Fact warn title={t('instances.agent.outdated', { version })}>
+        {t('instances.agent.short.outdated', { version })}
+      </Fact>
+      {command && (
+        <code
+          className="basis-full select-all whitespace-pre-wrap break-all font-mono text-text"
+          title={agent.runtime === 'binary' ? t('instances.agent.autoUpdate.hint') : undefined}
+        >
+          {command}
+        </code>
       )}
-    </div>
+    </>
   );
 }
 
-// A binary agent's updates: switch here, permission there, last outcome
-function AutoUpdateState({ agent }: { agent: NonNullable<HostRow['agent']> }) {
+// One short fact of a line; its tooltip gives the long version
+function Fact({
+  title,
+  warn = false,
+  mono = false,
+  children,
+}: {
+  title?: string;
+  warn?: boolean;
+  mono?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      title={title}
+      className={`rounded border px-1.5 py-0.5 ${mono ? 'font-mono' : ''} ${warn ? 'border-warn text-warn' : 'border-border text-muted'}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+// A binary agent's updates in one word; the switch here, the permission there and the last
+// outcome in its tooltip
+function AutoUpdateFact({ agent }: { agent: NonNullable<HostRow['agent']> }) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
   const { enabled, allowed, checkedAt, updatedAt, updatedTo, error } = agent.autoUpdate;
   let state = 'off';
   if (!allowed) state = enabled ? 'notAllowed' : 'offThere';
   else if (enabled) state = 'on';
+  const lines = [t(`instances.agent.autoUpdate.${state}`)];
+  if (updatedAt && updatedTo) {
+    lines.push(t('instances.agent.autoUpdate.done', { version: updatedTo, time: formatDateTime(updatedAt) }));
+  }
+  if (enabled && allowed && checkedAt) {
+    lines.push(t('instances.agent.autoUpdate.checked', { time: formatDateTime(checkedAt) }));
+  }
+  if (error) lines.push(t('instances.agent.autoUpdate.failed', { error }));
   return (
-    <>
-      <p className={state === 'notAllowed' ? 'text-warn' : undefined}>{t(`instances.agent.autoUpdate.${state}`)}</p>
-      {updatedAt && updatedTo && (
-        <p>{t('instances.agent.autoUpdate.done', { version: updatedTo, time: formatDateTime(updatedAt) })}</p>
-      )}
-      {error && <p className="text-warn">{t('instances.agent.autoUpdate.failed', { error })}</p>}
-      {enabled && allowed && checkedAt && (
-        <p>{t('instances.agent.autoUpdate.checked', { time: formatDateTime(checkedAt) })}</p>
-      )}
-    </>
+    <Fact title={lines.join('\n')} warn={state === 'notAllowed' || error !== null}>
+      {t(`instances.agent.short.auto.${state}`)}
+    </Fact>
   );
 }
 
-// What the paths column says for an agent instance
+// What the details column says for an agent instance: short facts on one line, warnings below
 function AgentDetails({ agent }: { agent: NonNullable<HostRow['agent']> }) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
-  return (
-    <div className={DETAILS_GRID}>
-      {agent.enrolled ? (
-        <>
-          <p>
-            {t(agent.write ? 'instances.agent.detailsWrite' : 'instances.agent.details', {
-              version: agent.version ?? '?',
-            })}
-          </p>
-          {agent.runtime && <p>{t(`instances.agent.runtime.${agent.runtime}`)}</p>}
-          {agent.outdated && <AgentUpdate agent={agent} />}
-          {agent.runtime === 'binary' && <AutoUpdateState agent={agent} />}
-          <p>
-            {agent.online
-              ? t('instances.agent.online')
-              : t('instances.agent.lastSeen', { time: formatDateTime(agent.lastSeenAt) })}
-          </p>
-        </>
-      ) : (
+  if (!agent.enrolled) {
+    return (
+      <div className={DETAILS}>
         <p>{t(agent.revoked ? 'instances.agent.revokedNote' : 'instances.agent.waiting')}</p>
+        {agent.codeExpiresAt && <p>{t('instances.agent.codeUntil', { time: formatDateTime(agent.codeExpiresAt) })}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className={DETAILS}>
+      {agent.runtime && (
+        <Fact title={t(`instances.agent.runtime.${agent.runtime}`)}>{t(`instances.agent.short.${agent.runtime}`)}</Fact>
+      )}
+      <Fact
+        title={t(agent.write ? 'instances.agent.detailsWrite' : 'instances.agent.details', {
+          version: agent.version ?? '?',
+        })}
+      >
+        {t(agent.write ? 'instances.agent.short.write' : 'instances.agent.short.readOnly')}
+      </Fact>
+      {agent.runtime === 'binary' && <AutoUpdateFact agent={agent} />}
+      {/* Online goes without saying (the status says connected): only its absence is told */}
+      {!agent.online && (
+        <Fact warn title={t('instances.agent.lastSeen', { time: formatDateTime(agent.lastSeenAt) })}>
+          {t('instances.agent.short.offline')}
+        </Fact>
       )}
       {agent.codeExpiresAt && <p>{t('instances.agent.codeUntil', { time: formatDateTime(agent.codeExpiresAt) })}</p>}
+      {agent.outdated && <AgentUpdate agent={agent} />}
     </div>
   );
 }
 
-// Details on up to three columns, two lines high: every row of the table keeps the same height
-const DETAILS_GRID = 'grid min-h-8 grid-cols-[repeat(3,max-content)] content-center gap-x-5 text-xs text-muted';
+// Facts side by side, wrapping only when the window is narrow: every row keeps the same low height
+const DETAILS = 'flex min-h-8 flex-wrap items-center gap-1.5 text-xs text-muted';
 
 // A row action as one icon, named by its tooltip; on: a switch in its on position (green frame)
 function IconAction({
@@ -862,38 +897,48 @@ function InstanceRow({
 
   return (
     <tr>
-      {isAdmin && (
-        // Diagnose and main instance first, where the eye starts reading the line
-        <td>
-          <div className="flex gap-1.5">
-            <IconAction icon="live" label={t('diagnostics.button')} onClick={() => setDiagnosing(true)} />
+      {/* Diagnose and main instance first, where the eye starts reading the line; the green star
+          is the only mark of the main instance, for every role */}
+      <td>
+        <div className="flex gap-1.5">
+          {isAdmin && <IconAction icon="live" label={t('diagnostics.button')} onClick={() => setDiagnosing(true)} />}
+          {(isAdmin || host.primary) && (
             <IconAction
               icon="star"
               on={host.primary}
-              label={t(host.primary ? 'instances.primary' : 'instances.makePrimary')}
+              label={t(host.primary ? 'instances.primaryHint' : 'instances.makePrimary')}
               onClick={() => makePrimary.mutate()}
-              disabled={host.primary || makePrimary.isPending}
+              disabled={!isAdmin || host.primary || makePrimary.isPending}
             />
-          </div>
-          {diagnosing && <DiagnosticsModal hostId={host.id} name={host.name} onClose={() => setDiagnosing(false)} />}
-        </td>
-      )}
+          )}
+        </div>
+        {diagnosing && <DiagnosticsModal hostId={host.id} name={host.name} onClose={() => setDiagnosing(false)} />}
+      </td>
       <td>
         <span className="font-medium">{host.name}</span>{' '}
-        <Badge tone={host.mode === 'agent' ? 'neutral' : 'ok'}>{t(`instances.place.${placeOf(host)}`)}</Badge>{' '}
-        {host.primary && <Badge tone="ok">{t('instances.primary')}</Badge>}
+        <Badge tone={host.mode === 'agent' ? 'neutral' : 'ok'}>
+          {host.agent?.version
+            ? t('instances.agent.short.version', { version: host.agent.version })
+            : t(`instances.place.${placeOf(host)}`)}
+        </Badge>
       </td>
       <td>
         <StatusBadge host={host} />
       </td>
-      <td className="font-mono text-xs text-muted">
+      <td>
         {host.agent ? (
           <AgentDetails agent={host.agent} />
         ) : (
-          <div className={DETAILS_GRID}>
-            <p>{host.socketPath}</p>
-            <p>{host.dbPath}</p>
-            <p>{host.confPath}</p>
+          <div className={DETAILS}>
+            <Fact mono title={t('instances.socketPath')}>
+              {host.socketPath}
+            </Fact>
+            <Fact mono title={t('instances.dbPath')}>
+              {host.dbPath}
+            </Fact>
+            <Fact mono title={t('instances.confPath')}>
+              {host.confPath}
+            </Fact>
           </div>
         )}
       </td>
@@ -1002,9 +1047,7 @@ export function InstancesPage() {
       <ErrorText>{hosts.error && errorText(t, hosts.error)}</ErrorText>
       {hosts.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {hosts.data && (
-        <Table
-          columns={[...(isAdmin ? [''] : []), t('instances.name'), t('instances.status'), t('instances.paths'), '']}
-        >
+        <Table columns={['', t('instances.name'), t('instances.status'), t('instances.paths'), '']}>
           {hosts.data.hosts.map((host) => (
             <InstanceRow
               key={host.id}

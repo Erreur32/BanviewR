@@ -296,7 +296,7 @@
     "loadMore": "Load more"
   },
   "instances": {
-    "primary": "main",
+    "primaryHint": "Main instance: the app opens on it, listed first",
     "makePrimary": "Make main",
     "primarySet": "{{name}} is now the main instance",
     "place": {
@@ -320,7 +320,7 @@
     "name": "Name",
     "status": "Status",
     "paths": "Socket and database",
-    "reachable": "Connected, v{{version}}",
+    "reachable": "Connected, fail2ban {{version}}",
     "error": {
       "UNREACHABLE": "Unreachable (socket access refused or fail2ban stopped)",
       "CLIENT_MISSING": "fail2ban-client missing",
@@ -494,6 +494,22 @@
         "nowOffline": "Update now: the agent is offline",
         "nowNotAllowed": "Update now: not allowed on the machine (installer with --auto-update)",
         "nowUpToDate": "Update now: already up to date"
+      },
+      "short": {
+        "version": "agent {{version}}",
+        "binary": "binary",
+        "container": "Docker",
+        "write": "write",
+        "readOnly": "read-only",
+        "online": "online",
+        "offline": "offline",
+        "auto": {
+          "on": "auto update",
+          "off": "auto update off",
+          "offThere": "auto update not allowed",
+          "notAllowed": "auto update not allowed"
+        },
+        "outdated": "update to {{version}}"
       }
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.3] - 2026-12-09
+
+### For users
+
+- **Instances page, short facts instead of sentences.** An agent's line now reads `binary` (or `Docker`), `write` (or `read-only`), `auto update` and, when it applies, `offline` or `update to 0.42.3`, each with its full explanation in a tooltip; the last check and last update moved into the auto update tooltip. The update command shows only when the central cannot update the agent itself.
+- The name's badge shows the agent's version (`agent 0.42.3`); the status says `Connected, fail2ban 1.1.0`, so the two versions no longer mix. The `main` badge is gone: the green star marks the main instance, for every role.
+- **Firewall page:** a jail's count of banned addresses is red and bold when it holds any, grey at 0.
+
 ## [0.42.2] - 2026-12-09
 
 ### For users

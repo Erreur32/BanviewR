@@ -93,7 +93,8 @@ function HostFirewall({ hostId }: { hostId: number }) {
                   <td className="font-mono text-xs">
                     {a?.target ?? <span className="font-sans text-muted">{t('firewall.notChecked')}</span>}
                   </td>
-                  <td className="text-muted">{i === 0 ? banned : ''}</td>
+                  {/* Addresses held now stand out in red, an empty jail stays grey */}
+                  <td className={banned > 0 ? 'font-semibold text-danger' : 'text-muted'}>{i === 0 ? banned : ''}</td>
                 </tr>
               )),
             )}
