@@ -450,7 +450,7 @@
           "autoUpdate": "mise à jour automatique"
         },
         "autoUpdate": "Mise à jour automatique",
-        "autoUpdateHint": "Le serveur central met l'agent à sa propre version : l'agent télécharge lui-même cette version depuis les releases GitHub du projet et la vérifie (SHA256SUMS). Le serveur central ne choisit que le numéro de version, jamais le code. À activer aussi sur sa ligne, page Instances."
+        "autoUpdateHint": "Le serveur central met l'agent à sa propre version : l'agent télécharge lui-même cette version depuis les releases GitHub du projet et la vérifie (SHA256SUMS). Le serveur central ne choisit que le numéro de version, jamais le code. L'interrupteur de sa ligne, page Instances, s'allume tout seul dès que l'agent se connecte ; vous pourrez l'y couper."
       },
       "change": "Modifier",
       "later": {

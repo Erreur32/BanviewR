@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.2] - 2026-12-09
+
+### For users
+
+- **The Automatic updates box is enough.** An agent installed with `--auto-update` (box **Automatic updates** in the add-agent window) now turns on the auto update switch of its line by itself, the first time it connects with it: no second click on the Instances page. An admin who turns the switch off later keeps it off; only a new install with `--auto-update` turns it on again. Written to the audit log (`agent.autoUpdate`, by system).
+- **Instances page, compact rows:** diagnostics and main instance are now the first icons of each line, before the name; the main instance shows a green star. The paths and the agent's details sit on up to three columns, so every row has the same low height.
+
 ## [0.42.1] - 2026-12-09
 
 ## [0.42.1] - 2026-12-09

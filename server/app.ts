@@ -90,7 +90,22 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
             autoUpdateAllowed: presence.autoUpdate,
           }
         : seen;
-      db.update(agents).set(values).where(eq(agents.hostId, hostId)).run();
+      // The machine now allows updates (installed or reinstalled with --auto-update): that box was the
+      // admin's choice, so the switch here turns on with it. Only on that change, never again after:
+      // an admin who turns the switch off later keeps it off
+      const before = presence && db.select().from(agents).where(eq(agents.hostId, hostId)).get();
+      const switchOn = presence?.autoUpdate && before && !before.autoUpdateAllowed && !before.autoUpdate;
+      db.update(agents)
+        .set(switchOn ? { ...values, autoUpdate: true } : values)
+        .where(eq(agents.hostId, hostId))
+        .run();
+      if (switchOn) {
+        recordAudit(
+          db,
+          { principal: null, ip: 'system' },
+          { action: 'agent.autoUpdate', ok: true, hostId, detail: 'on' },
+        );
+      }
     }),
   );
   // Read-only: the connector itself refuses changes, whoever asks (route, MCP, background task)
