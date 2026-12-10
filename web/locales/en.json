@@ -1238,7 +1238,16 @@
     "loglevel": "fail2ban level",
     "loglevelHint": "What fail2ban writes to its log: NOTICE the bans, INFO each attempt found as well, DEBUG much more (the file grows fast).",
     "loglevelSaved": "Log level changed and saved in fail2ban.d.",
-    "loglevelApplied": "Log level changed, but fail2ban.d cannot be written: a fail2ban restart will put it back."
+    "loglevelApplied": "Log level changed, but fail2ban.d cannot be written: a fail2ban restart will put it back.",
+    "eventNames": {
+      "found": "Failure",
+      "ban": "Ban",
+      "unban": "Unban",
+      "restore": "Ban restored",
+      "already": "Already banned"
+    },
+    "instance": "Machine",
+    "leftOut": "Not in this view (log unreadable or machine unreachable): {{names}}."
   },
   "attempts": {
     "intro": "The addresses fail2ban is counting now: their failures within the jail's window (findtime), against its maxretry. An address at maxretry minus one is banned at its next failure. Read from fail2ban's log, refreshed every 15 s.",
@@ -1725,5 +1734,22 @@
     "bannerText": "You have v{{current}}.",
     "close": "Close (until the next version)",
     "linkTitle": "v{{version}} available (installed: v{{current}}): see what is new"
+  },
+  "ipInfo": {
+    "netName": "Network",
+    "holder": "Holder",
+    "range": "Range",
+    "country": "Country (registry)",
+    "abuse": "Report abuse",
+    "hostnames": "Host name (reverse DNS)",
+    "dates": "Dates",
+    "registered": "registered {{date}}",
+    "updated": "changed {{date}}",
+    "source": "Source: {{registry}} (RDAP)",
+    "unknownPlace": "Unknown place",
+    "noGeo": "No GeoIP database loaded: Admin, Geolocation.",
+    "whois": "Whois (RDAP)",
+    "asking": "Asking…",
+    "whoisHint": "Sends this address to rdap.org then its registry (RIPE, ARIN...), and looks up its name through the server's DNS."
   }
 }

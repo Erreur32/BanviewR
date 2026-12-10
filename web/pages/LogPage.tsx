@@ -2,13 +2,16 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LOGLEVELS, type Loglevel } from '../../shared/fail2ban.ts';
-import { LOG_PAGE, type LogLine, type LogResult } from '../../shared/logs.ts';
+import type { IpGeo } from '../../shared/geoip.ts';
+import { type AllLogResult, LOG_PAGE, type LogLine, type LogResult } from '../../shared/logs.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
-import { Badge, Button, CheckboxField, ErrorText, Notice, Table } from '../components/ui.tsx';
+import { HostTag } from '../components/HostTag.tsx';
+import { Flag, useCountryName } from '../components/IpOrigin.tsx';
+import { Badge, Button, CheckboxField, ErrorText, Notice } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
-import { useHostWritable } from '../hosts.ts';
+import { ALL_HOSTS, useHostWritable } from '../hosts.ts';
 import { useSettled } from '../settled.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { IpLink } from './JailsPage.tsx';
@@ -34,42 +37,120 @@ const queryOf = (filters: LogFilters, before?: number) => {
 };
 
 // fail2ban's log lines, newest first, page by page: the reader of the Log page and of an address
+// In the global view: every instance's lines merged by time, each with its instance
+type LogPageResult = LogResult & Partial<Pick<AllLogResult, 'unreadable' | 'unreachable'>>;
+const readAll = async (query: string): Promise<LogPageResult> => {
+  const all = await api.get<AllLogResult>(`/all/logs?${query}`);
+  return { ...all, path: null, readable: true };
+};
+
 export function useLogLines(hostId: number, filters: LogFilters, live = false) {
   return useInfiniteQuery({
     queryKey: ['hosts', hostId, 'logs', filters],
-    queryFn: ({ pageParam }) => api.get<LogResult>(`/hosts/${hostId}/logs?${queryOf(filters, pageParam)}`),
+    queryFn: ({ pageParam }) =>
+      hostId === ALL_HOSTS
+        ? readAll(queryOf(filters, pageParam))
+        : api.get<LogPageResult>(`/hosts/${hostId}/logs?${queryOf(filters, pageParam)}`),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.more ? last.lines.at(-1)?.time : undefined),
     refetchInterval: live ? REFRESH_MS : false,
   });
 }
 
-export function LogTable({ hostId, lines }: Readonly<{ hostId: number; lines: LogLine[] }>) {
+// Each kind of line in its colour: a ban stands out, an unban reads as done
+const EVENT_LOOK: Record<string, { badge: 'danger' | 'warn' | 'ok' | 'accent' | 'neutral'; row: string }> = {
+  ban: { badge: 'danger', row: 'border-l-danger bg-danger/5' },
+  restore: { badge: 'danger', row: 'border-l-danger/60' },
+  found: { badge: 'warn', row: 'border-l-warn/70' },
+  unban: { badge: 'ok', row: 'border-l-ok/70' },
+  already: { badge: 'neutral', row: 'border-l-border' },
+};
+const LEVEL_ROW: Record<string, string> = {
+  ERROR: 'border-l-danger',
+  CRITICAL: 'border-l-danger',
+  WARNING: 'border-l-warn',
+};
+
+// Its own table, not the shared one: the message takes the room left and wraps, the other columns
+// stay narrow on one line
+export function LogTable({
+  hostId,
+  lines,
+  geo = {},
+}: Readonly<{ hostId: number; lines: LogLine[]; geo?: Record<string, IpGeo> }>) {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
+  const countryName = useCountryName();
+  const head = 'whitespace-nowrap px-3 py-2 font-medium';
+  const merged = lines.some((l) => l.hostId !== undefined);
   return (
-    <Table columns={[t('logs.time'), t('logs.level'), t('logs.jail'), t('logs.message')]}>
-      {lines.map((line, i) => (
-        // Several lines can share a millisecond: the position tells them apart
-        // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id, and pages only grow at the end
-        <tr key={`${line.time}-${i}`}>
-          <td className="whitespace-nowrap text-xs text-muted">{formatDate(new Date(line.time).toISOString())}</td>
-          <td>
-            <Badge tone={LEVEL_TONES[line.level] ?? 'neutral'}>{line.level}</Badge>
-          </td>
-          <td className="text-xs">{line.jail ?? ''}</td>
-          <td className="font-mono text-xs break-all">
-            {line.ip && line.event ? (
-              <>
-                {t(`logs.events.${line.event}`)} <IpLink hostId={hostId} ip={line.ip} />
-              </>
-            ) : (
-              line.message
-            )}
-          </td>
-        </tr>
-      ))}
-    </Table>
+    <div className="overflow-x-auto rounded-md border border-border">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-bg1 text-xs text-muted">
+          <tr>
+            <th className={head}>{t('logs.time')}</th>
+            {merged && <th className={head}>{t('logs.instance')}</th>}
+            <th className={head}>{t('logs.level')}</th>
+            <th className={head}>{t('logs.jail')}</th>
+            <th className={`${head} w-full`}>{t('logs.message')}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {lines.map((line, i) => {
+            const look = line.event ? EVENT_LOOK[line.event] : undefined;
+            const where = line.ip ? geo[line.ip] : null;
+            return (
+              <tr
+                // Several lines can share a millisecond: the position tells them apart
+                // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id, and pages only grow at the end
+                key={`${line.time}-${i}`}
+                className={`border-l-2 ${look?.row ?? LEVEL_ROW[line.level] ?? 'border-l-transparent'}`}
+              >
+                <td className="whitespace-nowrap px-3 py-1.5 align-top font-mono text-xs text-muted">
+                  {formatDate(new Date(line.time).toISOString())}
+                </td>
+                {merged && (
+                  <td className="px-3 py-1.5 align-top">
+                    {line.hostId !== undefined && <HostTag hostId={line.hostId} />}
+                  </td>
+                )}
+                <td className="px-3 py-1.5 align-top">
+                  <Badge tone={LEVEL_TONES[line.level] ?? 'neutral'}>{line.level}</Badge>
+                </td>
+                <td className="whitespace-nowrap px-3 py-1.5 align-top text-xs font-medium text-accent">
+                  {line.jail ?? ''}
+                </td>
+                <td className="px-3 py-1.5 align-top">
+                  {line.ip && line.event ? (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Badge tone={look?.badge ?? 'neutral'}>{t(`logs.eventNames.${line.event}`)}</Badge>
+                      {where?.country && (
+                        <span title={countryName(where.country)}>
+                          <Flag code={where.country} />
+                        </span>
+                      )}
+                      <span className="font-mono text-xs">
+                        <IpLink hostId={line.hostId ?? hostId} ip={line.ip} />
+                      </span>
+                      {where?.org && (
+                        <span
+                          className="truncate text-xs text-muted"
+                          title={where.asn ? `AS${where.asn} ${where.org}` : where.org}
+                        >
+                          {where.org}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-xs break-words text-text/90">{line.message}</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -89,18 +170,26 @@ function LogResults({
   const { t } = useTranslation();
   const first = log.data?.pages[0];
   const lines = log.data?.pages.flatMap((p) => p.lines) ?? [];
+  const geo = Object.assign({}, ...(log.data?.pages.map((p) => p.geo ?? {}) ?? []));
   return (
     <>
       <ErrorText>{log.error && errorText(t, log.error)}</ErrorText>
       {log.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {first && !first.readable && <LogUnreadable path={first.path} />}
+      {(first?.unreadable?.length ?? 0) + (first?.unreachable?.length ?? 0) > 0 && (
+        <Notice>
+          {t('logs.leftOut', {
+            names: [...(first?.unreadable ?? []), ...(first?.unreachable ?? [])].map((h) => h.name).join(', '),
+          })}
+        </Notice>
+      )}
       {first?.readable &&
         (lines.length === 0 ? (
           <p className="text-sm text-muted">{empty}</p>
         ) : (
           <>
-            {source && <p className="text-xs text-muted">{t('logs.source', { path: first.path })}</p>}
-            <LogTable hostId={hostId} lines={lines} />
+            {source && first.path && <p className="text-xs text-muted">{t('logs.source', { path: first.path })}</p>}
+            <LogTable hostId={hostId} lines={lines} geo={geo} />
           </>
         ))}
       {log.hasNextPage && (
@@ -197,9 +286,11 @@ function HostLog({ hostId }: Readonly<{ hostId: number }>) {
         </select>
         <CheckboxField label={t('logs.eventsOnly')} checked={events} onChange={(e) => setEvents(e.target.checked)} />
         <CheckboxField label={t('logs.live')} checked={live} onChange={(e) => setLive(e.target.checked)} />
-        <div className="ml-auto">
-          <LoglevelPicker hostId={hostId} />
-        </div>
+        {hostId !== ALL_HOSTS && (
+          <div className="ml-auto">
+            <LoglevelPicker hostId={hostId} />
+          </div>
+        )}
       </div>
       <LogResults hostId={hostId} log={log} empty={t('logs.empty')} source />
     </div>
@@ -212,7 +303,7 @@ export function LogPage() {
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('logs.title')}</h1>
       <p className="text-sm text-muted">{t('logs.intro')}</p>
-      <HostSwitch>{(hostId) => <HostLog key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostSwitch global>{(hostId) => <HostLog key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

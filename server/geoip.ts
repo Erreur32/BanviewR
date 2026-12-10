@@ -37,6 +37,17 @@ export function memoized(locate: Locate): Locate {
     return seen.get(ip) ?? null;
   };
 }
+// Country and operator of each address of some log lines, those the local files know
+export function geoOfLines(locate: Locate, lines: { ip: string | null }[]) {
+  const ips = new Set(lines.flatMap((l) => (l.ip ? [l.ip] : [])));
+  return Object.fromEntries(
+    [...ips].flatMap((ip) => {
+      const found = locate(ip);
+      return found ? [[ip, found] as const] : [];
+    }),
+  );
+}
+
 // With the published range it falls in (CDN, public DNS, crawler), so a ban there gets noticed
 export const located = <T extends { ip: string }>(locate: Locate, rows: T[]) =>
   rows.map((row) => ({ ...row, geo: locate(row.ip), safe: safeRangeOf(row.ip) }));

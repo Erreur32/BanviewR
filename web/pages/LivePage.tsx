@@ -6,6 +6,7 @@ import { api } from '../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { BarAxis, Legend, StackedBars, Swatch } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
+import { JailWithHost } from '../components/HostTag.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
 import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
@@ -125,7 +126,7 @@ function HostLive({ hostId }: { hostId: number }) {
                 <td>
                   <span className="inline-flex items-center gap-1.5">
                     <Swatch color={colorOf(ban.jail)} />
-                    {ban.jail}
+                    <JailWithHost name={ban.jail} />
                   </span>
                 </td>
                 <td className="font-mono text-xs">

@@ -70,15 +70,15 @@ type Part = { name: string; value: number; color: string };
 function ChartTooltip({ left, title, parts }: { left: number; title: string; parts: Part[] }) {
   return (
     <div
-      className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-md border border-border bg-bg2 px-3 py-2 text-xs shadow-lg"
+      className="pointer-events-none absolute top-0 z-10 w-max min-w-48 max-w-[min(32rem,90vw)] rounded-md border border-border bg-bg2 px-3 py-2 text-xs shadow-lg"
       style={{ left: `${left}%`, transform: `translateX(${left > 70 ? '-100%' : left < 30 ? '0' : '-50%'})` }}
     >
-      <p className="mb-1 font-semibold">{title}</p>
+      <p className="mb-1 whitespace-nowrap font-semibold">{title}</p>
       {parts
         .filter((p) => p.value > 0)
         .map((part) => (
           <p key={part.name} className="flex items-center justify-between gap-3 text-muted">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <Swatch color={part.color} />
               {part.name}
             </span>

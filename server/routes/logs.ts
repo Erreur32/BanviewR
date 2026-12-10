@@ -5,6 +5,7 @@ import { loglevel, loglevelResult } from '../../shared/fail2ban.ts';
 import { attemptsResult, logQuery, logResult } from '../../shared/logs.ts';
 import { readAttempts } from '../attempts.ts';
 import { getHost } from '../db/queries.ts';
+import { geoOfLines } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { changeLoglevel } from '../jailSettings.ts';
 
@@ -21,7 +22,10 @@ export const logRoutes: FastifyPluginCallbackZod = (app, _opts, done) => {
       config: LOG_READ,
       schema: { params: hostParams, querystring: logQuery, response: { 200: okResponse(logResult.shape) } },
     },
-    async (req) => ok(await connector(req.params.hostId).logLines(req.query)),
+    async (req) => {
+      const result = await connector(req.params.hostId).logLines(req.query);
+      return ok({ ...result, geo: geoOfLines(app.geo.locate, result.lines) });
+    },
   );
 
   app.get(

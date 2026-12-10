@@ -14,6 +14,7 @@ import {
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
+import { JailWithHost } from '../components/HostTag.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
 import {
   Badge,
@@ -456,7 +457,9 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
       <td>
         <IpOrigin geo={ban.geo} safe={ban.safe} />
       </td>
-      <td>{ban.jail}</td>
+      <td>
+        <JailWithHost name={ban.jail} />
+      </td>
       <td className="whitespace-nowrap text-muted">{formatDate(ban.bannedAt)}</td>
       <td className="whitespace-nowrap text-muted">
         {ban.bantime === -1 ? t('jails.permanent') : formatDate(expiresAt)}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ipGeo } from './geoip.ts';
 
 // fail2ban's own log (fail2ban.log), read where fail2ban runs: this server or the agent's machine.
 export const logEvent = z.enum(['found', 'ban', 'unban', 'restore', 'already']);
@@ -13,6 +14,8 @@ export const logLine = z.object({
   jail: z.string().max(128).nullable(),
   ip: z.string().max(64).nullable(),
   event: logEvent.nullable(),
+  // The instance it comes from, in the global view only
+  hostId: z.number().int().optional(),
 });
 export type LogLine = z.infer<typeof logLine>;
 
@@ -39,8 +42,21 @@ export const logResult = z.object({
   // Newest first
   lines: z.array(logLine),
   more: z.boolean(),
+  // Country and operator of each address on the page, from the central's local GeoIP database
+  geo: z.record(z.string(), ipGeo).optional(),
 });
 export type LogResult = z.infer<typeof logResult>;
+
+// Every instance's log, newest first: the same pages, one before= for all of them
+export const allLogResult = z.object({
+  lines: z.array(logLine),
+  more: z.boolean(),
+  geo: z.record(z.string(), ipGeo),
+  // Instances whose log is not a readable file, and those that did not answer
+  unreadable: z.array(z.object({ hostId: z.number().int(), name: z.string() })),
+  unreachable: z.array(z.object({ hostId: z.number().int(), name: z.string() })),
+});
+export type AllLogResult = z.infer<typeof allLogResult>;
 
 // Failures counted per address and jail since the jail's findtime, or since its last ban there
 export const attempt = z.object({

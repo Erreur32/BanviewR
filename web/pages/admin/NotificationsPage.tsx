@@ -297,16 +297,25 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
 
   return (
     <tr>
+      {/* Two lines at most per cell: what it is, then its detail */}
       <td>
-        {webhook.name} {!webhook.enabled && <Badge>{t('notifications.disabled')}</Badge>}
-        <p className="flex items-center gap-1 text-xs text-muted">
-          <KindIcon kind={webhook.kind} size={14} /> {t(`notifications.kinds.${webhook.kind}`)}
+        <p className="flex items-center gap-2 whitespace-nowrap">
+          <KindIcon kind={webhook.kind} size={14} />
+          <span className="font-medium">{webhook.name}</span>
+          <span className="text-xs text-muted">{t(`notifications.kinds.${webhook.kind}`)}</span>
+          {!webhook.enabled && <Badge>{t('notifications.disabled')}</Badge>}
         </p>
-        <p className="max-w-xs text-xs text-muted">{filtersSummary(t, webhook)}</p>
+        <p className="max-w-sm truncate text-xs text-muted" title={filtersSummary(t, webhook)}>
+          {filtersSummary(t, webhook)}
+        </p>
       </td>
-      <td className="font-mono text-xs text-muted">{webhook.destination}</td>
       <td>
-        <div className="space-y-1">
+        <p className="max-w-xs truncate font-mono text-xs text-muted" title={webhook.destination}>
+          {webhook.destination}
+        </p>
+      </td>
+      <td>
+        <div className="flex flex-nowrap gap-4">
           <CheckboxField
             label={t('notifications.onBans')}
             checked={webhook.onBans}
@@ -325,12 +334,14 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
         ) : webhook.lastError === '' ? (
           <Badge tone="ok">{t('notifications.sentOk')}</Badge>
         ) : (
-          <Badge tone="danger">{webhook.lastError}</Badge>
+          <span className="inline-block max-w-48 truncate align-middle" title={webhook.lastError}>
+            <Badge tone="danger">{webhook.lastError}</Badge>
+          </span>
         )}
         <p className="mt-1 whitespace-nowrap text-xs text-muted">{formatDate(webhook.lastSentAt)}</p>
       </td>
       <td>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-nowrap justify-end gap-2">
           <Button
             size="sm"
             variant="secondary"
