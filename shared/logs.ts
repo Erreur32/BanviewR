@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ipGeo } from './geoip.ts';
 
 // fail2ban's own log (fail2ban.log), read where fail2ban runs: this server or the agent's machine.
-export const logEvent = z.enum(['found', 'ban', 'unban', 'restore', 'already']);
+export const logEvent = z.enum(['found', 'ban', 'unban', 'restore', 'already', 'ignore']);
 export type LogEvent = z.infer<typeof logEvent>;
 
 export const logLine = z.object({

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-10
+
+### For users
+
+- **Log page: allow-listed addresses read like the other events.** fail2ban's "Ignore 192.168.32.206 by ip" lines now show an "Allow list" badge, the flag, the address and its network, and why fail2ban left it alone: the jail's ignoreip, the machine's own address (ignoreself), a DNS name in ignoreip or ignorecommand. "Lines about an address" includes them. An agent older than this version sends them as plain text, as before.
+
 ## [0.54.2] - 2026-12-10
 
 ### Security

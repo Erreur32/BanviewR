@@ -26,9 +26,12 @@ const EVENTS: [string, LogEvent][] = [
   ['Ban ', 'ban'],
   ['Unban ', 'unban'],
   ['Found ', 'found'],
+  // An address of ignoreip, the machine's own (ignoreself) or cleared by ignorecommand: never banned
+  ['Ignore ', 'ignore'],
 ];
 
-// "[sshd] Found 1.2.3.4 - 2026-12-05 00:10:29", "[sshd] Ban 1.2.3.4", "[sshd] 1.2.3.4 already banned"
+// "[sshd] Found 1.2.3.4 - 2026-12-05 00:10:29", "[sshd] Ban 1.2.3.4", "[sshd] 1.2.3.4 already banned",
+// "[sshd] Ignore 1.2.3.4 by ip"
 function eventOf(message: string): Pick<LogLine, 'jail' | 'ip' | 'event'> {
   if (!message.startsWith('[')) return { jail: null, ip: null, event: null };
   const close = message.indexOf('] ');
