@@ -71,6 +71,15 @@ export const firewallAlignment = z.object({
 });
 export type FirewallAlignment = z.infer<typeof firewallAlignment>;
 
+// The last alignment the hourly check (or a visit to the Firewall page) recorded for an instance
+export const storedAlignment = z.object({
+  state: z.enum(['aligned', 'issues']),
+  // The critical and warning kinds found
+  kinds: z.array(alignmentKind),
+  checkedAt: z.string(),
+});
+export type StoredAlignment = z.infer<typeof storedAlignment>;
+
 export const firewallAudit = z.object({
   // What BanviewR could read: false means missing tool or no permission (root, NET_ADMIN in Docker)
   readable: z.object({ iptables: z.boolean(), ipset: z.boolean(), nftables: z.boolean() }),

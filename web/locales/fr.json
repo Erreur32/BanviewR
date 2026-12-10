@@ -1627,7 +1627,22 @@
       "saved": "banaction appliquée",
       "problemDefault": "{{tools}} absent, aucun ban ne peut passer",
       "problemJail": "action {{action}}, {{tools}} absent",
-      "tools": "Pare-feu"
+      "tools": "Pare-feu",
+      "aligned": "✓ Pare-feu aligné",
+      "notAligned_one": "Pare-feu : {{count}} point à revoir",
+      "notAligned_other": "Pare-feu : {{count}} points à revoir",
+      "alignUnknown": "Pare-feu : pas encore vérifié",
+      "alignNone": "Vérifié dans l’heure, ou en ouvrant sa page Pare-feu",
+      "alignChecked": "Vérifié le {{date}}. Cliquer pour le détail.",
+      "alignKinds": {
+        "legacy-mixed": "iptables-legacy à côté de nftables",
+        "two-managers": "deux gestionnaires actifs",
+        "manager-bypassed": "gestionnaire (ufw ou firewalld) contourné par les jails",
+        "mixed": "jails bannies de plusieurs façons",
+        "leftover": "restes fail2ban inutilisés",
+        "prefer-nft": "nftables conseillé",
+        "docker-forward": "ports Docker hors de portée"
+      }
     },
     "sep": " : ",
     "instances": "Instances",

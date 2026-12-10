@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirewallAlignment } from '../shared/firewall.ts';
-import { recordAlignment } from './firewallWatch.ts';
+import { recordAlignment, storedAlignment } from './firewallWatch.ts';
 import { buildTestApp } from './test-utils.ts';
 
 const sent = vi.hoisted(() => [] as { hostId: number; state: string; issues: string[] }[]);
@@ -47,5 +47,13 @@ describe('firewall alignment watch', () => {
   it('speaks up at the first look only when there are issues', () => {
     recordAlignment(app, 1, legacyMixed);
     expect(sent).toEqual([{ hostId: 1, state: 'issues', issues: ['legacy-mixed'] }]);
+  });
+
+  it('keeps the last state for the library', () => {
+    expect(storedAlignment(app, 1)).toBeNull();
+    recordAlignment(app, 1, alignment('unknown'));
+    expect(storedAlignment(app, 1)).toBeNull();
+    recordAlignment(app, 1, legacyMixed);
+    expect(storedAlignment(app, 1)).toMatchObject({ state: 'issues', kinds: ['legacy-mixed'] });
   });
 });
