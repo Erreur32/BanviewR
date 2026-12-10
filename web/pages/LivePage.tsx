@@ -36,7 +36,7 @@ function useMinutesInView(box: React.RefObject<HTMLDivElement | null>, rows: str
       }
       const keys = [...seen].map((el) => (el as HTMLElement).dataset.minute ?? '');
       setMinutes((before) => {
-        const next = [...new Set(keys)].sort();
+        const next = [...new Set(keys)].sort((a, b) => a.localeCompare(b));
         return next.join() === before.join() ? before : next;
       });
     });
