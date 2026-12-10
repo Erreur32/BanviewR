@@ -16,6 +16,7 @@ describe('agentCompose', () => {
     expect(yml).toContain('ENROLL_CODE: bvre_abc');
     expect(yml).not.toContain('example.org');
     expect(active(yml).filter((line) => line.startsWith('AGENT_'))).toEqual([]);
+    expect(active(yml)).not.toContain('- /usr:/host/usr:ro');
   });
 
   it('turns on every right ticked, with the volumes it needs', () => {
@@ -29,6 +30,7 @@ describe('agentCompose', () => {
         '- /etc/fail2ban/jail.d:/etc/fail2ban/jail.d',
         '- /etc/fail2ban/filter.d:/etc/fail2ban/filter.d',
         '- /etc/fail2ban/fail2ban.d:/etc/fail2ban/fail2ban.d',
+        '- /usr:/host/usr:ro',
       ]),
     );
   });
@@ -37,6 +39,8 @@ describe('agentCompose', () => {
     const lines = active(agentCompose('https://c', 'bvre_abc', { ...NO_RIGHTS, config: 'read' }));
     expect(lines).toContain('AGENT_CONFIG: "read"');
     expect(lines.some((line) => line.includes('jail.d'))).toBe(false);
+    // The Library's machine profile still reads the host's programs
+    expect(lines).toContain('- /usr:/host/usr:ro');
   });
 
   it('drops what the agent would refuse without AGENT_WRITE', () => {

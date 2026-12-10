@@ -1,5 +1,5 @@
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
-import type { ConfigDir, ConfigFile } from '../../shared/config.ts';
+import type { ConfigDir, ConfigFile, HostActions, MachineProfile } from '../../shared/config.ts';
 import type { MachineFacts } from '../../shared/diagnostics.ts';
 import type {
   BanRow,
@@ -45,6 +45,13 @@ export interface Fail2banConnector {
     files: { name: string; content: string | null }[],
     by?: string,
   ): Promise<void>;
+  // Firewall programs, action.d files, [DEFAULT] banactions and the actions of the running jails
+  machineProfile(): Promise<MachineProfile>;
+  // fail2ban's config test with this file in place, on a copy: throws why this machine would refuse it
+  dryRunConfig(dir: 'jail.d' | 'filter.d', name: string, content: string): Promise<void>;
+  // This machine's own [DEFAULT] banactions in HOST_FILE (both null: file set aside), tested,
+  // reloaded, put back if anything goes wrong
+  setHostActions(actions: HostActions, by?: string): Promise<void>;
   // Whether a change can also be written to the instance's jail.d, so a fail2ban reload keeps it
   configWritable(): Promise<boolean>;
   // Applied at once, then written to jail.d when it can be

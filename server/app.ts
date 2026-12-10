@@ -132,6 +132,10 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
         await app.embedded.enforceIgnoreip();
         return done;
       },
+      async setHostActions(actions, by) {
+        await connector.setHostActions(actions, by);
+        await app.embedded.enforceIgnoreip();
+      },
       async writeConfigFile(dir, name, content, by) {
         await connector.writeConfigFile(dir, name, content, by);
         await app.embedded.enforceIgnoreip();

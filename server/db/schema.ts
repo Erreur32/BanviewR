@@ -347,3 +347,40 @@ export const configTemplateHosts = sqliteTable(
   },
   (t) => [uniqueIndex('config_template_hosts_pair').on(t.templateId, t.hostId)],
 );
+
+// Groups of instances, for the library: a template linked to a group goes to each of its members
+export const hostGroups = sqliteTable(
+  'host_groups',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('host_groups_name').on(t.name)],
+);
+
+export const hostGroupMembers = sqliteTable(
+  'host_group_members',
+  {
+    groupId: integer('group_id')
+      .notNull()
+      .references(() => hostGroups.id, { onDelete: 'cascade' }),
+    hostId: integer('host_id')
+      .notNull()
+      .references(() => hosts.id, { onDelete: 'cascade' }),
+  },
+  (t) => [uniqueIndex('host_group_members_pair').on(t.groupId, t.hostId)],
+);
+
+export const configTemplateGroups = sqliteTable(
+  'config_template_groups',
+  {
+    templateId: integer('template_id')
+      .notNull()
+      .references(() => configTemplates.id, { onDelete: 'cascade' }),
+    groupId: integer('group_id')
+      .notNull()
+      .references(() => hostGroups.id, { onDelete: 'cascade' }),
+  },
+  (t) => [uniqueIndex('config_template_groups_pair').on(t.templateId, t.groupId)],
+);

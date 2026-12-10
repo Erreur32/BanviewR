@@ -9,9 +9,16 @@ import { Button, ConfirmButton, ErrorText, Modal, TextAreaField } from '../compo
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { CheckList, GroupsSection, groupsQuery, MachinesSection } from './LibraryMachines.tsx';
 
 const templatesKey = ['config', 'templates'];
-const STATE_DOT = { same: 'bg-ok', differs: 'bg-danger', missing: 'bg-muted', unreachable: 'bg-warn' } as const;
+const STATE_DOT = {
+  same: 'bg-ok',
+  differs: 'bg-danger',
+  missing: 'bg-muted',
+  incompatible: 'bg-danger ring-2 ring-danger/40',
+  unreachable: 'bg-warn',
+} as const;
 
 // Content and linked instances, changed together
 function EditTemplate({ template, onClose }: Readonly<{ template: ConfigTemplate; onClose: () => void }>) {
@@ -19,9 +26,11 @@ function EditTemplate({ template, onClose }: Readonly<{ template: ConfigTemplate
   const queryClient = useQueryClient();
   const hosts = useQuery(hostsQuery).data?.hosts ?? [];
   const [content, setContent] = useState(template.content);
-  const [hostIds, setHostIds] = useState(template.hosts.map((h) => h.hostId));
+  const groups = useQuery(groupsQuery).data?.groups ?? [];
+  const [hostIds, setHostIds] = useState(template.hostIds);
+  const [groupIds, setGroupIds] = useState(template.groupIds);
   const save = useMutation({
-    mutationFn: () => api.put(`/config/templates/${template.id}`, { content, hostIds }),
+    mutationFn: () => api.put(`/config/templates/${template.id}`, { content, hostIds, groupIds }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: templatesKey });
       notify('success', t('library.saved', { file: `${template.dir}/${template.name}` }));
@@ -39,19 +48,15 @@ function EditTemplate({ template, onClose }: Readonly<{ template: ConfigTemplate
         value={content}
         onChange={(e) => setContent(e.target.value)}
       />
-      <fieldset className="space-y-1">
-        <legend className="mb-1 text-muted">{t('library.linked')}</legend>
-        {hosts.map((h) => (
-          <label key={h.id} className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={hostIds.includes(h.id)}
-              onChange={(e) => setHostIds(e.target.checked ? [...hostIds, h.id] : hostIds.filter((id) => id !== h.id))}
-            />
-            {h.name}
-          </label>
-        ))}
-      </fieldset>
+      <CheckList legend={t('library.linked')} items={hosts} value={hostIds} onChange={setHostIds} />
+      {groups.length > 0 && (
+        <CheckList
+          legend={t('library.linkedGroups')}
+          items={groups.map((g) => ({ ...g, note: `(${g.hostIds.length})` }))}
+          value={groupIds}
+          onChange={setGroupIds}
+        />
+      )}
       <div className="flex gap-2">
         <Button disabled={save.isPending} onClick={() => save.mutate()}>
           {t('library.save')}
@@ -72,6 +77,8 @@ function TemplateCard({ template }: Readonly<{ template: ConfigTemplate }>) {
   const canWrite = useCanChangeFail2ban('admin');
   const hosts = useQuery(hostsQuery).data?.hosts ?? [];
   const nameOf = (id: number) => hosts.find((h) => h.id === id)?.name ?? `#${id}`;
+  const groups = useQuery(groupsQuery).data?.groups ?? [];
+  const viaGroups = groups.filter((g) => template.groupIds.includes(g.id)).map((g) => g.name);
   const [editing, setEditing] = useState(false);
   const [results, setResults] = useState<TemplatePushResult['results'] | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: templatesKey });
@@ -175,6 +182,16 @@ function TemplateCard({ template }: Readonly<{ template: ConfigTemplate }>) {
         ))}
         {template.hosts.length === 0 && <li className="text-xs text-muted">{t('library.noLink')}</li>}
       </ul>
+      {viaGroups.length > 0 && (
+        <p className="text-xs text-muted">{t('library.viaGroups', { groups: viaGroups.join(', ') })}</p>
+      )}
+      {template.hosts
+        .filter((h) => h.state === 'incompatible')
+        .map((h) => (
+          <p key={h.hostId} className="text-xs text-danger">
+            {nameOf(h.hostId)} : {h.error}
+          </p>
+        ))}
       {results
         ?.filter((r) => !r.ok)
         .map((r) => (
@@ -241,6 +258,8 @@ export function LibraryPage() {
           </div>
         );
       })}
+      <GroupsSection />
+      <MachinesSection />
     </div>
   );
 }

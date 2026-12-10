@@ -1488,7 +1488,8 @@
       "same": "identique",
       "differs": "diffère",
       "missing": "absent",
-      "unreachable": "injoignable"
+      "unreachable": "injoignable",
+      "incompatible": "incompatible"
     },
     "push": "Envoyer à {{count}} instances",
     "upToDate": "Tout est à jour",
@@ -1503,6 +1504,41 @@
     "saved": "{{file}} enregistré",
     "add": "Ajouter à la bibliothèque",
     "added": "{{file}} ajouté à la bibliothèque",
-    "search": "Chercher un fichier"
+    "search": "Chercher un fichier",
+    "linkedGroups": "Groupes reliés",
+    "viaGroups": "Par les groupes : {{groups}}",
+    "groups": {
+      "title": "Groupes de machines",
+      "intro": "Reliez un modèle à un groupe : il va sur chacune de ses machines, y compris celles ajoutées au groupe plus tard.",
+      "add": "Groupe",
+      "addTitle": "Nouveau groupe",
+      "editTitle": "Groupe {{name}}",
+      "name": "Nom",
+      "nameHint": "Par exemple nft, ipset ou web.",
+      "members": "Machines du groupe",
+      "empty": "Aucune machine",
+      "edit": "Modifier",
+      "remove": "Supprimer",
+      "saved": "Groupe {{name}} enregistré"
+    },
+    "machines": {
+      "title": "Machines",
+      "intro": "Ce que le pare-feu de chaque machine sait faire. Les modèles ne fixent jamais d'action de ban : chaque jail prend la banaction de sa machine, réglée ici.",
+      "present": "installé",
+      "absent": "absent",
+      "toolsUnknown": "Programmes du pare-feu non visibles d'ici (conteneur à côté d'un fail2ban de l'hôte : montez /usr de l'hôte en lecture seule sur /host/usr).",
+      "ownFile": "fichier machine",
+      "edit": "Régler la banaction",
+      "formTitle": "banaction de {{name}}",
+      "formIntro": "Écrit dans jail.d/zz-banviewr-host.local de cette machine, testé et rechargé, remis en arrière si fail2ban refuse. Vide : la valeur de jail.conf ou jail.local revient.",
+      "inherited": "(héritée de jail.conf / jail.local)",
+      "lacks": "manque {{tools}}",
+      "banactionHint": "Utilisée par les jails sur des ports précis. Actuelle : {{current}}",
+      "allportsHint": "Utilisée par les jails qui bloquent tous les ports. Actuelle : {{current}}",
+      "apply": "Appliquer",
+      "saved": "banaction appliquée",
+      "problemDefault": "banaction {{action}} : {{tools}} absent, aucun ban ne peut passer",
+      "problemJail": "{{jail}} : action {{action}}, {{tools}} absent"
+    }
   }
 }

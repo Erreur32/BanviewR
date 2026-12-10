@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-10
+
+### For users
+
+- **Library: machines with different firewalls.** A **Machines** section shows, for each instance, its firewall programs (`iptables`, `ipset`, `nft`, `firewalld`, `ufw`), its `[DEFAULT] banaction`, and each jail whose action needs a missing program. **Set the banaction** writes the machine's own `jail.d/zz-banviewr-host.local` (tested, reloaded, rolled back if refused): templates never set an action, so the same template works everywhere and each machine bans with what it has.
+- **Library: incompatible.** A fifth state on template cards: fail2ban on that instance would refuse the file (its config test run on a copy of the folder, nothing written there), or the machine's banaction needs a program it lacks. The reason shows under the card; nothing is sent there.
+- **Library: machine groups.** Groups of instances (`nft`, `ipset`, `web`...), created from a **+ Group** button; a template linked to a group reaches every member, those added later included.
+- **Host programs in Docker.** `docker-compose.yml` mounts `/usr` read-only at `/host/usr`, and the agent compose of **Add an agent** does when `AGENT_CONFIG` is on, so BanviewR can tell which firewall programs the machine has. Without it they show as unknown and nothing is flagged.
+
+### API
+
+- `GET /api/config/machines`, `PUT /api/config/machines/:hostId` (banaction, banaction_allports), `GET/POST /api/config/groups`, `PUT/DELETE /api/config/groups/:id`; templates take `groupIds` and answer `hostIds`, `groupIds` and the state `incompatible`. Admin session, password asked again for changes, audited as `library.hostActions` and `group.*`.
+
+### Under the hood
+
+- Agent methods `machineProfile`, `dryRunConfig` and `setHostActions` (agents 0.47.0 or later, with `AGENT_CONFIG`; older agents simply show no profile). Tables `host_groups`, `host_group_members`, `config_template_groups` (migration 0020). Machine files (`zz-banviewr-host.local`, `zz-banviewr.local`) cannot go into the library.
+
 ## [0.46.2] - 2026-12-10
 
 ### Fixed

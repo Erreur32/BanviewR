@@ -88,13 +88,18 @@ export type ConfigCopyResult = z.infer<typeof configCopyResult>;
 
 // The config library: files kept on the central and linked to instances. Each link says how the
 // instance's copy compares: same, differs, missing, or unreachable (the error says why).
-export const templateState = z.enum(['same', 'differs', 'missing', 'unreachable']);
+// incompatible: fail2ban on that machine would refuse it, or its own banaction cannot work there
+// (error says why); sending it is pointless until that is fixed.
+export const templateState = z.enum(['same', 'differs', 'missing', 'incompatible', 'unreachable']);
 export const configTemplate = z.object({
   id: z.number().int(),
   dir: z.enum(EDITABLE_DIRS),
   name: z.string(),
   content: z.string(),
   updatedAt: z.string(),
+  // Linked one by one, and through groups: hosts holds them all, each once
+  hostIds: z.array(z.number().int()),
+  groupIds: z.array(z.number().int()),
   hosts: z.array(z.object({ hostId: z.number().int(), state: templateState, error: z.string().nullable() })),
 });
 export type ConfigTemplate = z.infer<typeof configTemplate>;
@@ -105,6 +110,7 @@ export const templateCreateBody = z.object({
 export const templateUpdateBody = z.object({
   content: z.string().min(1).max(CONFIG_FILE_MAX),
   hostIds: z.array(z.number().int().positive()).max(200),
+  groupIds: z.array(z.number().int().positive()).max(100).default([]),
 });
 export const templateHostsBody = z.object({ hostIds: z.array(z.number().int().positive()).min(1).max(200) });
 export const templatePullBody = z.object({ hostId: z.number().int().positive() });
@@ -114,3 +120,97 @@ export const templatePushResult = z.object({
   ),
 });
 export type TemplatePushResult = z.infer<typeof templatePushResult>;
+
+// Groups of instances ("nft", "ipset", "web"): a template linked to a group goes to every member,
+// a machine added to the group later included
+export const hostGroup = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  hostIds: z.array(z.number().int()),
+});
+export type HostGroup = z.infer<typeof hostGroup>;
+export const hostGroupBody = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[\p{L}\p{N} ._-]+$/u, 'Letters, digits, spaces, dots, dashes'),
+  hostIds: z.array(z.number().int().positive()).max(200),
+});
+
+// What a machine's firewall can do, so the library can tell a file that cannot work there.
+// Looked for where fail2ban runs; null when BanviewR cannot see that machine's programs (in a
+// container next to a host fail2ban, without the host's /usr mounted at /host/usr).
+export const FIREWALL_TOOLS = ['iptables', 'ipset', 'nft', 'firewalld', 'ufw'] as const;
+export const firewallTool = z.enum(FIREWALL_TOOLS);
+export type FirewallTool = z.infer<typeof firewallTool>;
+export const firewallTools = z.object({
+  iptables: z.boolean(),
+  ipset: z.boolean(),
+  nft: z.boolean(),
+  firewalld: z.boolean(),
+  ufw: z.boolean(),
+});
+export type FirewallTools = z.infer<typeof firewallTools>;
+// A plain action.d name: no parameters, nothing a shell could read
+export const actionName = z.string().regex(/^[A-Za-z0-9][\w.-]{0,63}$/, 'Invalid action name');
+const banactions = z.object({
+  banaction: z.string().max(200).nullable(),
+  banactionAllports: z.string().max(200).nullable(),
+});
+export const machineProfile = z.object({
+  tools: firewallTools.nullable(),
+  // The action.d files there (names without .conf or .local)
+  actions: z.array(z.string().max(80)).max(1000),
+  // [DEFAULT] as fail2ban reads it, BanviewR's machine file included
+  defaults: banactions,
+  // BanviewR's machine file (HOST_FILE), null when there is none
+  hostFile: banactions.nullable(),
+  // The actions each running jail uses now
+  jails: z.array(z.object({ jail: z.string().max(128), actions: z.array(z.string().max(128)).max(50) })).max(500),
+});
+export type MachineProfile = z.infer<typeof machineProfile>;
+// jail.d file holding this machine's own [DEFAULT] banaction: the library's templates never set
+// one, so the same template works on every machine. Read after jail.local and the other jail.d files.
+export const HOST_FILE = 'zz-banviewr-host.local';
+export const hostActionsBody = z.object({
+  banaction: actionName.nullable(),
+  banactionAllports: actionName.nullable(),
+});
+export type HostActions = z.infer<typeof hostActionsBody>;
+// One machine on the library page: its profile, what cannot work there and why
+export const machineEntry = z.object({
+  hostId: z.number().int(),
+  profile: machineProfile.nullable(),
+  // Why there is no profile (agent too old, AGENT_CONFIG off, offline)
+  error: z.string().nullable(),
+  problems: z.array(z.object({ jail: z.string().nullable(), action: z.string(), missing: z.array(firewallTool) })),
+});
+export type MachineEntry = z.infer<typeof machineEntry>;
+
+// The firewall programs an action.d file runs, read from its name (fail2ban's own files follow it).
+// Unknown names (mail, cloudflare, route) need none of them.
+export function toolsFor(action: string): FirewallTool[] {
+  const name = action.toLowerCase();
+  if (name.startsWith('firewallcmd')) return ['firewalld'];
+  if (name.startsWith('ufw')) return ['ufw'];
+  if (name.startsWith('nftables') || name.startsWith('nft-')) return ['nft'];
+  if (name.startsWith('iptables') && name.includes('ipset')) return ['iptables', 'ipset'];
+  if (name.startsWith('iptables')) return ['iptables'];
+  if (name.startsWith('shorewall-ipset')) return ['ipset'];
+  return [];
+}
+
+// The action a [DEFAULT] value names: "iptables-multiport[blocktype=DROP]" is iptables-multiport,
+// "%(banaction_allports)s" names none by itself
+export function actionOf(value: string | null) {
+  const name = value?.trim().match(/^[A-Za-z0-9][\w.-]*/)?.[0];
+  return name ?? null;
+}
+
+// The tools an action needs that the machine lacks (none when its tools are unknown)
+export function missingTools(action: string, tools: FirewallTools | null): FirewallTool[] {
+  if (!tools) return [];
+  return toolsFor(action).filter((tool) => !tools[tool]);
+}

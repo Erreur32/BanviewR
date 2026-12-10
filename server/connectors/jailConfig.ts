@@ -59,9 +59,15 @@ export function parseDuration(value: string | undefined) {
   return amount < 0 ? amount : Math.round(amount * (UNITS[(match[2] ?? 's').toLowerCase()] ?? 1));
 }
 
-// shortcut: action names are not resolved, add them with the firewall audit
-export function readJailConfigs(confDir: string): JailConfig[] {
+// Sections of these files, later ones overriding earlier ones key by key; missing files skipped
+export function readIniSections(files: string[]) {
   const sections = new Map<string, Section>();
+  for (const file of files) readIni(file, sections);
+  return sections;
+}
+
+// jail.conf, jail.d/*.conf, jail.local, jail.d/*.local: fail2ban's override order
+export function readJailSections(confDir: string) {
   let dropIns: string[] = [];
   try {
     dropIns = readdirSync(join(confDir, 'jail.d')).sort();
@@ -69,11 +75,17 @@ export function readJailConfigs(confDir: string): JailConfig[] {
     // no jail.d
   }
   const inDir = (ext: string) => dropIns.filter((f) => f.endsWith(ext)).map((f) => join(confDir, 'jail.d', f));
-  // fail2ban's override order
-  for (const file of [join(confDir, 'jail.conf'), ...inDir('.conf'), join(confDir, 'jail.local'), ...inDir('.local')]) {
-    readIni(file, sections);
-  }
+  return readIniSections([
+    join(confDir, 'jail.conf'),
+    ...inDir('.conf'),
+    join(confDir, 'jail.local'),
+    ...inDir('.local'),
+  ]);
+}
 
+// shortcut: action names are not resolved, add them with the firewall audit
+export function readJailConfigs(confDir: string): JailConfig[] {
+  const sections = readJailSections(confDir);
   const defaults = sections.get('DEFAULT') ?? {};
   return [...sections]
     .filter(([name]) => !RESERVED.has(name))
