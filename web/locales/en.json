@@ -275,7 +275,11 @@
     "mcpDirectBadge": "MCP without approval",
     "copyNow": "Token {{name}} created: copy it now, it will not be shown again.",
     "addButton": "+ New token",
-    "everyInstance": "Every instance (those added later included)"
+    "everyInstance": "Every instance (those added later included)",
+    "allAndFuture": "All, future ones included",
+    "followsHint": "This token follows every instance: those added later (a new agent) are reachable with nothing to redo.",
+    "fixedInstances": "Fixed list",
+    "fixedHint": "This token sees these instances only. An instance added later is not included: create a new token for it."
   },
   "audit": {
     "title": "Audit log",

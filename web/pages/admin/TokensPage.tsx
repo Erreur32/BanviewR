@@ -246,7 +246,19 @@ function TokenRowView({ token }: { token: TokenRow }) {
           {token.mcpDirectWrite && <Badge tone="danger">{t('tokens.mcpDirectBadge')}</Badge>}
         </div>
       </td>
-      <td className="text-muted">{token.hostIds ? hostNames(token.hostIds) : t('tokens.allInstances')}</td>
+      <td>
+        {/* Every instance follows the ones added later; a fixed list never grows by itself */}
+        {token.hostIds ? (
+          <span title={t('tokens.fixedHint')}>
+            <Badge>{t('tokens.fixedInstances')}</Badge>
+            <span className="ml-1 text-xs text-muted">{hostNames(token.hostIds)}</span>
+          </span>
+        ) : (
+          <span title={t('tokens.followsHint')}>
+            <Badge tone="accent">{t('tokens.allAndFuture')}</Badge>
+          </span>
+        )}
+      </td>
       <td>
         <Badge tone={STATUS_TONE[status]}>{t(`tokens.status.${status}`)}</Badge>
       </td>

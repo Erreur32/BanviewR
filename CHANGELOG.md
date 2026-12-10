@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.4] - 2026-12-10
+
+### For users
+
+- **API tokens say what they follow.** The Instances column shows "All, future ones included" (accent) for a token on every instance, which reaches instances added later, a new agent for example; or "Fixed list" and its instances, which never grows by itself. The hover text says what that means.
+
 ## [0.51.3] - 2026-12-10
 
 ### Fixed

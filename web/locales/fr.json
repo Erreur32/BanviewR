@@ -275,7 +275,11 @@
     "mcpDirectBadge": "MCP sans validation",
     "copyNow": "Jeton {{name}} créé : copiez-le maintenant, il ne sera plus affiché.",
     "addButton": "+ Nouveau jeton",
-    "everyInstance": "Toutes les instances (y compris celles ajoutées plus tard)"
+    "everyInstance": "Toutes les instances (y compris celles ajoutées plus tard)",
+    "allAndFuture": "Toutes, y compris les futures",
+    "followsHint": "Ce jeton suit toutes les instances : celles ajoutées plus tard (nouvel agent) y ont accès sans rien refaire.",
+    "fixedInstances": "Liste fixe",
+    "fixedHint": "Ce jeton ne voit que ces instances. Une instance ajoutée plus tard n’y entre pas : créer un nouveau jeton pour l’inclure."
   },
   "audit": {
     "title": "Journal d'audit",
