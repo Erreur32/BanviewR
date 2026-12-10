@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stepAt, totpCode } from '../auth/totp.ts';
 import { auditLog, loginChallenges, sessions, users } from '../db/schema.ts';
 import { resetPassword } from '../resetPassword.ts';
@@ -16,12 +16,20 @@ const cookieOf = (res: { cookies: { name: string; value: string }[] }) => {
   return value ? `bvr_session=${value}` : null;
 };
 
+// The clock stands still in the middle of a 30 s step: "the current code" stays the same code all
+// through a test, which would otherwise fail when it crossed a step boundary
 beforeEach(async () => {
+  const now = Date.now();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now - (now % 30_000) + 15_000);
   app = await buildTestApp();
   const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: TEST_ORIGIN, payload: ADMIN });
   cookie = cookieOf(res) as string;
 });
-afterEach(() => app.close());
+afterEach(async () => {
+  await app.close();
+  vi.useRealTimers();
+});
 
 const send = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object, as = cookie) =>
   app.inject({ method, url, headers: { ...TEST_ORIGIN, cookie: as }, payload });
