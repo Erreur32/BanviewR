@@ -9,7 +9,7 @@ import { Button, ConfirmButton, ErrorText, Modal, TextAreaField } from '../compo
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
-import { CheckList, GroupsSection, groupsQuery, MachinesSection } from './LibraryMachines.tsx';
+import { CARD_GRID, CheckList, GroupsSection, groupsQuery, MachinesSection } from './LibraryMachines.tsx';
 
 const templatesKey = ['config', 'templates'];
 const STATE_DOT = {
@@ -188,14 +188,14 @@ function TemplateCard({ template }: Readonly<{ template: ConfigTemplate }>) {
       {template.hosts
         .filter((h) => h.state === 'incompatible')
         .map((h) => (
-          <p key={h.hostId} className="text-xs text-danger">
+          <p key={h.hostId} className="text-xs break-words text-danger">
             {nameOf(h.hostId)} : {h.error}
           </p>
         ))}
       {results
         ?.filter((r) => !r.ok)
         .map((r) => (
-          <p key={r.hostId} className="text-xs text-danger">
+          <p key={r.hostId} className="text-xs break-words text-danger">
             {nameOf(r.hostId)} : {r.error}
           </p>
         ))}
@@ -250,7 +250,7 @@ export function LibraryPage() {
             <h2 className="font-mono text-sm text-muted">
               {dir}/ <span className="font-sans">({inDir.length})</span>
             </h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+            <div className={CARD_GRID}>
               {inDir.map((tpl) => (
                 <TemplateCard key={tpl.id} template={tpl} />
               ))}
