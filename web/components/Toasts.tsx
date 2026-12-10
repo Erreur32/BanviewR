@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { type Toast, type ToastKind, useNotificationStore } from '../stores/notificationStore.ts';
 
@@ -85,9 +86,36 @@ function ToastItem({ toast }: { toast: Toast }) {
   );
 }
 
+const isModal = (d: HTMLDialogElement) => {
+  try {
+    return d.matches(':modal');
+  } catch {
+    // A browser without :modal: an open dialog is taken as modal
+    return true;
+  }
+};
+
+// The modal dialog open now, if any. A modal dialog sits in the browser's top layer, above any
+// z-index, its backdrop over the rest of the page: messages shown meanwhile go inside it.
+function useOpenModal() {
+  const [modal, setModal] = useState<HTMLDialogElement | null>(null);
+  useEffect(() => {
+    const check = () => {
+      const open = [...document.querySelectorAll('dialog[open]')].filter((d) => isModal(d as HTMLDialogElement));
+      setModal((open.at(-1) as HTMLDialogElement | undefined) ?? null);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+    return () => observer.disconnect();
+  }, []);
+  return modal;
+}
+
 export function Toasts() {
   const toasts = useNotificationStore((s) => s.toasts);
-  return (
+  const modal = useOpenModal();
+  const stack = (
     <div
       aria-live="polite"
       className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2"
@@ -98,4 +126,6 @@ export function Toasts() {
       ))}
     </div>
   );
+  // Fixed inside the dialog still means the corner of the window
+  return modal ? createPortal(stack, modal) : stack;
 }

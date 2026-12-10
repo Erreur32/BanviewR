@@ -245,7 +245,7 @@
       "write": "write (actions fail2ban)",
       "admin": "admin (tout)"
     },
-    "instancesHint": "Sans sélection, le jeton donne accès à toutes les instances.",
+    "instancesHint": "Décochez « Toutes les instances » pour limiter le jeton à certaines ; aucune cochée : toutes.",
     "instances": "Instances",
     "allInstances": "Toutes",
     "statusLabel": "État",
@@ -274,7 +274,8 @@
     "mcpDirectHint": "Décoché (conseillé) : chaque ban, déban ou action sur une jail demandé par une IA attend qu'une personne l'accepte dans « À valider ». Cochez seulement pour un script de confiance.",
     "mcpDirectBadge": "MCP sans validation",
     "copyNow": "Jeton {{name}} créé : copiez-le maintenant, il ne sera plus affiché.",
-    "addButton": "+ Nouveau jeton"
+    "addButton": "+ Nouveau jeton",
+    "everyInstance": "Toutes les instances (y compris celles ajoutées plus tard)"
   },
   "audit": {
     "title": "Journal d'audit",

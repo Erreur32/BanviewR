@@ -77,6 +77,8 @@ function CreateTokenForm({
   const [scopes, setScopes] = useState<Scope[]>(['read']);
   const [expiresInDays, setExpiresInDays] = useState('90');
   const [hostIds, setHostIds] = useState<number[]>([]);
+  // Every instance by default, those added later included: the list only when choosing
+  const [choosing, setChoosing] = useState(false);
   const [direct, setDirect] = useState(false);
   const hosts = useQuery(hostsQuery);
   const writes = scopes.some((s) => s !== 'read');
@@ -88,7 +90,7 @@ function CreateTokenForm({
       api.post<{ token: TokenRow; secret: string }>('/tokens', {
         name,
         scopes,
-        hostIds: limitable && hostIds.length > 0 ? hostIds : null,
+        hostIds: limitable && choosing && hostIds.length > 0 ? hostIds : null,
         expiresInDays: expiresInDays ? Number(expiresInDays) : null,
         mcpDirectWrite: writes && direct,
       }),
@@ -146,30 +148,51 @@ function CreateTokenForm({
       </fieldset>
       <fieldset className="mb-4" disabled={!limitable}>
         <legend className="mb-1 text-sm text-muted">{t('tokens.instances')}</legend>
-        <div className="flex flex-wrap gap-4">
-          {hosts.data?.hosts.map((host) => (
-            <CheckboxField
-              key={host.id}
-              label={host.name}
-              checked={limitable && hostIds.includes(host.id)}
-              onChange={(e) =>
-                setHostIds((prev) => (e.target.checked ? [...prev, host.id] : prev.filter((id) => id !== host.id)))
-              }
-            />
-          ))}
-        </div>
+        <CheckboxField
+          label={t('tokens.everyInstance')}
+          checked={!limitable || !choosing}
+          onChange={(e) => setChoosing(!e.target.checked)}
+        />
+        {limitable && choosing && (
+          <>
+            <p className="my-2 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setHostIds(hosts.data?.hosts.map((h) => h.id) ?? [])}
+              >
+                {t('notifications.filters.checkAll')}
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setHostIds([])}>
+                {t('notifications.filters.checkNone')}
+              </Button>
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {hosts.data?.hosts.map((host) => (
+                <CheckboxField
+                  key={host.id}
+                  label={host.name}
+                  checked={hostIds.includes(host.id)}
+                  onChange={(e) =>
+                    setHostIds((prev) => (e.target.checked ? [...prev, host.id] : prev.filter((id) => id !== host.id)))
+                  }
+                />
+              ))}
+            </div>
+          </>
+        )}
         <p className="mt-1 text-xs text-muted">{t(limitable ? 'tokens.instancesHint' : 'tokens.instancesAdminHint')}</p>
       </fieldset>
-      {/* Off by default: each MCP change waits for a person on the approvals page */}
-      <fieldset className="mb-4" disabled={!writes}>
-        <legend className="mb-1 text-sm text-muted">{t('tokens.mcpChanges')}</legend>
-        <CheckboxField
-          label={t('tokens.mcpDirect')}
-          checked={writes && direct}
-          onChange={(e) => setDirect(e.target.checked)}
-        />
-        <p className="mt-1 text-xs text-muted">{t('tokens.mcpDirectHint')}</p>
-      </fieldset>
+      {/* Off by default: each MCP change waits for a person on the approvals page. A read-only
+          token changes nothing, so it has nothing to approve. */}
+      {writes && (
+        <fieldset className="mb-4">
+          <legend className="mb-1 text-sm text-muted">{t('tokens.mcpChanges')}</legend>
+          <CheckboxField label={t('tokens.mcpDirect')} checked={direct} onChange={(e) => setDirect(e.target.checked)} />
+          <p className="mt-1 text-xs text-muted">{t('tokens.mcpDirectHint')}</p>
+        </fieldset>
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>
           {t('common.cancel')}
