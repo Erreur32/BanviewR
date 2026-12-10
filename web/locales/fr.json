@@ -1298,7 +1298,10 @@
     "state": "État",
     "active": "en cours",
     "ended": "terminé",
-    "new": "nouveau"
+    "new": "nouveau",
+    "minuteFilter": "Bans de {{minute}} : {{count}}",
+    "showAll": "Tout afficher",
+    "chartHint": "Cliquez une minute pour filtrer la liste ; en faisant défiler la liste, ses minutes s’allument."
   },
   "reauth": {
     "title": "Confirmez votre mot de passe",

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
@@ -12,7 +12,7 @@ import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
-import { banKey, mergeFeed, minuteColumns } from '../live.ts';
+import { banKey, mergeFeed, minuteColumns, minuteKey } from '../live.ts';
 import { bansKey, formatDuration, IpLink } from './JailsPage.tsx';
 
 // Running bans come from fail2ban itself, the history from the local copy synced once a minute
@@ -20,6 +20,31 @@ const ACTIVE_MS = 5000;
 const HISTORY_MS = 15_000;
 const FEED = 100;
 const MINUTES = 60;
+
+// The minutes of the feed rows on screen: lit on the chart as the list scrolls
+// rows: the keys of the rows shown, so new rows are watched too
+function useMinutesInView(box: React.RefObject<HTMLDivElement | null>, rows: string) {
+  const [minutes, setMinutes] = useState<string[]>([]);
+  useEffect(() => {
+    const root = box.current;
+    if (!root || !rows || typeof IntersectionObserver === 'undefined') return;
+    const seen = new Set<Element>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) seen.add(entry.target);
+        else seen.delete(entry.target);
+      }
+      const keys = [...seen].map((el) => (el as HTMLElement).dataset.minute ?? '');
+      setMinutes((before) => {
+        const next = [...new Set(keys)].sort((a, b) => a.localeCompare(b));
+        return next.join() === before.join() ? before : next;
+      });
+    });
+    for (const row of root.querySelectorAll('tr[data-minute]')) observer.observe(row);
+    return () => observer.disconnect();
+  }, [box, rows]);
+  return minutes;
+}
 
 function HostLive({ hostId }: { hostId: number }) {
   const { t, i18n } = useTranslation();
@@ -51,6 +76,11 @@ function HostLive({ hostId }: { hostId: number }) {
     colorOf,
     label: (at) => minute.format(at * 1000),
   });
+  // A: a click on a minute keeps its bans in the list; B: the rows on screen light their minutes
+  const [picked, setPicked] = useState<string | null>(null);
+  const shownFeed = picked ? feed.filter((b) => minuteKey(b.bannedAt) === picked) : feed;
+  const list = useRef<HTMLDivElement>(null);
+  const inView = useMinutesInView(list, shownFeed.map(banKey).join());
   const lastHour = columns.reduce((total, c) => total + c.parts.reduce((s, p) => s + p.value, 0), 0);
   const jails = [...new Set(feed.map((b) => b.jail))];
   const error = active.error ?? history.error;
@@ -86,10 +116,14 @@ function HostLive({ hostId }: { hostId: number }) {
       <Card title={t('live.perMinute')}>
         <div className="space-y-3">
           <Legend items={jails.map((name) => ({ name, color: colorOf(name) }))} />
+          <p className="text-xs text-muted">{t('live.chartHint')}</p>
           <StackedBars
             columns={columns}
             height={110}
             label={t('live.perMinute')}
+            selected={picked}
+            marked={picked ? [] : inView}
+            onSelect={setPicked}
             axis={<BarAxis labels={[columns[0]?.label ?? '', columns.at(-1)?.label ?? '']} />}
           />
         </div>
@@ -98,54 +132,71 @@ function HostLive({ hostId }: { hostId: number }) {
       <div className="space-y-2">
         <h2 className="text-base font-semibold">{t('live.feed')}</h2>
         <p className="text-xs text-muted">{t('live.feedHint')}</p>
-        {feed.length === 0 ? (
+        {picked && (
+          <p className="flex items-center gap-2 text-sm">
+            {t('live.minuteFilter', {
+              minute: columns.find((c) => c.key === picked)?.label ?? '',
+              count: shownFeed.length,
+            })}
+            <Button size="sm" variant="secondary" onClick={() => setPicked(null)}>
+              {t('live.showAll')}
+            </Button>
+          </p>
+        )}
+        {shownFeed.length === 0 ? (
           <Card>
             <p className="text-sm text-muted">{t('live.empty')}</p>
           </Card>
         ) : (
-          <Table
-            columns={[
-              t('live.when'),
-              t('jails.jail'),
-              t('jails.ip'),
-              t('geoip.origin'),
-              t('jails.bantime'),
-              t('live.state'),
-            ]}
-          >
-            {feed.map((ban) => (
-              <tr key={banKey(ban)} className={ban.bannedAt > openedAt ? 'bg-accent/10' : ''}>
-                <td className="whitespace-nowrap text-xs">
-                  {formatDate(ban.bannedAt)}
-                  {ban.bannedAt > openedAt && (
-                    <span className="ml-2 rounded bg-accent/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
-                      {t('live.new')}
+          <div ref={list}>
+            <Table
+              columns={[
+                t('live.when'),
+                t('jails.jail'),
+                t('jails.ip'),
+                t('geoip.origin'),
+                t('jails.bantime'),
+                t('live.state'),
+              ]}
+            >
+              {shownFeed.map((ban) => (
+                <tr
+                  key={banKey(ban)}
+                  data-minute={minuteKey(ban.bannedAt)}
+                  className={ban.bannedAt > openedAt ? 'bg-accent/10' : ''}
+                >
+                  <td className="whitespace-nowrap text-xs">
+                    {formatDate(ban.bannedAt)}
+                    {ban.bannedAt > openedAt && (
+                      <span className="ml-2 rounded bg-accent/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
+                        {t('live.new')}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Swatch color={colorOf(ban.jail)} />
+                      <JailWithHost name={ban.jail} />
                     </span>
-                  )}
-                </td>
-                <td>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Swatch color={colorOf(ban.jail)} />
-                    <JailWithHost name={ban.jail} />
-                  </span>
-                </td>
-                <td className="font-mono text-xs">
-                  <IpLink hostId={hostId} ip={ban.ip} />
-                </td>
-                <td>
-                  <IpOrigin geo={ban.geo} safe={ban.safe} />
-                </td>
-                <td className="whitespace-nowrap text-xs text-muted">{formatDuration(t, ban.bantime)}</td>
-                <td className="text-xs">
-                  {ban.active ? (
-                    <span className="text-danger">{t('live.active')}</span>
-                  ) : (
-                    <span className="text-muted">{t('live.ended')}</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </Table>
+                  </td>
+                  <td className="font-mono text-xs">
+                    <IpLink hostId={hostId} ip={ban.ip} />
+                  </td>
+                  <td>
+                    <IpOrigin geo={ban.geo} safe={ban.safe} />
+                  </td>
+                  <td className="whitespace-nowrap text-xs text-muted">{formatDuration(t, ban.bantime)}</td>
+                  <td className="text-xs">
+                    {ban.active ? (
+                      <span className="text-danger">{t('live.active')}</span>
+                    ) : (
+                      <span className="text-muted">{t('live.ended')}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
         )}
       </div>
     </>
