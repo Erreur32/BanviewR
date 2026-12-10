@@ -529,8 +529,12 @@
         "plainWarning": "In HTTP, the enrolment code, the agent's secret and the bans cross the network in clear. Keep it to a trusted path: LAN, VPN, or a port open to the agent's IP only. Filtering by IP keeps others from reaching this server, not from reading or changing the traffic on the way: over the Internet, prefer the domain or the IP in pinned HTTPS. The file or command below allows HTTP on the agent (AGENT_ALLOW_INSECURE=true).",
         "ipTls": "IP and port (pinned HTTPS)",
         "pinned": "The agent will trust this server's certificate only, SHA-256 fingerprint:",
-        "tlsOff": "The agents' HTTPS port is not on for this server: add AGENT_TLS_PORT=3026 to its environment (docker-compose.yml), restart it, open that port to the agent's IP only, then open this window again."
-      }
+        "tlsOff": "The agents' HTTPS port is not on for this server: add AGENT_TLS_PORT=3026 to its environment (docker-compose.yml), restart it, open that port to the agent's IP only, then open this window again.",
+        "noCommand": "No command until this server's agent HTTPS port is on (see above): without a fingerprint, the agent could not connect."
+      },
+      "copiedShort": "Copied ✓",
+      "copyFailed": "Cannot copy here: the text is selected, press Ctrl+C.",
+      "copyShort": "Copy"
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
     "newButton": "+ New instance",
