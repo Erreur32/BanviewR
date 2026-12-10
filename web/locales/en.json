@@ -839,7 +839,7 @@
     "deleted": "{{name}} deleted.",
     "filters": {
       "jails": "Jails",
-      "jailsHint": "None ticked: every jail. Bans of other jails are not sent to this destination.",
+      "jailsHint": "Only the checked jails are sent to this destination; none checked: all of them.",
       "hours": "Only at some hours",
       "from": "From",
       "to": "To",
@@ -848,7 +848,10 @@
       "always": "at any time",
       "between": "from {{from}} to {{to}} ({{tz}})",
       "edit": "Filters",
-      "title": "Filters of {{name}}"
+      "title": "Filters of {{name}}",
+      "everyJail": "Every jail (those added later included)",
+      "checkAll": "Check all",
+      "checkNone": "Uncheck all"
     },
     "signing": {
       "sign": "Sign requests (HMAC)",
@@ -896,8 +899,12 @@
       "tlsInsecure": "No check",
       "ca": "Authority's certificate (PEM)",
       "caHint": "The broker's ca.crt file, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.",
-      "insecureWarning": "Without a check, someone on the way can pose as the broker and read the credentials: keep it to the local network."
-    }
+      "insecureWarning": "Without a check, someone on the way can pose as the broker and read the credentials: keep it to the local network.",
+      "showOptions": "MQTT options…"
+    },
+    "testDraft": "Test",
+    "testing": "Testing…",
+    "draftTestSent": "Test message sent: the destination answers. Nothing is saved until you create it."
   },
   "firewall": {
     "title": "Firewall audit",

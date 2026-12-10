@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MqttOptions } from '../../../shared/notifications.ts';
-import { CheckboxField, Segmented, SelectField, TextAreaField, TextField } from '../../components/ui.tsx';
+import { Button, CheckboxField, Segmented, SelectField, TextAreaField, TextField } from '../../components/ui.tsx';
 
 // The broker as separate fields; the server stores them as one mqtt(s):// URL
 export type MqttBroker = {
@@ -91,6 +92,25 @@ export function MqttOptionsFields({
 }: Readonly<{ value: MqttOptions; onChange: (v: MqttOptions) => void; tls: boolean }>) {
   const { t } = useTranslation();
   const set = (change: Partial<MqttOptions>) => onChange({ ...value, ...change });
+  // The defaults suit most brokers: folded behind a button, with what they are now
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    const summary = [
+      `QoS ${value.qos}`,
+      value.retain && 'retain',
+      value.discovery && 'Home Assistant',
+      value.clientId && `client ID ${value.clientId}`,
+      tls && value.tls !== 'verify' && `TLS ${value.tls}`,
+    ].filter(Boolean);
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-2 border-border border-t pt-3 text-sm">
+        <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          {t('notifications.mqtt.showOptions')}
+        </Button>
+        <span className="text-xs text-muted">{summary.join(' · ')}</span>
+      </div>
+    );
+  }
   return (
     <fieldset className="mb-4 space-y-2 border-border border-t pt-3">
       <legend className="text-sm font-medium">{t('notifications.mqtt.options')}</legend>
