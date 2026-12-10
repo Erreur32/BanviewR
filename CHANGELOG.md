@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **One colour per machine.** In the global view, jails carry their machine as a coloured tag (Live, Addresses, Statistics, Dashboard, an address's bans, Log), the same colour on every page.
 - **Who an address is.** The address page opens on a card with its flag, place, operator and AS number, network type (public, private...), known provider and published range, also for an address never banned. **Whois (RDAP)** adds, on click, the network name, holder, range, registry country, abuse contact, reverse DNS name and dates; the button says where the address goes.
 - **Notifications table on fewer lines.** Name, kind and state on one line, filters below; destination and errors shortened (full text on hover); event switches and buttons on one line.
-- **Wider chart tooltips** (Live, Statistics): one line per series, no wrapping.
+- **Wider tooltips** on charts and on the map (Live, Statistics, Dashboard): one line per series or per ban (flag, address, jail and date), no wrapping.
 
 ### API
 
