@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-10
+
+### For users
+
+- **New version notice.** Admin, Updates turns on a check of the latest BanviewR release on GitHub (off by default, the page says what is sent: one request every 12 hours, no BanviewR data). When a newer version is out, admins see a banner at the top of every page, with its release notes and a cross that closes it until the next version, and the version link of the side menu turns to the accent colour with a pulsing dot (still when the system asks for less motion), opening the release notes.
+
+### API
+
+- `GET /api/updates`, `PUT /api/updates` (on or off) and `POST /api/updates/check`, admin session only.
+
 ## [0.51.4] - 2026-12-10
 
 ### For users

@@ -40,6 +40,7 @@ import { logRoutes } from './routes/logs.ts';
 import { mcpRoutes } from './routes/mcp.ts';
 import { tokenRoutes } from './routes/tokens.ts';
 import { twoFactorRoutes } from './routes/twoFactor.ts';
+import { updateRoutes } from './routes/updates.ts';
 import { userRoutes } from './routes/users.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import { serveWebApp } from './webApp.ts';
@@ -206,6 +207,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(allRoutes);
       await api.register(mcpRoutes);
       await api.register(geoipRoutes);
+      await api.register(updateRoutes);
       await api.register(webhookRoutes);
       await api.register(blocklistRoutes);
       await api.register(firewallSetRoutes);

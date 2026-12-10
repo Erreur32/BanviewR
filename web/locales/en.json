@@ -44,7 +44,8 @@
     "config": "Configuration",
     "log": "Log",
     "library": "Library",
-    "allowlist": "Allow lists"
+    "allowlist": "Allow lists",
+    "updates": "Updates"
   },
   "roles": {
     "admin": "Admin",
@@ -1703,5 +1704,26 @@
       "wide": "Ranges too wide",
       "all": "Show all"
     }
+  },
+  "updates": {
+    "title": "Updates",
+    "cardTitle": "New BanviewR versions",
+    "current": "Installed version: v{{version}}.",
+    "available": "v{{version}} available",
+    "upToDate": "Up to date",
+    "enable": "Check for new versions on GitHub",
+    "privacy": "Off by default. On, the BanviewR server sends one request to api.github.com every 12 hours (and when you click Check) to read the latest version number. Nothing from BanviewR is sent: no banned address, no log; GitHub only sees the server's IP address.",
+    "checkNow": "Check now",
+    "checking": "Checking…",
+    "checkedAt": "Last check: {{date}}",
+    "failed": "Failed: {{error}}",
+    "notes": "What is new in v{{version}}",
+    "how": "To update: docker compose pull then docker compose up -d in the BanviewR folder. Agents with automatic updates follow on their own.",
+    "on": "Update check turned on",
+    "off": "Update check turned off",
+    "bannerTitle": "BanviewR v{{version}} is available.",
+    "bannerText": "You have v{{current}}.",
+    "close": "Close (until the next version)",
+    "linkTitle": "v{{version}} available (installed: v{{current}}): see what is new"
   }
 }

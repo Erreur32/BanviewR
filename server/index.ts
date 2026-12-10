@@ -15,6 +15,7 @@ import { openGeoIp } from './geoip.ts';
 import { startGeoIpUpdates } from './geoipUpdates.ts';
 import { startTimedUnbans } from './jailSettings.ts';
 import { startManualExpiry } from './manualBlocklist.ts';
+import { startUpdateChecks } from './updateCheck.ts';
 
 const db = openDb(join(config.dataDir, 'banviewr.db'), {
   socketPath: config.f2bSocket,
@@ -60,6 +61,7 @@ startManualExpiry(app);
 startAgentUpdates(app);
 startTimedUnbans(app);
 startGeoIpUpdates(app);
+startUpdateChecks(app);
 startFirewallWatch(app);
 app.embedded.startWatch();
 void app.embedded.resume();
