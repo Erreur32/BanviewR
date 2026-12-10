@@ -3,7 +3,7 @@ import { config } from './config.ts';
 import { openDb } from './db/index.ts';
 import { resetPassword } from './resetPassword.ts';
 
-// docker exec -it banviewr node --import tsx server/cli.ts reset-password <username>
+// docker exec -it banviewr node server/cli.ts reset-password <username>
 const [command, username] = process.argv.slice(2);
 if (command !== 'reset-password' || !username) {
   process.stderr.write('Usage: server/cli.ts reset-password <username>\n');

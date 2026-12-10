@@ -18,7 +18,7 @@
 // central's AGENT_TLS_PORT). Plain http only with AGENT_ALLOW_INSECURE=true: a central reached
 // by IP on a LAN, a VPN or a port open to this machine only.
 import { X509Certificate } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pino } from 'pino';
 import WebSocket from 'ws';
@@ -100,7 +100,7 @@ async function pinCentral(pinned: string) {
   let pem = existsSync(file) ? readFileSync(file, 'utf8') : '';
   if (!pem || new X509Certificate(pem).fingerprint256 !== pinned) {
     pem = await fetchPinnedCert(central, pinned, 15_000);
-    mkdirSync(config.dataDir, { recursive: true });
+    mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
     writeFileSync(file, pem);
   }
   tlsPin = pinnedTls(pem, pinned);
@@ -125,10 +125,13 @@ async function enroll(code: string) {
   const body = answer as { result?: { ok?: boolean; error?: string } };
   if (!body.result?.ok) throw new Error(body.result?.error ?? `Enrolment refused (HTTP ${status})`);
   const { secret, hostId } = enrollResult.parse(body.result);
-  mkdirSync(config.dataDir, { recursive: true });
-  writeFileSync(secretFile, secret, { mode: 0o600 });
-  // mode only applies to a new file: a re-enrolment overwrites the old one
-  chmodSync(secretFile, 0o600);
+  mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
+  // Written aside, owner only from its first byte, then renamed over the old one: a re-enrolment never
+  // puts the new secret in a file that was readable by others
+  const temp = `${secretFile}.new`;
+  rmSync(temp, { force: true });
+  writeFileSync(temp, secret, { mode: 0o600, flag: 'wx' });
+  renameSync(temp, secretFile);
   log.info({ hostId }, 'Enrolled with the central');
   return secret;
 }

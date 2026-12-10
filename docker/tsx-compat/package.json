@@ -1,0 +1,7 @@
+{
+  "name": "tsx",
+  "version": "0.0.0-banviewr-compat",
+  "private": true,
+  "type": "module",
+  "exports": "./index.mjs"
+}
