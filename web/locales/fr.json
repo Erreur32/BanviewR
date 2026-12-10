@@ -1499,6 +1499,7 @@
     "pullHint": "Remplacer le modèle par la version de {{name}}",
     "pulled": "Modèle remplacé",
     "pushed": "Envoyé sur {{done}} instances sur {{total}}",
+    "save": "Enregistrer le modèle",
     "saved": "{{file}} enregistré",
     "add": "Ajouter à la bibliothèque",
     "added": "{{file}} ajouté à la bibliothèque",
