@@ -4,6 +4,7 @@ import { okResponse } from '../../shared/api.ts';
 import { loglevel, loglevelResult } from '../../shared/fail2ban.ts';
 import { attemptsResult, logQuery, logResult } from '../../shared/logs.ts';
 import { readAttempts } from '../attempts.ts';
+import { withLineTargets } from '../banEvents.ts';
 import { getHost } from '../db/queries.ts';
 import { geoOfLines } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
@@ -24,7 +25,8 @@ export const logRoutes: FastifyPluginCallbackZod = (app, _opts, done) => {
     },
     async (req) => {
       const result = await connector(req.params.hostId).logLines(req.query);
-      return ok({ ...result, geo: geoOfLines(app.geo.locate, result.lines) });
+      const lines = withLineTargets(app.db, req.params.hostId, result.lines);
+      return ok({ ...result, lines, geo: geoOfLines(app.geo.locate, lines) });
     },
   );
 

@@ -24,7 +24,7 @@ import {
   unbanTarget,
 } from '../../shared/fail2ban.ts';
 import { firewallAudit } from '../../shared/firewall.ts';
-import { readBanHistory, readBanStats, readDomainStats, readThreats } from '../banEvents.ts';
+import { readBanHistory, readBanStats, readDomainStats, readThreats, withBanTargets } from '../banEvents.ts';
 import { getHost } from '../db/queries.ts';
 import { readFirewallAudit } from '../firewallAudit.ts';
 import { recordAlignment } from '../firewallWatch.ts';
@@ -214,7 +214,8 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const host = connector(req.params.hostId);
       const { active, limit } = req.query;
-      return ok({ bans: located(app.geo.locate, await (active ? host.activeBans() : host.recentBans(limit))) });
+      const bans = await (active ? host.activeBans() : host.recentBans(limit));
+      return ok({ bans: located(app.geo.locate, withBanTargets(app.db, req.params.hostId, bans)) });
     },
   );
 

@@ -6,6 +6,7 @@ import type { IpGeo } from '../../shared/geoip.ts';
 import { type AllLogResult, LOG_PAGE, type LogLine, type LogResult } from '../../shared/logs.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
+import { BanTarget } from '../components/BanTarget.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { HostTag } from '../components/HostTag.tsx';
 import { Flag, useCountryName } from '../components/IpOrigin.tsx';
@@ -157,6 +158,7 @@ export function LogTable({
                         </span>
                       )}
                       {line.event === 'ignore' && <IgnoreRule message={line.message} />}
+                      <BanTarget domain={line.domain} path={line.path} className="max-w-96" />
                     </span>
                   ) : (
                     <span className="font-mono text-xs break-words text-text/90">{line.message}</span>

@@ -23,6 +23,12 @@ describe('live feed', () => {
     ]);
   });
 
+  it('keeps the site of the history row on a running ban that has none yet', () => {
+    const synced = { ...ban('203.0.113.1', 60), domain: 'shop.example.org', path: '/.env' };
+    const [row] = mergeFeed([ban('203.0.113.1', 60)], [synced]);
+    expect(row).toMatchObject({ active: true, domain: 'shop.example.org', path: '/.env' });
+  });
+
   it('counts bans per minute and jail, older ones left out', () => {
     const cols = minuteColumns([ban('a', 10), ban('b', 15, 'recidive'), ban('c', 130), ban('d', 3600)], {
       now: NOW,

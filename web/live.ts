@@ -9,7 +9,11 @@ export const banKey = (ban: LocatedBan) => `${ban.jail}|${ban.ip}|${ban.bannedAt
 export function mergeFeed(active: LocatedBan[], history: LocatedBan[]) {
   const rows = new Map<string, LocatedBan & { active: boolean }>();
   for (const ban of history) rows.set(banKey(ban), { ...ban, active: false });
-  for (const ban of active) rows.set(banKey(ban), { ...ban, active: true });
+  // A running ban synced since keeps the site its history row gave
+  for (const ban of active) {
+    const old = rows.get(banKey(ban));
+    rows.set(banKey(ban), { ...ban, domain: ban.domain ?? old?.domain, path: ban.path ?? old?.path, active: true });
+  }
   return [...rows.values()].sort((a, b) => b.bannedAt.localeCompare(a.bannedAt));
 }
 

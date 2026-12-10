@@ -18,7 +18,14 @@ import { allLogResult, logQuery } from '../../shared/logs.ts';
 import { compareAllowLists } from '../allowlist.ts';
 import { AppError } from '../appError.ts';
 import { canAccessHost } from '../auth/access.ts';
-import { readBanHistory, readBanStats, readDomainStats, readThreats } from '../banEvents.ts';
+import {
+  readBanHistory,
+  readBanStats,
+  readDomainStats,
+  readThreats,
+  withBanTargets,
+  withLineTargets,
+} from '../banEvents.ts';
 import { getHost, listHosts } from '../db/queries.ts';
 import type { hosts } from '../db/schema.ts';
 import { geoOfLines, located } from '../geoip.ts';
@@ -136,7 +143,7 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req) => {
       const { rows, unreachable } = await fromEach(req, async (host) => {
-        const bans = await app.connect(host).activeBans();
+        const bans = withBanTargets(app.db, host.id, await app.connect(host).activeBans());
         return bans.map((ban) => ({ ...ban, jail: `${host.name}/${ban.jail}`, hostId: host.id }));
       });
       return ok({ bans: located(app.geo.locate, rows.slice(0, MAX_ACTIVE)), unreachable });
@@ -187,7 +194,7 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
         const result = await app.connect(host).logLines(req.query);
         if (!result.readable) unreadable.push({ hostId: host.id, name: host.name });
         more ||= result.more;
-        return result.lines.map((line) => ({ ...line, hostId: host.id }));
+        return withLineTargets(app.db, host.id, result.lines).map((line) => ({ ...line, hostId: host.id }));
       });
       const sorted = rows.sort((a, b) => b.time - a.time);
       const lines = sorted.slice(0, req.query.limit);
