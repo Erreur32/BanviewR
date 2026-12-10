@@ -1,47 +1,18 @@
-import type { AllowAlert, AllowCompare, AllowInfo, AllowKind } from '../shared/allowlist.ts';
+import type { AllowAlert, AllowCompare, AllowInfo } from '../shared/allowlist.ts';
 import type { IgnoreOverview } from '../shared/fail2ban.ts';
 import type { Locate } from './geoip.ts';
 import { formatRange, type IpRange, ipRange, MAX_BITS, overlaps } from './ipRange.ts';
+import known from './knownRanges.json' with { type: 'json' };
 
 const parse = (list: string[]) => list.map((text) => ipRange(text) as IpRange);
 const within = (inner: IpRange, outer: IpRange) =>
   inner.version === outer.version && inner.first >= outer.first && inner.last <= outer.last;
 
-// Networks that never reach the Internet, by kind
-const LOCAL: [Exclude<AllowKind, 'public' | 'dns'>, IpRange[]][] = [
-  ['loopback', parse(['127.0.0.0/8', '::1'])],
-  ['private', parse(['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'])],
-  ['linkLocal', parse(['169.254.0.0/16', 'fe80::/10'])],
-  ['cgnat', parse(['100.64.0.0/10'])],
-  ['ula', parse(['fc00::/7'])],
-];
-
-// Cloudflare's published ranges (cloudflare.com/ips), bundled: nothing is fetched. Its AS numbers
-// below catch a range added since.
-const CLOUDFLARE = parse([
-  '173.245.48.0/20',
-  '103.21.244.0/22',
-  '103.22.200.0/22',
-  '103.31.4.0/22',
-  '141.101.64.0/18',
-  '108.162.192.0/18',
-  '190.93.240.0/20',
-  '188.114.96.0/20',
-  '197.234.240.0/22',
-  '198.41.128.0/17',
-  '162.158.0.0/15',
-  '104.16.0.0/13',
-  '104.24.0.0/14',
-  '172.64.0.0/13',
-  '131.0.72.0/22',
-  '2400:cb00::/32',
-  '2606:4700::/32',
-  '2803:f800::/32',
-  '2405:b500::/32',
-  '2405:8100::/32',
-  '2a06:98c0::/29',
-  '2c0f:f248::/32',
-]);
+// Networks that never reach the Internet, by kind, and Cloudflare's published ranges
+// (cloudflare.com/ips), bundled: nothing is fetched. Its AS numbers below catch a range added since.
+const LOCAL_KINDS = ['loopback', 'private', 'linkLocal', 'cgnat', 'ula'] as const;
+const LOCAL = LOCAL_KINDS.map((kind) => [kind, parse(known[kind])] as const);
+const CLOUDFLARE = parse(known.cloudflare);
 
 // Operators whose networks people allow by mistake, or on purpose (CDN, cloud, monitoring), by AS number
 const PROVIDERS: Record<number, string> = {
@@ -76,7 +47,8 @@ export function allowInfo(entry: string, locate: Locate): AllowInfo {
   // The owner of its first address: a network's owner is that of its addresses
   const geo = locate(formatRange({ ...range, bits: MAX_BITS[range.version] }));
   const asn = geo?.asn ?? null;
-  const provider = CLOUDFLARE.some((r) => overlaps(range, r)) ? 'Cloudflare' : asn ? (PROVIDERS[asn] ?? null) : null;
+  let provider = asn ? (PROVIDERS[asn] ?? null) : null;
+  if (CLOUDFLARE.some((r) => overlaps(range, r))) provider = 'Cloudflare';
   return {
     ...base,
     kind: 'public',
@@ -115,24 +87,14 @@ export function compareAllowLists(lists: HostAllowList[], callerIp: string, loca
   const holds = (hostId: number, range: IpRange) =>
     (ranges.get(hostId) ?? []).some((r) => r !== null && within(range, r));
 
-  const alerts: AllowAlert[] = [];
+  const readIds = read.map((l) => l.hostId);
   const caller = ipRange(callerIp);
-  const coveredOn = caller ? read.filter((l) => holds(l.hostId, caller)).map((l) => l.hostId) : [];
-  const notCoveredOn = read.map((l) => l.hostId).filter((id) => !coveredOn.includes(id));
-  if (caller && read.length > 0) {
-    if (coveredOn.length === 0) alerts.push({ kind: 'youNowhere', entry: callerIp, hostIds: notCoveredOn });
-    else if (notCoveredOn.length > 0) alerts.push({ kind: 'youPartial', entry: callerIp, hostIds: notCoveredOn });
-  }
-  for (const { entry, info, on } of entries) {
-    const range = ipRange(entry);
-    const where = on.map((o) => o.hostId);
-    if (range && ['private', 'cgnat', 'ula'].includes(info.kind)) {
-      const missing = read.map((l) => l.hostId).filter((id) => !holds(id, range));
-      if (missing.length > 0) alerts.push({ kind: 'localPartial', entry, hostIds: missing });
-    }
-    if (info.provider) alerts.push({ kind: 'provider', entry, hostIds: where });
-    else if (info.wide) alerts.push({ kind: 'wide', entry, hostIds: where });
-  }
+  const coveredOn = caller ? readIds.filter((id) => holds(id, caller)) : [];
+  const notCoveredOn = readIds.filter((id) => !coveredOn.includes(id));
+  const alerts = [
+    ...youAlerts(callerIp, caller !== null && readIds.length > 0, coveredOn, notCoveredOn),
+    ...entries.flatMap((e) => entryAlerts(e, readIds, holds)),
+  ];
   return {
     hosts: lists.map(({ hostId, name, overview, error }) => ({
       hostId,
@@ -144,4 +106,29 @@ export function compareAllowLists(lists: HostAllowList[], callerIp: string, loca
     you: { ip: callerIp, coveredOn, notCoveredOn },
     alerts,
   };
+}
+
+// The reader's own address: allowed nowhere, or on some instances only
+function youAlerts(ip: string, known: boolean, coveredOn: number[], notCoveredOn: number[]): AllowAlert[] {
+  if (!known) return [];
+  if (coveredOn.length === 0) return [{ kind: 'youNowhere', entry: ip, hostIds: notCoveredOn }];
+  return notCoveredOn.length > 0 ? [{ kind: 'youPartial', entry: ip, hostIds: notCoveredOn }] : [];
+}
+
+// One entry: a local network missing on some instances, a whole provider, a large public range
+function entryAlerts(
+  { entry, info, on }: AllowCompare['entries'][number],
+  readIds: number[],
+  holds: (hostId: number, range: IpRange) => boolean,
+): AllowAlert[] {
+  const alerts: AllowAlert[] = [];
+  const range = ipRange(entry);
+  if (range && ['private', 'cgnat', 'ula'].includes(info.kind)) {
+    const missing = readIds.filter((id) => !holds(id, range));
+    if (missing.length > 0) alerts.push({ kind: 'localPartial', entry, hostIds: missing });
+  }
+  const where = on.map((o) => o.hostId);
+  if (info.provider) alerts.push({ kind: 'provider', entry, hostIds: where });
+  else if (info.wide) alerts.push({ kind: 'wide', entry, hostIds: where });
+  return alerts;
 }
