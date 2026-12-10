@@ -31,7 +31,8 @@ export const ipRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/ips/:ip/whois',
     {
-      config: { access: 'read', rateLimit: { max: 10, timeWindow: '1 minute' } },
+      // A person only: a token (a script, an AI) never sends addresses out on its own
+      config: { access: 'read', sessionOnly: true, rateLimit: { max: 10, timeWindow: '1 minute' } },
       schema: { params: ipParams, response: { 200: okResponse({ whois: ipWhois }) } },
     },
     async (req) => ok({ whois: await lookupWhois(req.params.ip) }),

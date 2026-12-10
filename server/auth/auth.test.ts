@@ -95,6 +95,15 @@ describe('login', () => {
     expect(result(await call('POST', '/api/auth/login', { body: ADMIN }))).toMatchObject({ code: 'LOCKED' });
   });
 
+  it("a stranger's failures lock only their own address, not the owner's sign-in", async () => {
+    await setupAdmin();
+    const from = (remoteAddress: string, body: object) =>
+      app.inject({ method: 'POST', url: '/api/auth/login', headers: ORIGIN, payload: body, remoteAddress });
+    for (let i = 0; i < 5; i++) await from('198.51.100.7', { ...ADMIN, password: pw('wrong-password') });
+    expect((await from('198.51.100.7', ADMIN)).json().result).toMatchObject({ code: 'LOCKED' });
+    expect((await from('192.0.2.10', ADMIN)).json().result).toMatchObject({ user: { username: 'admin' } });
+  });
+
   it('signing in again replaces the presented session', async () => {
     const first = await setupAdmin();
     const res = await call('POST', '/api/auth/login', { cookie: first, body: ADMIN });
@@ -205,6 +214,8 @@ describe('API tokens', () => {
     expect(result(await call('GET', '/api/hosts/1/ping', { token: read }))).toEqual({ ok: true });
     expect(result(await call('GET', '/api/users', { token: read }))).toMatchObject({ code: 'FORBIDDEN' });
     expect(result(await call('GET', '/api/tokens', { token: full }))).toMatchObject({ code: 'FORBIDDEN' });
+    // Whois sends the address out: only on a person's click, never by a token
+    expect(result(await call('GET', '/api/ips/192.0.2.1/whois', { token: full }))).toMatchObject({ code: 'FORBIDDEN' });
     // A stolen admin token must not create an account that outlives its revocation
     for (const [method, url] of [
       ['GET', '/api/users'],

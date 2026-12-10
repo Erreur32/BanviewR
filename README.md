@@ -80,7 +80,7 @@ BanviewR drives the firewall of the machines it manages, so it is designed to be
 
 - **Local use first.** The server listens on `127.0.0.1` only. It is meant to be used from your own network. **To reach it from outside, use a VPN** (WireGuard, Tailscale, OpenVPN...) rather than publishing it on the internet. If you must publish it, put it behind a reverse proxy with HTTPS and an IP allow list.
 - **Two-factor sign-in.** TOTP with any authenticator app, recovery codes shown once, the QR code drawn by BanviewR itself so the secret never leaves the server. Turn it on for every account.
-- **No default password.** The first admin is created on first visit; passwords are hashed with argon2id, sessions and API tokens stored as hashes only, repeated failures lock the sign-in.
+- **No default password.** The first admin is created on first visit; passwords are hashed with argon2id, sessions and API tokens stored as hashes only, repeated failures lock the sign-in from that address (a stranger's wrong passwords never keep the owner out).
 - **Least privilege.** Three roles (`viewer`, `operator`, `admin`), API tokens with `read`, `write` or `admin` scope and an optional limit to some instances. Sensitive changes ask the password again; accounts and tokens are managed from a signed-in session only.
 - **Everything is traced.** Each change (ban, unban, jail, configuration, user, token) goes to the audit log: who, what, on which instance, when, from which address, and whether it worked.
 - **Fails closed.** A route without a declared access level is admin only; input is validated against a schema at the edge; errors never leak internal details.
