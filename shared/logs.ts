@@ -14,6 +14,10 @@ export const logLine = z.object({
   jail: z.string().max(128).nullable(),
   ip: z.string().max(64).nullable(),
   event: logEvent.nullable(),
+  // Ban, unban and already banned lines: the site of that ban, from the central's history (since 0.56.0;
+  // '' none named, null not read yet, left out: not looked up)
+  domain: z.string().nullable().optional(),
+  path: z.string().nullable().optional(),
   // The instance it comes from, in the global view only
   hostId: z.number().int().optional(),
 });

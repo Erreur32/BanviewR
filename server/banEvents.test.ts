@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { purgeBans, readBanHistory, readBanStats, readDomainStats, readThreats, syncBans } from './banEvents.ts';
+import type { LogLine } from '../shared/logs.ts';
+import {
+  purgeBans,
+  readBanHistory,
+  readBanStats,
+  readDomainStats,
+  readThreats,
+  syncBans,
+  withBanTargets,
+  withLineTargets,
+} from './banEvents.ts';
 import type { RawBan } from './connectors/sqliteReader.ts';
 import type { Db } from './db/index.ts';
 import { banEvents, hosts } from './db/schema.ts';
@@ -223,5 +233,58 @@ describe('threats', () => {
     expect(threats[0]?.jails.sort()).toEqual(['recidive', 'sshd']);
     expect(threats[0]?.firstBanAt).toBe(new Date((NOW - 7200) * 1000).toISOString());
     expect(threats[0]?.lastBanAt).toBe(new Date((NOW - 60) * 1000).toISOString());
+  });
+});
+
+describe('the site of a ban outside the history', () => {
+  const iso = (s: number) => new Date(s * 1000).toISOString();
+  const line = (event: LogLine['event'], at: number, ip = '203.0.113.7'): LogLine => ({
+    time: at * 1000,
+    logger: 'fail2ban.actions',
+    level: 'NOTICE',
+    message: `[npm-4xx] ${event} ${ip}`,
+    jail: 'npm-4xx',
+    ip,
+    event,
+  });
+
+  beforeEach(async () => {
+    await syncBans(
+      db,
+      source([
+        { ...ban('203.0.113.7', NOW - 3600, 'npm-4xx'), domain: 'old.example.org', path: '/wp-login.php' },
+        { ...ban('203.0.113.7', NOW - 60, 'npm-4xx'), domain: 'shop.example.org', path: '/.env' },
+      ]),
+      1,
+    );
+  });
+
+  it('gives a running ban the site of its row in the history', () => {
+    const [known, fresh] = withBanTargets(db, 1, [
+      { ip: '203.0.113.7', jail: 'npm-4xx', bannedAt: iso(NOW - 60), bantime: 600, failures: 3 },
+      { ip: '203.0.113.8', jail: 'npm-4xx', bannedAt: iso(NOW), bantime: 600, failures: 3 },
+    ]);
+    expect(known).toMatchObject({ domain: 'shop.example.org', path: '/.env' });
+    // Not synced yet: nothing made up
+    expect(fresh?.domain).toBeUndefined();
+  });
+
+  it('gives ban, unban and already banned lines the site of the latest ban up to them', () => {
+    const [banned, before, unbanned, found, other] = withLineTargets(db, 1, [
+      line('ban', NOW - 60),
+      line('ban', NOW - 3600),
+      line('unban', NOW + 540),
+      line('found', NOW - 61),
+      line('ban', NOW - 60, '198.51.100.1'),
+    ]);
+    expect(banned?.domain).toBe('shop.example.org');
+    expect(before?.domain).toBe('old.example.org');
+    expect(unbanned?.domain).toBe('shop.example.org');
+    expect(found?.domain).toBeUndefined();
+    expect(other?.domain).toBeUndefined();
+  });
+
+  it('keeps instances apart', () => {
+    expect(withLineTargets(db, 2, [line('ban', NOW - 60)])[0]?.domain).toBeUndefined();
   });
 });

@@ -250,7 +250,8 @@ export const locatedBan = banRow.extend({
   hostId: z.number().int().optional(),
   // A published CDN, public DNS or crawler range: banning it is rarely what was meant
   safe: safeRangeId.nullable().optional(),
-  // History only, since 0.54.0: the site the ban was about ('' none named, null not read yet)
+  // The site the ban was about ('' none named, null not read yet): history since 0.54.0, running bans
+  // since 0.56.0 (from the history, synced once a minute)
   domain: z.string().nullable().optional(),
   path: z.string().nullable().optional(),
 });

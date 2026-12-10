@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { BanTarget } from '../components/BanTarget.tsx';
 import { BarAxis, Legend, StackedBars, Swatch } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
@@ -155,6 +156,7 @@ function HostLive({ hostId }: { hostId: number }) {
                 t('jails.jail'),
                 t('jails.ip'),
                 t('geoip.origin'),
+                t('domains.target'),
                 t('jails.bantime'),
                 t('live.state'),
               ]}
@@ -184,6 +186,9 @@ function HostLive({ hostId }: { hostId: number }) {
                   </td>
                   <td>
                     <IpOrigin geo={ban.geo} safe={ban.safe} />
+                  </td>
+                  <td className="max-w-72">
+                    <BanTarget domain={ban.domain} path={ban.path} className="block" />
                   </td>
                   <td className="whitespace-nowrap text-xs text-muted">{formatDuration(t, ban.bantime)}</td>
                   <td className="text-xs">

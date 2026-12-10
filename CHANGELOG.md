@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-10
+
+### For users
+
+- **The site a ban was about, on the Live and Log pages.** Live has a "Targeted site" column (running bans and the feed); on the Log page, Ban, Ban restored, Unban and Already banned lines show the site and path after the address. Both come from BanviewR's own history, read locally from what fail2ban keeps with each ban: a ban newer than the last sync (one minute) gets its site at the next refresh. "Failure" lines have none: fail2ban keeps the request only when it bans. Jails whose log names no site (ssh, mail, recidive) show nothing.
+
+### For integrators
+
+- `GET /api/hosts/:hostId/bans` and `/api/all/bans` carry `domain` and `path` too, from the history (left out when the ban is not synced yet). Log lines (`/logs`, `/all/logs`) carry them on ban, restore, unban and already banned lines. Fields added only: nothing renamed or removed.
+
 ## [0.55.0] - 2026-12-10
 
 ### For users

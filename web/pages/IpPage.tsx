@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { JailRow, LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
+import { BanTarget } from '../components/BanTarget.tsx';
 import { IpIdentity } from '../components/IpIdentity.tsx';
 import { Badge, Button, Card, ErrorText, Modal, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
@@ -206,12 +207,9 @@ export function IpPage() {
                 <td className="whitespace-nowrap text-muted">{formatDate(ban.bannedAt)}</td>
                 <td>{ban.jail}</td>
                 {targeted && (
-                  <td className="max-w-96 truncate font-mono text-xs" title={`${ban.domain ?? ''}${ban.path ?? ''}`}>
+                  <td className="max-w-96">
                     {ban.domain || ban.path ? (
-                      <>
-                        {ban.domain}
-                        <span className="text-muted">{ban.path}</span>
-                      </>
+                      <BanTarget domain={ban.domain} path={ban.path} className="block" />
                     ) : (
                       <span className="text-muted">-</span>
                     )}

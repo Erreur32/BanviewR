@@ -1,6 +1,7 @@
-import { and, count, desc, eq, gte, inArray, isNull, lt, max, min, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, max, min, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { BanStats, DomainStats } from '../shared/fail2ban.ts';
+import type { LogLine } from '../shared/logs.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
 import { banEvents, hosts, settings } from './db/schema.ts';
@@ -335,4 +336,69 @@ export function readDomainStats(db: Db, scope: HostScope, days: number, locate: 
     withDomain: counts?.withDomain ?? 0,
     unread: counts?.unread ?? 0,
   };
+}
+
+type Target = { domain: string | null; path: string | null };
+const ID_CHUNK = 500;
+const secondsOf = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+
+// Running bans come from fail2ban, which keeps no site: each takes the one of its row in the history
+// (same instance, jail, address and time). A ban newer than the last sync has none yet.
+export function withBanTargets<T extends { jail: string; ip: string; bannedAt: string }>(
+  db: Db,
+  hostId: number,
+  bans: T[],
+): (T & Partial<Target>)[] {
+  const ips = [...new Set(bans.map((b) => b.ip))];
+  const targets = new Map<string, Target>();
+  for (let i = 0; i < ips.length; i += ID_CHUNK) {
+    const rows = db
+      .select({
+        jail: banEvents.jail,
+        ip: banEvents.ip,
+        bannedAt: banEvents.bannedAt,
+        domain: banEvents.domain,
+        path: banEvents.path,
+      })
+      .from(banEvents)
+      .where(and(eq(banEvents.hostId, hostId), inArray(banEvents.ip, ips.slice(i, i + ID_CHUNK))))
+      .all();
+    for (const r of rows) targets.set(`${r.jail} ${r.ip} ${r.bannedAt}`, { domain: r.domain, path: r.path });
+  }
+  return bans.map((ban) => ({ ...ban, ...targets.get(`${ban.jail} ${ban.ip} ${secondsOf(ban.bannedAt)}`) }));
+}
+
+// The log lines about a ban (ban, restore, unban, already banned) take the site of the latest ban of
+// that address in that jail up to the line's time. "Found" lines precede the ban: fail2ban keeps the
+// request only when it bans.
+const ABOUT_A_BAN = new Set(['ban', 'restore', 'unban', 'already']);
+// The log line is written just after fail2ban records the ban
+const LINE_LAG_S = 2;
+
+export function withLineTargets<T extends LogLine>(db: Db, hostId: number, lines: T[]): T[] {
+  const seen = new Map<string, Target | undefined>();
+  return lines.map((line) => {
+    if (!line.ip || !line.jail || !line.event || !ABOUT_A_BAN.has(line.event)) return line;
+    const until = Math.floor(line.time / 1000) + LINE_LAG_S;
+    const key = `${line.jail} ${line.ip} ${until}`;
+    if (!seen.has(key)) {
+      const row = db
+        .select({ domain: banEvents.domain, path: banEvents.path })
+        .from(banEvents)
+        .where(
+          and(
+            eq(banEvents.hostId, hostId),
+            eq(banEvents.jail, line.jail),
+            eq(banEvents.ip, line.ip),
+            lte(banEvents.bannedAt, until),
+          ),
+        )
+        .orderBy(desc(banEvents.bannedAt))
+        .limit(1)
+        .get();
+      seen.set(key, row);
+    }
+    const target = seen.get(key);
+    return target ? { ...line, ...target } : line;
+  });
 }
