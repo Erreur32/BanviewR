@@ -401,7 +401,7 @@
       "copied": "Fichier copié.",
       "done": "C'est fait",
       "pending": "En attente de l'agent",
-      "waiting": "Agent pas encore inscrit",
+      "waiting": "En attente de {{name}} : lancez la commande ou le fichier sur la machine. Cette fenêtre le voit arriver toute seule.",
       "details": "Agent v{{version}}, lecture seule (AGENT_WRITE=true sur sa machine autorise bans et actions sur les jails)",
       "detailsWrite": "Agent v{{version}}, changements autorisés (AGENT_WRITE=true) : bans et actions sur les jails",
       "online": "En ligne",
@@ -534,7 +534,10 @@
       },
       "copiedShort": "Copié ✓",
       "copyFailed": "Copie impossible ici : le texte est sélectionné, faites Ctrl+C.",
-      "copyShort": "Copier"
+      "copyShort": "Copier",
+      "synced": "✓ {{name}} est relié (agent {{version}}) : inscrit, connecté, ses jails remontent. Vous pouvez fermer cette fenêtre.",
+      "syncedToast": "Agent {{name}} relié et connecté.",
+      "expired": "Code expiré sans que {{name}} se soit relié : générez un nouveau code depuis sa ligne."
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
     "newButton": "+ Nouvelle instance",

@@ -401,7 +401,7 @@
       "copied": "File copied.",
       "done": "Done",
       "pending": "Waiting for the agent",
-      "waiting": "Agent not enrolled yet",
+      "waiting": "Waiting for {{name}}: run the command or the file on that machine. This window sees it arrive on its own.",
       "details": "Agent v{{version}}, read-only (AGENT_WRITE=true on its machine allows bans and jail actions)",
       "detailsWrite": "Agent v{{version}}, changes allowed (AGENT_WRITE=true): bans and jail actions",
       "online": "Online",
@@ -534,7 +534,10 @@
       },
       "copiedShort": "Copied ✓",
       "copyFailed": "Cannot copy here: the text is selected, press Ctrl+C.",
-      "copyShort": "Copy"
+      "copyShort": "Copy",
+      "synced": "✓ {{name}} is linked (agent {{version}}): enrolled, connected, its jails come in. You can close this window.",
+      "syncedToast": "Agent {{name}} linked and connected.",
+      "expired": "Code expired before {{name}} linked: make a new code from its row."
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
     "newButton": "+ New instance",
