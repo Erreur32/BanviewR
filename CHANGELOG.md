@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.1] - 2026-12-10
+
+### For users
+
+- **Firewall alignment in the Library.** Each machine card shows the last alignment check: aligned, or how many points to check (listed on hover). A click opens that machine's Firewall page.
+
+### API
+
+- `GET /api/config/machines`: new `alignment` field per machine (state, kinds, checkedAt), null before the first check.
+
 ## [0.51.0] - 2026-12-10
 
 ### For users

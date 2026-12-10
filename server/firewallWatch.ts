@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { FirewallAlignment } from '../shared/firewall.ts';
+import type { AlignmentKind, FirewallAlignment, StoredAlignment } from '../shared/firewall.ts';
 import { firewallAlignment, hosts } from './db/schema.ts';
 import { readFirewallAudit } from './firewallAudit.ts';
 import { notifyFirewall } from './notifications.ts';
@@ -14,6 +14,12 @@ const FIRST_MS = 5 * 60 * 1000;
 
 const kindsOf = (a: FirewallAlignment) =>
   [...new Set(a.issues.filter((i) => i.severity !== 'info').map((i) => i.kind))].sort((a, b) => a.localeCompare(b));
+
+export function storedAlignment(app: FastifyInstance, hostId: number): StoredAlignment | null {
+  const row = app.db.select().from(firewallAlignment).where(eq(firewallAlignment.hostId, hostId)).get();
+  if (!row || row.state === 'unknown') return null;
+  return { state: row.state, kinds: row.kinds as AlignmentKind[], checkedAt: row.checkedAt.toISOString() };
+}
 
 export function recordAlignment(app: FastifyInstance, hostId: number, alignment: FirewallAlignment) {
   // Nothing readable says nothing about the firewall: an agent offline must not count as a change

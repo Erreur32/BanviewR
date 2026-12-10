@@ -1627,7 +1627,22 @@
       "saved": "banaction applied",
       "problemDefault": "{{tools}} missing, no ban can go through",
       "problemJail": "action {{action}}, {{tools}} missing",
-      "tools": "Firewall"
+      "tools": "Firewall",
+      "aligned": "✓ Firewall aligned",
+      "notAligned_one": "Firewall: {{count}} point to check",
+      "notAligned_other": "Firewall: {{count}} points to check",
+      "alignUnknown": "Firewall: not checked yet",
+      "alignNone": "Checked within the hour, or when its Firewall page opens",
+      "alignChecked": "Checked {{date}}. Click for details.",
+      "alignKinds": {
+        "legacy-mixed": "iptables-legacy next to nftables",
+        "two-managers": "two managers active",
+        "manager-bypassed": "manager (ufw or firewalld) bypassed by jails",
+        "mixed": "jails banning in several ways",
+        "leftover": "unused fail2ban leftovers",
+        "prefer-nft": "nftables advised",
+        "docker-forward": "Docker ports out of reach"
+      }
     },
     "sep": ": ",
     "instances": "Instances",

@@ -215,7 +215,7 @@ The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft 
 - **Jails banning in several ways** (iptables, ipset, nftables) and **fail2ban chains or sets no jail uses any more** (to fix).
 - **Advice**, which keeps the machine aligned: nftables is available but jails still go through iptables or ipset (the suggested ban action is `nftables-multiport` and `nftables-allports`, set from the Library); Docker publishes ports and no fail2ban rule sits on the forward path.
 
-Installed tools are not counted against a machine: iptables next to nft is normal (Docker needs it), only what is active and at odds is. Every instance is checked each hour too (first check 5 minutes after a start); a notification goes to the channels that take manual actions when the state changes (drifting out of line, or back), never at each check. Agents report iptables-legacy from 0.51.0 on; an older one leaves that point unchecked.
+Each machine card of the Library shows the last state as a pill (aligned, or how many points to check, listed on hover); a click opens that machine's Firewall page. Installed tools are not counted against a machine: iptables next to nft is normal (Docker needs it), only what is active and at odds is. Every instance is checked each hour too (first check 5 minutes after a start); a notification goes to the channels that take manual actions when the state changes (drifting out of line, or back), never at each check. Agents report iptables-legacy from 0.51.0 on; an older one leaves that point unchecked.
 
 ## Accounts
 

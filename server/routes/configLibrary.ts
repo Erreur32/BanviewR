@@ -29,6 +29,7 @@ import {
   hostGroups,
 } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
+import { storedAlignment } from '../firewallWatch.ts';
 import { ADMIN_SESSION, ok } from '../http.ts';
 import { callerLabel } from '../jailOps.ts';
 import { forgetDryRuns, hostState, instanceReader, machineProblems, templateLinks } from '../library.ts';
@@ -327,6 +328,7 @@ export const configLibraryRoutes: FastifyPluginAsyncZod = async (app) => {
     profile,
     error: null,
     problems: machineProblems(profile),
+    alignment: storedAlignment(app, hostId),
   });
 
   // Each instance's machine profile and what cannot ban there
@@ -345,6 +347,7 @@ export const configLibraryRoutes: FastifyPluginAsyncZod = async (app) => {
               profile: null,
               error: err instanceof AppError ? err.message : 'Profile unavailable',
               problems: [],
+              alignment: storedAlignment(app, host.id),
             };
           }
         }),

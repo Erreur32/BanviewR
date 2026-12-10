@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,7 +12,8 @@ import {
   toolsFor,
 } from '../../shared/config.ts';
 import { api } from '../api.ts';
-import { useCanChangeFail2ban } from '../auth.ts';
+import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
+import { useHost } from '../components/HostSwitch.tsx';
 import { NavIcon } from '../components/NavIcon.tsx';
 import { Button, ConfirmButton, ErrorText, Modal, SelectField, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
@@ -168,6 +170,42 @@ function HostActionsForm({ machine, onClose }: Readonly<{ machine: MachineEntry;
   );
 }
 
+// The last firewall alignment recorded for the machine; opens its Firewall page
+function AlignmentPill({ machine }: Readonly<{ machine: MachineEntry }>) {
+  const { t } = useTranslation();
+  const { choose } = useHost();
+  const navigate = useNavigate();
+  const formatDateTime = useFormatDateTime();
+  const { alignment } = machine;
+  const aligned = alignment?.state === 'aligned';
+  let tone = 'border-border text-muted';
+  if (alignment) tone = aligned ? 'border-ok/50 text-ok' : 'border-danger/50 text-danger';
+  const title = alignment
+    ? [
+        ...alignment.kinds.map((k) => t(`library.machines.alignKinds.${k}`)),
+        t('library.machines.alignChecked', { date: formatDateTime(alignment.checkedAt) }),
+      ].join('\n')
+    : t('library.machines.alignNone');
+  let label = t('library.machines.alignUnknown');
+  if (alignment)
+    label = aligned
+      ? t('library.machines.aligned')
+      : t('library.machines.notAligned', { count: alignment.kinds.length });
+  return (
+    <button
+      type="button"
+      className={`w-fit rounded-full border px-2 py-0.5 text-xs hover:bg-bg2 ${tone}`}
+      title={title}
+      onClick={() => {
+        choose(machine.hostId);
+        void navigate({ to: '/firewall' });
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
 function MachineCard({ machine }: Readonly<{ machine: MachineEntry }>) {
   const { t } = useTranslation();
   const nameOf = useHostName();
@@ -190,6 +228,7 @@ function MachineCard({ machine }: Readonly<{ machine: MachineEntry }>) {
           </Button>
         )}
       </div>
+      <AlignmentPill machine={machine} />
       {!profile && <p className="text-xs text-muted">{machine.error}</p>}
       {profile && (
         <>

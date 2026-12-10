@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storedAlignment } from './firewall.ts';
 
 // fail2ban's own config files, as the config editor shows them. Only .local files in jail.d and
 // filter.d can be written: the .conf files are the distribution's, action.d runs root commands.
@@ -186,6 +187,8 @@ export const machineEntry = z.object({
   // Why there is no profile (agent too old, AGENT_CONFIG off, offline)
   error: z.string().nullable(),
   problems: z.array(z.object({ jail: z.string().nullable(), action: z.string(), missing: z.array(firewallTool) })),
+  // Last firewall alignment recorded, null before the first check
+  alignment: storedAlignment.nullable(),
 });
 export type MachineEntry = z.infer<typeof machineEntry>;
 
