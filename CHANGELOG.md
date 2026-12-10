@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.2] - 2026-12-10
+
+### For users
+
+- **Instances page refreshes itself.** An agent that enrols, comes online or updates now shows up without pressing F5: the page refreshes every 5 seconds while an agent is on its way (code not used yet, offline, older than this server), every 30 seconds otherwise, and pauses while the tab is hidden.
+
 ## [0.49.1] - 2026-12-10
 
 ### For users

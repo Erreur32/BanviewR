@@ -1149,10 +1149,19 @@ function InstanceRow({
   );
 }
 
+// An agent on its way: code given but not used yet, offline, or older than this server (updating)
+const agentWaiting = (h: HostRow) =>
+  h.agent !== null && !h.agent.revoked && (!h.agent.enrolled || !h.agent.online || h.agent.outdated);
+
 export function InstancesPage() {
   const { t } = useTranslation();
   const isAdmin = useCurrentUser().role === 'admin';
-  const hosts = useQuery(hostsQuery);
+  // Kept up to date without F5: every 5 s while an agent is on its way, every 30 s otherwise
+  // (each fetch asks every instance, so not faster); paused while the tab is hidden
+  const hosts = useQuery({
+    ...hostsQuery,
+    refetchInterval: (query) => (query.state.data?.hosts.some(agentWaiting) ? 5_000 : 30_000),
+  });
   // The instance being changed, 'new' for a new one, null when the window is closed
   const [editing, setEditing] = useState<HostRow | 'new' | null>(null);
   // The add-agent window: 'new', or the instance whose agent is replaced
