@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.2] - 2026-12-10
+
+### Security
+
+- **Lighter server, fewer libraries in production.** Node runs the TypeScript sources itself (Node 22.18 or later): tsx and the esbuild binary it brought are gone from the image, and so are the web libraries (React, TanStack, i18next, zustand), which the built pages already hold. dotenv gave way to Node's own `.env` loader. 210 packages in production before, 183 now.
+- **Agent secret written owner-only from its first byte.** A re-enrolment used to write the new secret over the old file before narrowing its rights; it now goes to a new owner-only file, renamed over the old one. The agent's data folder is created owner-only.
+- **Release files cannot change.** Releases are immutable on GitHub from now on: the binaries and `SHA256SUMS` an agent downloads stay those of the build. The release workflow stops instead of sending files again to an existing release.
+
+### For operators
+
+- Docker agents set up before keep their command (`node --import tsx server/agent.ts`): the image holds an empty module under that name. The compose file now says `node server/agent.ts`, and the password reset is `docker exec -it banviewr node server/cli.ts reset-password <username>`.
+- Minor and patch updates of the libraries (Fastify plugins, TanStack, Vite, ws, Biome, flag-icons 7.8.0).
+
 ## [0.54.1] - 2026-12-10
 
 ### Security

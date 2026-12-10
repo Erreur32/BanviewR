@@ -1,7 +1,10 @@
-import 'dotenv/config';
+import { existsSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+
+// The .env of the working folder, when there is one: the real environment wins over it
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 const serverPort = process.env.PORT ?? '3025';
 

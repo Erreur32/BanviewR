@@ -176,10 +176,11 @@ jobs:
         run: |
           cp scripts/install-agent.sh assets/
           (cd assets && sha256sum banviewr-agent-linux-* install-agent.sh > SHA256SUMS && cat SHA256SUMS)
+          # Releases are immutable (repository setting, 2026-12-10): a published one keeps its files,
+          # which agents download and check. A new version is the only way to change them.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists: files sent again"
-            gh release upload "$TAG" assets/* --clobber
-            exit 0
+            echo "::error::Release $TAG already exists and is immutable: publish a new version instead"
+            exit 1
           fi
           version="${TAG#v}"
           awk -v v="$version" '

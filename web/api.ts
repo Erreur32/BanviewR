@@ -2,11 +2,10 @@ import type { ApiErrorCode, ApiErrorResult, ApiResponse } from '../shared/api.ts
 import { useReauthStore } from './stores/reauthStore.ts';
 
 export class ApiError extends Error {
-  constructor(
-    readonly code: ApiErrorCode,
-    message: string,
-  ) {
+  readonly code: ApiErrorCode;
+  constructor(code: ApiErrorCode, message: string) {
     super(message);
+    this.code = code;
   }
 }
 

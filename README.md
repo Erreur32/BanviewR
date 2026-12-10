@@ -229,7 +229,7 @@ Each machine card of the Library shows the last state as a pill (aligned, or how
 - **Forgotten password:** there is no mail to send a link. Whoever has a shell on the server sets a one-time password, printed once, to be replaced at the next sign-in. It also turns two-factor sign-in off, the way back in for an admin who lost both phone and recovery codes:
 
 ```bash
-docker exec -it banviewr node --import tsx server/cli.ts reset-password <username>
+docker exec -it banviewr node server/cli.ts reset-password <username>
 ```
 
 ## Agent mode
@@ -380,7 +380,7 @@ The full API is described in OpenAPI, browsable at `/api/docs/` once signed in.
 AI agents reach BanviewR with an API token, with the same scopes, instance limits and audit log as the API.
 
 - **HTTP:** `POST /api/mcp` (Streamable HTTP, stateless), header `Authorization: Bearer <token>`
-- **stdio:** `BANVIEWR_TOKEN=<token> npx tsx server/mcp/stdio.ts`, from the BanviewR folder with the same environment as the server
+- **stdio:** `BANVIEWR_TOKEN=<token> node server/mcp/stdio.ts`, from the BanviewR folder with the same environment as the server
 
 Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, `firewall_sets`, `firewall_set_entries`, `blocklist_check`, `fail2ban_log`, `attempts`, and the `banviewr://threats` resource.
 
@@ -418,7 +418,7 @@ Next:
 
 ## Development
 
-Requirements: Node.js 22+.
+Requirements: Node.js 22.18+ (it runs the TypeScript sources itself).
 
 ```bash
 npm install

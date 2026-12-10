@@ -6,7 +6,7 @@ services:
   banviewr-agent:
     image: ghcr.io/erreur32/banviewr:latest
     container_name: banviewr-agent
-    command: ["node", "--import", "tsx", "server/agent.ts"]
+    command: ["node", "server/agent.ts"]
     # Host network: the firewall audit reads the host's rules
     network_mode: host
     restart: unless-stopped

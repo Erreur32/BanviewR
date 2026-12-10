@@ -1,5 +1,8 @@
-import 'dotenv/config';
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
+
+// The .env of the working folder, when there is one: the real environment wins over it
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),

@@ -25,6 +25,9 @@ RUN apt-get update \
 WORKDIR /app
 ENV NODE_ENV=production HOST=127.0.0.1 PORT=3025 DATA_DIR=/data
 COPY --from=deps /app/node_modules ./node_modules
+# Node strips the types itself: tsx is not installed, only an empty module under its name for
+# compose files that still run "node --import tsx" (agents set up before 0.54.2)
+COPY docker/tsx-compat ./node_modules/tsx
 COPY --from=web /app/dist ./dist
 COPY package.json ./
 COPY server ./server
@@ -33,4 +36,4 @@ VOLUME /data
 EXPOSE 3025
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD ["node", "server/healthcheck.mjs"]
-CMD ["node", "--import", "tsx", "server/index.ts"]
+CMD ["node", "server/index.ts"]
