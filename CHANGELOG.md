@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### For users
 
 - **Shorter notification form.** "Every jail" is ticked by default (jails added later included) and hides the list; unticked, the list comes with Check all and Uncheck all. MQTT options fold behind an "MQTT options" button that shows the current choice (QoS, retain, Home Assistant, client ID, TLS).
+- **Test before saving.** The add form gets a Test button, for every kind (webhook, Discord, Telegram, MQTT): it sends a test message with the settings as typed and says whether the destination answers. Nothing is stored; an MQTT test is never retained and creates no Home Assistant entity.
+
+### API
+
+- `POST /api/webhooks/test` (admin session): the same body as `POST /api/webhooks`, sends a test message without saving.
 
 ## [0.51.1] - 2026-12-10
 

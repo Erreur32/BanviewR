@@ -329,8 +329,10 @@ Limits: IPv6 bans reach `DOCKER-USER` only when Docker manages ip6tables; otherw
 
 **Admin, Notifications** sends new bans and manual actions to a webhook (JSON), Discord, Telegram or an MQTT broker. Each destination can be limited, with its **Filters** button:
 
-- **Jails:** only the bans and actions of the ticked jails (none ticked: every jail).
+- **Jails:** **Every jail** by default, those added later included; untick it to pick some (Check all, Uncheck all).
 - **Hours:** only between two times, in the admin's time zone; the range can cross midnight (22:00 to 07:00). Outside it nothing is sent, and bans stay in the history.
+
+The add form has a **Test** button for every kind: it sends a test message with the settings as typed and says whether the destination answers, before anything is saved (for MQTT: not retained, no Home Assistant entity). A saved destination has its own Test button in the list.
 
 A generic webhook can be **signed**. BanviewR makes a secret, shows it once, and adds three headers to each request: `X-BanviewR-Event`, `X-BanviewR-Timestamp` (Unix seconds) and `X-BanviewR-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<raw body>` with the secret. The receiver checks the signature on the raw body and refuses a timestamp more than a few minutes away from its clock, so a message caught on the way cannot be sent again. In Node:
 

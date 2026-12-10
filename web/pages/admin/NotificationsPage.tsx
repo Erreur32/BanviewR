@@ -127,20 +127,26 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
   const timezone = useTimeZone();
   const isMqtt = kind === 'mqtt';
 
+  const body = () => ({
+    name,
+    kind,
+    target: isMqtt ? mqttUrl({ ...broker, port: Number(broker.port) }) : target,
+    chatId: kind === 'telegram' ? chatId : null,
+    mqtt: isMqtt ? mqtt : null,
+    onBans,
+    onActions,
+    ...filters,
+    timezone,
+    signed: kind === 'generic' && signed,
+  });
+  // The settings as typed, tried before saving
+  const test = useMutation({
+    mutationFn: () => api.post('/webhooks/test', body()),
+    onSuccess: () => notify('success', t('notifications.draftTestSent')),
+    onError: (err) => notify('error', errorText(t, err)),
+  });
   const create = useMutation({
-    mutationFn: () =>
-      api.post<{ secret: string | null }>('/webhooks', {
-        name,
-        kind,
-        target: isMqtt ? mqttUrl({ ...broker, port: Number(broker.port) }) : target,
-        chatId: kind === 'telegram' ? chatId : null,
-        mqtt: isMqtt ? mqtt : null,
-        onBans,
-        onActions,
-        ...filters,
-        timezone,
-        signed: kind === 'generic' && signed,
-      }),
+    mutationFn: () => api.post<{ secret: string | null }>('/webhooks', body()),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: webhooksKey });
       notify('success', t('notifications.created', { name }));
@@ -210,6 +216,17 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onDone}>
           {t('common.cancel')}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={test.isPending || !name}
+          onClick={(e) => {
+            // The browser's own checks first (required fields, port range)
+            if (e.currentTarget.form?.reportValidity()) test.mutate();
+          }}
+        >
+          {test.isPending ? t('notifications.testing') : t('notifications.testDraft')}
         </Button>
         <Button type="submit" disabled={create.isPending}>
           {t('notifications.create')}

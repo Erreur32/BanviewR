@@ -73,6 +73,19 @@ describe('notification settings', () => {
     expect(res).toMatchObject({ ok: false, code: 'UNAVAILABLE' });
     expect((await asAdmin('GET', '/api/webhooks')).json().result.webhooks[0].lastError).toBe('HTTP 500');
   });
+
+  it('tests the form before saving, storing nothing', async () => {
+    const draft = { name: 'draft', kind: 'generic', target: 'https://hooks.example/x', signed: true };
+    // A 204 must have no body at all: the shared mock's '' makes fetch throw
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect((await asAdmin('POST', '/api/webhooks/test', draft)).json().result).toEqual({ ok: true });
+    expect(sentBodies()).toEqual([{ event: 'test' }]);
+    // Unsigned: no key exists yet
+    expect(fetchMock.mock.calls[0][1]?.headers).not.toHaveProperty('x-banviewr-signature');
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }));
+    expect((await asAdmin('POST', '/api/webhooks/test', draft)).json().result).toMatchObject({ ok: false });
+    expect((await asAdmin('GET', '/api/webhooks')).json().result.webhooks).toEqual([]);
+  });
 });
 
 describe('notification sending', () => {

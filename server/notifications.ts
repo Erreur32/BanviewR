@@ -79,8 +79,11 @@ function request(w: Webhook, n: Notice) {
 }
 
 // Returns '' on success, else a short reason. The reason never holds the URL: it may carry a secret.
+// Sends without keeping the outcome: '' when it went through, otherwise the error
+export const deliver = (w: Webhook, n: Notice) => (w.kind === 'mqtt' ? sendMqtt(w, n) : post(w, n));
+
 export async function send(db: Db, w: Webhook, n: Notice) {
-  const error = w.kind === 'mqtt' ? await sendMqtt(w, n) : await post(w, n);
+  const error = await deliver(w, n);
   db.update(webhooks).set({ lastSentAt: new Date(), lastError: error }).where(eq(webhooks.id, w.id)).run();
   return error;
 }

@@ -901,7 +901,10 @@
       "caHint": "Le contenu du fichier ca.crt du broker, de -----BEGIN CERTIFICATE----- à -----END CERTIFICATE-----.",
       "insecureWarning": "Sans vérification, quelqu'un sur le trajet peut se faire passer pour le broker et lire les identifiants : à réserver au réseau local.",
       "showOptions": "Options MQTT…"
-    }
+    },
+    "testDraft": "Tester",
+    "testing": "Test…",
+    "draftTestSent": "Message de test envoyé : la destination répond. Rien n’est enregistré tant que vous ne créez pas."
   },
   "firewall": {
     "title": "Audit du firewall",

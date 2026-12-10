@@ -10,7 +10,7 @@ import { webhooks } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, idParams, ok } from '../http.ts';
 import { LEGACY_MQTT } from '../mqtt.ts';
-import { send, testNotice } from '../notifications.ts';
+import { deliver, send, testNotice } from '../notifications.ts';
 
 type Webhook = typeof webhooks.$inferSelect;
 
@@ -115,6 +115,32 @@ export const webhookRoutes: FastifyPluginAsyncZod = async (app) => {
       const webhook = db.update(webhooks).set({ secret }).where(eq(webhooks.id, current.id)).returning().get();
       audit(req, { action: 'webhook.secret', ok: true, target: webhook.name });
       return ok({ webhook: toRow(webhook), secret });
+    },
+  );
+
+  // The form's settings tried before saving: nothing is stored. No signing key, no retained
+  // message nor Home Assistant entity for a channel that may never exist.
+  app.post(
+    '/webhooks/test',
+    {
+      config: { ...ADMIN_SESSION, rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { body: webhookBody, response: { 200: okResponse() } },
+    },
+    async (req) => {
+      const { signed: _signed, mqtt, ...fields } = req.body;
+      const draft = {
+        ...fields,
+        id: 0,
+        secret: null,
+        mqtt: mqtt && { ...mqtt, retain: false, discovery: false },
+        createdAt: new Date(),
+        lastSentAt: null,
+        lastError: null,
+      };
+      const error = await deliver(draft, testNotice);
+      audit(req, { action: 'webhook.test', ok: error === '', target: fields.name, detail: error || undefined });
+      if (error) throw new AppError('UNAVAILABLE', `Sending failed: ${error}`);
+      return ok();
     },
   );
 

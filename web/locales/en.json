@@ -901,7 +901,10 @@
       "caHint": "The broker's ca.crt file, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.",
       "insecureWarning": "Without a check, someone on the way can pose as the broker and read the credentials: keep it to the local network.",
       "showOptions": "MQTT options…"
-    }
+    },
+    "testDraft": "Test",
+    "testing": "Testing…",
+    "draftTestSent": "Test message sent: the destination answers. Nothing is saved until you create it."
   },
   "firewall": {
     "title": "Firewall audit",
