@@ -5,6 +5,7 @@ import { createServer, type Server } from 'node:https';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
+import { derToPem } from './agentPin.ts';
 
 // HTTPS for agents that reach the central by IP, without a domain or a certificate authority: the
 // central makes its own certificate once, and an agent trusts that certificate only, by the
@@ -67,9 +68,8 @@ export function makeCertificate(commonName = 'BanviewR central') {
   );
   const signature = sign('sha256', tbs, privateKey);
   const der = seq(tbs, ECDSA_SHA256, tlv(0x03, Buffer.from([0]), signature));
-  const lines = der.toString('base64').match(/.{1,64}/g) ?? [];
   return {
-    cert: `-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----\n`,
+    cert: derToPem(der),
     key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
   };
 }

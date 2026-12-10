@@ -5,6 +5,9 @@ import { type PeerCertificate, connect as tlsConnect } from 'node:tls';
 // The agent's side of a central reached by IP in HTTPS: it trusts one certificate, the one whose
 // SHA-256 fingerprint came with its install command, and nothing else (no CA, no name check).
 
+export const derToPem = (der: Buffer) =>
+  `-----BEGIN CERTIFICATE-----\n${(der.toString('base64').match(/.{1,64}/g) ?? []).join('\n')}\n-----END CERTIFICATE-----\n`;
+
 // AB:CD:... in upper case, from any spelling of the 32 bytes
 export function normalizeFingerprint(text: string) {
   const hex = text.toUpperCase().replace(/[^0-9A-F]/g, '');
@@ -33,8 +36,7 @@ export function fetchPinnedCert(url: URL, fingerprint: string, timeoutMs: number
         );
         return;
       }
-      const lines = cert.raw.toString('base64').match(/.{1,64}/g) ?? [];
-      resolve(`-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----\n`);
+      resolve(derToPem(cert.raw));
     });
   });
 }

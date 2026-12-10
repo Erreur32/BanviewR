@@ -70,7 +70,7 @@ export function buildCentralUrl({ way, domainUrl, ip, port }: CentralChoice) {
   const scheme = way === 'ipTls' ? 'https' : 'http';
   return `${scheme}://${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port.trim()}`;
 }
-export const isPlainHttp = (url: string) => url.trim().toLowerCase().startsWith('http:');
+const isPlainHttp = (url: string) => url.trim().toLowerCase().startsWith('http:');
 
 // fingerprint: the central's own certificate, which an agent reaching it by IP in https pins
 export function agentCompose(
