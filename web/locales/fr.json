@@ -43,7 +43,8 @@
     "approvals": "À valider",
     "config": "Configuration",
     "log": "Journal",
-    "library": "Bibliothèque"
+    "library": "Bibliothèque",
+    "allowlist": "Listes blanches"
   },
   "roles": {
     "admin": "Admin",
@@ -1543,5 +1544,38 @@
     "sep": " : ",
     "instances": "Instances",
     "groupsLabel": "Groupes"
+  },
+  "allowlist": {
+    "title": "Listes blanches",
+    "intro": "Les adresses et réseaux que fail2ban ne bannit jamais (ignoreip), sur toutes les instances côte à côte. L'identité vient des bases GeoIP locales et de la liste publiée par Cloudflare, embarquée : aucune adresse n'est envoyée ailleurs. Pour ajouter ou retirer une entrée, ouvre la jail concernée.",
+    "youEverywhere": "Ton adresse ({{ip}}) est en liste blanche sur toutes les instances.",
+    "alertsTitle_one": "À regarder ({{count}})",
+    "alertsTitle_other": "À regarder ({{count}})",
+    "alert": {
+      "youNowhere": "ton adresse n'est en liste blanche nulle part ({{hosts}}) : une erreur de saisie pourrait te bannir toi-même.",
+      "youPartial": "ton adresse n'est pas en liste blanche sur {{hosts}} : tu peux t'y bannir toi-même.",
+      "localPartial": "réseau local absent de la liste blanche de {{hosts}}.",
+      "provider": "fournisseur connu en liste blanche sur {{hosts}} : tout ce qui passe par lui n'est jamais banni.",
+      "wide": "grande plage publique en liste blanche sur {{hosts}} : une large part d'Internet n'est jamais bannie."
+    },
+    "unread": "liste blanche non lue ({{error}})",
+    "search": "Chercher une adresse, un fournisseur",
+    "onlyDiff": "Seulement les différences entre instances",
+    "empty": "Aucune entrée.",
+    "identity": "Identité",
+    "absent": "Absente de cette instance",
+    "someJails_one": "{{count}} jail",
+    "someJails_other": "{{count}} jails",
+    "wideBadge": "très large",
+    "kind": {
+      "loopback": "boucle locale",
+      "private": "réseau privé",
+      "linkLocal": "lien local",
+      "cgnat": "CGNAT (Tailscale)",
+      "ula": "IPv6 locale",
+      "public": "publique",
+      "dns": "nom DNS"
+    },
+    "size": "{{size}} adresses"
   }
 }

@@ -38,6 +38,9 @@ async function start() {
       fakeConnector({
         listJails: async () => [jail('sshd', host.id === 1 ? [] : ['203.0.113.5'])],
         jailConfigs: async () => [],
+        // Only the allow list matters to the global allow list view
+        jailSettings: async () =>
+          ({ ignoreip: host.id === 1 ? ['127.0.0.1/8'] : ['127.0.0.1/8', '104.16.0.0/13'] }) as never,
         activeBans: async () => (host.id === 1 ? [] : [ban('203.0.113.5', 'sshd')]),
         ban: async (jailName, target) => {
           if (jailName === 'missing') throw new AppError('NOT_FOUND', 'No such jail');
@@ -179,6 +182,23 @@ describe('global view', () => {
     expect((await get('/api/all/bans', asToken)).unreachable).toEqual([]);
     const { threats } = await get('/api/all/threats?hours=1', asToken);
     expect(threats).toEqual([]);
+    const { compare } = await get('/api/all/ignoreip', asToken);
+    expect(compare.hosts.map((h: { hostId: number }) => h.hostId)).toEqual([2]);
+  });
+
+  it('puts the allow lists side by side, an instance that cannot answer listed with why', async () => {
+    await start();
+    const { compare } = await get('/api/all/ignoreip');
+    expect(compare.hosts).toEqual([
+      { hostId: 1, name: 'local', jails: 1, error: null },
+      { hostId: 2, name: 'Remote', jails: 1, error: null },
+      { hostId: 3, name: 'Away', jails: 0, error: 'Agent not connected' },
+    ]);
+    expect(compare.entries.map((e: { entry: string; on: unknown[] }) => [e.entry, e.on.length])).toEqual([
+      ['127.0.0.1/8', 2],
+      ['104.16.0.0/13', 1],
+    ]);
+    expect(compare.alerts).toContainEqual({ kind: 'provider', entry: '104.16.0.0/13', hostIds: [2] });
   });
 
   it('bans one address on several instances, each in its jail, each answering on its own', async () => {

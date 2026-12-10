@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-10
+
+### For users
+
+- **Allow lists across instances.** A new **Allow lists** page puts every instance's `ignoreip` entries side by side (one column per instance, all jails or how many), says what each entry is (loopback, private, CGNAT, IPv6 local, DNS name, or a public address with its organisation, AS number and country from the local GeoIP files) and recognises Cloudflare from its published ranges, bundled, and other operators (Google, AWS, Microsoft, OVHcloud, Hetzner, DigitalOcean, Akamai, Fastly, Oracle, Scaleway, Meta) from their AS number. Nothing is sent outside.
+- **Allow list alerts.** Your address allowed on some instances only, or nowhere; a local network missing from some instances; a whole provider allowed; a public range larger than a /16 (IPv4) or a /32 (IPv6). **Only differences** hides the entries set everywhere.
+
+### API
+
+- `GET /api/all/ignoreip` (`read`, limited to the instances a token may see): instances, entries with their identity and where they are set, your address, alerts.
+
 ## [0.47.2] - 2026-12-10
 
 ### Fixed

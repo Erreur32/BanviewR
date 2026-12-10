@@ -4,7 +4,7 @@
 
 export type IpRange = { version: 4 | 6; first: bigint; last: bigint; bits: number };
 
-const MAX_BITS = { 4: 32, 6: 128 } as const;
+export const MAX_BITS = { 4: 32, 6: 128 } as const;
 const MAPPED = 0xffff00000000n; // ::ffff:0:0/96, IPv4 written as IPv6
 
 const isDigits = (text: string) => text.length > 0 && [...text].every((c) => c >= '0' && c <= '9');
