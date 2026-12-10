@@ -59,3 +59,10 @@ describe('agent TLS by pinned certificate', () => {
     expect(normalizeFingerprint('ab:cd')).toBeNull();
   });
 });
+
+describe('the self-signed certificate', () => {
+  it('is always readable, whatever its random serial', () => {
+    // A bad serial came about once in 256: 2000 tries catch it every time
+    for (let i = 0; i < 2000; i++) expect(() => new X509Certificate(makeCertificate('x').cert)).not.toThrow();
+  });
+});
