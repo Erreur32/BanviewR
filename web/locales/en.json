@@ -1244,7 +1244,14 @@
       "ban": "Ban",
       "unban": "Unban",
       "restore": "Ban restored",
-      "already": "Already banned"
+      "already": "Already banned",
+      "ignore": "Allow list"
+    },
+    "ignoreRules": {
+      "ip": "jail's ignoreip",
+      "ignoreself rule": "the machine's own address (ignoreself)",
+      "dns": "ignoreip, by DNS name",
+      "command": "cleared by ignorecommand"
     },
     "instance": "Machine",
     "leftOut": "Not in this view (log unreadable or machine unreachable): {{names}}."

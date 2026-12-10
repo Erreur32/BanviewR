@@ -29,6 +29,16 @@ describe('fail2ban.log lines', () => {
     expect(parseLine(LINES[2] as string)).toMatchObject({ level: 'WARNING', ip: '45.138.12.43', event: 'already' });
     expect(parseLine(LINES[3] as string)).toMatchObject({ event: 'unban', ip: '34.76.15.11' });
     expect(parseLine(LINES[4] as string)).toMatchObject({ event: 'ban', jail: 'npm-auth' });
+    expect(
+      parseLine(
+        '2026-12-10 20:00:41,112 fail2ban.filter         [1391]: INFO    [postfix] Ignore 192.168.32.206 by ip',
+      ),
+    ).toMatchObject({ event: 'ignore', jail: 'postfix', ip: '192.168.32.206' });
+    expect(
+      parseLine(
+        '2026-12-10 20:00:41,112 fail2ban.filter         [1391]: INFO    [web] Ignore 2001:db8::1 by ignoreself rule',
+      ),
+    ).toMatchObject({ event: 'ignore', ip: '2001:db8::1' });
     // No space between the logger and its pid
     expect(parseLine(LINES[5] as string)).toMatchObject({
       logger: 'fail2ban.filterpyinotify',

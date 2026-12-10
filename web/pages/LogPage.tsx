@@ -64,12 +64,28 @@ const EVENT_LOOK: Record<string, { badge: 'danger' | 'warn' | 'ok' | 'accent' | 
   found: { badge: 'warn', row: 'border-l-warn/70' },
   unban: { badge: 'ok', row: 'border-l-ok/70' },
   already: { badge: 'neutral', row: 'border-l-border' },
+  ignore: { badge: 'accent', row: 'border-l-accent/50' },
 };
+// fail2ban says why it left an address alone: "Ignore 1.2.3.4 by ip" (ignoreip), "by ignoreself rule"...
+const IGNORE_RULES = new Set(['ip', 'ignoreself rule', 'dns', 'command']);
+const ignoreRule = (message: string) => / by (.+)$/.exec(message)?.[1] ?? null;
 const LEVEL_ROW: Record<string, string> = {
   ERROR: 'border-l-danger',
   CRITICAL: 'border-l-danger',
   WARNING: 'border-l-warn',
 };
+
+// Why fail2ban left the address alone, in words; a rule it names otherwise is shown as it wrote it
+function IgnoreRule({ message }: Readonly<{ message: string }>) {
+  const { t } = useTranslation();
+  const rule = ignoreRule(message);
+  if (!rule) return null;
+  return (
+    <span className="text-xs text-muted" title={message}>
+      {IGNORE_RULES.has(rule) ? t(`logs.ignoreRules.${rule}`) : rule}
+    </span>
+  );
+}
 
 // Its own table, not the shared one: the message takes the room left and wraps, the other columns
 // stay narrow on one line
@@ -140,6 +156,7 @@ export function LogTable({
                           {where.org}
                         </span>
                       )}
+                      {line.event === 'ignore' && <IgnoreRule message={line.message} />}
                     </span>
                   ) : (
                     <span className="font-mono text-xs break-words text-text/90">{line.message}</span>

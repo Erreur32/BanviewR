@@ -1244,7 +1244,14 @@
       "ban": "Ban",
       "unban": "Déban",
       "restore": "Ban rétabli",
-      "already": "Déjà banni"
+      "already": "Déjà banni",
+      "ignore": "Liste blanche"
+    },
+    "ignoreRules": {
+      "ip": "ignoreip de la jail",
+      "ignoreself rule": "adresse de la machine (ignoreself)",
+      "dns": "ignoreip, par nom DNS",
+      "command": "écartée par ignorecommand"
     },
     "instance": "Machine",
     "leftOut": "Pas dans cette vue (journal illisible ou machine injoignable) : {{names}}."
