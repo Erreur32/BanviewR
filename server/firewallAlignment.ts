@@ -25,7 +25,8 @@ function managersOf(ipt: Ipt | null, nft: Nft | null) {
 }
 
 // Where fail2ban's chains and sets are, against what the jails use now
-function leftovers(ipt: Ipt | null, ipsets: Map<string, Set<string>> | null, nft: Nft | null, used: Set<string>) {
+function leftovers(ipt: Ipt | null, ipsets: Map<string, Set<string>> | null, nft: Nft | null, jails: AuditedJail[]) {
+  const used = new Set(jails.flatMap((j) => j.actions.flatMap((a) => (a.target ? [a.target] : []))));
   const found = [
     ...[...(ipt?.chains ?? [])].filter((c) => c.startsWith('f2b-')),
     ...[...(ipsets?.keys() ?? [])].filter((s) => s.startsWith('f2b-')),
@@ -48,6 +49,27 @@ function forwardCovered(ipt: Ipt | null, nft: Nft | null) {
   return [...(nft?.forward ?? [])].some((table) => (nft?.rules.get(table) ?? '').includes('"@addr-set-'));
 }
 
+type Add = (severity: AlignmentIssue['severity'], kind: AlignmentIssue['kind'], targets?: string[]) => void;
+
+const jailsBy = (jails: AuditedJail[], test: (kind: BanMechanism['kind']) => boolean) =>
+  jails.filter((j) => j.actions.some((a) => test(a.kind))).map((j) => j.jail);
+
+// How the jails ban, against the manager in place and the engine available
+function banIssues(add: Add, jails: AuditedJail[], managers: string[], hasNft: boolean) {
+  const banning = [...new Set(jails.flatMap((j) => j.actions.map((a) => a.kind)))].filter((k) => BANNING.has(k));
+  if (managers.length > 0) {
+    const direct = jailsBy(jails, (k) => BANNING.has(k));
+    if (direct.length > 0) add('critical', 'manager-bypassed', direct);
+  } else if (hasNft && banning.some((k) => k !== 'nftables')) {
+    add(
+      'info',
+      'prefer-nft',
+      jailsBy(jails, (k) => k === 'iptables' || k === 'ipset'),
+    );
+  }
+  if (banning.length > 1) add('warning', 'mixed', banning);
+}
+
 export function checkAlignment(dump: FirewallDump, jails: AuditedJail[]): FirewallAlignment {
   const ipt = dump.iptables === null ? null : parseIptablesSave(dump.iptables);
   const ipsets = dump.ipset === null ? null : parseIpsetSave(dump.ipset);
@@ -57,37 +79,21 @@ export function checkAlignment(dump: FirewallDump, jails: AuditedJail[]): Firewa
   const docker = !!ipt?.chains.has('DOCKER-USER') || !!ipt?.chains.has('DOCKER');
   const mechanisms = [...new Set(jails.flatMap((j) => j.actions.map((a) => a.kind)))];
   const issues: AlignmentIssue[] = [];
-  const add = (severity: AlignmentIssue['severity'], kind: AlignmentIssue['kind'], targets: string[] = []) =>
+  const add: Add = (severity, kind, targets = []) => {
     issues.push({ severity, kind, targets });
-  const jailsBy = (test: (kind: BanMechanism['kind']) => boolean) =>
-    jails.filter((j) => j.actions.some((a) => test(a.kind))).map((j) => j.jail);
+  };
 
   if (!ipt && !nft) return { state: 'unknown', managers, docker, legacy, mechanisms, issues };
 
   const nftInUse = !!nft && [...nft.rules.values()].some((r) => r.length > 0);
   if (legacy && nftInUse) add('critical', 'legacy-mixed');
   if (managers.length > 1) add('critical', 'two-managers', managers);
-  const banning = mechanisms.filter((k) => BANNING.has(k));
-  if (managers.length > 0) {
-    const direct = jailsBy((k) => BANNING.has(k));
-    if (direct.length > 0) add('critical', 'manager-bypassed', direct);
-  } else if (nft && banning.some((k) => k !== 'nftables')) {
-    add(
-      'info',
-      'prefer-nft',
-      jailsBy((k) => k === 'iptables' || k === 'ipset'),
-    );
-  }
-  if (banning.length > 1) add('warning', 'mixed', banning);
+  banIssues(add, jails, managers, !!nft);
 
   // Only when every jail's actions are known: fail2ban 1.1 lists none for a jail on the default
   // banaction, and its chains would then pass for leftovers
-  const known = jails.every((j) => j.actions.length > 0);
-  if (known) {
-    const used = new Set(jails.flatMap((j) => j.actions.flatMap((a) => (a.target ? [a.target] : []))));
-    const left = leftovers(ipt, ipsets, nft, used);
-    if (left.length > 0) add('warning', 'leftover', left);
-  }
+  const left = jails.every((j) => j.actions.length > 0) ? leftovers(ipt, ipsets, nft, jails) : [];
+  if (left.length > 0) add('warning', 'leftover', left);
   if (docker && !forwardCovered(ipt, nft)) add('info', 'docker-forward');
 
   const state = issues.some((i) => i.severity !== 'info') ? 'issues' : 'aligned';

@@ -13,7 +13,7 @@ const CHECK_MS = 60 * 60 * 1000;
 const FIRST_MS = 5 * 60 * 1000;
 
 const kindsOf = (a: FirewallAlignment) =>
-  [...new Set(a.issues.filter((i) => i.severity !== 'info').map((i) => i.kind))].sort();
+  [...new Set(a.issues.filter((i) => i.severity !== 'info').map((i) => i.kind))].sort((a, b) => a.localeCompare(b));
 
 export function recordAlignment(app: FastifyInstance, hostId: number, alignment: FirewallAlignment) {
   // Nothing readable says nothing about the firewall: an agent offline must not count as a change
@@ -30,28 +30,29 @@ export function recordAlignment(app: FastifyInstance, hostId: number, alignment:
   if (changed) notifyFirewall(app.db, hostId, alignment.state, kinds);
 }
 
-export async function checkAll(app: FastifyInstance) {
-  for (const host of app.db.select().from(hosts).all()) {
-    try {
-      const audit = await readFirewallAudit(app.connect(host));
-      recordAlignment(app, host.id, audit.alignment);
-    } catch {
-      // Unreachable instance or agent offline: checked again next hour
-    }
-  }
-}
+// An unreachable instance or an agent offline is checked again next hour
+export const checkAll = (app: FastifyInstance) =>
+  Promise.allSettled(
+    app.db
+      .select()
+      .from(hosts)
+      .all()
+      .map(async (host) => recordAlignment(app, host.id, (await readFirewallAudit(app.connect(host))).alignment)),
+  );
 
 export function startFirewallWatch(app: FastifyInstance) {
   let first: NodeJS.Timeout | undefined;
   let interval: NodeJS.Timeout | undefined;
-  app.addHook('onReady', async () => {
+  app.addHook('onReady', (done) => {
     first = setTimeout(() => void checkAll(app), FIRST_MS);
     first.unref();
     interval = setInterval(() => void checkAll(app), CHECK_MS);
     interval.unref();
+    done();
   });
-  app.addHook('onClose', async () => {
+  app.addHook('onClose', (_instance, done) => {
     clearTimeout(first);
     clearInterval(interval);
+    done();
   });
 }
