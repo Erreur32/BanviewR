@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { JailRow, LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
-import { CountryLabel } from '../components/IpOrigin.tsx';
+import { IpIdentity } from '../components/IpIdentity.tsx';
 import { Badge, Button, Card, ErrorText, Modal, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
@@ -121,7 +121,6 @@ export function IpPage() {
 
   const past = history.data?.bans ?? [];
   const current = active.data?.bans.filter((b) => b.ip === ip) ?? [];
-  const geo = past[0]?.geo ?? current[0]?.geo ?? null;
   const safe = past[0]?.safe ?? current[0]?.safe ?? null;
   const jails = [...new Set(past.map((b) => b.jail))];
   const total = past.length >= HISTORY_LIMIT ? `${HISTORY_LIMIT}+` : String(past.length);
@@ -146,17 +145,7 @@ export function IpPage() {
           <strong>{t(`safeRanges.names.${safe}`)}</strong> : {t(`safeRanges.why.${safe}`)}
         </Notice>
       )}
-      {geo && (
-        <Card>
-          {geo.country && <CountryLabel code={geo.country} />}
-          {geo.org && (
-            <p className="mt-1 text-sm text-muted">
-              {geo.org}
-              {geo.asn && <span className="font-mono text-xs"> · AS{geo.asn}</span>}
-            </p>
-          )}
-        </Card>
-      )}
+      <IpIdentity ip={ip} />
 
       {hostId !== ALL_HOSTS && <IpBlocklistsCard hostId={hostId} ip={ip} />}
 

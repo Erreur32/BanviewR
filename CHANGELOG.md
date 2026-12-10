@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-10
+
+### For users
+
+- **Log page redone.** The message column takes the room left and wraps; time, level and jail stay narrow. Each kind of line has its colour (ban in red, failure in amber, unban in green, errors and warnings marked on the left edge), events show as a badge, and each address has its country flag and operator, from the local GeoIP files.
+- **Log of all instances.** With "All instances" chosen, the Log page merges every machine's log by time, with a Machine column; a machine whose log cannot be read is named above.
+- **One colour per machine.** In the global view, jails carry their machine as a coloured tag (Live, Addresses, Statistics, Dashboard, an address's bans, Log), the same colour on every page.
+- **Who an address is.** The address page opens on a card with its flag, place, operator and AS number, network type (public, private...), known provider and published range, also for an address never banned. **Whois (RDAP)** adds, on click, the network name, holder, range, registry country, abuse contact, reverse DNS name and dates; the button says where the address goes.
+- **Notifications table on fewer lines.** Name, kind and state on one line, filters below; destination and errors shortened (full text on hover); event switches and buttons on one line.
+- **Wider tooltips** on charts and on the map (Live, Statistics, Dashboard): one line per series or per ban (flag, address, jail and date), no wrapping.
+
+### API
+
+- `GET /api/all/logs`: every instance's log merged by time, each line with its `hostId`, plus `unreadable` and `unreachable`.
+- `GET /api/hosts/:hostId/logs` and `/api/all/logs`: new `geo` map (address to country and operator).
+- `GET /api/ips/:ip` (local facts) and `GET /api/ips/:ip/whois` (RDAP, rate limited), read scope.
+
 ## [0.52.0] - 2026-12-10
 
 ### For users

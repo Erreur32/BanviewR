@@ -21,6 +21,7 @@ import {
   sum,
 } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
+import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
 import { Trend } from '../components/Trend.tsx';
 import { Card, ErrorText, Segmented, SelectField, Table } from '../components/ui.tsx';
@@ -230,7 +231,7 @@ function Share({ stats }: { stats: BanStats }) {
                   <td>
                     <span className="inline-flex items-center gap-1.5">
                       <Swatch color={colorOf(row.jail)} />
-                      {row.jail}
+                      <JailWithHost name={row.jail} />
                     </span>
                   </td>
                   <td className="font-mono text-muted">{row.bans}</td>

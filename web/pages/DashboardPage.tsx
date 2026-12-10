@@ -8,6 +8,7 @@ import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { BarAxis, BarList, Donut, Legend, Ring, Spark, StackedBars, Swatch, sum } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
+import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
 import { Trend } from '../components/Trend.tsx';
 import { Badge, ErrorText, Segmented } from '../components/ui.tsx';
@@ -313,7 +314,7 @@ function FullDashboard({ hostId, data }: { hostId: number; data: HostData }) {
                   <td className="py-1.5 pr-3">
                     <span className="inline-flex items-center gap-1.5 font-mono text-xs">
                       <Swatch color={data.colorOf(ban.jail)} />
-                      {ban.jail}
+                      <JailWithHost name={ban.jail} />
                     </span>
                   </td>
                   <td className="py-1.5 pr-3">

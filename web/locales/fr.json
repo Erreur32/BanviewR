@@ -1238,7 +1238,16 @@
     "loglevel": "Niveau de fail2ban",
     "loglevelHint": "Ce que fail2ban écrit dans son journal : NOTICE les bans, INFO aussi chaque tentative trouvée, DEBUG beaucoup plus (le fichier grossit vite).",
     "loglevelSaved": "Niveau du journal changé et enregistré dans fail2ban.d.",
-    "loglevelApplied": "Niveau du journal changé, mais fail2ban.d n'est pas modifiable : un redémarrage de fail2ban le remettra."
+    "loglevelApplied": "Niveau du journal changé, mais fail2ban.d n'est pas modifiable : un redémarrage de fail2ban le remettra.",
+    "eventNames": {
+      "found": "Échec",
+      "ban": "Ban",
+      "unban": "Déban",
+      "restore": "Ban rétabli",
+      "already": "Déjà banni"
+    },
+    "instance": "Machine",
+    "leftOut": "Pas dans cette vue (journal illisible ou machine injoignable) : {{names}}."
   },
   "attempts": {
     "intro": "Les adresses que fail2ban est en train de compter : leurs échecs dans la fenêtre de la jail (findtime), face à son maxretry. Une adresse à maxretry moins un est bannie au prochain échec. Lu dans le journal de fail2ban, mis à jour toutes les 15 s.",
@@ -1725,5 +1734,22 @@
     "bannerText": "Vous avez la v{{current}}.",
     "close": "Fermer (jusqu’à la prochaine version)",
     "linkTitle": "v{{version}} disponible (installée : v{{current}}) : voir les nouveautés"
+  },
+  "ipInfo": {
+    "netName": "Réseau",
+    "holder": "Titulaire",
+    "range": "Plage",
+    "country": "Pays (registre)",
+    "abuse": "Signaler un abus",
+    "hostnames": "Nom d’hôte (DNS inverse)",
+    "dates": "Dates",
+    "registered": "enregistré le {{date}}",
+    "updated": "modifié le {{date}}",
+    "source": "Source : {{registry}} (RDAP)",
+    "unknownPlace": "Lieu inconnu",
+    "noGeo": "Aucune base GeoIP chargée : Admin, Géolocalisation.",
+    "whois": "Whois (RDAP)",
+    "asking": "Interrogation…",
+    "whoisHint": "Envoie cette adresse à rdap.org puis à son registre (RIPE, ARIN…), et cherche son nom par le DNS du serveur."
   }
 }

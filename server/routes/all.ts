@@ -13,13 +13,14 @@ import {
   type UnreachableHost,
   unreachableHost,
 } from '../../shared/fail2ban.ts';
+import { allLogResult, logQuery } from '../../shared/logs.ts';
 import { compareAllowLists } from '../allowlist.ts';
 import { AppError } from '../appError.ts';
 import { canAccessHost } from '../auth/access.ts';
 import { readBanHistory, readBanStats, readThreats } from '../banEvents.ts';
 import { getHost, listHosts } from '../db/queries.ts';
 import type { hosts } from '../db/schema.ts';
-import { located } from '../geoip.ts';
+import { geoOfLines, located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, ok } from '../http.ts';
 import { changeBan, listJailRows } from '../jailOps.ts';
 import { ignoreOverview } from '../jailSettings.ts';
@@ -159,6 +160,29 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
   // One address on several instances, each in its jail, in parallel. Same checks as a ban on one
   // instance (own address refused, audit, notification), and a token restricted to some instances
   // only reaches those: the others answer FORBIDDEN.
+  // fail2ban's log of every instance, merged by time; a page is the newest `limit` lines of all
+  app.get(
+    '/all/logs',
+    {
+      config: { access: 'read', rateLimit: { max: 60, timeWindow: '1 minute' } },
+      schema: { querystring: logQuery, response: { 200: okResponse(allLogResult.shape) } },
+    },
+    async (req) => {
+      const unreadable: { hostId: number; name: string }[] = [];
+      let more = false;
+      const { rows, unreachable } = await fromEach(req, async (host) => {
+        const result = await app.connect(host).logLines(req.query);
+        if (!result.readable) unreadable.push({ hostId: host.id, name: host.name });
+        more ||= result.more;
+        return result.lines.map((line) => ({ ...line, hostId: host.id }));
+      });
+      const sorted = rows.sort((a, b) => b.time - a.time);
+      const lines = sorted.slice(0, req.query.limit);
+      const geo = geoOfLines(app.geo.locate, lines);
+      return ok({ lines, more: more || sorted.length > lines.length, geo, unreadable, unreachable });
+    },
+  );
+
   app.post(
     '/all/ban',
     {

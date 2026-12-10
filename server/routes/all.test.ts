@@ -42,6 +42,20 @@ async function start() {
         jailSettings: async () =>
           ({ ignoreip: host.id === 1 ? ['127.0.0.1/8'] : ['127.0.0.1/8', '104.16.0.0/13'] }) as never,
         activeBans: async () => (host.id === 1 ? [] : [ban('203.0.113.5', 'sshd')]),
+        logLines: async () => ({
+          path: '/var/log/fail2ban.log',
+          readable: host.id !== 3,
+          lines: (host.id === 1 ? [3000, 1000] : host.id === 2 ? [2000] : []).map((time) => ({
+            time,
+            logger: 'fail2ban.actions',
+            level: 'NOTICE',
+            message: `line ${time}`,
+            jail: 'sshd',
+            ip: null,
+            event: null,
+          })),
+          more: false,
+        }),
         ban: async (jailName, target) => {
           if (jailName === 'missing') throw new AppError('NOT_FOUND', 'No such jail');
           banned.push(`${host.id}/${jailName}/${target}`);
@@ -96,6 +110,17 @@ describe('global view', () => {
     expect((await get('/api/hosts/2/stats?days=1')).stats.topJails.map((j: { jail: string }) => j.jail).sort()).toEqual(
       ['nginx', 'sshd'],
     );
+  });
+
+  it('merges the logs of every instance by time, each line with its instance', async () => {
+    await start();
+    const all = await get('/api/all/logs?limit=2');
+    expect(all.lines.map((l: { time: number; hostId: number }) => [l.time, l.hostId])).toEqual([
+      [3000, 1],
+      [2000, 2],
+    ]);
+    expect(all.more).toBe(true);
+    expect((await get('/api/all/logs')).lines).toHaveLength(3);
   });
 
   it('finds an address banned on two machines and says which ones', async () => {

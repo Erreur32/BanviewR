@@ -8,7 +8,7 @@ import { dotScale, fullView, panBy, type View, ZOOM_STEP, zoomAt, zoomCentre, zo
 import { usePersisted } from '../persisted.ts';
 import world from '../world.json';
 import { SEQ_EMPTY as EMPTY, SEQ_RAMP as RAMP } from './charts.tsx';
-import { CountryLabel, useCountryName } from './IpOrigin.tsx';
+import { CountryLabel, Flag, useCountryName } from './IpOrigin.tsx';
 import { Button, Segmented } from './ui.tsx';
 
 // Small countries (Singapore, Hong Kong...) have no outline at this scale
@@ -33,7 +33,8 @@ type Dot = {
 // Pointer position inside the map frame, for the floating tooltip
 type Cursor = { x: number; y: number; width: number };
 const SIDE = ['shown', 'hidden'] as const;
-const TIP_WIDTH = 224;
+// Wide enough for an address, its jail, flag and date on one line
+const TIP_WIDTH = 340;
 const MODES = ['areas', 'points'] as const;
 const DOT_COLOR = RAMP.at(-1);
 const FULL = fullView(world.width, world.height);
@@ -55,7 +56,7 @@ function MapTip({ cursor, border, children }: Readonly<{ cursor: Cursor; border:
   const right = cursor.x + 14 + TIP_WIDTH > cursor.width;
   return (
     <div
-      className={`pointer-events-none absolute z-10 rounded-md border bg-bg1/95 px-3 py-2 text-xs shadow-lg ${border}`}
+      className={`pointer-events-none absolute z-10 rounded-md border bg-bg1/95 px-3 py-2 text-xs shadow-lg [&_p]:whitespace-nowrap ${border}`}
       style={{ width: TIP_WIDTH, left: right ? cursor.x - 14 - TIP_WIDTH : cursor.x + 14, top: cursor.y + 14 }}
     >
       {children}
@@ -389,9 +390,9 @@ export default function WorldMap({
               <p className="mb-1 font-semibold text-danger">{t('stats.mapTip.recent', { count: pulsed.length })}</p>
               {pulsed.slice(0, 5).map((ban) => (
                 <p key={`${ban.ip}-${ban.bannedAt}`} className="truncate">
-                  <span className="font-mono">{ban.ip}</span> <span className="text-muted">{ban.jail}</span>
-                  <span className="block text-muted">
-                    {ban.geo?.country && <CountryLabel code={ban.geo.country} />} {formatDateTime(ban.bannedAt)}
+                  {ban.geo?.country && <Flag code={ban.geo.country} />} <span className="font-mono">{ban.ip}</span>{' '}
+                  <span className="text-muted">
+                    {ban.jail} · {formatDateTime(ban.bannedAt)}
                   </span>
                 </p>
               ))}
