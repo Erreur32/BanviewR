@@ -1,6 +1,7 @@
 import { statSync } from 'node:fs';
 import type { BanRow } from '../../shared/fail2ban.ts';
 import { AppError } from '../appError.ts';
+import { banTarget } from '../banTarget.ts';
 import { openReadOnly, type SqliteDb } from './sqliteDriver.ts';
 
 // fail2ban.sqlite3 belongs to fail2ban: always opened read-only, never migrated.
@@ -22,7 +23,17 @@ const BAN_COLUMNS = `ip, jail, timeofban, bantime, ${FAILURES} AS failures`;
 // A busy host can hold many active bans, the list stays bounded
 const MAX_ACTIVE = 5000;
 
-export type RawBan = { ip: string; jail: string; timeofban: number; bantime: number; failures: number };
+// domain and path: the site the ban was about, from its matched lines ('' none); absent from an
+// agent before 0.54.0
+export type RawBan = {
+  ip: string;
+  jail: string;
+  timeofban: number;
+  bantime: number;
+  failures: number;
+  domain?: string;
+  path?: string;
+};
 
 const toBanRow = ({ timeofban, ...ban }: RawBan): BanRow => ({
   ...ban,
@@ -46,15 +57,16 @@ export const recentBans = (dbPath: string, limit: number) =>
   });
 
 export const bansSince = (dbPath: string, since: number, limit: number, offset: number) =>
-  withDb(
-    dbPath,
-    (db) =>
-      db
-        .prepare(
-          `SELECT ${BAN_COLUMNS} FROM bans WHERE timeofban >= ? AND ip IS NOT NULL ORDER BY timeofban, rowid LIMIT ? OFFSET ?`,
-        )
-        .all(since, limit, offset) as RawBan[],
-  );
+  withDb(dbPath, (db) => {
+    const rows = db
+      .prepare(
+        `SELECT ${BAN_COLUMNS}, json_extract(data, '$.matches') AS matches FROM bans
+          WHERE timeofban >= ? AND ip IS NOT NULL ORDER BY timeofban, rowid LIMIT ? OFFSET ?`,
+      )
+      .all(since, limit, offset) as (RawBan & { matches: string | null })[];
+    // The lines stay here: only the site and path they name travel
+    return rows.map(({ matches, ...ban }) => ({ ...ban, ...banTarget(matches) }));
+  });
 
 // Size, ban rows and the oldest one: is fail2ban keeping history, is BanviewR able to read it
 export function databaseStats(dbPath: string) {

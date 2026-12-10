@@ -1,9 +1,9 @@
-import { and, count, desc, eq, gte, inArray, lt, max, min, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, lt, max, min, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { BanStats } from '../shared/fail2ban.ts';
+import type { BanStats, DomainStats } from '../shared/fail2ban.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
-import { banEvents, hosts } from './db/schema.ts';
+import { banEvents, hosts, settings } from './db/schema.ts';
 import { countByCountry, countByOrg, countByPlace, type Locate, located, memoized } from './geoip.ts';
 import { type NewBan, notifyBans } from './notifications.ts';
 
@@ -18,6 +18,29 @@ const MAX_THREATS = 100;
 // Unix seconds `days` ago, 0 for days = 0 (no limit)
 export const daysAgo = (days: number) => (days > 0 ? Math.floor(Date.now() / 1000) - days * 86400 : 0);
 
+type Read = Awaited<ReturnType<Fail2banConnector['bansSince']>>;
+
+// Rows already there get their site once an agent sends it (0.54.0 and later): only where unread
+function fillTargets(db: Db, hostId: number, rows: Read) {
+  for (const row of rows) {
+    if (row.domain === undefined) continue;
+    db.update(banEvents)
+      .set({ domain: row.domain, path: row.path ?? '' })
+      .where(
+        and(
+          eq(banEvents.hostId, hostId),
+          eq(banEvents.jail, row.jail),
+          eq(banEvents.ip, row.ip),
+          eq(banEvents.bannedAt, row.timeofban),
+          isNull(banEvents.domain),
+        ),
+      )
+      .run();
+  }
+}
+
+const backfillKey = (hostId: number) => `domains.backfilled.${hostId}`;
+
 // notBefore: bans older than the retention are not imported, or each round would bring back what the purge removed
 export async function syncBans(
   db: Db,
@@ -31,18 +54,38 @@ export async function syncBans(
     .from(banEvents)
     .where(eq(banEvents.hostId, hostId))
     .get()?.at;
-  const since = Math.max(latest ? latest - OVERLAP_S : 0, notBefore);
   let added = 0;
-  for (let offset = 0; ; offset += PAGE) {
-    const rows = await connector.bansSince(since, PAGE, offset);
-    if (rows.length > 0) {
-      const values = rows.map(({ timeofban, ...ban }) => ({ ...ban, hostId, bannedAt: timeofban }));
-      const inserted = db.insert(banEvents).values(values).onConflictDoNothing().returning().all();
-      added += inserted.length;
-      if (inserted.length > 0) onAdded?.(inserted);
+  let readsTargets = false;
+  const readFrom = async (since: number, notify: boolean) => {
+    for (let offset = 0; ; offset += PAGE) {
+      const rows = await connector.bansSince(since, PAGE, offset);
+      if (rows.length > 0) {
+        readsTargets ||= rows.some((r) => r.domain !== undefined);
+        const values = rows.map(({ timeofban, ...ban }) => ({ ...ban, hostId, bannedAt: timeofban }));
+        const inserted = db.insert(banEvents).values(values).onConflictDoNothing().returning().all();
+        added += inserted.length;
+        if (notify && inserted.length > 0) onAdded?.(inserted);
+        fillTargets(db, hostId, rows);
+      }
+      if (rows.length < PAGE) return;
     }
-    if (rows.length < PAGE) return added;
+  };
+  await readFrom(Math.max(latest ? latest - OVERLAP_S : 0, notBefore), true);
+  // Once per instance, when it first sends sites: read again what fail2ban still holds, so the
+  // bans from before 0.54.0 get theirs. Silent: none of them is new.
+  const done = db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, backfillKey(hostId)))
+    .get();
+  if (readsTargets && !done) {
+    await readFrom(notBefore, false);
+    db.insert(settings)
+      .values({ key: backfillKey(hostId), value: true })
+      .onConflictDoNothing()
+      .run();
   }
+  return added;
 }
 
 export const purgeBans = (db: Db, hostId: number, before: number) =>
@@ -169,12 +212,14 @@ export function readBanHistory(
     .orderBy(desc(banEvents.bannedAt))
     .limit(limit)
     .all()
-    .map(({ hostId, ip, jail, bannedAt, bantime, failures }) => ({
+    .map(({ hostId, ip, jail, bannedAt, bantime, failures, domain, path }) => ({
       ip,
       jail: label(hostId, jail),
       bannedAt: new Date(bannedAt * 1000).toISOString(),
       bantime,
       failures,
+      domain,
+      path,
       ...(many && { hostId }),
     }));
   return located(locate, rows);
@@ -213,4 +258,81 @@ export function readThreats(db: Db, scope: HostScope, hours: number, locate: Loc
         ...(many && { hostIds: [...new Set(split.map((p) => p.hostId))] }),
       };
     });
+}
+
+const TOP_DOMAINS = 20;
+const TOP_PATHS = 3;
+const TOP_IPS = 5;
+
+export function readDomainStats(db: Db, scope: HostScope, days: number, locate: Locate): DomainStats {
+  const { where, label } = scopeOf(scope);
+  const inPeriod = and(where, gte(banEvents.bannedAt, daysAgo(days)));
+  const named = and(inPeriod, sql`${banEvents.domain} <> ''`);
+  const bans = count();
+  const ips = sql<number>`COUNT(DISTINCT ${banEvents.ip})`;
+  const top = db
+    .select({ domain: banEvents.domain, bans, ips, last: max(banEvents.bannedAt) })
+    .from(banEvents)
+    .where(named)
+    .groupBy(banEvents.domain)
+    .orderBy(desc(bans))
+    .limit(TOP_DOMAINS)
+    .all();
+  const names = top.map((t) => t.domain ?? '');
+  const jails = names.length
+    ? db
+        .selectDistinct({ domain: banEvents.domain, hostId: banEvents.hostId, jail: banEvents.jail })
+        .from(banEvents)
+        .where(and(named, inArray(banEvents.domain, names)))
+        .all()
+    : [];
+  const paths = names.length
+    ? db
+        .select({ domain: banEvents.domain, path: banEvents.path, bans })
+        .from(banEvents)
+        .where(and(named, inArray(banEvents.domain, names), sql`${banEvents.path} <> ''`))
+        .groupBy(banEvents.domain, banEvents.path)
+        .orderBy(desc(bans))
+        .all()
+    : [];
+  const ipRows = names.length
+    ? db
+        .select({ domain: banEvents.domain, ip: banEvents.ip, count: bans })
+        .from(banEvents)
+        .where(and(named, inArray(banEvents.domain, names)))
+        .groupBy(banEvents.domain, banEvents.ip)
+        .orderBy(desc(bans))
+        .all()
+    : [];
+  const lookup = memoized(locate);
+  const counts = db
+    .select({
+      withDomain: sql<number>`SUM(CASE WHEN ${banEvents.domain} <> '' THEN 1 ELSE 0 END)`,
+      unread: sql<number>`SUM(CASE WHEN ${banEvents.domain} IS NULL THEN 1 ELSE 0 END)`,
+    })
+    .from(banEvents)
+    .where(inPeriod)
+    .get();
+  return {
+    domains: top.map((t) => ({
+      domain: t.domain ?? '',
+      bans: t.bans,
+      ips: t.ips,
+      jails: jails.filter((j) => j.domain === t.domain).map((j) => label(j.hostId, j.jail)),
+      paths: paths
+        .filter((p) => p.domain === t.domain)
+        .slice(0, TOP_PATHS)
+        .map((p) => ({ path: p.path ?? '', bans: p.bans })),
+      lastBanAt: new Date((t.last ?? 0) * 1000).toISOString(),
+      topIps: located(
+        lookup,
+        ipRows
+          .filter((r) => r.domain === t.domain)
+          .slice(0, TOP_IPS)
+          .map(({ ip, count }) => ({ ip, count })),
+      ),
+    })),
+    withDomain: counts?.withDomain ?? 0,
+    unread: counts?.unread ?? 0,
+  };
 }

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-10
+
+### For users
+
+- **Most attacked domains** (Statistics, one instance or all): each site with its bans, addresses, jails, the paths most tried and the last ban. The site and path are read locally from the log lines fail2ban keeps with each ban (Nginx Proxy Manager, Apache vhost, a host written before the request line); nothing is sent anywhere. SSH and mail jails name no site.
+- **Address page**: a "Targeted site" column in the ban history when one of its bans names one.
+- Bans recorded before this version get their site once: on the first sync with this version (or an agent 0.54.0), BanviewR reads back what fail2ban still holds.
+
+### For integrators
+
+- `GET /api/hosts/:hostId/domains?days=30` and `GET /api/all/domains?days=30` (read): `{ domains: [{ domain, bans, ips, jails, paths, lastBanAt, topIps }], withDomain, unread }`.
+- History rows (`/history`) carry `domain` and `path` (`''` none named, `null` not read yet).
+- Agent protocol: `bansSince` rows carry `domain` and `path` (agents 0.54.0 and later).
+
 ## [0.53.1] - 2026-12-10
 
 ### For users

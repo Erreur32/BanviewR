@@ -162,6 +162,13 @@
       "when": 1796914986528,
       "tag": "0022_minor_christian_walker",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796922102548,
+      "tag": "0023_happy_colossus",
+      "breakpoints": true
     }
   ]
 }

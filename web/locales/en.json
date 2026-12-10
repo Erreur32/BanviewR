@@ -1754,5 +1754,17 @@
     "whois": "Whois (RDAP)",
     "asking": "Asking…",
     "whoisHint": "Sends this address to rdap.org then its registry (RIPE, ARIN...), and looks up its name through the server's DNS."
+  },
+  "domains": {
+    "title": "Most attacked domains",
+    "hint": "Read locally from the log lines fail2ban keeps with each ban (web jails). Nothing is sent.",
+    "unread": "{{count}} bans not read yet: their instance runs an agent older than 0.54.0, or fail2ban no longer keeps them.",
+    "none": "No ban of the period names a site (ssh, mail jails…).",
+    "domain": "Domain",
+    "bans": "Bans",
+    "ips": "Addresses",
+    "jails": "Jails",
+    "paths": "Most tried paths",
+    "target": "Targeted site"
   }
 }

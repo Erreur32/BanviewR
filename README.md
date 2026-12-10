@@ -38,6 +38,7 @@ It runs as one Docker container next to the fail2ban already installed on the ma
 - **Dashboard** in two modes: simple (key figures, alerts, health) or full (trends, threat levels, charts per jail, top addresses, countries and operators)
 - **Live view**: running bans every 5 seconds, bans per minute over the last hour
 - **Statistics**: bans over time per jail, share of each jail, heatmap and 24 hour clock, a year day by day, every chart switchable (bars, lines, donut, table)
+- **Most attacked domains**: the sites the bans were about, with their jails, addresses and the paths most tried, read locally from the log lines fail2ban keeps with each ban (Nginx Proxy Manager, Apache vhost, nginx with the host before the request)
 - **Attack map** by country, or in points (per town with the optional DB-IP City database), with the bans of the last hour pulsing
 - **Addresses**: repeat offenders ranked from low to critical, and a page per address with its ban timeline, log lines, local GeoIP and the blocklists holding it
 - **fail2ban's log** with filters, and attempts in progress with a gauge up to `maxretry`
