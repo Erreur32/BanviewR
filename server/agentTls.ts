@@ -51,7 +51,9 @@ export function makeCertificate(commonName = 'BanviewR central', ipv4?: string) 
   const until = new Date(now);
   until.setUTCFullYear(now.getUTCFullYear() + YEARS);
   const serial = randomBytes(16);
-  serial[0] = (serial[0] ?? 0) & 0x7f;
+  // DER wants the shortest positive integer: a first byte of 0x40 to 0x7f is never a sign byte nor a
+  // leading zero (a zero there made about one certificate in 256 unreadable)
+  serial[0] = ((serial[0] ?? 0) & 0x3f) | 0x40;
   const basicConstraints = seq(
     oid('2.5.29.19'),
     tlv(0x01, Buffer.from([0xff])),

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.1] - 2026-12-10
+
+### Fixed
+
+- **Self-signed certificate of the agent port.** About one certificate in 256 got a serial that is not valid DER (a leading zero byte) and could not be read: the central's HTTPS port for agents (`AGENT_TLS_PORT`) would then not start, and the MQTT test made CI red now and then. The serial now always starts with a byte from 0x40 to 0x7f. A certificate already made and working is kept as is.
+
 ## [0.56.0] - 2026-12-10
 
 ### For users
