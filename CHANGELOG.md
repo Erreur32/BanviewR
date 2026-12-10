@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-10
+
+### For users
+
+- **Firewall alignment.** The Firewall page opens on the machine's firewall as a whole: **Aligned**, or what does not fit and what to do. Critical: iptables-legacy rules next to nftables, two managers (firewalld and ufw) active, a manager bypassed by jails that write the firewall directly. To fix: jails banning in several ways, fail2ban chains or sets left behind. Advice: nftables available but jails on iptables or ipset, Docker's published ports outside fail2ban's reach. Installed tools are not held against a machine, only what is active and at odds.
+- **Notified when it changes.** Every instance is checked each hour (read only); the channels that take manual actions get a message when a machine drifts out of line or comes back, never at each check.
+
+### API
+
+- `GET /api/hosts/:hostId/firewall`: new `alignment` field (state, managers, Docker, iptables-legacy, ban mechanisms, issues). Existing fields unchanged.
+
+### Under the hood
+
+- Agents report the iptables-legacy rules apart (`legacy` in the firewall dump, 0.51.0 or later). `firewall_alignment` table (migration 0022): last state per instance.
+
 ## [0.50.0] - 2026-12-10
 
 ### For users

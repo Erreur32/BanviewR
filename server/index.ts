@@ -10,6 +10,7 @@ import { detectLocalFail2ban } from './connectors/detect.ts';
 import { localConnector } from './connectors/local.ts';
 import { openDb } from './db/index.ts';
 import { detectFirewall } from './embedded.ts';
+import { startFirewallWatch } from './firewallWatch.ts';
 import { openGeoIp } from './geoip.ts';
 import { startGeoIpUpdates } from './geoipUpdates.ts';
 import { startTimedUnbans } from './jailSettings.ts';
@@ -59,6 +60,7 @@ startManualExpiry(app);
 startAgentUpdates(app);
 startTimedUnbans(app);
 startGeoIpUpdates(app);
+startFirewallWatch(app);
 app.embedded.startWatch();
 void app.embedded.resume();
 

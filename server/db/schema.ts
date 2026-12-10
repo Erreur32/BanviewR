@@ -387,3 +387,14 @@ export const configTemplateGroups = sqliteTable(
   },
   (t) => [uniqueIndex('config_template_groups_pair').on(t.templateId, t.groupId)],
 );
+
+// Last firewall alignment seen per instance (firewallWatch.ts): a notification goes out when it changes
+export const firewallAlignment = sqliteTable('firewall_alignment', {
+  hostId: integer('host_id')
+    .primaryKey()
+    .references(() => hosts.id, { onDelete: 'cascade' }),
+  state: text('state', { enum: ['aligned', 'issues', 'unknown'] }).notNull(),
+  // The critical and warning kinds, sorted: advice alone does not count as a change
+  kinds: text('kinds', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull(),
+});

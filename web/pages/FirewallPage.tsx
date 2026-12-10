@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { FirewallAudit } from '../../shared/firewall.ts';
+import type { FirewallAlignment, FirewallAudit } from '../../shared/firewall.ts';
 import { api } from '../api.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { Badge, Button, Card, ErrorText, Table } from '../components/ui.tsx';
@@ -9,6 +9,39 @@ import { notify } from '../stores/notificationStore.ts';
 import { IpLink } from './JailsPage.tsx';
 
 const BACKENDS = ['iptables', 'ipset', 'nftables'] as const;
+const ALIGN_TONE = { critical: 'danger', warning: 'warn', info: 'neutral' } as const;
+const STATE_TONE = { aligned: 'ok', issues: 'danger', unknown: 'neutral' } as const;
+
+// The machine's firewall as a whole: one engine, one way to ban, its manager used, nothing left behind
+function AlignmentCard({ alignment }: Readonly<{ alignment: FirewallAlignment }>) {
+  const { t } = useTranslation();
+  const facts = [
+    alignment.managers.length > 0 && t('firewall.align.managers', { list: alignment.managers.join(', ') }),
+    alignment.mechanisms.length > 0 && t('firewall.align.mechanisms', { list: alignment.mechanisms.join(', ') }),
+    alignment.docker && t('firewall.align.docker'),
+    alignment.legacy === null && t('firewall.align.legacyUnknown'),
+  ].filter(Boolean);
+  return (
+    <Card title={t('firewall.align.title')}>
+      <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+        <Badge tone={STATE_TONE[alignment.state]}>{t(`firewall.align.state.${alignment.state}`)}</Badge>
+        {facts.length > 0 && <span className="text-muted">{facts.join(' · ')}</span>}
+      </p>
+      {alignment.issues.length > 0 && (
+        <ul className="space-y-2">
+          {alignment.issues.map((issue) => (
+            <li key={issue.kind} className="text-sm">
+              <Badge tone={ALIGN_TONE[issue.severity]}>{t(`firewall.align.severity.${issue.severity}`)}</Badge>{' '}
+              {t(`firewall.align.kinds.${issue.kind}`, { targets: issue.targets.join(', ') })}
+              <p className="mt-0.5 ml-1 text-xs text-muted">{t(`firewall.align.fix.${issue.kind}`)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-muted">{t('firewall.align.watch')}</p>
+    </Card>
+  );
+}
 
 function HostFirewall({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
@@ -38,6 +71,7 @@ function HostFirewall({ hostId }: { hostId: number }) {
       <ErrorText>{query.error && errorText(t, query.error)}</ErrorText>
       {unreadable && <p className="text-sm text-danger">{t('firewall.unreadable')}</p>}
 
+      {audit?.alignment && <AlignmentCard alignment={audit.alignment} />}
       {audit && (
         <Card title={t('firewall.issuesTitle', { count: audit.issues.length })}>
           {audit.issues.length === 0 ? (

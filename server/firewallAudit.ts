@@ -1,6 +1,7 @@
 import { jailName } from '../shared/fail2ban.ts';
 import type { BanMechanism, FirewallAudit, FirewallIssue } from '../shared/firewall.ts';
 import type { Fail2banConnector, FirewallDump } from './connectors/connector.ts';
+import { checkAlignment } from './firewallAlignment.ts';
 
 // Read-only: compares what fail2ban says it bans with what the kernel really blocks.
 
@@ -43,6 +44,8 @@ export function parseIpsetSave(text: string) {
 
 type NftElem = string | { prefix?: { addr: string; len: number }; elem?: { val: NftElem } };
 type NftItem = {
+  table?: { family: string; name: string };
+  chain?: { family: string; table: string; name: string; hook?: string };
   set?: { family: string; table: string; name: string; type?: string | string[]; elem?: NftElem[] };
   rule?: { family: string; table: string; expr: unknown };
 };
@@ -66,7 +69,12 @@ export function parseNft(text: string) {
   // ipv4_addr, ipv6_addr, or a concatenation ("ipv4_addr . inet_service")
   const types = new Map<string, string>();
   const rules = new Map<string, string>();
-  for (const { set, rule } of items) {
+  // "family table" of every table, and of those with a chain on the forward hook
+  const tables = new Set<string>();
+  const forward = new Set<string>();
+  for (const { table, chain, set, rule } of items) {
+    if (table) tables.add(`${table.family} ${table.name}`);
+    if (chain?.hook === 'forward') forward.add(`${chain.family} ${chain.table}`);
     if (set) {
       const entries = (set.elem ?? []).map(nftElem).filter((e) => e !== null);
       const key = `${set.family} ${set.table} ${set.name}`;
@@ -78,7 +86,7 @@ export function parseNft(text: string) {
       rules.set(table, `${rules.get(table) ?? ''}${JSON.stringify(rule.expr)}\n`);
     }
   }
-  return { sets, types, rules };
+  return { sets, types, rules, tables, forward };
 }
 
 // Where an action's ban command puts the address, tags still unresolved
@@ -231,6 +239,7 @@ export function auditFirewall(dump: FirewallDump, jails: AuditedJail[]): Firewal
     readable: { iptables: ipt !== null, ipset: ipsets !== null, nftables: nft !== null },
     jails: jails.map(({ jail, bannedIps, actions }) => ({ jail, banned: bannedIps.length, actions })),
     issues,
+    alignment: checkAlignment(dump, jails),
   };
 }
 

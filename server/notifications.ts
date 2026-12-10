@@ -35,10 +35,15 @@ export type Notice =
       jail: string;
       actor: string;
     }
+  | { event: 'firewall'; instance: string; state: 'aligned' | 'issues'; issues: string[] }
   | { event: 'test' };
 
 function text(n: Notice) {
   if (n.event === 'test') return 'BanviewR: test notification';
+  if (n.event === 'firewall')
+    return n.state === 'aligned'
+      ? `BanviewR ${n.instance}: firewall aligned again`
+      : `BanviewR ${n.instance}: firewall not aligned (${n.issues.join(', ')}). See its Firewall page.`;
   if (n.event === 'embedded')
     return `BanviewR: embedded fail2ban stopped, a fail2ban appeared on the machine (${n.found}). Never both at once.`;
   // The model's reason stays out of chat messages: it is text a page could have planted
@@ -255,6 +260,11 @@ export function notifyApproval(
     jail: row.jail,
     actor: row.tokenName,
   });
+}
+
+// Sent with the manual actions: the machine's firewall drifted, or came back in line
+export function notifyFirewall(db: Db, hostId: number, state: 'aligned' | 'issues', issues: string[]) {
+  dispatch(db, 'onActions', { event: 'firewall', instance: instanceName(db, hostId), state, issues });
 }
 
 // Sent with the manual actions: it is a change nobody asked for in the UI

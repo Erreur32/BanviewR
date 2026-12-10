@@ -116,8 +116,12 @@ async function readFirewall() {
     dump('ipset', ['list', '-o', 'save']),
     dump('nft', ['-j', 'list', 'ruleset']),
   ]);
-  const tables = [ipt, ipt6, old, old6].filter((t) => t !== null);
-  return { iptables: tables.length ? tables.join('\n') : null, ipset, nft };
+  const join = (texts: (string | null)[]) => {
+    const read = texts.filter((t) => t !== null);
+    return read.length ? read.join('\n') : null;
+  };
+  // Module not loaded: no legacy rule can exist
+  return { iptables: join([ipt, ipt6, old, old6]), ipset, nft, legacy: legacy ? join([old, old6]) : '' };
 }
 
 // Firewall changes: the error text of ipset and iptables says what went wrong, without paths

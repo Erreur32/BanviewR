@@ -820,7 +820,7 @@
       "mqtt": "Publie le même JSON que le webhook (MQTT 3.1.1)."
     },
     "onBans": "Nouveaux bans",
-    "onActions": "Actions manuelles (ban, déban, jails) et arrêts du fail2ban embarqué",
+    "onActions": "Actions manuelles (ban, déban, jails), arrêts du fail2ban embarqué et pare-feu qui se désaligne",
     "create": "Créer",
     "created": "Notification {{name}} créée.",
     "destination": "Destination",
@@ -937,7 +937,43 @@
       "dangling-rule": "Une règle utilise l'ipset {{target}}, qui n'existe pas."
     },
     "copyFix": "Copier",
-    "fixCopied": "Commande copiée : à lancer sur la machine."
+    "fixCopied": "Commande copiée : à lancer sur la machine.",
+    "align": {
+      "title": "Alignement du pare-feu",
+      "state": {
+        "aligned": "Aligné",
+        "issues": "Pas aligné",
+        "unknown": "Illisible"
+      },
+      "severity": {
+        "critical": "critique",
+        "warning": "à corriger",
+        "info": "conseil"
+      },
+      "managers": "gestionnaire actif : {{list}}",
+      "mechanisms": "jails en {{list}}",
+      "docker": "Docker présent",
+      "legacyUnknown": "iptables-legacy non vérifié (agent avant 0.51.0)",
+      "kinds": {
+        "legacy-mixed": "Règles iptables-legacy à côté de nftables : deux moteurs dans le noyau, un ban peut ne pas s'appliquer là où on l'attend.",
+        "two-managers": "Deux gestionnaires de pare-feu actifs en même temps ({{targets}}).",
+        "manager-bypassed": "Un gestionnaire (firewalld ou ufw) est actif, mais ces jails écrivent directement dans iptables, ipset ou nftables : {{targets}}. Il peut effacer leurs bans à son rechargement.",
+        "mixed": "Les jails bannissent de plusieurs façons ({{targets}}) : bans éparpillés, plus durs à vérifier.",
+        "leftover": "Chaînes ou sets de fail2ban qu'aucune jail n'utilise plus : {{targets}}.",
+        "prefer-nft": "nftables est disponible, ces jails passent encore par iptables ou ipset : {{targets}}.",
+        "docker-forward": "Docker publie des ports et aucune règle fail2ban n'est sur le chemin forward : les jails ne protègent pas les conteneurs."
+      },
+      "fix": {
+        "legacy-mixed": "Repasser iptables en mode nft (update-alternatives --set iptables /usr/sbin/iptables-nft), puis vider les tables legacy (iptables-legacy -F) une fois les règles utiles recréées dans nftables.",
+        "two-managers": "Garder un seul gestionnaire : désactiver l’autre (ufw disable, ou systemctl disable --now firewalld).",
+        "manager-bypassed": "Utiliser son action : banaction = firewallcmd-ipset (firewalld) ou banaction = ufw, dans le fichier de la machine (Bibliothèque).",
+        "mixed": "Une seule banaction pour toutes les jails, dans le fichier de la machine (Bibliothèque, carte de la machine).",
+        "leftover": "Restes d’une ancienne banaction : les supprimer à la main (iptables -X, ipset destroy, nft delete set) après vérification, ou redémarrer fail2ban.",
+        "prefer-nft": "banaction = nftables-multiport et banaction_allports = nftables-allports dans le fichier de la machine (Bibliothèque) : pas besoin d’ipset.",
+        "docker-forward": "Si une jail protège un service en conteneur, bannir aussi dans la chaîne DOCKER-USER (action iptables avec chain = DOCKER-USER) ou une chaîne forward nftables."
+      },
+      "watch": "Vérifié aussi toutes les heures, en lecture seule : une notification part (canaux « Actions manuelles ») quand l'état change."
+    }
   },
   "blocklists": {
     "title": "Blocklists",

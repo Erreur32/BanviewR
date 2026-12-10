@@ -95,6 +95,13 @@ export interface Fail2banConnector {
 }
 
 // Raw output of the firewall tools, null when one could not be read (missing, no permission)
-export type FirewallDump = { iptables: string | null; ipset: string | null; nft: string | null };
+// legacy: the iptables-legacy rules alone ('' when that module is not even loaded), also part of
+// iptables; undefined from an agent before 0.51.0
+export type FirewallDump = {
+  iptables: string | null;
+  ipset: string | null;
+  nft: string | null;
+  legacy?: string | null;
+};
 
 export type ConnectorFactory = (host: typeof hosts.$inferSelect) => Fail2banConnector;
