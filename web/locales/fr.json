@@ -529,8 +529,12 @@
         "plainWarning": "En HTTP, le code d'inscription, le secret de l'agent et les bans passent en clair. À réserver à un chemin de confiance : réseau local, VPN, ou port ouvert seulement à l'IP de l'agent. Filtrer par IP empêche les autres de joindre ce serveur, mais pas de lire ou modifier le trafic sur le trajet : sur Internet, préférez le domaine ou l'IP en HTTPS épinglé. Le fichier ou la commande ci-dessous autorisent le HTTP sur l'agent (AGENT_ALLOW_INSECURE=true).",
         "ipTls": "IP et port (HTTPS épinglé)",
         "pinned": "L'agent ne fera confiance qu'au certificat de ce serveur, d'empreinte SHA-256 :",
-        "tlsOff": "Port HTTPS des agents non activé sur ce serveur : ajoutez AGENT_TLS_PORT=3026 à son environnement (docker-compose.yml), redémarrez-le, ouvrez ce port seulement à l'IP de l'agent, puis rouvrez cette fenêtre."
-      }
+        "tlsOff": "Port HTTPS des agents non activé sur ce serveur : ajoutez AGENT_TLS_PORT=3026 à son environnement (docker-compose.yml), redémarrez-le, ouvrez ce port seulement à l'IP de l'agent, puis rouvrez cette fenêtre.",
+        "noCommand": "Pas de commande tant que le port HTTPS des agents n'est pas actif sur ce serveur (voir ci-dessus) : sans empreinte, l'agent ne pourrait pas se connecter."
+      },
+      "copiedShort": "Copié ✓",
+      "copyFailed": "Copie impossible ici : le texte est sélectionné, faites Ctrl+C.",
+      "copyShort": "Copier"
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
     "newButton": "+ Nouvelle instance",

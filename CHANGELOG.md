@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-10
+
+### For users
+
+- **Add an agent: the whole command at a glance.** The code card opens wider and its field shows the whole command or compose file without scrolling, with a **Copy** button on the field itself (a notification and "Copied" confirm it; without the clipboard API, plain http, the text is copied from the selection).
+- **No command that cannot work.** With **IP and port (pinned HTTPS)** chosen while this server's `AGENT_TLS_PORT` is off, the window gives no command (it had no fingerprint to put in) and says what to turn on.
+
 ## [0.49.0] - 2026-12-10
 
 ### For users

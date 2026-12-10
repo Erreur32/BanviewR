@@ -483,12 +483,26 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   const text = binary
     ? agentInstallCommand(central, agent.code, version, effective, pin)
     : agentCompose(central, agent.code, effective, pin);
-  // The clipboard API only exists on HTTPS or localhost, the field stays selectable otherwise
-  const canCopy = window.isSecureContext && 'clipboard' in navigator;
+  // Pinned https without this server's TLS port: no fingerprint to give, the command could not work
+  const blocked = centralChoice.way === 'ipTls' && !pin;
+  const area = useRef<HTMLTextAreaElement>(null);
+  const [copied, setCopied] = useState(false);
 
+  // The clipboard API exists on HTTPS or localhost only: elsewhere, the selected text is copied
   async function copy() {
-    await navigator.clipboard.writeText(text);
-    notify('success', t(binary ? 'instances.agent.copiedCommand' : 'instances.agent.copied'));
+    try {
+      if (window.isSecureContext && 'clipboard' in navigator) await navigator.clipboard.writeText(text);
+      else {
+        area.current?.select();
+        if (!document.execCommand('copy')) throw new Error('copy');
+      }
+      notify('success', t(binary ? 'instances.agent.copiedCommand' : 'instances.agent.copied'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      area.current?.select();
+      notify('error', t('instances.agent.copyFailed'));
+    }
   }
 
   return (
@@ -537,14 +551,25 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
         </div>
       )}
       <CentralPicker value={centralChoice} onChange={setCentralChoice} tls={tls} />
-      <textarea
-        readOnly
-        value={text}
-        rows={binary ? 4 : text.split('\n').length}
-        aria-label={binary ? t('instances.agent.ways.binary.title') : 'docker-compose.yml'}
-        onFocus={(e) => e.target.select()}
-        className="mb-3 w-full rounded-md border border-border bg-bg0 px-3 py-2 font-mono text-xs"
-      />
+      {blocked ? (
+        <p className="mb-3 text-sm text-muted">{t('instances.agent.central.noCommand')}</p>
+      ) : (
+        <div className="relative mb-3">
+          <textarea
+            ref={area}
+            readOnly
+            value={text}
+            // Whole text shown: the command wraps (about 80 characters a line), the file is as long as it is
+            rows={binary ? Math.ceil(text.length / 80) + 1 : text.split('\n').length + 1}
+            aria-label={binary ? t('instances.agent.ways.binary.title') : 'docker-compose.yml'}
+            onFocus={(e) => e.target.select()}
+            className="field-sizing-content block w-full resize-y break-all rounded-md border border-border bg-bg0 px-3 py-2 pr-28 font-mono text-xs leading-relaxed"
+          />
+          <Button size="sm" className="absolute top-2 right-2" onClick={copy}>
+            {copied ? t('instances.agent.copiedShort') : t('instances.agent.copyShort')}
+          </Button>
+        </div>
+      )}
       <div className="mb-3 rounded-md border border-border bg-bg1 p-3 text-xs">
         <p className="mb-1 font-semibold">{t('instances.agent.later.title')}</p>
         <p className="mb-1 text-muted">{t(`instances.agent.later.${way}`)}</p>
@@ -555,10 +580,8 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
         </code>
       </div>
       <div className="flex gap-2">
-        {canCopy && (
-          <Button variant="secondary" onClick={copy}>
-            {t(binary ? 'instances.agent.copyCommand' : 'instances.agent.copy')}
-          </Button>
+        {!blocked && (
+          <Button onClick={copy}>{t(binary ? 'instances.agent.copyCommand' : 'instances.agent.copy')}</Button>
         )}
         <Button variant="secondary" onClick={onClose}>
           {t('instances.agent.done')}
@@ -686,7 +709,7 @@ function AgentDialog({ open, replace, onClose }: { open: boolean; replace: Agent
   return (
     <Modal
       open={open}
-      size="lg"
+      size={agent ? 'xl' : 'lg'}
       title={agent ? t('instances.agent.codeTitle', { name: agent.name }) : t('instances.agent.title')}
       onClose={close}
     >
