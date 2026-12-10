@@ -296,6 +296,15 @@ function configFailure(text: string) {
   throw new AppError('VALIDATION', `fail2ban refused the config: ${errorLines(text)}${hint}`);
 }
 
+// The files written so far back as they were, last first: set aside ones renamed back, new ones removed
+async function putBack(done: { file: string; content: string | null; before: string | null; aside: string }[]) {
+  for (const { file, content, before, aside } of done.reverse()) {
+    if (content === null) await rename(aside, file);
+    else if (before === null) await rm(file, { force: true });
+    else await writeAtomic(file, before);
+  }
+}
+
 // Talks to a fail2ban on this machine through its own client, its instance socket and its database
 export function localConnector(
   // mode embedded: this fail2ban runs here, its firewall programs are this container's own
@@ -412,20 +421,26 @@ export function localConnector(
     return false;
   }
 
-  // Files of jail.d or filter.d written together (content null: set aside), then one config test and
-  // one reload. Anything wrong, a jail lost on reload included, puts every old file back.
-  // own: BanviewR's machine file, written by setHostActions (banaction is refused from the editor)
-  async function writeConfigFiles(dir: ConfigDir, files: { name: string; content: string | null }[], own = false) {
+  // What may be written, before anything is: names, folder mounted read-write, content the editor allows
+  async function checkWrite(dir: ConfigDir, files: { name: string; content: string | null }[], own: boolean) {
     if (files.length === 0) throw new AppError('VALIDATION', 'No file to write');
     if (new Set(files.map((f) => f.name)).size !== files.length) throw new AppError('VALIDATION', 'Same file twice');
-    for (const { name } of files) {
-      if (!isEditable(dir, name)) throw new AppError('FORBIDDEN', 'Only .local files in jail.d and filter.d');
+    if (files.some(({ name }) => !isEditable(dir, name))) {
+      throw new AppError('FORBIDDEN', 'Only .local files in jail.d and filter.d');
     }
     const folder = dir as 'jail.d' | 'filter.d';
     if (!(await writableDirs(host.confPath)).includes(folder)) {
       throw new AppError('FORBIDDEN', `${dir} is not writable: mount it read-write`);
     }
     if (!own) for (const { content } of files) if (content !== null) checkConfigContent(folder, content);
+    return folder;
+  }
+
+  // Files of jail.d or filter.d written together (content null: set aside), then one config test and
+  // one reload. Anything wrong, a jail lost on reload included, puts every old file back.
+  // own: BanviewR's machine file, written by setHostActions (banaction is refused from the editor)
+  async function writeConfigFiles(dir: ConfigDir, files: { name: string; content: string | null }[], own = false) {
+    const folder = await checkWrite(dir, files, own);
     const planned = [];
     for (const { name, content } of files) {
       const file = configPath(host.confPath, dir, name);
@@ -436,13 +451,6 @@ export function localConnector(
     }
     const running = parseJailList(await command(['status']));
     const done: typeof planned = [];
-    const putBack = async () => {
-      for (const { file, content, before, aside } of done.reverse()) {
-        if (content === null) await rename(aside, file);
-        else if (before === null) await rm(file, { force: true });
-        else await writeAtomic(file, before);
-      }
-    };
     let reloaded = false;
     try {
       for (const step of planned) {
@@ -457,21 +465,25 @@ export function localConnector(
       for (const f of filters) await checkConfig(f.name.replace(/\.local$/, ''));
       reloaded = true;
       await configCommand(['reload']);
-      // A filter that does not compile makes fail2ban drop its jail on reload, without an error
-      const wanted = new Set(
-        readJailConfigs(host.confPath)
-          .filter((c) => c.enabled)
-          .map((c) => c.name),
-      );
-      const now = parseJailList(await command(['status']));
-      const lost = running.filter((j) => wanted.has(j) && !now.includes(j));
-      if (lost.length) throw new AppError('VALIDATION', `fail2ban dropped ${lost.join(', ')} on reload`);
+      await checkNoJailLost(running);
     } catch (err) {
-      await putBack();
+      await putBack(done);
       // Only if fail2ban read the new files: otherwise it still runs the old ones
       if (reloaded) await configCommand(['reload']).catch(() => {});
       throw err;
     }
+  }
+
+  // A filter that does not compile makes fail2ban drop its jail on reload, without an error
+  async function checkNoJailLost(running: string[]) {
+    const wanted = new Set(
+      readJailConfigs(host.confPath)
+        .filter((c) => c.enabled)
+        .map((c) => c.name),
+    );
+    const now = parseJailList(await command(['status']));
+    const lost = running.filter((j) => wanted.has(j) && !now.includes(j));
+    if (lost.length) throw new AppError('VALIDATION', `fail2ban dropped ${lost.join(', ')} on reload`);
   }
 
   return {

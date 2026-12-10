@@ -48,9 +48,9 @@ export async function detectFirewallTools(root: string | null): Promise<Firewall
 // action.d's file names, without .conf or .local, each once
 export async function listActions(confDir: string) {
   const files = await readdir(join(confDir, 'action.d')).catch(() => [] as string[]);
-  return [
-    ...new Set(files.filter((f) => /\.(conf|local)$/.test(f)).map((f) => f.replace(/\.(conf|local)$/, ''))),
-  ].sort();
+  return [...new Set(files.filter((f) => /\.(conf|local)$/.test(f)).map((f) => f.replace(/\.(conf|local)$/, '')))].sort(
+    (a, b) => a.localeCompare(b),
+  );
 }
 
 // [DEFAULT] banaction as fail2ban reads it (its file order), and in BanviewR's machine file alone
@@ -81,13 +81,14 @@ export function hostFileContent(banaction: string | null, banactionAllports: str
 export async function shadowConfig(confDir: string, dir: 'jail.d' | 'filter.d', name: string, content: string | null) {
   const shadow = await mkdtemp(join(tmpdir(), 'bvr-dryrun-'));
   try {
-    for (const entry of await readdir(confDir)) {
-      if (entry !== dir) await symlink(join(confDir, entry), join(shadow, entry));
-    }
+    // Every entry but the one replaced, as a link to the real one
+    const linkAll = async (from: string, to: string, except: string) => {
+      const entries = await readdir(from).catch(() => [] as string[]);
+      await Promise.all(entries.filter((e) => e !== except).map((e) => symlink(join(from, e), join(to, e))));
+    };
+    await linkAll(confDir, shadow, dir);
     await mkdir(join(shadow, dir));
-    for (const entry of await readdir(join(confDir, dir)).catch(() => [] as string[])) {
-      if (entry !== name) await symlink(join(confDir, dir, entry), join(shadow, dir, entry));
-    }
+    await linkAll(join(confDir, dir), join(shadow, dir), name);
     if (content !== null) await writeFile(join(shadow, dir, name), content, { mode: 0o644 });
     return { path: shadow, drop: () => rm(shadow, { recursive: true, force: true }) };
   } catch (err) {

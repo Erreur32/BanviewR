@@ -267,7 +267,7 @@ export const configLibraryRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/config/groups',
     { config: READ, schema: { response: { 200: okResponse({ groups: z.array(hostGroup) }) } } },
-    async () => ok({ groups: db.select().from(hostGroups).orderBy(hostGroups.name).all().map(groupOut) }),
+    () => Promise.resolve(ok({ groups: db.select().from(hostGroups).orderBy(hostGroups.name).all().map(groupOut) })),
   );
 
   app.post(
@@ -276,12 +276,14 @@ export const configLibraryRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const { name, hostIds } = req.body;
       if (nameTaken(name)) throw new AppError('CONFLICT', `A group named ${name} already exists`);
-      const created = await audited(db, req, { action: 'group.create', target: name }, async () =>
-        db.transaction((tx) => {
-          const g = tx.insert(hostGroups).values({ name }).returning().get();
-          setMembers(g.id, hostIds);
-          return g;
-        }),
+      const created = await audited(db, req, { action: 'group.create', target: name }, () =>
+        Promise.resolve(
+          db.transaction((tx) => {
+            const g = tx.insert(hostGroups).values({ name }).returning().get();
+            setMembers(g.id, hostIds);
+            return g;
+          }),
+        ),
       );
       return ok({ group: groupOut(created) });
     },
@@ -297,15 +299,11 @@ export const configLibraryRoutes: FastifyPluginAsyncZod = async (app) => {
       const g = group(req.params.id);
       const { name, hostIds } = req.body;
       if (nameTaken(name, g.id)) throw new AppError('CONFLICT', `A group named ${name} already exists`);
-      await audited(
-        db,
-        req,
-        { action: 'group.update', target: name, detail: `${hostIds.length} instances` },
-        async () => {
-          db.update(hostGroups).set({ name }).where(eq(hostGroups.id, g.id)).run();
-          setMembers(g.id, hostIds);
-        },
-      );
+      await audited(db, req, { action: 'group.update', target: name, detail: `${hostIds.length} instances` }, () => {
+        db.update(hostGroups).set({ name }).where(eq(hostGroups.id, g.id)).run();
+        setMembers(g.id, hostIds);
+        return Promise.resolve();
+      });
       return ok({ group: groupOut(group(g.id)) });
     },
   );
@@ -316,8 +314,9 @@ export const configLibraryRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: WRITE, schema: { params: idParams, response: { 200: okResponse() } } },
     async (req) => {
       const g = group(req.params.id);
-      await audited(db, req, { action: 'group.delete', target: g.name }, async () => {
+      await audited(db, req, { action: 'group.delete', target: g.name }, () => {
         db.delete(hostGroups).where(eq(hostGroups.id, g.id)).run();
+        return Promise.resolve();
       });
       return ok();
     },
