@@ -51,6 +51,8 @@ export const firewallDump = z.object({
   iptables: z.string().nullable(),
   ipset: z.string().nullable(),
   nft: z.string().nullable(),
+  // iptables-legacy rules alone (also inside iptables): '' none, absent from an agent before 0.51.0
+  legacy: z.string().nullable().optional(),
 });
 
 // Calls from the central end up as fail2ban-client arguments on the agent's machine

@@ -33,10 +33,49 @@ export const firewallIssue = z.object({
 });
 export type FirewallIssue = z.infer<typeof firewallIssue>;
 
+// Whether the machine's firewall layers agree: one engine, one way to ban, no manager bypassed
+export const alignmentKind = z.enum([
+  // iptables-legacy rules next to nftables: two engines, a ban may not apply where expected
+  'legacy-mixed',
+  // firewalld and ufw both active
+  'two-managers',
+  // firewalld or ufw active, but jails write iptables, ipset or nftables directly
+  'manager-bypassed',
+  // Jails ban in different ways (iptables, ipset, nftables)
+  'mixed',
+  // fail2ban chains or sets that no jail uses any more
+  'leftover',
+  // nftables is there, jails still ban through iptables or ipset
+  'prefer-nft',
+  // Docker publishes ports, no fail2ban rule on the forward path
+  'docker-forward',
+]);
+export type AlignmentKind = z.infer<typeof alignmentKind>;
+export const alignmentIssue = z.object({
+  severity: z.enum(['critical', 'warning', 'info']),
+  kind: alignmentKind,
+  // Jails, chains or sets concerned
+  targets: z.array(z.string()),
+});
+export type AlignmentIssue = z.infer<typeof alignmentIssue>;
+export const firewallAlignment = z.object({
+  // aligned: no critical or warning issue (advice may remain); unknown: nothing could be read
+  state: z.enum(['aligned', 'issues', 'unknown']),
+  managers: z.array(z.enum(['firewalld', 'ufw'])),
+  docker: z.boolean(),
+  // iptables-legacy rules present; null when not known (agent before 0.51.0)
+  legacy: z.boolean().nullable(),
+  // How the jails ban
+  mechanisms: z.array(z.enum(['iptables', 'ipset', 'nftables', 'other'])),
+  issues: z.array(alignmentIssue),
+});
+export type FirewallAlignment = z.infer<typeof firewallAlignment>;
+
 export const firewallAudit = z.object({
   // What BanviewR could read: false means missing tool or no permission (root, NET_ADMIN in Docker)
   readable: z.object({ iptables: z.boolean(), ipset: z.boolean(), nftables: z.boolean() }),
   jails: z.array(z.object({ jail: z.string(), banned: z.number(), actions: z.array(banMechanism) })),
   issues: z.array(firewallIssue),
+  alignment: firewallAlignment,
 });
 export type FirewallAudit = z.infer<typeof firewallAudit>;

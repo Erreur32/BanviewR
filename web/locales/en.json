@@ -820,7 +820,7 @@
       "mqtt": "Publishes the same JSON as the webhook (MQTT 3.1.1)."
     },
     "onBans": "New bans",
-    "onActions": "Manual actions (ban, unban, jails) and embedded fail2ban stops",
+    "onActions": "Manual actions (ban, unban, jails), embedded fail2ban stops and firewall drifting out of line",
     "create": "Create",
     "created": "Notification {{name}} created.",
     "destination": "Destination",
@@ -937,7 +937,43 @@
       "dangling-rule": "A rule matches the ipset {{target}}, which does not exist."
     },
     "copyFix": "Copy",
-    "fixCopied": "Command copied: run it on the machine."
+    "fixCopied": "Command copied: run it on the machine.",
+    "align": {
+      "title": "Firewall alignment",
+      "state": {
+        "aligned": "Aligned",
+        "issues": "Not aligned",
+        "unknown": "Unreadable"
+      },
+      "severity": {
+        "critical": "critical",
+        "warning": "to fix",
+        "info": "advice"
+      },
+      "managers": "active manager: {{list}}",
+      "mechanisms": "jails on {{list}}",
+      "docker": "Docker present",
+      "legacyUnknown": "iptables-legacy not checked (agent before 0.51.0)",
+      "kinds": {
+        "legacy-mixed": "iptables-legacy rules next to nftables: two engines in the kernel, a ban may not apply where expected.",
+        "two-managers": "Two firewall managers active at once ({{targets}}).",
+        "manager-bypassed": "A manager (firewalld or ufw) is active, but these jails write iptables, ipset or nftables directly: {{targets}}. It may wipe their bans when it reloads.",
+        "mixed": "Jails ban in several ways ({{targets}}): bans scattered, harder to check.",
+        "leftover": "fail2ban chains or sets no jail uses any more: {{targets}}.",
+        "prefer-nft": "nftables is available, these jails still go through iptables or ipset: {{targets}}.",
+        "docker-forward": "Docker publishes ports and no fail2ban rule sits on the forward path: jails do not protect containers."
+      },
+      "fix": {
+        "legacy-mixed": "Switch iptables back to nft (update-alternatives --set iptables /usr/sbin/iptables-nft), then flush the legacy tables (iptables-legacy -F) once the useful rules live in nftables.",
+        "two-managers": "Keep one manager: turn the other off (ufw disable, or systemctl disable --now firewalld).",
+        "manager-bypassed": "Use its action: banaction = firewallcmd-ipset (firewalld) or banaction = ufw, in the machine's file (Library).",
+        "mixed": "One banaction for every jail, in the machine's file (Library, machine card).",
+        "leftover": "Left by an old banaction: remove them by hand (iptables -X, ipset destroy, nft delete set) after checking, or restart fail2ban.",
+        "prefer-nft": "banaction = nftables-multiport and banaction_allports = nftables-allports in the machine's file (Library): no ipset needed.",
+        "docker-forward": "If a jail protects a service in a container, ban in the DOCKER-USER chain too (iptables action with chain = DOCKER-USER) or an nftables forward chain."
+      },
+      "watch": "Also checked every hour, read only: a notification goes out (channels with \"Manual actions\") when the state changes."
+    }
   },
   "blocklists": {
     "title": "Blocklists",

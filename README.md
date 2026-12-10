@@ -53,6 +53,7 @@ It runs as one Docker container next to the fail2ban already installed on the ma
 **Firewall**
 
 - **Firewall audit** of the iptables, ipset and nftables rules set by fail2ban, with the command to fix each issue
+- **Firewall alignment** per machine: one engine (no iptables-legacy next to nftables), one way to ban for every jail, firewalld or ufw used rather than bypassed, no fail2ban chain or set left behind, Docker's published ports; checked hourly, notified when it changes
 - **Blocklists**: public IPv4 and IPv6 lists refreshed every 6 hours, inbound, outbound or both, published Docker ports included (`DOCKER-USER`); your own list with comments and expiry
 - **Firewall sets**: every ipset and nftables set of the machine, whoever made it, with its entries and the rules using it
 
@@ -206,6 +207,15 @@ A manual ban can also be shorter than the jail's `bantime` (10 minutes to 7 days
 ### Firewall audit and blocklists
 
 The firewall audit reads the host firewall (`iptables-save`, `ipset list`, `nft list ruleset`), which needs the `NET_ADMIN` capability set in `docker-compose.yml`. That capability would also let the container change the host firewall; access to fail2ban's socket already allows as much, since fail2ban runs its actions as root. Blocklists use the same capability to write their ipsets (one per family, `bvr-bl-<id>` and `bvr-bl-<id>-6`) and their iptables and ip6tables rules on the host: `INPUT` drops what comes from a list, `OUTPUT` refuses what goes to it, and when Docker's `DOCKER-USER` chain exists the same rules go there too, since published container ports and containers' own traffic never pass through `INPUT` or `OUTPUT`. Each list has a direction (inbound, outbound or both), changed in one click; the rules move at once. Besides private ranges and signed-in users, a list never holds the machine's DNS servers, so outbound blocking cannot cut name resolution. The last download of each list is kept in `data/blocklists/` (compressed, readable by the container's user only): on start a list loads from it when it is less than 6 hours old, without asking its site, and from it as a last resort when the site does not answer, which the list then says. BanviewR finds out at each read whether ipset and nftables are there: a tool missing, or not allowed to run, is reported on the Blocklists page and in the audit rather than failing silently. Lists do not depend on fail2ban's setup: fail2ban's ban action (iptables, ipset or nftables) only concerns its own bans, BanviewR creates and loads its own sets. Remove `cap_add` to drop the audit and blocklists, the rest keeps working.
+
+**Firewall alignment.** The Firewall page opens on the machine's firewall as a whole, read only, from the same reading as the audit: **Aligned**, or what does not fit, with what to do.
+
+- **iptables-legacy rules next to nftables** (critical): two engines in the kernel, a ban may not apply where expected.
+- **Two managers** (firewalld and ufw active, critical), or **a manager bypassed** (critical): firewalld or ufw is active but jails write iptables, ipset or nftables directly, and it may wipe their bans when it reloads.
+- **Jails banning in several ways** (iptables, ipset, nftables) and **fail2ban chains or sets no jail uses any more** (to fix).
+- **Advice**, which keeps the machine aligned: nftables is available but jails still go through iptables or ipset (the suggested ban action is `nftables-multiport` and `nftables-allports`, set from the Library); Docker publishes ports and no fail2ban rule sits on the forward path.
+
+Installed tools are not counted against a machine: iptables next to nft is normal (Docker needs it), only what is active and at odds is. Every instance is checked each hour too (first check 5 minutes after a start); a notification goes to the channels that take manual actions when the state changes (drifting out of line, or back), never at each check. Agents report iptables-legacy from 0.51.0 on; an older one leaves that point unchecked.
 
 ## Accounts
 
