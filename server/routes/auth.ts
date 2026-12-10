@@ -16,7 +16,15 @@ import {
 } from '../../shared/auth.ts';
 import { audit } from '../audit.ts';
 import { clearSessionCookie, setSessionCookie } from '../auth/access.ts';
-import { type AttemptKey, clearFailures, lockedUntil, MAX_FAILURES, recordFailure } from '../auth/bruteForce.ts';
+import {
+  type AttemptKey,
+  clearFailures,
+  lockedUntil,
+  MAX_FAILURES,
+  pairKey,
+  recordFailure,
+  userKey,
+} from '../auth/bruteForce.ts';
 import { hashPassword, verifyPassword } from '../auth/password.ts';
 import {
   confirmSession,
@@ -65,8 +73,9 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     throw new AppError('LOCKED', `Too many failed attempts, retry in ${minutes} min`);
   }
   const loginKeys = (req: FastifyRequest, username: string): [AttemptKey, number][] => [
-    [`user:${username.toLowerCase()}`, MAX_FAILURES.user],
+    [pairKey(username, req.ip), MAX_FAILURES.pair],
     [`ip:${req.ip}`, MAX_FAILURES.ip],
+    [userKey(username), MAX_FAILURES.user],
   ];
   const userCount = () => db.select({ n: count() }).from(users).get()?.n ?? 0;
 
@@ -246,11 +255,11 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const p = req.principal;
       if (p?.kind !== 'user') throw new AppError('UNAUTHORIZED', 'Authentication required');
-      const key: AttemptKey = `user:${p.name.toLowerCase()}`;
+      const key = pairKey(p.name, req.ip);
       if (lockedUntil(db, key)) throw new AppError('LOCKED', 'Too many failed attempts, retry later');
       const user = db.select().from(users).where(eq(users.id, p.id)).get();
       if (!(await verifyPassword(user?.passwordHash, req.body.password))) {
-        recordFailure(db, key, MAX_FAILURES.user);
+        recordFailure(db, key, MAX_FAILURES.pair);
         audit(req, { action: 'auth.confirm', ok: false });
         throw new AppError('INVALID_CREDENTIALS', 'Wrong password');
       }

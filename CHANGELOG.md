@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.1] - 2026-12-10
+
+### Security
+
+- **Sign-in lockout per account and address.** Five wrong passwords or codes used to lock an account for everyone for 15 minutes: anyone who knew the username could keep its owner out. They now lock that account from that address only; an address stays locked after 20 failures over all accounts, and an account after 100 from all addresses together. The password reset from the command line clears them all.
+- **Whois for people only.** `/api/ips/:ip/whois` sends the address to rdap.org: it now refuses API tokens, so a script or an AI never sends addresses out on its own. The web UI is unchanged.
+
 ## [0.54.0] - 2026-12-10
 
 ### For users

@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { recordAudit } from './audit.ts';
-import { clearFailures } from './auth/bruteForce.ts';
+import { clearAccountFailures } from './auth/bruteForce.ts';
 import { newSecret } from './auth/crypto.ts';
 import { hashPassword } from './auth/password.ts';
 import { deleteUserSessions } from './auth/sessions.ts';
@@ -21,7 +21,7 @@ export async function resetPassword(db: Db, username: string) {
   const hadTwoFactor = hasTwoFactor(user);
   removeTwoFactor(db, user.id);
   deleteUserSessions(db, user.id);
-  clearFailures(db, `user:${user.username.toLowerCase()}`);
+  clearAccountFailures(db, user.username);
   recordAudit(
     db,
     { principal: null, ip: 'cli' },
