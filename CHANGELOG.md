@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.2] - 2026-12-10
+
+### For users
+
+- **Shorter notification form.** "Every jail" is ticked by default (jails added later included) and hides the list; unticked, the list comes with Check all and Uncheck all. MQTT options fold behind an "MQTT options" button that shows the current choice (QoS, retain, Home Assistant, client ID, TLS).
+
 ## [0.51.1] - 2026-12-10
 
 ### For users

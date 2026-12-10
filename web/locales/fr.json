@@ -839,7 +839,7 @@
     "deleted": "{{name}} supprimé.",
     "filters": {
       "jails": "Jails",
-      "jailsHint": "Aucun coché : tous les jails. Les bans des autres jails ne sont pas envoyés à cette destination.",
+      "jailsHint": "Seules les jails cochées sont envoyées à cette destination ; aucune cochée : toutes.",
       "hours": "Seulement à certaines heures",
       "from": "De",
       "to": "À",
@@ -848,7 +848,10 @@
       "always": "à toute heure",
       "between": "de {{from}} à {{to}} ({{tz}})",
       "edit": "Filtres",
-      "title": "Filtres de {{name}}"
+      "title": "Filtres de {{name}}",
+      "everyJail": "Toutes les jails (y compris celles ajoutées plus tard)",
+      "checkAll": "Tout cocher",
+      "checkNone": "Tout décocher"
     },
     "signing": {
       "sign": "Signer les envois (HMAC)",
@@ -896,7 +899,8 @@
       "tlsInsecure": "Aucune vérification",
       "ca": "Certificat de l’autorité (PEM)",
       "caHint": "Le contenu du fichier ca.crt du broker, de -----BEGIN CERTIFICATE----- à -----END CERTIFICATE-----.",
-      "insecureWarning": "Sans vérification, quelqu'un sur le trajet peut se faire passer pour le broker et lire les identifiants : à réserver au réseau local."
+      "insecureWarning": "Sans vérification, quelqu'un sur le trajet peut se faire passer pour le broker et lire les identifiants : à réserver au réseau local.",
+      "showOptions": "Options MQTT…"
     }
   },
   "firewall": {

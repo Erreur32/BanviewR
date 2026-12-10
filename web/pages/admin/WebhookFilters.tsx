@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { JailRow } from '../../../shared/fail2ban.ts';
 import type { WebhookRow } from '../../../shared/notifications.ts';
@@ -48,22 +49,44 @@ export function FiltersFields({ value, onChange }: Readonly<{ value: Filters; on
   const timed = value.activeFrom !== null;
   const toggleJail = (name: string, on: boolean) =>
     onChange({ ...value, jails: on ? [...value.jails, name] : value.jails.filter((j) => j !== name) });
+  // No jail picked means every jail, those added later included: the list only when choosing
+  const [choosing, setChoosing] = useState(value.jails.length > 0);
 
   return (
     <div className="mb-4 space-y-3">
       <fieldset>
         <legend className="mb-1 text-sm font-medium">{t('notifications.filters.jails')}</legend>
-        <p className="mb-2 text-xs text-muted">{t('notifications.filters.jailsHint')}</p>
-        <div className="grid max-h-40 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3">
-          {names.map((name) => (
-            <CheckboxField
-              key={name}
-              label={name}
-              checked={value.jails.includes(name)}
-              onChange={(e) => toggleJail(name, e.target.checked)}
-            />
-          ))}
-        </div>
+        <CheckboxField
+          label={t('notifications.filters.everyJail')}
+          checked={!choosing}
+          onChange={(e) => {
+            setChoosing(!e.target.checked);
+            if (e.target.checked) onChange({ ...value, jails: [] });
+          }}
+        />
+        {choosing && (
+          <>
+            <p className="my-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+              {t('notifications.filters.jailsHint')}
+              <Button type="button" variant="secondary" size="sm" onClick={() => onChange({ ...value, jails: names })}>
+                {t('notifications.filters.checkAll')}
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => onChange({ ...value, jails: [] })}>
+                {t('notifications.filters.checkNone')}
+              </Button>
+            </p>
+            <div className="grid max-h-40 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3">
+              {names.map((name) => (
+                <CheckboxField
+                  key={name}
+                  label={name}
+                  checked={value.jails.includes(name)}
+                  onChange={(e) => toggleJail(name, e.target.checked)}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </fieldset>
       <fieldset>
         <CheckboxField
