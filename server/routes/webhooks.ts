@@ -9,6 +9,7 @@ import { toIso } from '../dates.ts';
 import { webhooks } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, idParams, ok } from '../http.ts';
+import { LEGACY_MQTT } from '../mqtt.ts';
 import { send, testNotice } from '../notifications.ts';
 
 type Webhook = typeof webhooks.$inferSelect;
@@ -33,6 +34,7 @@ const toRow = (w: Webhook) => ({
   activeTo: w.activeTo,
   timezone: w.timezone,
   signed: w.secret !== null,
+  mqtt: w.kind === 'mqtt' ? (w.mqtt ?? LEGACY_MQTT) : null,
   createdAt: w.createdAt.toISOString(),
   lastSentAt: toIso(w.lastSentAt),
   lastError: w.lastError,
@@ -78,7 +80,8 @@ export const webhookRoutes: FastifyPluginAsyncZod = async (app) => {
     '/webhooks/:id',
     { config: ADMIN_SESSION, schema: { params: idParams, body: webhookPatch, response: { 200: rowResponse } } },
     async (req) => {
-      getWebhook(req.params.id);
+      const current = getWebhook(req.params.id);
+      if (req.body.mqtt && current.kind !== 'mqtt') throw new AppError('VALIDATION', 'MQTT options are for MQTT only');
       const { signed, ...fields } = req.body;
       const changes = signed === false ? { ...fields, secret: null } : fields;
       const webhook = db.update(webhooks).set(changes).where(eq(webhooks.id, req.params.id)).returning().get();

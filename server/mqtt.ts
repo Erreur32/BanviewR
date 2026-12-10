@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { connect as tcpConnect } from 'node:net';
+import { isIP, connect as tcpConnect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
+import { MQTT_DEFAULTS, type MqttOptions } from '../shared/notifications.ts';
 
-// Publish-only MQTT 3.1.1 client, QoS 0: connect, publish one message, disconnect.
-// A full client library would bring a dozen dependencies for these three packets.
+// Publish-only MQTT 3.1.1 client: connect, publish, wait for the PUBACKs at QoS 1, disconnect.
+// A full client library would bring a dozen dependencies for these few packets.
 
 const KEEPALIVE_S = 30;
+const MAX_PENDING = 64 * 1024;
 
 const utf8 = (s: string) => {
   const bytes = Buffer.from(s, 'utf8');
@@ -26,13 +28,35 @@ function packet(type: number, body: Buffer) {
   return Buffer.concat([Buffer.from([type, ...length]), body]);
 }
 
+// Whole packets at the start of buf, and what is left: TCP may split or merge them
+function readPackets(buf: Buffer) {
+  const packets: { type: number; body: Buffer }[] = [];
+  let at = 0;
+  while (at + 2 <= buf.length) {
+    let length = 0;
+    let shift = 0;
+    let i = at + 1;
+    for (; i < buf.length && i < at + 5; i++) {
+      const byte = buf[i] ?? 0;
+      length += (byte & 0x7f) << shift;
+      shift += 7;
+      if ((byte & 0x80) === 0) break;
+    }
+    const start = i + 1;
+    if (i >= buf.length || start + length > buf.length) break;
+    packets.push({ type: buf[at] ?? 0, body: buf.subarray(start, start + length) });
+    at = start + length;
+  }
+  return { packets, rest: buf.subarray(at) };
+}
+
 // mqtt://user:password@broker:1883/topic, mqtts:// for TLS. The path is the topic.
 export function parseMqttUrl(target: string) {
   const url = new URL(target);
   const secure = url.protocol === 'mqtts:';
   return {
     secure,
-    host: url.hostname,
+    host: url.hostname.replace(/^\[(.*)\]$/, '$1'),
     port: Number(url.port) || (secure ? 8883 : 1883),
     username: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
@@ -40,43 +64,105 @@ export function parseMqttUrl(target: string) {
   };
 }
 
-export function publish(target: string, message: string, timeoutMs: number) {
-  const { secure, host, port, username, password, topic } = parseMqttUrl(target);
+export type MqttMessage = { topic: string; payload: string; retain: boolean };
+
+function connectPacket(clientId: string, username: string, password: string) {
+  // Clean session
+  let flags = 0x02;
+  const fields = [utf8(clientId || `banviewr-${randomBytes(4).toString('hex')}`)];
+  if (username) {
+    flags |= 0x80;
+    fields.push(utf8(username));
+    if (password) {
+      flags |= 0x40;
+      fields.push(utf8(password));
+    }
+  }
+  const header = Buffer.from([4, flags, KEEPALIVE_S >> 8, KEEPALIVE_S & 0xff]);
+  return packet(0x10, Buffer.concat([utf8('MQTT'), header, ...fields]));
+}
+
+function publishPacket(m: MqttMessage, qos: 0 | 1, id: number) {
+  const packetId = Buffer.from([id >> 8, id & 0xff]);
+  const body = [utf8(m.topic), ...(qos === 1 ? [packetId] : []), Buffer.from(m.payload, 'utf8')];
+  return packet(0x30 | (qos << 1) | (m.retain ? 1 : 0), Buffer.concat(body));
+}
+
+const CONNACK_ERRORS: Record<number, string> = {
+  4: 'Refused: wrong credentials or not authorized',
+  5: 'Refused: wrong credentials or not authorized',
+};
+
+// The messages go to the URL's broker, each to its own topic. The errors never hold the URL.
+export function publishAll(target: string, messages: MqttMessage[], options: MqttOptions, timeoutMs: number) {
+  const { secure, host, port, username, password } = parseMqttUrl(target);
   return new Promise<void>((resolve, reject) => {
-    const socket = secure ? tlsConnect({ host, port, servername: host }) : tcpConnect({ host, port });
+    const socket = secure
+      ? tlsConnect({
+          host,
+          port,
+          // SNI takes a name, never an address
+          servername: isIP(host) ? undefined : host,
+          rejectUnauthorized: options.tls !== 'insecure',
+          ca: options.tls === 'ca' && options.ca ? options.ca : undefined,
+        })
+      : tcpConnect({ host, port });
+    let done = false;
     const fail = (reason: string) => {
+      if (done) return;
+      done = true;
       socket.destroy();
       reject(new Error(reason));
     };
+    const finish = () => {
+      done = true;
+      socket.end(Buffer.from([0xe0, 0]), () => resolve());
+    };
     socket.setTimeout(timeoutMs, () => fail('Timeout'));
     socket.on('error', (err: NodeJS.ErrnoException) => fail(err.code ?? 'Unreachable'));
-    // Once resolved, a later reject is a no-op
     socket.on('close', () => fail('Connection closed'));
+    socket.once(secure ? 'secureConnect' : 'connect', () =>
+      socket.write(connectPacket(options.clientId, username, password)),
+    );
 
-    socket.once(secure ? 'secureConnect' : 'connect', () => {
-      // Clean session, then the username and password flags when given
-      let flags = 0x02;
-      const fields = [utf8(`banviewr-${randomBytes(4).toString('hex')}`)];
-      if (username) {
-        flags |= 0x80;
-        fields.push(utf8(username));
-        if (password) {
-          flags |= 0x40;
-          fields.push(utf8(password));
+    let buffer: Buffer = Buffer.alloc(0);
+    let connected = false;
+    // Packet ids still waiting for their PUBACK (QoS 1)
+    const pending = new Set<number>();
+    socket.on('data', (data: Buffer) => {
+      const { packets, rest } = readPackets(Buffer.concat([buffer, data]));
+      buffer = rest;
+      // A broker only sends a few bytes here: a stream of junk is cut, not kept in memory
+      if (buffer.length > MAX_PENDING) return fail('Not an MQTT broker');
+      for (const p of packets) {
+        if (!connected) {
+          // CONNACK: 0x20, session flag, return code
+          if (p.type !== 0x20 || p.body.length < 2) return fail('Not an MQTT broker');
+          const code = p.body[1] ?? 0;
+          if (code !== 0) return fail(CONNACK_ERRORS[code] ?? `Refused (code ${code})`);
+          connected = true;
+          messages.forEach((m, i) => {
+            if (options.qos === 1) pending.add(i + 1);
+            socket.write(publishPacket(m, options.qos, i + 1));
+          });
+          if (pending.size === 0) return finish();
+        } else if (p.type === 0x40 && p.body.length >= 2) {
+          pending.delete(p.body.readUInt16BE(0));
+          if (pending.size === 0) return finish();
         }
       }
-      const header = Buffer.from([4, flags, KEEPALIVE_S >> 8, KEEPALIVE_S & 0xff]);
-      socket.write(packet(0x10, Buffer.concat([utf8('MQTT'), header, ...fields])));
-    });
-
-    // CONNACK: 0x20, length 2, session flag, return code
-    socket.once('data', (data: Buffer) => {
-      if (data[0] !== 0x20 || data.length < 4) return fail('Not an MQTT broker');
-      const code = data[3];
-      if (code === 4 || code === 5) return fail('Refused: wrong credentials or not authorized');
-      if (code !== 0) return fail(`Refused (code ${code})`);
-      const publishPacket = packet(0x30, Buffer.concat([utf8(topic), Buffer.from(message, 'utf8')]));
-      socket.end(Buffer.concat([publishPacket, Buffer.from([0xe0, 0])]), () => resolve());
     });
   });
 }
+
+// A channel made before 0.49 has no options: QoS 0, as it always had
+export const LEGACY_MQTT: MqttOptions = { ...MQTT_DEFAULTS, qos: 0 };
+
+// One message to the URL's topic
+export const publish = (target: string, message: string, timeoutMs: number, options: MqttOptions = LEGACY_MQTT) =>
+  publishAll(
+    target,
+    [{ topic: parseMqttUrl(target).topic, payload: message, retain: options.retain }],
+    options,
+    timeoutMs,
+  );

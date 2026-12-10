@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { Role, Scope } from '../../shared/auth.ts';
+import type { MqttOptions } from '../../shared/notifications.ts';
 
 const createdAt = () => integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`);
 
@@ -242,6 +243,8 @@ export const webhooks = sqliteTable('webhooks', {
   timezone: text('timezone').notNull().default('UTC'),
   // HMAC-SHA256 key for generic webhooks, NULL: not signed. Kept as is: it signs every request.
   secret: text('secret'),
+  // MQTT options (QoS, retain, client id, TLS, discovery); NULL: a channel made before 0.49, defaults apply
+  mqtt: text('mqtt', { mode: 'json' }).$type<MqttOptions>(),
   createdAt: createdAt(),
   lastSentAt: integer('last_sent_at', { mode: 'timestamp' }),
   // NULL: never sent, '': last send worked, otherwise the error

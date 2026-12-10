@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { WebhookKind, WebhookRow } from '../../../shared/notifications.ts';
+import {
+  MQTT_DEFAULTS,
+  type MqttOptions,
+  mqttUrl,
+  type WebhookKind,
+  type WebhookRow,
+} from '../../../shared/notifications.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
 import {
@@ -16,6 +22,7 @@ import {
 } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
+import { type MqttBroker, MqttBrokerFields, MqttOptionsFields, NEW_BROKER } from './MqttFields.tsx';
 import { type Filters, FiltersFields, filtersSummary, NO_FILTERS, SecretView, useTimeZone } from './WebhookFilters.tsx';
 
 const KINDS: WebhookKind[] = ['generic', 'discord', 'telegram', 'mqtt'];
@@ -115,15 +122,19 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
   const [onActions, setOnActions] = useState(false);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [signed, setSigned] = useState(false);
+  const [broker, setBroker] = useState<MqttBroker>(NEW_BROKER);
+  const [mqtt, setMqtt] = useState<MqttOptions>(MQTT_DEFAULTS);
   const timezone = useTimeZone();
+  const isMqtt = kind === 'mqtt';
 
   const create = useMutation({
     mutationFn: () =>
       api.post<{ secret: string | null }>('/webhooks', {
         name,
         kind,
-        target,
+        target: isMqtt ? mqttUrl({ ...broker, port: Number(broker.port) }) : target,
         chatId: kind === 'telegram' ? chatId : null,
+        mqtt: isMqtt ? mqtt : null,
         onBans,
         onActions,
         ...filters,
@@ -148,15 +159,22 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
       <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
       <TextField label={t('notifications.name')} value={name} onChange={(e) => setName(e.target.value)} required />
       <KindPicker value={kind} onChange={setKind} />
-      <TextField
-        label={t(kind === 'telegram' ? 'notifications.botToken' : 'notifications.url')}
-        hint={t(`notifications.targetHint.${kind}`)}
-        value={target}
-        onChange={(e) => setTarget(e.target.value)}
-        type={kind === 'telegram' ? 'password' : 'url'}
-        autoComplete="off"
-        required
-      />
+      {isMqtt ? (
+        <>
+          <p className="mb-2 text-xs text-muted">{t('notifications.targetHint.mqtt')}</p>
+          <MqttBrokerFields value={broker} onChange={setBroker} />
+        </>
+      ) : (
+        <TextField
+          label={t(kind === 'telegram' ? 'notifications.botToken' : 'notifications.url')}
+          hint={t(`notifications.targetHint.${kind}`)}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+          type={kind === 'telegram' ? 'password' : 'url'}
+          autoComplete="off"
+          required
+        />
+      )}
       {kind === 'telegram' && (
         <TextField
           label={t('notifications.chatId')}
@@ -177,6 +195,7 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
           onChange={(e) => setOnActions(e.target.checked)}
         />
       </div>
+      {isMqtt && <MqttOptionsFields value={mqtt} onChange={setMqtt} tls={broker.tls} />}
       <FiltersFields value={filters} onChange={setFilters} />
       {kind === 'generic' && (
         <div className="mb-4">
@@ -211,12 +230,14 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
   };
   const timezone = useTimeZone();
   const [editing, setEditing] = useState<Filters | null>(null);
+  const [mqtt, setMqtt] = useState<MqttOptions | null>(webhook.mqtt);
   const [secret, setSecret] = useState<string | null>(null);
   const patch = useMutation({
     mutationFn: (
       body: Partial<Pick<WebhookRow, 'enabled' | 'onBans' | 'onActions' | 'jails' | 'activeFrom' | 'activeTo'>> & {
         timezone?: string;
         signed?: false;
+        mqtt?: MqttOptions;
       },
     ) => api.patch(`/webhooks/${webhook.id}`, body),
     onSuccess: (_done, body) => {
@@ -307,9 +328,10 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() =>
-              setEditing({ jails: webhook.jails, activeFrom: webhook.activeFrom, activeTo: webhook.activeTo })
-            }
+            onClick={() => {
+              setMqtt(webhook.mqtt);
+              setEditing({ jails: webhook.jails, activeFrom: webhook.activeFrom, activeTo: webhook.activeTo });
+            }}
           >
             {t('notifications.filters.edit')}
           </Button>
@@ -326,9 +348,12 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                patch.mutate({ ...editing, timezone });
+                patch.mutate({ ...editing, timezone, ...(mqtt ? { mqtt } : {}) });
               }}
             >
+              {mqtt && (
+                <MqttOptionsFields value={mqtt} onChange={setMqtt} tls={webhook.destination.startsWith('mqtts:')} />
+              )}
               <FiltersFields value={editing} onChange={setEditing} />
               {webhook.kind === 'generic' && (
                 <div className="mb-4 space-y-2 border-border border-t pt-3">

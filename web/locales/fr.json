@@ -817,7 +817,7 @@
       "generic": "Reçoit un POST JSON (event, instance, bans ou action). Ex. n8n, Home Assistant, ntfy.",
       "discord": "URL du webhook du salon (Paramètres du salon, Intégrations, Webhooks).",
       "telegram": "Donné par @BotFather. Le bot doit être membre du chat.",
-      "mqtt": "mqtt://utilisateur:motdepasse@broker:1883/banviewr/events, ou mqtts:// pour le TLS. Le chemin est le topic. Publie le même JSON que le webhook (MQTT 3.1.1, QoS 0)."
+      "mqtt": "Publie le même JSON que le webhook (MQTT 3.1.1)."
     },
     "onBans": "Nouveaux bans",
     "onActions": "Actions manuelles (ban, déban, jails) et arrêts du fail2ban embarqué",
@@ -870,6 +870,33 @@
       "discord": "Message dans un salon",
       "telegram": "Message par un bot",
       "mqtt": "Publication sur un broker"
+    },
+    "mqtt": {
+      "host": "Broker",
+      "hostHint": "Nom ou adresse du broker (ex. 192.168.32.200 pour Mosquitto de Home Assistant).",
+      "port": "Port",
+      "tls": "TLS (mqtts)",
+      "username": "Utilisateur",
+      "password": "Mot de passe",
+      "topic": "Topic",
+      "topicHint": "Où sont publiés les événements, sans + ni #.",
+      "options": "Options MQTT",
+      "qos": "Livraison",
+      "qos1": "QoS 1 : confirmée par le broker",
+      "qos0": "QoS 0 : envoyée sans confirmation",
+      "retain": "Retain : le broker garde le dernier message",
+      "retainHint": "Un abonné qui arrive (Home Assistant qui redémarre) reçoit tout de suite le dernier événement.",
+      "discovery": "Découverte Home Assistant",
+      "discoveryHint": "Crée tout seul un capteur « Last ban » (adresse du dernier ban, jail, pays en attributs) dans Home Assistant, sous l'appareil « BanviewR <nom> ». Publie aussi sur <topic>/last_ban et homeassistant/sensor/…",
+      "clientId": "Client ID",
+      "clientIdHint": "Vide : un nouveau à chaque envoi. Fixe : utile pour les ACL du broker.",
+      "tlsCheck": "Vérification du certificat",
+      "tlsVerify": "Autorités publiques (Let’s Encrypt…)",
+      "tlsCa": "Mon autorité (CA perso)",
+      "tlsInsecure": "Aucune vérification",
+      "ca": "Certificat de l’autorité (PEM)",
+      "caHint": "Le contenu du fichier ca.crt du broker, de -----BEGIN CERTIFICATE----- à -----END CERTIFICATE-----.",
+      "insecureWarning": "Sans vérification, quelqu'un sur le trajet peut se faire passer pour le broker et lire les identifiants : à réserver au réseau local."
     }
   },
   "firewall": {
