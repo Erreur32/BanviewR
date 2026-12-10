@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-10
+
+### For users
+
+- **Live page timeline.** A click on a minute of the "bans per minute" chart keeps that minute's bans in the list (the other columns dim, "Show all" or a second click undoes it). Scrolling the list lights, on the chart, the minutes of the rows on screen.
+
 ## [0.53.0] - 2026-12-10
 
 ### For users

@@ -14,6 +14,9 @@ export function mergeFeed(active: LocatedBan[], history: LocatedBan[]) {
 }
 
 // One column per minute up to the current one, split by jail
+// The column a ban falls in: its minute, as the column key
+export const minuteKey = (bannedAt: string) => String(Math.floor(Date.parse(bannedAt) / 1000 / MINUTE) * MINUTE);
+
 export function minuteColumns(
   bans: LocatedBan[],
   {

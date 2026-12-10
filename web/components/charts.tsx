@@ -101,15 +101,26 @@ export function StackedBars({
   height = 160,
   label,
   axis,
+  selected = null,
+  marked = [],
+  onSelect,
 }: {
   columns: BarColumn[];
   height?: number;
   label: string;
   axis?: ReactNode;
+  // A column picked by a click (the others dimmed), and columns lit from outside (rows in view)
+  selected?: string | null;
+  marked?: string[];
+  onSelect?: (key: string | null) => void;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const max = Math.max(1, ...columns.map((c) => sum(c.parts.map((p) => p.value))));
   const shown = active === null ? undefined : columns[active];
+  const columnTone = (key: string, hovered: boolean) => {
+    if (hovered || selected === key) return 'bg-bg2/60';
+    return marked.includes(key) ? 'bg-accent/15' : '';
+  };
   const left = active === null ? 0 : ((active + 0.5) / columns.length) * 100;
 
   return (
@@ -124,7 +135,9 @@ export function StackedBars({
               type="button"
               key={column.key}
               aria-label={`${column.label}: ${sum(parts.map((p) => p.value))}`}
-              className={`flex h-full min-w-0 flex-1 cursor-default flex-col-reverse items-center gap-px ${active === i ? 'bg-bg2/60' : ''}`}
+              aria-pressed={onSelect ? selected === column.key : undefined}
+              className={`flex h-full min-w-0 flex-1 flex-col-reverse items-center gap-px rounded-t-sm ${onSelect ? 'cursor-pointer' : 'cursor-default'} ${columnTone(column.key, active === i)} ${selected !== null && selected !== column.key ? 'opacity-40' : ''}`}
+              onClick={onSelect ? () => onSelect(selected === column.key ? null : column.key) : undefined}
               onMouseEnter={() => setActive(i)}
               onMouseLeave={() => setActive(null)}
               onFocus={() => setActive(i)}
