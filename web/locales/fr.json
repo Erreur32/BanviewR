@@ -44,7 +44,8 @@
     "config": "Configuration",
     "log": "Journal",
     "library": "Bibliothèque",
-    "allowlist": "Listes blanches"
+    "allowlist": "Listes blanches",
+    "updates": "Mises à jour"
   },
   "roles": {
     "admin": "Admin",
@@ -1703,5 +1704,26 @@
       "wide": "Plages trop larges",
       "all": "Tout afficher"
     }
+  },
+  "updates": {
+    "title": "Mises à jour",
+    "cardTitle": "Nouvelles versions de BanviewR",
+    "current": "Version installée : v{{version}}.",
+    "available": "v{{version}} disponible",
+    "upToDate": "À jour",
+    "enable": "Vérifier les nouvelles versions sur GitHub",
+    "privacy": "Désactivé par défaut. Activé, le serveur BanviewR envoie une requête à api.github.com toutes les 12 heures (et quand vous cliquez sur Vérifier) pour lire le numéro de la dernière version. Rien de BanviewR n'est envoyé : aucune adresse bannie, aucun journal ; GitHub voit seulement l'adresse IP du serveur.",
+    "checkNow": "Vérifier maintenant",
+    "checking": "Vérification…",
+    "checkedAt": "Dernière vérification : {{date}}",
+    "failed": "Échec : {{error}}",
+    "notes": "Nouveautés de v{{version}}",
+    "how": "Pour mettre à jour : docker compose pull puis docker compose up -d dans le dossier de BanviewR. Les agents en mise à jour automatique suivent seuls.",
+    "on": "Vérification des mises à jour activée",
+    "off": "Vérification des mises à jour désactivée",
+    "bannerTitle": "BanviewR v{{version}} est disponible.",
+    "bannerText": "Vous avez la v{{current}}.",
+    "close": "Fermer (jusqu’à la prochaine version)",
+    "linkTitle": "v{{version}} disponible (installée : v{{current}}) : voir les nouveautés"
   }
 }

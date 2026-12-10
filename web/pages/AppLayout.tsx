@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { UpdateStatus } from '../../shared/updates.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useReadOnly } from '../auth.ts';
 import { Avatar } from '../components/Avatar.tsx';
@@ -13,6 +14,7 @@ import { Logo } from '../components/ui.tsx';
 import { NAV_GROUPS, navItems } from '../nav.ts';
 import { type NavBadge, useNavBadges } from '../navBadges.ts';
 import { usePersisted } from '../persisted.ts';
+import { DISMISS_KEY, updatesQuery } from '../updates.ts';
 
 type NavGroupDef = (typeof NAV_GROUPS)[number];
 
@@ -160,6 +162,65 @@ function UserBlock({ rail, toggleRail }: { rail: boolean; toggleRail: () => void
   );
 }
 
+// A pulsing dot: still for those who ask for less motion
+function UpdateDot({ className = '' }: Readonly<{ className?: string }>) {
+  return (
+    <span className={`relative flex size-2 ${className}`} aria-hidden>
+      <span className="absolute inline-flex size-full rounded-full bg-accent opacity-75 motion-safe:animate-ping" />
+      <span className="relative inline-flex size-2 rounded-full bg-accent" />
+    </span>
+  );
+}
+
+// A newer release, for admins, once the opt-in check found one; closed for that version only
+function UpdateBanner({ status }: Readonly<{ status: UpdateStatus }>) {
+  const { t } = useTranslation();
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(DISMISS_KEY);
+    } catch {
+      return null;
+    }
+  });
+  if (!status.newer || !status.latest || dismissed === status.latest) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(DISMISS_KEY, status.latest ?? '');
+    } catch {
+      // Private window: closed for this page only
+    }
+    setDismissed(status.latest);
+  };
+  return (
+    <div
+      role="status"
+      className="mb-4 flex items-center gap-3 rounded-md border border-accent/50 bg-accent/10 px-4 py-2 text-sm"
+    >
+      <UpdateDot />
+      <p className="flex-1">
+        <span className="font-semibold">{t('updates.bannerTitle', { version: status.latest })}</span>{' '}
+        <span className="text-muted">{t('updates.bannerText', { current: status.current })}</span>{' '}
+        {status.url && (
+          <a className="text-accent hover:underline" href={status.url} target="_blank" rel="noreferrer">
+            {t('updates.notes', { version: status.latest })}
+          </a>
+        )}
+      </p>
+      <button
+        type="button"
+        onClick={close}
+        aria-label={t('updates.close')}
+        title={t('updates.close')}
+        className="rounded p-1 text-muted hover:bg-bg2 hover:text-text"
+      >
+        <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 const REPO_URL = 'https://github.com/Erreur32/BanviewR';
 const CHANGELOG_URL = `${REPO_URL}/blob/main/CHANGELOG.md`;
 
@@ -168,6 +229,8 @@ export function AppLayout() {
   const readOnly = useReadOnly();
   const version = useQuery(healthQuery).data?.version;
   const isAdmin = useCurrentUser().role === 'admin';
+  const update = useQuery({ ...updatesQuery, enabled: isAdmin }).data;
+  const newer = isAdmin && update?.newer && update.latest ? update : null;
   const [size, setSize] = usePersisted('bvr.nav.size', SIZES, 'full');
   const rail = size === 'rail';
   const badges = useNavBadges();
@@ -214,16 +277,22 @@ export function AppLayout() {
             <NavIcon name="apiDocs" />
             <span className={rail ? 'md:sr-only' : ''}>{t('nav.apiDocs')}</span>
           </a>
-          {/* The running version, opening the changelog on GitHub (a link the user follows, nothing fetched) */}
+          {/* The running version, opening the changelog on GitHub (a link the user follows, nothing
+              fetched); with a newer release found, its notes, in the accent colour with a dot */}
           <a
-            href={CHANGELOG_URL}
+            href={newer?.url ?? CHANGELOG_URL}
             target="_blank"
             rel="noreferrer"
-            title={`${t('nav.changelog')}${version ? ` (v${version})` : ''}`}
-            className={`flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-1.5 font-mono text-xs text-muted hover:bg-bg2 hover:text-text ${rail ? 'md:justify-center md:px-0' : ''}`}
+            title={
+              newer
+                ? t('updates.linkTitle', { version: newer.latest, current: version })
+                : `${t('nav.changelog')}${version ? ` (v${version})` : ''}`
+            }
+            className={`relative flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-1.5 font-mono text-xs hover:bg-bg2 hover:text-text ${newer ? 'text-accent' : 'text-muted'} ${rail ? 'md:justify-center md:px-0' : ''}`}
           >
             <NavIcon name="github" size={14} />
             <span className={rail ? 'md:sr-only' : ''}>BanviewR{version && ` v${version}`}</span>
+            {newer && <UpdateDot className={rail ? 'md:absolute md:top-1 md:right-3' : 'ml-auto'} />}
           </a>
         </nav>
         <UserBlock rail={rail} toggleRail={() => setSize(rail ? 'full' : 'rail')} />
@@ -235,6 +304,7 @@ export function AppLayout() {
             <span className="font-semibold text-text">{t('readOnly.title')}</span> {t('readOnly.text')}
           </p>
         )}
+        {newer && <UpdateBanner status={newer} />}
         <Outlet />
       </main>
       <ReauthDialog />

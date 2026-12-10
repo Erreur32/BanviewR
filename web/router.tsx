@@ -12,6 +12,7 @@ import { AuditPage } from './pages/admin/AuditPage.tsx';
 import { GeoIpPage } from './pages/admin/GeoIpPage.tsx';
 import { NotificationsPage } from './pages/admin/NotificationsPage.tsx';
 import { TokensPage } from './pages/admin/TokensPage.tsx';
+import { UpdatesPage } from './pages/admin/UpdatesPage.tsx';
 import { UsersPage } from './pages/admin/UsersPage.tsx';
 import { BlocklistsPage } from './pages/BlocklistsPage.tsx';
 import { ChangePasswordPage } from './pages/ChangePasswordPage.tsx';
@@ -149,6 +150,7 @@ const usersRoute = createRoute({ getParentRoute: () => adminRoute, path: '/users
 const tokensRoute = createRoute({ getParentRoute: () => adminRoute, path: '/tokens', component: TokensPage });
 const auditRoute = createRoute({ getParentRoute: () => adminRoute, path: '/audit', component: AuditPage });
 const geoipRoute = createRoute({ getParentRoute: () => adminRoute, path: '/geoip', component: GeoIpPage });
+const updatesRoute = createRoute({ getParentRoute: () => adminRoute, path: '/updates', component: UpdatesPage });
 const notificationsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/notifications',
@@ -176,7 +178,7 @@ const routeTree = rootRoute.addChildren([
     ipRoute,
     jailRoute,
     preferencesRoute,
-    adminRoute.addChildren([usersRoute, tokensRoute, auditRoute, geoipRoute, notificationsRoute]),
+    adminRoute.addChildren([usersRoute, tokensRoute, auditRoute, geoipRoute, updatesRoute, notificationsRoute]),
   ]),
 ]);
 

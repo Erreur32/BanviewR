@@ -41,6 +41,7 @@ export const NAV_GROUPS = [
       { to: '/admin/tokens', label: 'nav.tokens', icon: 'tokens' },
       { to: '/admin/audit', label: 'nav.audit', icon: 'audit' },
       { to: '/admin/geoip', label: 'nav.geoip', icon: 'geoip' },
+      { to: '/admin/updates', label: 'nav.updates', icon: 'download' },
     ],
   },
 ] as const satisfies {
