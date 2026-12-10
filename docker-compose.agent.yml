@@ -18,6 +18,9 @@ services:
       disable: true
     environment:
       CENTRAL_URL: https://banviewr.example.org
+      # A central reached by IP in plain http (LAN, VPN, or a port open to this machine's address
+      # only): the secret and the bans then cross the network in clear. Refused unless set.
+      # AGENT_ALLOW_INSECURE: "true"
       # One-time code, valid 15 minutes, only needed for the first start
       ENROLL_CODE: bvre_paste-the-code-here
       # Lets the central ban, unban and start, stop or reload jails here, each change written in this

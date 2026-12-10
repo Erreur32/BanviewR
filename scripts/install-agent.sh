@@ -120,6 +120,12 @@ if [ "$ACTION" = "install" ] && [ ! -f "$ENV_FILE" ] && { [ -z "$CENTRAL" ] || [
 fi
 if [ -n "$CENTRAL" ]; then
   echo "$CENTRAL" | grep -Eq '^https?://[][A-Za-z0-9._:/-]+$' || fail "--central is not an http(s) address"
+  # Plain http is a choice made on the central's page (an IP on a LAN, a VPN, a filtered port):
+  # the address says it, the agent is told so; https turns it off again
+  case "$CENTRAL" in
+    http://*) RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=true" ;;
+    *) RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=false" ;;
+  esac
 fi
 if [ -n "$CODE" ]; then
   echo "$CODE" | grep -Eq '^bvre_[A-Za-z0-9_-]+$' || fail "--code is not an enrolment code (bvre_...)"
@@ -213,6 +219,9 @@ DATA_DIR=$STATE
 # project's GitHub releases and checks it against SHA256SUMS. Set by install-agent.sh --auto-update,
 # which also lets the service write $BIN_DIR (run it again to change this).
 #AGENT_AUTO_UPDATE=true
+# Set by this script when --central is http:// (an IP on a LAN, a VPN, a filtered port): the secret
+# and the bans then cross the network in clear
+#AGENT_ALLOW_INSECURE=true
 # A central with a self-signed certificate: its CA, in PEM
 #NODE_EXTRA_CA_CERTS=$ETC/central-ca.pem
 EOF

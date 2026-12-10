@@ -60,9 +60,19 @@ const uncomment = (text: string, line: string) => text.replace(`# ${line}`, line
 
 // The repository's agent compose file, filled with this central's address, a fresh code and the
 // rights ticked (their commented lines turned on, with the volumes they need)
+// The central as the agent reaches it: a domain in https, or an IP and port in plain http
+export type CentralWay = 'domain' | 'ip';
+export function buildCentralUrl(way: CentralWay, domainUrl: string, ip: string, port: string) {
+  if (way === 'domain') return domainUrl.trim();
+  const host = ip.trim();
+  return `http://${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port.trim()}`;
+}
+export const isPlainHttp = (url: string) => url.trim().toLowerCase().startsWith('http:');
+
 export function agentCompose(centralUrl: string, code: string, chosen: AgentRights = NO_RIGHTS) {
   const rights = effectiveRights(chosen);
   let yml = template.replace('https://banviewr.example.org', centralUrl).replace('bvre_paste-the-code-here', code);
+  if (isPlainHttp(centralUrl)) yml = uncomment(yml, 'AGENT_ALLOW_INSECURE: "true"');
   if (rights.write) yml = uncomment(yml, 'AGENT_WRITE: "true"');
   if (rights.config !== 'off') {
     yml = uncomment(yml, 'AGENT_CONFIG: "true"');

@@ -9,8 +9,11 @@ import {
   agentCompose,
   agentInstallCommand,
   agentUpdateCommand,
+  buildCentralUrl,
+  type CentralWay,
   effectiveRights,
   FULL_RIGHTS,
+  isPlainHttp,
   presetOf,
   READ_ONLY_RIGHTS,
   type RightsPreset,
@@ -388,12 +391,72 @@ function rightsSummary(t: TFunction, rights: AgentRights, way: AgentWay) {
   return preset === 'custom' ? list : `${t(`instances.agent.rights.preset.${preset}`)} (${list})`;
 }
 
+// How the agent reaches this server: a domain in https (through a reverse proxy), or an IP and
+// port in plain http when the path is trusted (LAN, VPN, a port open to the agent's address only)
+function CentralPicker({
+  way,
+  onWay,
+  domainUrl,
+  onDomainUrl,
+  ip,
+  onIp,
+  port,
+  onPort,
+  plainHttp,
+}: Readonly<{
+  way: CentralWay;
+  onWay: (way: CentralWay) => void;
+  domainUrl: string;
+  onDomainUrl: (url: string) => void;
+  ip: string;
+  onIp: (ip: string) => void;
+  port: string;
+  onPort: (port: string) => void;
+  plainHttp: boolean;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="mb-3 space-y-2">
+      <legend className="mb-1 text-sm text-muted">{t('instances.agent.centralUrl')}</legend>
+      <Segmented
+        label={t('instances.agent.centralUrl')}
+        value={way}
+        onChange={onWay}
+        options={(['domain', 'ip'] as const).map((v) => ({ value: v, label: t(`instances.agent.central.${v}`) }))}
+      />
+      {way === 'domain' ? (
+        <TextField
+          label={t('instances.agent.central.domainLabel')}
+          hint={t('instances.agent.centralHint')}
+          value={domainUrl}
+          onChange={(e) => onDomainUrl(e.target.value)}
+        />
+      ) : (
+        <div className="grid grid-cols-[1fr_7rem] gap-2">
+          <TextField label={t('instances.agent.central.ipLabel')} value={ip} onChange={(e) => onIp(e.target.value)} />
+          <TextField
+            label={t('instances.agent.central.portLabel')}
+            value={port}
+            inputMode="numeric"
+            onChange={(e) => onPort(e.target.value.replace(/\D/g, '').slice(0, 5))}
+          />
+        </div>
+      )}
+      {plainHttp && <Notice tone="warn">{t('instances.agent.central.plainWarning')}</Notice>}
+    </fieldset>
+  );
+}
+
 // Shown once: the server only keeps the code's hash. A new code from an instance row comes
 // without choices: they are asked here, open.
 function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => void }) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
-  const [central, setCentral] = useState(window.location.origin);
+  const [centralWay, setCentralWay] = useState<CentralWay>('domain');
+  const [domainUrl, setDomainUrl] = useState(window.location.origin);
+  const [centralIp, setCentralIp] = useState(window.location.hostname);
+  const [centralPort, setCentralPort] = useState(window.location.port || '3025');
+  const central = buildCentralUrl(centralWay, domainUrl, centralIp, centralPort);
   const [way, setWay] = useState<AgentWay>(agent.way ?? 'binary');
   const [rights, setRights] = useState<AgentRights>(agent.rights ?? READ_ONLY_RIGHTS);
   const [choosing, setChoosing] = useState(!agent.way);
@@ -456,11 +519,16 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
           <Notice>{t('instances.agent.dockerWarning')}</Notice>
         </div>
       )}
-      <TextField
-        label={t('instances.agent.centralUrl')}
-        hint={t('instances.agent.centralHint')}
-        value={central}
-        onChange={(e) => setCentral(e.target.value)}
+      <CentralPicker
+        way={centralWay}
+        onWay={setCentralWay}
+        domainUrl={domainUrl}
+        onDomainUrl={setDomainUrl}
+        ip={centralIp}
+        onIp={setCentralIp}
+        port={centralPort}
+        onPort={setCentralPort}
+        plainHttp={isPlainHttp(central)}
       />
       <textarea
         readOnly

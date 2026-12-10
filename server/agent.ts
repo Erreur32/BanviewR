@@ -14,7 +14,8 @@
 //                 downloads it from the project's releases and checks it (default false; the
 //                 installer's --auto-update sets it and lets the service write its folder)
 // The secret it gets for that code is kept in DATA_DIR/agent-secret. A self-signed central:
-// NODE_EXTRA_CA_CERTS=/data/central-ca.pem. Plain http only with AGENT_ALLOW_INSECURE=true (tests).
+// NODE_EXTRA_CA_CERTS=/data/central-ca.pem. Plain http only with AGENT_ALLOW_INSECURE=true: a central reached
+// by IP on a LAN, a VPN or a port open to this machine only.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pino } from 'pino';
@@ -64,7 +65,9 @@ const autoUpdate = env.AGENT_AUTO_UPDATE && runtime === 'binary' && canSelfUpdat
 const log = pino({ base: undefined });
 const central = new URL(env.CENTRAL_URL);
 if (central.protocol === 'http:' && !env.AGENT_ALLOW_INSECURE) {
-  log.fatal('CENTRAL_URL must be https: the agent secret and the bans would cross the network in clear');
+  log.fatal(
+    'CENTRAL_URL must be https: the agent secret and the bans would cross the network in clear. Set AGENT_ALLOW_INSECURE=true to accept it',
+  );
   process.exit(1);
 }
 const endpoint = (path: string) => new URL(path, central).toString();

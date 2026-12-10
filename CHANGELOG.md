@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### For users
 
 - **Allow lists: alerts on their rows.** With many alerts, the list pushed the table to the bottom of the page. Each entry now carries its alerts on its own row (short label, the full sentence on hover), and one line of counters above the table (local networks missing, whole providers, ranges too wide) filters the table to those entries. Only your own address keeps a full line on top.
+- **Agent: central by domain or by IP.** **Add an agent** now asks how the agent reaches this server: **Domain (HTTPS)**, as before, or **IP and port (HTTP)**, for a LAN, a VPN or a port open to the agent's address only. In HTTP the window says what crosses in clear, and the compose file or the command allows it on the agent (`AGENT_ALLOW_INSECURE=true`, set by `install-agent.sh` from the address itself).
 
 ## [0.48.1] - 2026-12-10
 
