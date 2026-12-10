@@ -1583,6 +1583,17 @@
       "public": "public",
       "dns": "DNS name"
     },
-    "size": "{{size}} addresses"
+    "size": "{{size}} addresses",
+    "alertShort": {
+      "localPartial": "missing on {{hosts}}",
+      "provider": "whole provider",
+      "wide": "range too wide"
+    },
+    "alertFilter": {
+      "localPartial": "Local networks missing",
+      "provider": "Whole providers",
+      "wide": "Ranges too wide",
+      "all": "Show all"
+    }
   }
 }

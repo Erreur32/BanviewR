@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.2] - 2026-12-10
+
+### For users
+
+- **Allow lists: alerts on their rows.** With many alerts, the list pushed the table to the bottom of the page. Each entry now carries its alerts on its own row (short label, the full sentence on hover), and one line of counters above the table (local networks missing, whole providers, ranges too wide) filters the table to those entries. Only your own address keeps a full line on top.
+
 ## [0.48.1] - 2026-12-10
 
 ### For users
