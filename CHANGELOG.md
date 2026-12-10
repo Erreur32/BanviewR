@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.3] - 2026-12-10
+
+### Fixed
+
+- **Messages above windows.** A message (test sent, error, saved) shown while a window is open appeared behind it, under its dark backdrop. Messages now go inside the open window, in the same corner, readable and clickable, on every window and confirmation of the app.
+
 ## [0.51.2] - 2026-12-10
 
 ### For users
