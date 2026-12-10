@@ -122,14 +122,32 @@ describe('presetOf', () => {
 
 describe('central address', () => {
   it('builds an IP address in plain http and allows it on the agent', () => {
-    expect(buildCentralUrl('ip', '', '203.0.113.7', '3025')).toBe('http://203.0.113.7:3025');
-    expect(buildCentralUrl('ip', '', '2001:db8::1', '3025')).toBe('http://[2001:db8::1]:3025');
-    expect(buildCentralUrl('domain', ' https://bvr.example.org ', '', '')).toBe('https://bvr.example.org');
+    expect(buildCentralUrl({ way: 'ip', domainUrl: '', ip: '203.0.113.7', port: '3025' })).toBe(
+      'http://203.0.113.7:3025',
+    );
+    expect(buildCentralUrl({ way: 'ip', domainUrl: '', ip: '2001:db8::1', port: '3025' })).toBe(
+      'http://[2001:db8::1]:3025',
+    );
+    expect(buildCentralUrl({ way: 'domain', domainUrl: ' https://bvr.example.org ', ip: '', port: '' })).toBe(
+      'https://bvr.example.org',
+    );
     const plain = agentCompose('http://203.0.113.7:3025', 'bvre_abc', READ_ONLY_RIGHTS);
     expect(plain).toContain('\n      AGENT_ALLOW_INSECURE: "true"');
     expect(agentCompose('https://bvr.example.org', 'bvre_abc')).toContain('# AGENT_ALLOW_INSECURE: "true"');
     expect(agentInstallCommand('http://203.0.113.7:3025', 'bvre_abc', '0.48.2')).toContain(
       "--central 'http://203.0.113.7:3025'",
     );
+  });
+});
+
+describe('central by IP in pinned https', () => {
+  it('gives the agent the fingerprint and keeps https checks on', () => {
+    const fp = Array(32).fill('AB').join(':');
+    const url = buildCentralUrl({ way: 'ipTls', domainUrl: '', ip: '203.0.113.7', port: '3026' });
+    expect(url).toBe('https://203.0.113.7:3026');
+    const yml = agentCompose(url, 'bvre_abc', READ_ONLY_RIGHTS, fp);
+    expect(yml).toContain(`\n      CENTRAL_FINGERPRINT: "${fp}"`);
+    expect(yml).toContain('# AGENT_ALLOW_INSECURE: "true"');
+    expect(agentInstallCommand(url, 'bvre_abc', '0.48.2', READ_ONLY_RIGHTS, fp)).toContain(`--fingerprint ${fp}`);
   });
 });

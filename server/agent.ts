@@ -14,8 +14,10 @@
 //                 downloads it from the project's releases and checks it (default false; the
 //                 installer's --auto-update sets it and lets the service write its folder)
 // The secret it gets for that code is kept in DATA_DIR/agent-secret. A self-signed central:
-// NODE_EXTRA_CA_CERTS=/data/central-ca.pem. Plain http only with AGENT_ALLOW_INSECURE=true: a central reached
+// NODE_EXTRA_CA_CERTS=/data/central-ca.pem, or its own certificate pinned (CENTRAL_FINGERPRINT, the
+// central's AGENT_TLS_PORT). Plain http only with AGENT_ALLOW_INSECURE=true: a central reached
 // by IP on a LAN, a VPN or a port open to this machine only.
+import { X509Certificate } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pino } from 'pino';
@@ -24,6 +26,7 @@ import { z } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
 import { enrollResult } from '../shared/agents.ts';
 import { agentBlocklists, dropOwnSets } from './agentBlocklists.ts';
+import { fetchPinnedCert, normalizeFingerprint, pinnedTls, postPinned } from './agentPin.ts';
 import { answerCall, replyText } from './agentRpc.ts';
 import { canSelfUpdate, selfUpdate } from './agentUpdate.ts';
 import { config } from './config.ts';
@@ -43,6 +46,8 @@ const env = z
     CENTRAL_URL: z.url({ protocol: /^https?$/ }),
     ENROLL_CODE: z.string().trim().min(1).optional(),
     AGENT_ALLOW_INSECURE: z.stringbool().default(false),
+    // A central reached by IP in https with its own certificate: that certificate's SHA-256
+    CENTRAL_FINGERPRINT: z.string().trim().optional(),
     AGENT_WRITE: z.stringbool().default(false),
     AGENT_CONFIG: z.union([z.literal('read'), z.stringbool()]).default(false),
     AGENT_BLOCKLISTS: z.stringbool().default(false),
@@ -70,7 +75,14 @@ if (central.protocol === 'http:' && !env.AGENT_ALLOW_INSECURE) {
   );
   process.exit(1);
 }
+const fingerprint = env.CENTRAL_FINGERPRINT ? normalizeFingerprint(env.CENTRAL_FINGERPRINT) : null;
+if (env.CENTRAL_FINGERPRINT && (!fingerprint || central.protocol !== 'https:')) {
+  log.fatal('CENTRAL_FINGERPRINT must be a SHA-256 fingerprint (64 hex digits) and CENTRAL_URL https');
+  process.exit(1);
+}
 const endpoint = (path: string) => new URL(path, central).toString();
+// The pinned certificate's TLS options, once read (see pinCentral)
+let tlsPin: ReturnType<typeof pinnedTls> | undefined;
 const secretFile = join(config.dataDir, 'agent-secret');
 const connector = localConnector(
   { socketPath: config.f2bSocket, dbPath: config.f2bDb, confPath: config.f2bConf },
@@ -82,16 +94,36 @@ const MAX_BACKOFF_MS = 60_000;
 // The central pings every 30 s: past that without one, the link is dead
 const SILENCE_MS = 75_000;
 
-async function enroll(code: string) {
+// The central's certificate, kept in DATA_DIR/central-cert.pem once its fingerprint matched
+async function pinCentral(pinned: string) {
+  const file = join(config.dataDir, 'central-cert.pem');
+  let pem = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  if (!pem || new X509Certificate(pem).fingerprint256 !== pinned) {
+    pem = await fetchPinnedCert(central, pinned, 15_000);
+    mkdirSync(config.dataDir, { recursive: true });
+    writeFileSync(file, pem);
+  }
+  tlsPin = pinnedTls(pem, pinned);
+  log.info({ fingerprint: pinned }, 'Central certificate pinned');
+}
+
+async function postEnroll(code: string) {
+  const headers = { Authorization: `Bearer ${code}` };
+  if (tlsPin) return postPinned(endpoint('/api/agents/enroll'), headers, tlsPin, 15_000);
   const res = await fetch(endpoint('/api/agents/enroll'), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${code}` },
+    headers,
     // Never follow the code to another address
     redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   });
-  const body = (await res.json()) as { result?: { ok?: boolean; error?: string } };
-  if (!body.result?.ok) throw new Error(body.result?.error ?? `Enrolment refused (HTTP ${res.status})`);
+  return { status: res.status, body: await res.json() };
+}
+
+async function enroll(code: string) {
+  const { status, body: answer } = await postEnroll(code);
+  const body = answer as { result?: { ok?: boolean; error?: string } };
+  if (!body.result?.ok) throw new Error(body.result?.error ?? `Enrolment refused (HTTP ${status})`);
   const { secret, hostId } = enrollResult.parse(body.result);
   mkdirSync(config.dataDir, { recursive: true });
   writeFileSync(secretFile, secret, { mode: 0o600 });
@@ -112,6 +144,7 @@ function connect(secret: string) {
     headers: { Authorization: `Bearer ${secret}` },
     handshakeTimeout: 10_000,
     maxPayload: 1024 * 1024,
+    ...tlsPin,
   });
   let refused = false;
   let silence: NodeJS.Timeout | undefined;
@@ -204,6 +237,7 @@ async function main() {
     process.stdout.write(`${dropped} blocklist set(s) removed\n`);
     process.exit(0);
   }
+  if (fingerprint) await pinCentral(fingerprint);
   let secret = savedSecret();
   if (!secret) {
     if (!codeLeft) {

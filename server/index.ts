@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { loadAgentTls, startAgentTlsServer } from './agentTls.ts';
 import { startAgentUpdates } from './agentUpdates.ts';
 import { buildApp } from './app.ts';
 import { startBanSync } from './banEvents.ts';
@@ -21,6 +22,7 @@ const db = openDb(join(config.dataDir, 'banviewr.db'), {
 });
 
 const detection = await detectLocalFail2ban(config.f2bSocket);
+const agentTls = config.agentTlsPort ? loadAgentTls(config.dataDir) : null;
 // Vite serves the web app in development
 const webRoot = resolve('dist');
 
@@ -41,6 +43,7 @@ const app = await buildApp(
     readOnly: config.readOnly,
     geo: openGeoIp(join(config.dataDir, 'geoip')),
     webRoot: !config.isDev && existsSync(webRoot) ? webRoot : undefined,
+    agentTls: agentTls && config.agentTlsPort ? { port: config.agentTlsPort, fingerprint: agentTls.fingerprint } : null,
   },
   {
     trustProxy: config.trustProxy,
@@ -75,6 +78,10 @@ process.once('SIGTERM', () => shutdown('SIGTERM'));
 
 try {
   await app.listen({ port: config.port, host: config.host });
+  if (agentTls && config.agentTlsPort) {
+    await startAgentTlsServer(app, agentTls, config.agentTlsPort, config.host);
+    app.log.info({ port: config.agentTlsPort, fingerprint: agentTls.fingerprint }, 'Agent HTTPS port open');
+  }
 } catch (err) {
   app.log.error(err);
   process.exit(1);

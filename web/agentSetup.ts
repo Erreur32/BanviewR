@@ -60,19 +60,34 @@ const uncomment = (text: string, line: string) => text.replace(`# ${line}`, line
 
 // The repository's agent compose file, filled with this central's address, a fresh code and the
 // rights ticked (their commented lines turned on, with the volumes they need)
-// The central as the agent reaches it: a domain in https, or an IP and port in plain http
-export type CentralWay = 'domain' | 'ip';
-export function buildCentralUrl(way: CentralWay, domainUrl: string, ip: string, port: string) {
+// The central as the agent reaches it: a domain in https; an IP and port in https with the
+// central's own certificate, pinned by its fingerprint (AGENT_TLS_PORT); an IP and port in plain http
+export type CentralWay = 'domain' | 'ipTls' | 'ip';
+export type CentralChoice = { way: CentralWay; domainUrl: string; ip: string; port: string };
+export function buildCentralUrl({ way, domainUrl, ip, port }: CentralChoice) {
   if (way === 'domain') return domainUrl.trim();
   const host = ip.trim();
-  return `http://${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port.trim()}`;
+  const scheme = way === 'ipTls' ? 'https' : 'http';
+  return `${scheme}://${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port.trim()}`;
 }
 export const isPlainHttp = (url: string) => url.trim().toLowerCase().startsWith('http:');
 
-export function agentCompose(centralUrl: string, code: string, chosen: AgentRights = NO_RIGHTS) {
+// fingerprint: the central's own certificate, which an agent reaching it by IP in https pins
+export function agentCompose(
+  centralUrl: string,
+  code: string,
+  chosen: AgentRights = NO_RIGHTS,
+  fingerprint: string | null = null,
+) {
   const rights = effectiveRights(chosen);
   let yml = template.replace('https://banviewr.example.org', centralUrl).replace('bvre_paste-the-code-here', code);
   if (isPlainHttp(centralUrl)) yml = uncomment(yml, 'AGENT_ALLOW_INSECURE: "true"');
+  if (fingerprint) {
+    yml = uncomment(yml, 'CENTRAL_FINGERPRINT: ""').replace(
+      'CENTRAL_FINGERPRINT: ""',
+      `CENTRAL_FINGERPRINT: "${fingerprint}"`,
+    );
+  }
   if (rights.write) yml = uncomment(yml, 'AGENT_WRITE: "true"');
   if (rights.config !== 'off') {
     yml = uncomment(yml, 'AGENT_CONFIG: "true"');
@@ -96,13 +111,20 @@ const shellSafe = (text: string) => text.replace(/[^A-Za-z0-9._:/[\]-]/g, '');
 
 // Without Docker: the installer of this central's own version, which downloads the agent binary of
 // that version, checks it, writes the rights ticked into its settings and sets up the service
-export function agentInstallCommand(centralUrl: string, code: string, version: string, chosen = NO_RIGHTS) {
+export function agentInstallCommand(
+  centralUrl: string,
+  code: string,
+  version: string,
+  chosen = NO_RIGHTS,
+  fingerprint: string | null = null,
+) {
   const rights = effectiveRights(chosen);
   const v = shellSafe(version);
   const options = [
     `--version ${v}`,
     `--central '${shellSafe(centralUrl)}'`,
     `--code '${shellSafe(code)}'`,
+    fingerprint && `--fingerprint ${shellSafe(fingerprint)}`,
     rights.write && '--write',
     rights.config !== 'off' && `--config ${rights.config}`,
     rights.blocklists && '--blocklists',

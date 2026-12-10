@@ -1,10 +1,13 @@
+import { X509Certificate } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import pkg from '../../package.json' with { type: 'json' };
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { agentBlocklists } from '../agentBlocklists.ts';
+import { fetchPinnedCert, pinnedTls, postPinned } from '../agentPin.ts';
 import { type AgentWriteLog, answerCall } from '../agentRpc.ts';
+import { makeCertificate, startAgentTlsServer } from '../agentTls.ts';
 import { updateAgent } from '../agentUpdates.ts';
 import { AppError } from '../appError.ts';
 import { resumeAgentBlocklists } from '../blocklists.ts';
@@ -577,5 +580,41 @@ describe('agent side', () => {
     expect(await call('writeConfigFile', ['action.d', 'x.local', '', 'a'], true)).toMatchObject({ code: 'VALIDATION' });
     expect(await call('readConfigFile', ['jail.d', '../../shadow'], true)).toMatchObject({ code: 'VALIDATION' });
     expect(await call('writeConfigFile', write, true)).toMatchObject({ ok: true });
+  });
+});
+
+describe('agent HTTPS port (AGENT_TLS_PORT)', () => {
+  it('enrols and connects an agent that pins the certificate, and serves nothing else', async () => {
+    expect((await asAdmin('GET', '/api/agents/tls')).tls).toBeNull();
+    const made = makeCertificate();
+    const fingerprint = new X509Certificate(made.cert).fingerprint256;
+    const server = await startAgentTlsServer(app, { ...made, fingerprint }, 0, '127.0.0.1');
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const url = `https://127.0.0.1:${port}`;
+    const pem = await fetchPinnedCert(new URL(url), fingerprint, 2000);
+    const tls = pinnedTls(pem, fingerprint);
+
+    const created = await asAdmin('POST', '/api/agents', { name: 'echosystem' });
+    const enrolled = await postPinned(
+      `${url}/api/agents/enroll`,
+      { authorization: `Bearer ${created.code}` },
+      tls,
+      2000,
+    );
+    const { secret } = (enrolled.body as { result: { secret: string } }).result;
+    expect(secret).toMatch(/^bvra_/);
+
+    const ws = new WebSocket(`wss://127.0.0.1:${port}/api/agents/connect`, {
+      headers: { authorization: `Bearer ${secret}` },
+      ...tls,
+    });
+    sockets.push(ws);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version: '9.9.9', write: false, config: false })));
+    await waitOnline(created.host.id);
+
+    // The UI, the API and the login page stay on the main port
+    const other = await postPinned(`${url}/api/auth/login`, {}, tls, 2000).catch((err: Error) => err);
+    expect(String(other)).toMatch(/HTTP 404/);
   });
 });

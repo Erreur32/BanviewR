@@ -7,12 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.48.2] - 2026-12-10
+## [0.49.0] - 2026-12-10
 
 ### For users
 
 - **Allow lists: alerts on their rows.** With many alerts, the list pushed the table to the bottom of the page. Each entry now carries its alerts on its own row (short label, the full sentence on hover), and one line of counters above the table (local networks missing, whole providers, ranges too wide) filters the table to those entries. Only your own address keeps a full line on top.
-- **Agent: central by domain or by IP.** **Add an agent** now asks how the agent reaches this server: **Domain (HTTPS)**, as before, or **IP and port (HTTP)**, for a LAN, a VPN or a port open to the agent's address only. In HTTP the window says what crosses in clear, and the compose file or the command allows it on the agent (`AGENT_ALLOW_INSECURE=true`, set by `install-agent.sh` from the address itself).
+- **Agent: central by domain or by IP.** **Add an agent** now asks how the agent reaches this server: **Domain (HTTPS)**, as before; **IP and port (pinned HTTPS)**, without a domain; or **IP and port (HTTP)**, for a LAN or a VPN, with a warning on what crosses in clear (`AGENT_ALLOW_INSECURE=true` is filled in, and set by `install-agent.sh` from the address itself).
+- **HTTPS by IP, pinned.** With `AGENT_TLS_PORT` (for instance 3026), the central opens an HTTPS port for agents with its own certificate, made on the first start (ECDSA P-256, 10 years, `./data/agent-tls`), serving the agents' two routes only. The window gives the agent the certificate's SHA-256 fingerprint (`--fingerprint`, `CENTRAL_FINGERPRINT`): the agent trusts that certificate and no other.
 
 ## [0.48.1] - 2026-12-10
 

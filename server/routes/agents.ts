@@ -72,6 +72,18 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  // For the Add an agent window: the https port for agents reached by IP, and the fingerprint they pin
+  app.get(
+    '/agents/tls',
+    {
+      config: ADMIN_SESSION,
+      schema: {
+        response: { 200: okResponse({ tls: z.object({ port: z.number(), fingerprint: z.string() }).nullable() }) },
+      },
+    },
+    async () => ok({ tls: app.agentTls ?? null }),
+  );
+
   app.post(
     '/agents/:hostId/code',
     {

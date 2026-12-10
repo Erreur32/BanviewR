@@ -54,6 +54,8 @@ export type AppDeps = {
   geo: GeoIp;
   // Built web app folder, served when set
   webRoot?: string;
+  // AGENT_TLS_PORT: where agents reach this server by IP in https, and its certificate's fingerprint
+  agentTls?: { port: number; fingerprint: string } | null;
 };
 
 declare module 'fastify' {
@@ -147,6 +149,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
   // Read-only hides the MCP write tools too
   app.decorate('mcpWrite', deps.mcpWrite && !deps.readOnly);
   app.decorate('geo', deps.geo);
+  app.decorate('agentTls', deps.agentTls ?? null);
   app.decorate(
     'embedded',
     createEmbedded({

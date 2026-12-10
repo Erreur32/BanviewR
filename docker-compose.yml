@@ -21,6 +21,10 @@ services:
       # MCP_WRITE: "false"
       # Look only, to try BanviewR first: no ban, unban, jail action or blocklist (see README)
       # READ_ONLY: "true"
+      # HTTPS port for agents that reach this server by IP, without a domain: BanviewR makes its own
+      # certificate (kept in ./data/agent-tls) and each agent trusts that one only, by its fingerprint.
+      # Serves the agents' two routes only. Open it to your agents' addresses only.
+      # AGENT_TLS_PORT: 3026
     volumes:
       - ./data:/data
       # fail2ban's socket is root-only: the container runs as root to reach it

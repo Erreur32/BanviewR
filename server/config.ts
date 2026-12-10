@@ -25,6 +25,9 @@ const envSchema = z.object({
   READ_ONLY: z.stringbool().default(false),
   // Ban history is personal data: days kept, 0 = no limit
   BAN_HISTORY_DAYS: z.coerce.number().int().min(0).max(36500).default(365),
+  // HTTPS port for agents that reach this server by IP: its own certificate, pinned by the agents.
+  // Serves the agent's two routes only. Unset: off.
+  AGENT_TLS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
 });
 
 function loadConfig() {
@@ -48,6 +51,7 @@ function loadConfig() {
     mcpWrite: env.MCP_WRITE,
     readOnly: env.READ_ONLY,
     banHistoryDays: env.BAN_HISTORY_DAYS,
+    agentTlsPort: env.AGENT_TLS_PORT ?? null,
   };
 }
 

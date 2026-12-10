@@ -10,6 +10,9 @@
 #   --write --config read|write --blocklists --logs
 #                     turn these rights on in agent.env (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS,
 #                     AGENT_LOGS). Left out, a right keeps its current value: off on a first install
+#   --fingerprint AB:CD:...
+#                     a central reached by IP in https on its AGENT_TLS_PORT: the SHA-256 of its own
+#                     certificate (CENTRAL_FINGERPRINT), the only one the agent then trusts
 #   --auto-update | --no-auto-update
 #                     lets the central update this agent to its own version (AGENT_AUTO_UPDATE): the
 #                     agent then downloads and checks that release itself, as this script does
@@ -35,6 +38,7 @@ VERSION=""
 CENTRAL=""
 CODE=""
 FILE=""
+FINGERPRINT=""
 ACTION="install"
 # Rights asked on the command line, "KEY=value" lines; empty = leave agent.env as it is
 RIGHTS=""
@@ -49,6 +53,7 @@ while [ $# -gt 0 ]; do
     --version) VERSION="${2:-}"; shift 2 ;;
     --central) CENTRAL="${2:-}"; shift 2 ;;
     --code) CODE="${2:-}"; shift 2 ;;
+    --fingerprint) FINGERPRINT="${2:-}"; shift 2 ;;
     --file) FILE="${2:-}"; shift 2 ;;
     --write) RIGHTS="$RIGHTS AGENT_WRITE=true"; shift ;;
     --config)
@@ -108,7 +113,7 @@ fi
 
 # grep reads line by line: a value holding a line break would pass on its first line, then write
 # lines of its own into agent.env
-for value in "$VERSION" "$CENTRAL" "$CODE"; do
+for value in "$VERSION" "$CENTRAL" "$CODE" "$FINGERPRINT"; do
   [ "$(printf '%s' "$value" | wc -l)" -eq 0 ] || fail "an option holds a line break"
 done
 echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "--version X.Y.Z is required (the central's version)"
@@ -126,6 +131,13 @@ if [ -n "$CENTRAL" ]; then
     http://*) RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=true" ;;
     *) RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=false" ;;
   esac
+  # A new address comes with its own pin, or none: an old one would refuse the new central
+  RIGHTS="$RIGHTS CENTRAL_FINGERPRINT=$FINGERPRINT"
+fi
+if [ -n "$FINGERPRINT" ]; then
+  [ -n "$CENTRAL" ] || fail "--fingerprint goes with --central"
+  echo "$FINGERPRINT" | grep -Eq '^([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}$' || fail "--fingerprint is not a SHA-256 fingerprint (AB:CD:...)"
+  case "$CENTRAL" in https://*) ;; *) fail "--fingerprint needs an https:// --central" ;; esac
 fi
 if [ -n "$CODE" ]; then
   echo "$CODE" | grep -Eq '^bvre_[A-Za-z0-9_-]+$' || fail "--code is not an enrolment code (bvre_...)"
@@ -222,6 +234,9 @@ DATA_DIR=$STATE
 # Set by this script when --central is http:// (an IP on a LAN, a VPN, a filtered port): the secret
 # and the bans then cross the network in clear
 #AGENT_ALLOW_INSECURE=true
+# Set by this script with --fingerprint: the central's own certificate (reached by IP in https), the
+# only one the agent trusts
+#CENTRAL_FINGERPRINT=
 # A central with a self-signed certificate: its CA, in PEM
 #NODE_EXTRA_CA_CERTS=$ETC/central-ca.pem
 EOF
