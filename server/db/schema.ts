@@ -203,6 +203,10 @@ export const banEvents = sqliteTable(
     bannedAt: integer('banned_at').notNull(),
     bantime: integer('bantime').notNull(),
     failures: integer('failures').notNull(),
+    // The site and path the ban was about, from fail2ban's matched lines: NULL not read yet (agent
+    // before 0.54.0, or older row), '' read and none named (sshd)
+    domain: text('domain'),
+    path: text('path'),
   },
   (t) => [
     uniqueIndex('ban_events_identity').on(t.hostId, t.jail, t.ip, t.bannedAt),

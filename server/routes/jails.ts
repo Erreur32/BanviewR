@@ -6,6 +6,7 @@ import {
   banManyBody,
   banManyResult,
   banStats,
+  domainStats,
   filterTestBody,
   filterTestResult,
   ignoreOverview,
@@ -23,7 +24,7 @@ import {
   unbanTarget,
 } from '../../shared/fail2ban.ts';
 import { firewallAudit } from '../../shared/firewall.ts';
-import { readBanHistory, readBanStats, readThreats } from '../banEvents.ts';
+import { readBanHistory, readBanStats, readDomainStats, readThreats } from '../banEvents.ts';
 import { getHost } from '../db/queries.ts';
 import { readFirewallAudit } from '../firewallAudit.ts';
 import { recordAlignment } from '../firewallWatch.ts';
@@ -237,6 +238,22 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
       getHost(app.db, req.params.hostId);
       const { days, slots } = req.query;
       return ok({ stats: readBanStats(app.db, req.params.hostId, days, app.geo.locate, slots) });
+    },
+  );
+
+  app.get(
+    '/hosts/:hostId/domains',
+    {
+      config: READ,
+      schema: {
+        params: hostParams,
+        querystring: z.object({ days: z.coerce.number().int().min(0).max(3650).default(30) }),
+        response: { 200: okResponse({ stats: domainStats }) },
+      },
+    },
+    async (req) => {
+      getHost(app.db, req.params.hostId);
+      return ok({ stats: readDomainStats(app.db, req.params.hostId, req.query.days, app.geo.locate) });
     },
   );
 

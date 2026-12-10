@@ -45,6 +45,9 @@ const rawBan = z.object({
   timeofban: z.number(),
   bantime: z.number(),
   failures: z.number(),
+  // Since 0.54.0: the site the ban was about, from its log lines ('' none)
+  domain: z.string().max(253).optional(),
+  path: z.string().max(200).optional(),
 });
 
 export const firewallDump = z.object({

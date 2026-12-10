@@ -7,6 +7,7 @@ import {
   banEverywhereBody,
   banEverywhereResult,
   banStats,
+  domainStats,
   jailRow,
   locatedBan,
   threatRow,
@@ -17,7 +18,7 @@ import { allLogResult, logQuery } from '../../shared/logs.ts';
 import { compareAllowLists } from '../allowlist.ts';
 import { AppError } from '../appError.ts';
 import { canAccessHost } from '../auth/access.ts';
-import { readBanHistory, readBanStats, readThreats } from '../banEvents.ts';
+import { readBanHistory, readBanStats, readDomainStats, readThreats } from '../banEvents.ts';
 import { getHost, listHosts } from '../db/queries.ts';
 import type { hosts } from '../db/schema.ts';
 import { geoOfLines, located } from '../geoip.ts';
@@ -161,6 +162,18 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
   // instance (own address refused, audit, notification), and a token restricted to some instances
   // only reaches those: the others answer FORBIDDEN.
   // fail2ban's log of every instance, merged by time; a page is the newest `limit` lines of all
+  app.get(
+    '/all/domains',
+    {
+      config: READ,
+      schema: {
+        querystring: z.object({ days: z.coerce.number().int().min(0).max(3650).default(30) }),
+        response: { 200: okResponse({ stats: domainStats }) },
+      },
+    },
+    async (req) => ok({ stats: readDomainStats(app.db, scopeOf(req), req.query.days, app.geo.locate) }),
+  );
+
   app.get(
     '/all/logs',
     {

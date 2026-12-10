@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { purgeBans, readBanHistory, readBanStats, readThreats, syncBans } from './banEvents.ts';
+import { purgeBans, readBanHistory, readBanStats, readDomainStats, readThreats, syncBans } from './banEvents.ts';
 import type { RawBan } from './connectors/sqliteReader.ts';
 import type { Db } from './db/index.ts';
 import { banEvents, hosts } from './db/schema.ts';
@@ -57,6 +57,50 @@ describe('ban sync', () => {
     await syncBans(db, source([ban('203.0.113.1', NOW)]), 1);
     db.delete(hosts).run();
     expect(db.select().from(banEvents).all()).toEqual([]);
+  });
+});
+
+describe('attacked domains', () => {
+  const web = (ip: string, at: number, domain: string, path = '/.env'): RawBan => ({
+    ...ban(ip, at, 'npm-4xx'),
+    domain,
+    path,
+  });
+
+  it('ranks the sites with their addresses, jails and paths; sshd bans name none', async () => {
+    const rows = [
+      web('203.0.113.1', NOW - 30, 'a.example.fr'),
+      web('203.0.113.2', NOW - 20, 'a.example.fr', '/wp-login.php'),
+      web('203.0.113.2', NOW - 10, 'a.example.fr'),
+      web('203.0.113.3', NOW - 5, 'b.example.fr'),
+      { ...ban('203.0.113.4', NOW), domain: '', path: '' },
+    ];
+    await syncBans(db, source(rows), 1);
+    const stats = readDomainStats(db, 1, 30, noGeo);
+    expect(stats.domains.map((d) => [d.domain, d.bans, d.ips])).toEqual([
+      ['a.example.fr', 3, 2],
+      ['b.example.fr', 1, 1],
+    ]);
+    expect(stats.domains[0].jails).toEqual(['npm-4xx']);
+    expect(stats.domains[0].paths).toEqual([
+      { path: '/.env', bans: 2 },
+      { path: '/wp-login.php', bans: 1 },
+    ]);
+    expect([stats.withDomain, stats.unread]).toEqual([4, 0]);
+  });
+
+  it('fills older rows once the instance sends sites, reading back what fail2ban holds', async () => {
+    const old = ban('203.0.113.1', NOW - 5000, 'npm-4xx');
+    await syncBans(db, source([old]), 1);
+    expect(readDomainStats(db, 1, 30, noGeo).unread).toBe(1);
+    // A newer agent: its first round with sites reads everything again, once
+    await syncBans(
+      db,
+      source([{ ...old, domain: 'a.example.fr', path: '/' }, web('203.0.113.2', NOW, 'a.example.fr')]),
+      1,
+    );
+    const stats = readDomainStats(db, 1, 30, noGeo);
+    expect([stats.domains[0]?.bans, stats.unread]).toEqual([2, 0]);
   });
 });
 

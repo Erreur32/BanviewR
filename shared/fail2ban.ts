@@ -250,6 +250,9 @@ export const locatedBan = banRow.extend({
   hostId: z.number().int().optional(),
   // A published CDN, public DNS or crawler range: banning it is rarely what was meant
   safe: safeRangeId.nullable().optional(),
+  // History only, since 0.54.0: the site the ban was about ('' none named, null not read yet)
+  domain: z.string().nullable().optional(),
+  path: z.string().nullable().optional(),
 });
 export type LocatedBan = z.infer<typeof locatedBan>;
 
@@ -299,3 +302,23 @@ export const ignoreOverview = z.object({
   you: z.object({ ip: z.string(), coveredBy: z.array(z.string()) }),
 });
 export type IgnoreOverview = z.infer<typeof ignoreOverview>;
+
+// The sites attacked, from the log lines fail2ban keeps with each ban (web jails)
+export const domainStats = z.object({
+  domains: z.array(
+    z.object({
+      domain: z.string(),
+      bans: z.number(),
+      ips: z.number(),
+      // Jails, named instance/jail in the global view
+      jails: z.array(z.string()),
+      paths: z.array(z.object({ path: z.string(), bans: z.number() })),
+      lastBanAt: z.string(),
+      topIps: z.array(z.object({ ip: z.string(), count: z.number(), geo: ipGeo })),
+    }),
+  ),
+  // Bans of the period naming a site, and those whose lines were not read yet (agent before 0.54.0)
+  withDomain: z.number(),
+  unread: z.number(),
+});
+export type DomainStats = z.infer<typeof domainStats>;

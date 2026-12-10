@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { BanStats, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCurrentUser } from '../auth.ts';
+import { AttackedDomains } from '../components/AttackedDomains.tsx';
 import {
   BarAxis,
   type BarColumn,
@@ -544,6 +545,7 @@ function HostStats({ hostId }: { hostId: number }) {
               <When fold={fold} />
             </div>
             <AttackTypes stats={data} hostId={hostId} />
+            <AttackedDomains hostId={hostId} days={days} />
             <Where stats={data} hostId={hostId} />
             <Year hostId={hostId} days={days} current={data} />
             <div className="grid gap-4 lg:grid-cols-2">

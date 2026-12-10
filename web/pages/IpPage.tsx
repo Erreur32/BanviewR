@@ -120,6 +120,8 @@ export function IpPage() {
   });
 
   const past = history.data?.bans ?? [];
+  // A column for the sites only when one of the bans names one (web jails)
+  const targeted = past.some((b) => b.domain || b.path);
   const current = active.data?.bans.filter((b) => b.ip === ip) ?? [];
   const safe = past[0]?.safe ?? current[0]?.safe ?? null;
   const jails = [...new Set(past.map((b) => b.jail))];
@@ -190,11 +192,31 @@ export function IpPage() {
         (past.length === 0 ? (
           <p className="text-sm text-muted">{t('ip.noHistory')}</p>
         ) : (
-          <Table columns={[t('jails.bannedAt'), t('jails.jail'), t('jails.bantime'), t('jails.failures')]}>
+          <Table
+            columns={[
+              t('jails.bannedAt'),
+              t('jails.jail'),
+              ...(targeted ? [t('domains.target')] : []),
+              t('jails.bantime'),
+              t('jails.failures'),
+            ]}
+          >
             {past.slice(0, shown).map((ban) => (
               <tr key={`${ban.jail}-${ban.bannedAt}`}>
                 <td className="whitespace-nowrap text-muted">{formatDate(ban.bannedAt)}</td>
                 <td>{ban.jail}</td>
+                {targeted && (
+                  <td className="max-w-96 truncate font-mono text-xs" title={`${ban.domain ?? ''}${ban.path ?? ''}`}>
+                    {ban.domain || ban.path ? (
+                      <>
+                        {ban.domain}
+                        <span className="text-muted">{ban.path}</span>
+                      </>
+                    ) : (
+                      <span className="text-muted">-</span>
+                    )}
+                  </td>
+                )}
                 <td className="whitespace-nowrap text-muted">{formatDuration(t, ban.bantime)}</td>
                 <td className="text-muted">{ban.failures}</td>
               </tr>
