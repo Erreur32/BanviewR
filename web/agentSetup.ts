@@ -19,6 +19,35 @@ export const NO_RIGHTS: AgentRights = {
   autoUpdate: false,
 };
 
+// The two usual choices. Read only: the central sees everything (config files with secrets masked,
+// fail2ban's log) and changes nothing; full: it may also ban, edit the config and load blocklists.
+// Both keep the binary agent up to date.
+export const READ_ONLY_RIGHTS: AgentRights = {
+  write: false,
+  config: 'read',
+  blocklists: false,
+  logs: true,
+  autoUpdate: true,
+};
+export const FULL_RIGHTS: AgentRights = {
+  write: true,
+  config: 'write',
+  blocklists: true,
+  logs: true,
+  autoUpdate: true,
+};
+export type RightsPreset = 'readOnly' | 'full' | 'custom';
+
+// Which choice these rights are, auto-update left aside on a Docker agent (it has none)
+export function presetOf(rights: AgentRights, way: AgentWay): RightsPreset {
+  const same = (preset: AgentRights) =>
+    (Object.keys(preset) as (keyof AgentRights)[]).every(
+      (key) => (key === 'autoUpdate' && way === 'docker') || preset[key] === rights[key],
+    );
+  if (same(READ_ONLY_RIGHTS)) return 'readOnly';
+  return same(FULL_RIGHTS) ? 'full' : 'custom';
+}
+
 // What the agent itself accepts: changing config and loading blocklists also need AGENT_WRITE
 export const effectiveRights = (rights: AgentRights): AgentRights => ({
   ...rights,

@@ -10,7 +10,10 @@ import {
   agentInstallCommand,
   agentUpdateCommand,
   effectiveRights,
-  NO_RIGHTS,
+  FULL_RIGHTS,
+  presetOf,
+  READ_ONLY_RIGHTS,
+  type RightsPreset,
   sameMachine,
 } from '../agentSetup.ts';
 import { api } from '../api.ts';
@@ -26,6 +29,7 @@ import {
   ErrorText,
   Modal,
   Notice,
+  Segmented,
   SelectField,
   Table,
   TextField,
@@ -282,54 +286,88 @@ function RightsPicker({
   onChange: (rights: AgentRights) => void;
 }) {
   const { t } = useTranslation();
-  const set = (change: Partial<AgentRights>) => onChange({ ...rights, ...change });
-  const hint = (key: string) => (
-    <p className="mb-2 ml-6 text-xs text-muted">{t(`instances.agent.rights.${key}Hint`)}</p>
+  // Custom stays open once chosen, even when the boxes end up matching a preset
+  const [mode, setMode] = useState<RightsPreset>(presetOf(rights, way));
+  const set = (change: Partial<AgentRights>) => onChange(effectiveRights({ ...rights, ...change }));
+  const choose = (next: RightsPreset) => {
+    setMode(next);
+    if (next === 'readOnly') onChange(READ_ONLY_RIGHTS);
+    if (next === 'full') onChange(FULL_RIGHTS);
+  };
+  const box = (key: string, field: ReactNode) => (
+    <>
+      {field}
+      <p className="mb-2 ml-6 text-xs text-muted">{t(`instances.agent.rights.${key}Hint`)}</p>
+    </>
   );
   return (
-    <fieldset className="mb-4">
+    <fieldset className="mb-4 space-y-2">
       <legend className="mb-1 text-sm text-muted">{t('instances.agent.rights.title')}</legend>
-      <p className="mb-2 text-xs text-muted">{t('instances.agent.rights.intro')}</p>
-      <CheckboxField
-        label={t('instances.agent.rights.write')}
-        checked={rights.write}
-        onChange={(e) => set(e.target.checked ? { write: true } : effectiveRights({ ...rights, write: false }))}
+      <p className="text-xs text-muted">{t('instances.agent.rights.intro')}</p>
+      <Segmented
+        label={t('instances.agent.rights.title')}
+        value={mode}
+        onChange={choose}
+        options={(['readOnly', 'full', 'custom'] as const).map((v) => ({
+          value: v,
+          label: t(`instances.agent.rights.preset.${v}`),
+        }))}
       />
-      {hint('write')}
-      <SelectField
-        label={t('instances.agent.rights.config')}
-        hint={t('instances.agent.rights.configHint')}
-        value={rights.config}
-        onChange={(e) => set({ config: e.target.value as AgentRights['config'] })}
-      >
-        <option value="off">{t('instances.agent.rights.configOff')}</option>
-        <option value="read">{t('instances.agent.rights.configRead')}</option>
-        <option value="write" disabled={!rights.write}>
-          {t('instances.agent.rights.configWrite')}
-        </option>
-      </SelectField>
-      <CheckboxField
-        label={t('instances.agent.rights.blocklists')}
-        checked={rights.blocklists && rights.write}
-        disabled={!rights.write}
-        onChange={(e) => set({ blocklists: e.target.checked })}
-      />
-      {hint('blocklists')}
-      <CheckboxField
-        label={t('instances.agent.rights.logs')}
-        checked={rights.logs}
-        onChange={(e) => set({ logs: e.target.checked })}
-      />
-      {hint('logs')}
-      {way === 'binary' && (
-        <>
-          <CheckboxField
-            label={t('instances.agent.rights.autoUpdate')}
-            checked={rights.autoUpdate}
-            onChange={(e) => set({ autoUpdate: e.target.checked })}
-          />
-          {hint('autoUpdate')}
-        </>
+      <p className="text-xs text-muted">{t(`instances.agent.rights.preset.${mode}Hint`)}</p>
+      {mode === 'custom' && (
+        <div className="rounded-md border border-border p-3">
+          {box(
+            'write',
+            <CheckboxField
+              label={t('instances.agent.rights.write')}
+              checked={rights.write}
+              onChange={(e) => set({ write: e.target.checked })}
+            />,
+          )}
+          {box(
+            'configRead',
+            <CheckboxField
+              label={t('instances.agent.rights.configRead')}
+              checked={rights.config !== 'off'}
+              onChange={(e) => set({ config: e.target.checked ? 'read' : 'off' })}
+            />,
+          )}
+          {box(
+            'configWrite',
+            <CheckboxField
+              label={t('instances.agent.rights.configWrite')}
+              checked={rights.config === 'write'}
+              disabled={!rights.write || rights.config === 'off'}
+              onChange={(e) => set({ config: e.target.checked ? 'write' : 'read' })}
+            />,
+          )}
+          {box(
+            'blocklists',
+            <CheckboxField
+              label={t('instances.agent.rights.blocklists')}
+              checked={rights.blocklists}
+              disabled={!rights.write}
+              onChange={(e) => set({ blocklists: e.target.checked })}
+            />,
+          )}
+          {box(
+            'logs',
+            <CheckboxField
+              label={t('instances.agent.rights.logs')}
+              checked={rights.logs}
+              onChange={(e) => set({ logs: e.target.checked })}
+            />,
+          )}
+          {way === 'binary' &&
+            box(
+              'autoUpdate',
+              <CheckboxField
+                label={t('instances.agent.rights.autoUpdate')}
+                checked={rights.autoUpdate}
+                onChange={(e) => set({ autoUpdate: e.target.checked })}
+              />,
+            )}
+        </div>
       )}
     </fieldset>
   );
@@ -345,7 +383,9 @@ function rightsSummary(t: TFunction, rights: AgentRights, way: AgentWay) {
     rights.logs && t('instances.agent.rights.short.logs'),
     way === 'binary' && rights.autoUpdate && t('instances.agent.rights.short.autoUpdate'),
   ].filter(Boolean);
-  return on.length > 0 ? on.join(', ') : t('instances.agent.rights.short.none');
+  const list = on.length > 0 ? on.join(', ') : t('instances.agent.rights.short.none');
+  const preset = presetOf(rights, way);
+  return preset === 'custom' ? list : `${t(`instances.agent.rights.preset.${preset}`)} (${list})`;
 }
 
 // Shown once: the server only keeps the code's hash. A new code from an instance row comes
@@ -355,7 +395,7 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   const formatDateTime = useFormatDateTime();
   const [central, setCentral] = useState(window.location.origin);
   const [way, setWay] = useState<AgentWay>(agent.way ?? 'binary');
-  const [rights, setRights] = useState<AgentRights>(agent.rights ?? NO_RIGHTS);
+  const [rights, setRights] = useState<AgentRights>(agent.rights ?? READ_ONLY_RIGHTS);
   const [choosing, setChoosing] = useState(!agent.way);
   const version = useQuery(healthQuery).data?.version ?? '';
   const effective = effectiveRights(rights);
@@ -470,7 +510,7 @@ function AgentForm({
   const [target, setTarget] = useState<number | 'new'>(replace?.id ?? 'new');
   const [name, setName] = useState('');
   const [way, setWay] = useState<AgentWay>('binary');
-  const [rights, setRights] = useState<AgentRights>(replace?.agent.lastRights ?? NO_RIGHTS);
+  const [rights, setRights] = useState<AgentRights>(replace?.agent.lastRights ?? READ_ONLY_RIGHTS);
   const replaced = target === 'new' ? null : (agentHosts.find((host) => host.id === target) ?? null);
   const lookalikes = target === 'new' ? sameMachine(name, agentHosts) : [];
 
@@ -478,7 +518,7 @@ function AgentForm({
   function pick(next: number | 'new') {
     setTarget(next);
     const host = agentHosts.find((h) => h.id === next);
-    setRights(host ? host.agent.lastRights : NO_RIGHTS);
+    setRights(host ? host.agent.lastRights : READ_ONLY_RIGHTS);
   }
 
   const create = useMutation({

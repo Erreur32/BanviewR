@@ -433,11 +433,8 @@
         "intro": "Ticking only fills the file or the command you run on that machine: it decides, never this server. Everything can be changed there later.",
         "write": "Ban, unban, start, stop and reload jails (AGENT_WRITE)",
         "writeHint": "Each change is written in the agent's log and in this server's audit log.",
-        "config": "fail2ban's configuration (AGENT_CONFIG)",
-        "configHint": "Files and jail settings. Secrets are masked before they leave the machine. Changing them needs the first right.",
-        "configOff": "No access",
-        "configRead": "Read only",
-        "configWrite": "Read and change",
+        "configRead": "Read fail2ban's configuration (AGENT_CONFIG)",
+        "configWrite": "Change the configuration (AGENT_CONFIG=true)",
         "blocklists": "Load this server's blocklists into its firewall (AGENT_BLOCKLISTS)",
         "blocklistsHint": "Needs the first right. Its LAN, its DNS servers and this server are never blocked.",
         "logs": "Read fail2ban's log (AGENT_LOGS)",
@@ -452,7 +449,17 @@
           "autoUpdate": "automatic updates"
         },
         "autoUpdate": "Automatic updates",
-        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks it (SHA256SUMS). The central only picks the version number, never the code. The switch on its line, Instances page, turns on by itself once the agent connects; you can turn it off there."
+        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks it (SHA256SUMS). The central only picks the version number, never the code. The switch on its line, Instances page, turns on by itself once the agent connects; you can turn it off there.",
+        "configReadHint": "Jail files and settings, secrets masked before they leave the machine. Used by the Config page and the Library (machine profile, template states). Without it, those pages do not see this machine.",
+        "configWriteHint": "Config editor, new jail, jail settings kept across reloads, Library templates sent. Needs the first right.",
+        "preset": {
+          "readOnly": "Read only",
+          "full": "Full access",
+          "custom": "Custom",
+          "readOnlyHint": "Recommended to start: this server sees everything (bans, configuration with secrets masked, log) and changes nothing on the machine. The binary agent updates itself.",
+          "fullHint": "This server may also ban and unban, start or reload jails, change the configuration and load its blocklists into the machine's firewall.",
+          "customHint": "Choose right by right. Everything can still be changed later on the machine itself."
+        }
       },
       "change": "Change",
       "later": {

@@ -433,11 +433,8 @@
         "intro": "Cocher ne fait que remplir le fichier ou la commande que vous lancez sur cette machine : c'est elle qui décide, jamais ce serveur. Tout se change là-bas ensuite.",
         "write": "Bannir, débannir, démarrer, arrêter et recharger les jails (AGENT_WRITE)",
         "writeHint": "Chaque changement est écrit dans le journal de l'agent et dans le journal d'audit de ce serveur.",
-        "config": "Configuration de fail2ban (AGENT_CONFIG)",
-        "configHint": "Fichiers et réglages des jails. Les secrets sont masqués avant de quitter la machine. Les modifier demande le premier droit.",
-        "configOff": "Aucun accès",
-        "configRead": "Lecture seule",
-        "configWrite": "Lecture et modification",
+        "configRead": "Lire la configuration de fail2ban (AGENT_CONFIG)",
+        "configWrite": "Modifier la configuration (AGENT_CONFIG=true)",
         "blocklists": "Charger les blocklists de ce serveur dans son pare-feu (AGENT_BLOCKLISTS)",
         "blocklistsHint": "Demande le premier droit. Son réseau local, ses serveurs DNS et ce serveur ne sont jamais bloqués.",
         "logs": "Lire le journal de fail2ban (AGENT_LOGS)",
@@ -452,7 +449,17 @@
           "autoUpdate": "mise à jour automatique"
         },
         "autoUpdate": "Mise à jour automatique",
-        "autoUpdateHint": "Le serveur central met l'agent à sa propre version : l'agent télécharge lui-même cette version depuis les releases GitHub du projet et la vérifie (SHA256SUMS). Le serveur central ne choisit que le numéro de version, jamais le code. L'interrupteur de sa ligne, page Instances, s'allume tout seul dès que l'agent se connecte ; vous pourrez l'y couper."
+        "autoUpdateHint": "Le serveur central met l'agent à sa propre version : l'agent télécharge lui-même cette version depuis les releases GitHub du projet et la vérifie (SHA256SUMS). Le serveur central ne choisit que le numéro de version, jamais le code. L'interrupteur de sa ligne, page Instances, s'allume tout seul dès que l'agent se connecte ; vous pourrez l'y couper.",
+        "configReadHint": "Fichiers et réglages des jails, secrets masqués avant de quitter la machine. Sert à la page Configuration, à la Bibliothèque (profil de la machine, état des modèles). Sans lui, ces pages ne voient pas cette machine.",
+        "configWriteHint": "Éditeur de config, nouvelle jail, réglages des jails gardés au rechargement, envoi des modèles de la Bibliothèque. Demande le premier droit.",
+        "preset": {
+          "readOnly": "Lecture seule",
+          "full": "Accès complet",
+          "custom": "Personnalisé",
+          "readOnlyHint": "Recommandé pour commencer : ce serveur voit tout (bans, configuration avec secrets masqués, journal) et ne change rien sur la machine. Mise à jour automatique de l'agent binaire.",
+          "fullHint": "Ce serveur peut aussi bannir et débannir, démarrer ou recharger les jails, modifier la configuration et charger ses blocklists dans le pare-feu de la machine.",
+          "customHint": "Choisissez droit par droit. Tout reste modifiable plus tard sur la machine elle-même."
+        }
       },
       "change": "Modifier",
       "later": {
