@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.2] - 2026-12-10
+
+### Fixed
+
+- **Library edit window.** Its button said "Save and reload", but saving a template writes nothing on the instances: it now says **Save template**.
+
 ## [0.46.1] - 2026-12-09
 
 ### For users

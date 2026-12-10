@@ -54,7 +54,7 @@ function EditTemplate({ template, onClose }: Readonly<{ template: ConfigTemplate
       </fieldset>
       <div className="flex gap-2">
         <Button disabled={save.isPending} onClick={() => save.mutate()}>
-          {t('config.save')}
+          {t('library.save')}
         </Button>
         <Button variant="secondary" onClick={onClose}>
           {t('common.cancel')}

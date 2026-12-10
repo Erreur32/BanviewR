@@ -1499,6 +1499,7 @@
     "pullHint": "Replace the template with {{name}}'s version",
     "pulled": "Template replaced",
     "pushed": "Sent to {{done}} of {{total}} instances",
+    "save": "Save template",
     "saved": "{{file}} saved",
     "add": "Add to library",
     "added": "{{file}} added to the library",
