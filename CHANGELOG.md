@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.3] - 2026-12-10
+
+### For users
+
+- **Add an agent confirms the link.** The code window now watches the new agent: "Waiting for ..." while the command has not run, then "linked (agent X.Y.Z): enrolled, connected" with a notification once the code is used and the agent is online. A code that expires first says so, instead of passing an agent already connected for the new one.
+
 ## [0.49.2] - 2026-12-10
 
 ### For users

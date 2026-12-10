@@ -234,6 +234,8 @@ function EmbeddedCard() {
 }
 
 export type AgentCode = {
+  // The instance the code enrols: the window watches it come online
+  hostId: number;
   name: string;
   code: string;
   expiresAt: string;
@@ -457,6 +459,42 @@ function CentralPicker({
   );
 }
 
+// Enrolled with this code and connected: the pending code is used up and the agent is online
+// A used-up code and an expired one look the same (no pending code): past its expiry, only a
+// connection seen in time counts, else an agent already online would pass for the new one
+function useAgentSynced(hostId: number, expiresAt: string) {
+  const [synced, setSynced] = useState(false);
+  const expired = Date.now() > Date.parse(expiresAt);
+  const host = useQuery({ ...hostsQuery, refetchInterval: synced ? false : 3_000 }).data?.hosts.find(
+    (h) => h.id === hostId,
+  );
+  const now =
+    !expired && !!host?.agent && host.agent.enrolled && host.agent.online && host.agent.codeExpiresAt === null;
+  useEffect(() => {
+    if (now) setSynced(true);
+  }, [now]);
+  return { synced: synced || now, expired, version: host?.agent?.version ?? null };
+}
+
+// Waiting for the agent, then confirmed: told once, by a notification too
+function AgentSyncStatus({ hostId, name, expiresAt }: Readonly<{ hostId: number; name: string; expiresAt: string }>) {
+  const { t } = useTranslation();
+  const { synced, expired, version } = useAgentSynced(hostId, expiresAt);
+  const told = useRef(false);
+  useEffect(() => {
+    if (synced && !told.current) {
+      told.current = true;
+      notify('success', t('instances.agent.syncedToast', { name }));
+    }
+  }, [synced, name, t]);
+  if (synced) return <Notice tone="ok">{t('instances.agent.synced', { name, version: version ?? '?' })}</Notice>;
+  return expired ? (
+    <Notice tone="warn">{t('instances.agent.expired', { name })}</Notice>
+  ) : (
+    <Notice tone="accent">{t('instances.agent.waiting', { name })}</Notice>
+  );
+}
+
 // Shown once: the server only keeps the code's hash. A new code from an instance row comes
 // without choices: they are asked here, open.
 function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => void }) {
@@ -510,6 +548,9 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
       <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 p-3 text-sm">
         {t('instances.agent.codeWarning', { time: formatDateTime(agent.expiresAt) })}
       </p>
+      <div className="mb-3">
+        <AgentSyncStatus hostId={agent.hostId} name={agent.name} expiresAt={agent.expiresAt} />
+      </div>
       {choosing ? (
         <>
           <WayPicker way={way} onChange={setWay} />
@@ -622,12 +663,21 @@ function AgentForm({
   const create = useMutation({
     mutationFn: () =>
       replaced
-        ? api.post<{ code: string; expiresAt: string }>(`/agents/${replaced.id}/code`)
-        : api.post<{ code: string; expiresAt: string }>('/agents', { name }),
+        ? api.post<{ code: string; expiresAt: string; host?: HostRow }>(`/agents/${replaced.id}/code`)
+        : api.post<{ code: string; expiresAt: string; host?: HostRow }>('/agents', { name }),
     onSuccess: (res) => {
       const shown = replaced?.name ?? name;
+      const hostId = replaced?.id ?? res.host?.id ?? 0;
       queryClient.invalidateQueries({ queryKey: hostsQuery.queryKey });
-      onCreated({ name: shown, ...res, way, rights, fromContainer: replaced?.agent.runtime === 'container' });
+      onCreated({
+        hostId,
+        name: shown,
+        code: res.code,
+        expiresAt: res.expiresAt,
+        way,
+        rights,
+        fromContainer: replaced?.agent.runtime === 'container',
+      });
       notify('warning', t('instances.codeCopyNow', { name: shown }));
       setName('');
     },
