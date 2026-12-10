@@ -18,6 +18,9 @@ import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
 
+// Library cards: wide enough for a reason on one or two lines, one per row on a phone
+export const CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3';
+
 export const machinesKey = ['config', 'machines'];
 export const groupsKey = ['config', 'groups'];
 export const groupsQuery = {
@@ -192,7 +195,7 @@ function MachineCard({ machine }: Readonly<{ machine: MachineEntry }>) {
             {profile.hostFile && <span className="text-muted"> ({t('library.machines.ownFile')})</span>}
           </p>
           {machine.problems.map((p) => (
-            <p key={`${p.jail}-${p.action}`} className="text-xs text-danger">
+            <p key={`${p.jail}-${p.action}`} className="text-xs break-words text-danger">
               {t(p.jail ? 'library.machines.problemJail' : 'library.machines.problemDefault', {
                 jail: p.jail,
                 action: p.action,
@@ -225,7 +228,7 @@ export function MachinesSection() {
       <p className="text-xs text-muted">{t('library.machines.intro')}</p>
       <ErrorText>{machines.error && errorText(t, machines.error)}</ErrorText>
       {machines.isPending && <p className="text-muted">{t('common.loading')}</p>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+      <div className={CARD_GRID}>
         {machines.data?.machines.map((m) => (
           <MachineCard key={m.hostId} machine={m} />
         ))}
@@ -352,7 +355,7 @@ export function GroupsSection() {
       </div>
       <p className="text-xs text-muted">{t('library.groups.intro')}</p>
       <ErrorText>{groups.error && errorText(t, groups.error)}</ErrorText>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+      <div className={CARD_GRID}>
         {groups.data?.groups.map((g) => (
           <GroupCard key={g.id} group={g} />
         ))}

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.1] - 2026-12-10
+
+### Fixed
+
+- **Wider Library cards.** Template, group and machine cards are at least 22rem wide (one per row on a phone), and a long reason (incompatible, missing program) wraps instead of running out of the card.
+
 ## [0.47.0] - 2026-12-10
 
 ### For users
