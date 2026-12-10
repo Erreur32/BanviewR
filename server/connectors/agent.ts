@@ -5,6 +5,7 @@ import {
   AGENT_DIAGNOSTICS_VERSION,
   AGENT_JAIL_EXTRA_VERSION,
   AGENT_LOGS_VERSION,
+  AGENT_PROFILE_VERSION,
   BLOCKLIST_CHUNK,
   jailExtraKeys,
   olderThan,
@@ -55,6 +56,17 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       'FORBIDDEN',
       `Update this agent to ${AGENT_JAIL_EXTRA_VERSION} or later for incremental bans, usedns and the log level (it runs ${hub.online(id)?.version})`,
     );
+  // The machine profile, the library's dry run and the machine file came with 0.47.0
+  const knowsProfile = () => {
+    const presence = knowsConfig();
+    if (olderThan(presence.version, AGENT_PROFILE_VERSION)) {
+      throw new AppError(
+        'FORBIDDEN',
+        `Update this agent to ${AGENT_PROFILE_VERSION} or later for its machine profile (it runs ${presence.version})`,
+      );
+    }
+    return presence;
+  };
   const knowsConfig = (needsConfig = true) => {
     const presence = hub.online(id);
     if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
@@ -112,6 +124,14 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       throw new AppError('FORBIDDEN', "Set AGENT_LOGS=true on the agent's machine to read fail2ban's log");
   };
   const reads: ConnectorReads = {
+    machineProfile: async () => {
+      knowsProfile();
+      return hub.call(id, 'machineProfile', [], CONFIG_TIMEOUT_MS);
+    },
+    dryRunConfig: async (dir, name, content) => {
+      knowsProfile();
+      await hub.call(id, 'dryRunConfig', [dir, name, content], CONFIG_TIMEOUT_MS);
+    },
     status: async () => {
       if (!hub.online(id)) return { reachable: false, version: null, error: 'AGENT_OFFLINE' };
       try {
@@ -258,6 +278,12 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
         );
       }
       await hub.call(id, 'writeConfigFiles', [dir, files, who(by)], CONFIG_TIMEOUT_MS);
+    },
+    setHostActions: async (actions, by) => {
+      writable();
+      knowsProfile();
+      changesConfig();
+      await hub.call(id, 'setHostActions', [actions, who(by)], CONFIG_TIMEOUT_MS);
     },
   };
 }

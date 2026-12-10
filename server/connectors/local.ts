@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
-import type { ConfigDir } from '../../shared/config.ts';
+import { type ConfigDir, HOST_FILE, hostActionsBody, type MachineProfile, missingTools } from '../../shared/config.ts';
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { AppError } from '../appError.ts';
 import { logReader } from '../fail2banLog.ts';
@@ -32,6 +32,14 @@ import {
   writeJailOverrides,
 } from './jailConfig.ts';
 import { lastValue, readMachineFacts } from './machineFacts.ts';
+import {
+  detectFirewallTools,
+  hostFileContent,
+  listActions,
+  readBanactions,
+  shadowConfig,
+  toolsRoot,
+} from './machineProfile.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
 const run = promisify(execFile);
@@ -288,9 +296,19 @@ function configFailure(text: string) {
   throw new AppError('VALIDATION', `fail2ban refused the config: ${errorLines(text)}${hint}`);
 }
 
+// The files written so far back as they were, last first: set aside ones renamed back, new ones removed
+async function putBack(done: { file: string; content: string | null; before: string | null; aside: string }[]) {
+  for (const { file, content, before, aside } of done.reverse()) {
+    if (content === null) await rename(aside, file);
+    else if (before === null) await rm(file, { force: true });
+    else await writeAtomic(file, before);
+  }
+}
+
 // Talks to a fail2ban on this machine through its own client, its instance socket and its database
 export function localConnector(
-  host: { socketPath: string; dbPath: string; confPath: string },
+  // mode embedded: this fail2ban runs here, its firewall programs are this container's own
+  host: { socketPath: string; dbPath: string; confPath: string; mode?: string },
   client = 'fail2ban-client',
   regexTool = 'fail2ban-regex',
 ): Fail2banConnector {
@@ -320,6 +338,15 @@ export function localConnector(
   }
 
   const jail = async (name: string) => parseJailStatus(name, await command(['status', name]));
+  // "The jail sshd has the following actions:" then one comma-separated line
+  const jailActions = async (name: string) =>
+    (await command(['get', name, 'actions']))
+      .split('\n')
+      .slice(1)
+      .join(',')
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean);
 
   // fail2ban-regex on some lines; its report, also when it ends in error
   async function runRegex(filter: string, lines: string) {
@@ -344,9 +371,9 @@ export function localConnector(
 
   // fail2ban's own test, which answers 0 even when it fails: its text says. It does not compile the
   // regexes, fail2ban-regex does that for a changed filter.
-  async function checkConfig(filter: string | null) {
+  async function checkConfig(filter: string | null, confDir = host.confPath) {
     const { stdout, stderr } = await limited(() =>
-      run(client, ['-c', host.confPath, '-t'], { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
+      run(client, ['-c', confDir, '-t'], { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
     ).catch((err: { stdout?: string; stderr?: string }) => ({ stdout: err.stdout ?? '', stderr: err.stderr ?? '' }));
     const text = `${stdout}\n${stderr}`;
     configFailure(text);
@@ -394,19 +421,26 @@ export function localConnector(
     return false;
   }
 
-  // Files of jail.d or filter.d written together (content null: set aside), then one config test and
-  // one reload. Anything wrong, a jail lost on reload included, puts every old file back.
-  async function writeConfigFiles(dir: ConfigDir, files: { name: string; content: string | null }[]) {
+  // What may be written, before anything is: names, folder mounted read-write, content the editor allows
+  async function checkWrite(dir: ConfigDir, files: { name: string; content: string | null }[], own: boolean) {
     if (files.length === 0) throw new AppError('VALIDATION', 'No file to write');
     if (new Set(files.map((f) => f.name)).size !== files.length) throw new AppError('VALIDATION', 'Same file twice');
-    for (const { name } of files) {
-      if (!isEditable(dir, name)) throw new AppError('FORBIDDEN', 'Only .local files in jail.d and filter.d');
+    if (files.some(({ name }) => !isEditable(dir, name))) {
+      throw new AppError('FORBIDDEN', 'Only .local files in jail.d and filter.d');
     }
     const folder = dir as 'jail.d' | 'filter.d';
     if (!(await writableDirs(host.confPath)).includes(folder)) {
       throw new AppError('FORBIDDEN', `${dir} is not writable: mount it read-write`);
     }
-    for (const { content } of files) if (content !== null) checkConfigContent(folder, content);
+    if (!own) for (const { content } of files) if (content !== null) checkConfigContent(folder, content);
+    return folder;
+  }
+
+  // Files of jail.d or filter.d written together (content null: set aside), then one config test and
+  // one reload. Anything wrong, a jail lost on reload included, puts every old file back.
+  // own: BanviewR's machine file, written by setHostActions (banaction is refused from the editor)
+  async function writeConfigFiles(dir: ConfigDir, files: { name: string; content: string | null }[], own = false) {
+    const folder = await checkWrite(dir, files, own);
     const planned = [];
     for (const { name, content } of files) {
       const file = configPath(host.confPath, dir, name);
@@ -417,13 +451,6 @@ export function localConnector(
     }
     const running = parseJailList(await command(['status']));
     const done: typeof planned = [];
-    const putBack = async () => {
-      for (const { file, content, before, aside } of done.reverse()) {
-        if (content === null) await rename(aside, file);
-        else if (before === null) await rm(file, { force: true });
-        else await writeAtomic(file, before);
-      }
-    };
     let reloaded = false;
     try {
       for (const step of planned) {
@@ -438,21 +465,25 @@ export function localConnector(
       for (const f of filters) await checkConfig(f.name.replace(/\.local$/, ''));
       reloaded = true;
       await configCommand(['reload']);
-      // A filter that does not compile makes fail2ban drop its jail on reload, without an error
-      const wanted = new Set(
-        readJailConfigs(host.confPath)
-          .filter((c) => c.enabled)
-          .map((c) => c.name),
-      );
-      const now = parseJailList(await command(['status']));
-      const lost = running.filter((j) => wanted.has(j) && !now.includes(j));
-      if (lost.length) throw new AppError('VALIDATION', `fail2ban dropped ${lost.join(', ')} on reload`);
+      await checkNoJailLost(running);
     } catch (err) {
-      await putBack();
+      await putBack(done);
       // Only if fail2ban read the new files: otherwise it still runs the old ones
       if (reloaded) await configCommand(['reload']).catch(() => {});
       throw err;
     }
+  }
+
+  // A filter that does not compile makes fail2ban drop its jail on reload, without an error
+  async function checkNoJailLost(running: string[]) {
+    const wanted = new Set(
+      readJailConfigs(host.confPath)
+        .filter((c) => c.enabled)
+        .map((c) => c.name),
+    );
+    const now = parseJailList(await command(['status']));
+    const lost = running.filter((j) => wanted.has(j) && !now.includes(j));
+    if (lost.length) throw new AppError('VALIDATION', `fail2ban dropped ${lost.join(', ')} on reload`);
   }
 
   return {
@@ -497,6 +528,47 @@ export function localConnector(
     readConfigFile: (dir, name) => readConfigFile(host.confPath, dir, name),
     writeConfigFile: (dir, name, content) => writeConfigFiles(dir, [{ name, content }]),
     writeConfigFiles: (dir, files) => writeConfigFiles(dir, files),
+    async machineProfile(): Promise<MachineProfile> {
+      const running = parseJailList(await command(['status']));
+      const [tools, actions, jails] = await Promise.all([
+        detectFirewallTools(toolsRoot(host.mode === 'embedded')),
+        listActions(host.confPath),
+        Promise.all(running.map(async (name) => ({ jail: name, actions: await jailActions(name).catch(() => []) }))),
+      ]);
+      return { tools, actions, jails, ...readBanactions(host.confPath) };
+    },
+    // fail2ban's config test on a copy of the folder holding this file: says whether this machine
+    // would take it, without writing anything
+    async dryRunConfig(dir, name, content) {
+      if (!isEditable(dir, name) || name === HOST_FILE)
+        throw new AppError('FORBIDDEN', 'Only .local files of the library');
+      checkConfigContent(dir, content);
+      const shadow = await shadowConfig(host.confPath, dir, name, content);
+      try {
+        await checkConfig(null, shadow.path);
+      } finally {
+        await shadow.drop();
+      }
+    },
+    async setHostActions(actions) {
+      // These names go into fail2ban's root commands: plain action.d names only, whoever calls
+      const { banaction, banactionAllports } = hostActionsBody.parse(actions);
+      const [known, tools] = await Promise.all([
+        listActions(host.confPath).then((names) => new Set(names)),
+        detectFirewallTools(toolsRoot(host.mode === 'embedded')),
+      ]);
+      for (const action of [banaction, banactionAllports]) {
+        if (!action) continue;
+        if (!known.has(action)) throw new AppError('VALIDATION', `No action.d/${action}.conf on this machine`);
+        const missing = missingTools(action, tools);
+        if (missing.length) {
+          throw new AppError('VALIDATION', `${action} needs ${missing.join(', ')}, not installed on this machine`);
+        }
+      }
+      const content = banaction || banactionAllports ? hostFileContent(banaction, banactionAllports) : null;
+      if (content === null && !existsSync(configPath(host.confPath, 'jail.d', HOST_FILE))) return;
+      await writeConfigFiles('jail.d', [{ name: HOST_FILE, content }], true);
+    },
     async setJailSettings(name, change) {
       const changed: Record<string, string> = {};
       for (const key of ['bantime', 'findtime', 'maxretry'] as const) {
@@ -539,15 +611,7 @@ export function localConnector(
     activeBans: async () => activeBans(host.dbPath),
     recentBans: async (limit) => recentBans(host.dbPath, limit),
     bansSince: async (since, limit, offset) => bansSince(host.dbPath, since, limit, offset),
-    // "The jail sshd has the following actions:" then one comma-separated line
-    jailActions: async (name) =>
-      (await command(['get', name, 'actions']))
-        .split('\n')
-        .slice(1)
-        .join(',')
-        .split(',')
-        .map((a) => a.trim())
-        .filter(Boolean),
+    jailActions,
     async actionProperty(name, action, property) {
       try {
         return await command(['get', name, 'action', action, property]);

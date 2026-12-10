@@ -1488,7 +1488,8 @@
       "same": "same",
       "differs": "differs",
       "missing": "missing",
-      "unreachable": "out of reach"
+      "unreachable": "out of reach",
+      "incompatible": "incompatible"
     },
     "push": "Send to {{count}} instances",
     "upToDate": "All up to date",
@@ -1503,6 +1504,41 @@
     "saved": "{{file}} saved",
     "add": "Add to library",
     "added": "{{file}} added to the library",
-    "search": "Search a file"
+    "search": "Search a file",
+    "linkedGroups": "Linked groups",
+    "viaGroups": "Through the groups: {{groups}}",
+    "groups": {
+      "title": "Machine groups",
+      "intro": "Link a template to a group: it goes to each of its machines, those added to the group later included.",
+      "add": "Group",
+      "addTitle": "New group",
+      "editTitle": "Group {{name}}",
+      "name": "Name",
+      "nameHint": "For example nft, ipset or web.",
+      "members": "Machines in the group",
+      "empty": "No machine",
+      "edit": "Edit",
+      "remove": "Delete",
+      "saved": "Group {{name}} saved"
+    },
+    "machines": {
+      "title": "Machines",
+      "intro": "What each machine's firewall can do. Templates never set a ban action: each jail takes its machine's banaction, set here.",
+      "present": "installed",
+      "absent": "missing",
+      "toolsUnknown": "Firewall programs not visible from here (a container next to a host fail2ban: mount the host's /usr read-only at /host/usr).",
+      "ownFile": "machine file",
+      "edit": "Set the banaction",
+      "formTitle": "banaction of {{name}}",
+      "formIntro": "Written to this machine's jail.d/zz-banviewr-host.local, tested and reloaded, put back if fail2ban refuses it. Empty: the value of jail.conf or jail.local comes back.",
+      "inherited": "(from jail.conf / jail.local)",
+      "lacks": "lacks {{tools}}",
+      "banactionHint": "Used by jails on given ports. Now: {{current}}",
+      "allportsHint": "Used by jails that block every port. Now: {{current}}",
+      "apply": "Apply",
+      "saved": "banaction applied",
+      "problemDefault": "banaction {{action}}: {{tools}} missing, no ban can go through",
+      "problemJail": "{{jail}}: action {{action}}, {{tools}} missing"
+    }
   }
 }

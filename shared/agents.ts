@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { apiErrorCode } from './api.ts';
 import { blocklistDirection } from './blocklists.ts';
-import { CONFIG_FILE_MAX, configBatch, configDir, configFileName, configFilesResult, EDITABLE_DIRS } from './config.ts';
+import {
+  CONFIG_FILE_MAX,
+  configBatch,
+  configDir,
+  configFileName,
+  configFilesResult,
+  EDITABLE_DIRS,
+  hostActionsBody,
+  machineProfile,
+} from './config.ts';
 import { machineFacts } from './diagnostics.ts';
 import {
   banRow,
@@ -135,6 +144,14 @@ export const agentMethods = {
   },
   // Since 0.43.0 (AGENT_CONFIG_BATCH_VERSION): several files, one test and one reload, all or none
   writeConfigFiles: { params: z.tuple([z.enum(EDITABLE_DIRS), configBatch, by]), result: done },
+  // Since 0.47.0 (AGENT_PROFILE_VERSION): what the machine's firewall can do, the library's config
+  // test on a copy, and the machine's own banactions (plain action.d names, checked there too)
+  machineProfile: { params: z.tuple([]), result: machineProfile },
+  dryRunConfig: {
+    params: z.tuple([z.enum(EDITABLE_DIRS), configFileName, z.string().max(CONFIG_FILE_MAX)]),
+    result: done,
+  },
+  setHostActions: { params: z.tuple([hostActionsBody, by]), result: done },
   // Since 0.22.0 (AGENT_BLOCKLISTS_VERSION): a list arrives in chunks (offset = entries sent before),
   // then blocklistLoad swaps it in whole once the agent has them all
   blocklistStage: {
@@ -173,6 +190,7 @@ export const agentWrites: readonly AgentMethod[] = [
   'setLoglevel',
   'writeConfigFile',
   'writeConfigFiles',
+  'setHostActions',
   'blocklistStage',
   'blocklistLoad',
   'blocklistAdd',
@@ -204,16 +222,21 @@ export const agentConfigMethods: readonly AgentMethod[] = [
   'writeConfigFiles',
   'setJailSettings',
   'setLoglevel',
+  'machineProfile',
+  'dryRunConfig',
+  'setHostActions',
 ];
 export const agentConfigChanges: readonly AgentMethod[] = [
   'writeConfigFile',
   'writeConfigFiles',
+  'setHostActions',
   'setJailSettings',
   'setLoglevel',
 ];
 // Older agents do not know the methods above jailSettings: they would not answer them
 export const AGENT_CONFIG_VERSION = '0.17.0';
 export const AGENT_CONFIG_BATCH_VERSION = '0.43.0';
+export const AGENT_PROFILE_VERSION = '0.47.0';
 
 // "0.11.1" before "0.17.0": numbers compared one by one
 export function olderThan(version: string, wanted: string) {

@@ -39,6 +39,8 @@ export function agentCompose(centralUrl: string, code: string, chosen: AgentRigh
     yml = uncomment(yml, 'AGENT_CONFIG: "true"');
     if (rights.config === 'read') yml = yml.replace('AGENT_CONFIG: "true"', 'AGENT_CONFIG: "read"');
   }
+  // The machine profile of the Library reads the host's programs
+  if (rights.config !== 'off') yml = uncomment(yml, '- /usr:/host/usr:ro');
   if (rights.config === 'write') {
     for (const dir of ['jail.d', 'filter.d', 'fail2ban.d']) {
       yml = uncomment(yml, `- /etc/fail2ban/${dir}:/etc/fail2ban/${dir}`);
