@@ -9,7 +9,15 @@ import { Button, ConfirmButton, ErrorText, Modal, TextAreaField } from '../compo
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
-import { CARD_GRID, CheckList, GroupsSection, groupsQuery, MachinesSection } from './LibraryMachines.tsx';
+import {
+  CARD_GRID,
+  CardField,
+  CheckList,
+  GroupsSection,
+  groupsQuery,
+  MachinesSection,
+  Reason,
+} from './LibraryMachines.tsx';
 
 const templatesKey = ['config', 'templates'];
 const STATE_DOT = {
@@ -114,7 +122,7 @@ function TemplateCard({ template }: Readonly<{ template: ConfigTemplate }>) {
 
   return (
     <section className="flex flex-col gap-2 rounded-md border border-border bg-bg1 p-3">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex min-h-8 items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-mono text-sm font-semibold" title={file}>
             {template.name.replace(/\.local$/, '')}
@@ -156,48 +164,50 @@ function TemplateCard({ template }: Readonly<{ template: ConfigTemplate }>) {
           </div>
         )}
       </div>
-      {/* One chip per linked instance: a coloured dot says how its copy compares, the word only when not the same */}
-      <ul className="flex flex-wrap gap-1">
-        {template.hosts.map((h) => (
-          <li
-            key={h.hostId}
-            title={[t(`library.state.${h.state}`), h.error].filter(Boolean).join(' : ')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs"
-          >
-            <span aria-hidden="true" className={`size-2 rounded-full ${STATE_DOT[h.state]}`} />
-            {nameOf(h.hostId)}
-            {h.state !== 'same' && <span className="text-muted">{t(`library.state.${h.state}`)}</span>}
-            {canWrite && h.state === 'differs' && (
-              <button
-                type="button"
-                className="text-accent hover:underline"
-                disabled={pull.isPending}
-                onClick={() => pull.mutate(h.hostId)}
-                title={t('library.pullHint', { name: nameOf(h.hostId) })}
+      <dl className="space-y-1.5">
+        {/* One chip per linked instance: a coloured dot says how its copy compares, the word only when not the same */}
+        <CardField label={t('library.instances')}>
+          <ul className="flex flex-wrap gap-1">
+            {template.hosts.map((h) => (
+              <li
+                key={h.hostId}
+                title={[t(`library.state.${h.state}`), h.error].filter(Boolean).join(' : ')}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs"
               >
-                {t('library.pull')}
-              </button>
-            )}
-          </li>
-        ))}
-        {template.hosts.length === 0 && <li className="text-xs text-muted">{t('library.noLink')}</li>}
-      </ul>
-      {viaGroups.length > 0 && (
-        <p className="text-xs text-muted">{t('library.viaGroups', { groups: viaGroups.join(', ') })}</p>
-      )}
+                <span aria-hidden="true" className={`size-2 rounded-full ${STATE_DOT[h.state]}`} />
+                {nameOf(h.hostId)}
+                {h.state !== 'same' && <span className="text-muted">{t(`library.state.${h.state}`)}</span>}
+                {canWrite && h.state === 'differs' && (
+                  <button
+                    type="button"
+                    className="text-accent hover:underline"
+                    disabled={pull.isPending}
+                    onClick={() => pull.mutate(h.hostId)}
+                    title={t('library.pullHint', { name: nameOf(h.hostId) })}
+                  >
+                    {t('library.pull')}
+                  </button>
+                )}
+              </li>
+            ))}
+            {template.hosts.length === 0 && <li className="text-muted">{t('library.noLink')}</li>}
+          </ul>
+        </CardField>
+        {viaGroups.length > 0 && <CardField label={t('library.groupsLabel')}>{viaGroups.join(', ')}</CardField>}
+      </dl>
       {template.hosts
         .filter((h) => h.state === 'incompatible')
         .map((h) => (
-          <p key={h.hostId} className="text-xs break-words text-danger">
-            {nameOf(h.hostId)} : {h.error}
-          </p>
+          <Reason key={h.hostId} label={nameOf(h.hostId)}>
+            {h.error}
+          </Reason>
         ))}
       {results
         ?.filter((r) => !r.ok)
         .map((r) => (
-          <p key={r.hostId} className="text-xs break-words text-danger">
-            {nameOf(r.hostId)} : {r.error}
-          </p>
+          <Reason key={r.hostId} label={nameOf(r.hostId)}>
+            {r.error}
+          </Reason>
         ))}
       <Modal open={editing} title={file} size="xl" onClose={() => setEditing(false)}>
         {editing && <EditTemplate template={template} onClose={() => setEditing(false)} />}
