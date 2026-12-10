@@ -338,6 +338,16 @@ function fromBanviewR(headers, rawBody, secret) {
 
 **New secret** replaces it at once; **Stop signing** removes it. Discord, Telegram and MQTT have their own formats and are not signed.
 
+**MQTT** (3.1.1, publish only, no extra dependency) takes the broker as separate fields: host, port, TLS (`mqtts`), username, password and topic; BanviewR keeps them as one `mqtt(s)://` URL, never sent back. Its options, changed later with **Filters**:
+
+- **Delivery:** QoS 1 (each message acknowledged by the broker, the default) or QoS 0.
+- **Retain:** the broker keeps the last event for a subscriber that arrives later (Home Assistant restarting).
+- **Client ID:** empty, a new one per send; fixed, for the broker's ACL.
+- **Certificate check** (TLS only): public authorities, your own CA (paste its PEM, for a home broker), or none (local network only: someone on the way could pose as the broker).
+- **Home Assistant discovery:** a **Last ban** sensor appears on its own under the device "BanviewR <name>", its state the last banned address (jail, country, instance and count as attributes), published retained to `<topic>/last_ban`, its config to `homeassistant/sensor/banviewr_<id>/last_ban/config`.
+
+The event itself goes to the topic as the same JSON as the generic webhook. Channels made before 0.50 keep QoS 0 until their options are saved.
+
 ## API access
 
 The web UI uses a session cookie. Scripts and AI agents use an API token created by an admin in the UI:

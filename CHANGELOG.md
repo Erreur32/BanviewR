@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-10
+
+### For users
+
+- **MQTT, set up field by field.** A new MQTT destination asks for the broker, port, TLS, username, password and topic separately (no more URL to write with the password inside and its characters to encode).
+- **MQTT options.** QoS 1 (acknowledged by the broker, now the default) or 0, retain, a fixed client ID, the broker's certificate checked against public authorities, your own CA (PEM) or not at all, and Home Assistant discovery: a **Last ban** sensor that appears on its own. All of it can be changed later with **Filters**. Existing channels keep working as before (QoS 0).
+
+### Under the hood
+
+- `webhooks.mqtt` column (migration 0021): NULL for a channel made before, which keeps QoS 0.
+
 ## [0.49.3] - 2026-12-10
 
 ### For users

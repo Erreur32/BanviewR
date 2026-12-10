@@ -254,3 +254,35 @@ describe('signed webhooks', () => {
     expect((await asAdmin('POST', `/api/webhooks/${chat.webhook.id}/secret`)).json().result.code).toBe('VALIDATION');
   });
 });
+
+describe('MQTT channel options', () => {
+  const MQTT = 'mqtt://broker.lan:1883/banviewr/events';
+  it('keeps the options, gives the old channels QoS 0, and refuses them elsewhere', async () => {
+    const plain = (await asAdmin('POST', '/api/webhooks', { name: 'old', kind: 'mqtt', target: MQTT })).json().result;
+    expect(plain.webhook.mqtt).toMatchObject({ qos: 0, retain: false, discovery: false });
+
+    const options = { qos: 1, retain: true, clientId: 'bvr-mon', tls: 'verify', ca: null, discovery: true };
+    const made = (
+      await asAdmin('POST', '/api/webhooks', { name: 'ha', kind: 'mqtt', target: MQTT, mqtt: options })
+    ).json().result;
+    expect(made.webhook.mqtt).toEqual(options);
+
+    const changed = (
+      await asAdmin('PATCH', `/api/webhooks/${made.webhook.id}`, { mqtt: { ...options, retain: false } })
+    ).json().result;
+    expect(changed.webhook.mqtt.retain).toBe(false);
+
+    const ca = { ...options, tls: 'ca', ca: null };
+    expect((await asAdmin('PATCH', `/api/webhooks/${made.webhook.id}`, { mqtt: ca })).json().result.code).toBe(
+      'VALIDATION',
+    );
+    const chat = (await asAdmin('POST', '/api/webhooks', { name: 'c', kind: 'discord', target: DISCORD })).json()
+      .result;
+    expect(chat.webhook.mqtt).toBeNull();
+    expect((await asAdmin('PATCH', `/api/webhooks/${chat.webhook.id}`, { mqtt: options })).json().result.code).toBe(
+      'VALIDATION',
+    );
+    const wrong = { name: 'c', kind: 'discord', target: DISCORD, mqtt: options };
+    expect((await asAdmin('POST', '/api/webhooks', wrong)).json().result.code).toBe('VALIDATION');
+  });
+});

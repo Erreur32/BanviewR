@@ -5,7 +5,7 @@ import type { Caller } from './audit.ts';
 import type { Db } from './db/index.ts';
 import { hosts, webhooks } from './db/schema.ts';
 import type { Locate } from './geoip.ts';
-import { publish } from './mqtt.ts';
+import { LEGACY_MQTT, type MqttMessage, parseMqttUrl, publishAll } from './mqtt.ts';
 
 type Webhook = typeof webhooks.$inferSelect;
 
@@ -81,11 +81,42 @@ export async function send(db: Db, w: Webhook, n: Notice) {
 }
 
 // The MQTT errors are written for this purpose: no URL, no credentials
-const sendMqtt = (w: Webhook, n: Notice) =>
-  publish(w.target, JSON.stringify(jsonBody(n)), TIMEOUT_MS).then(
+const sendMqtt = (w: Webhook, n: Notice) => {
+  const options = w.mqtt ?? LEGACY_MQTT;
+  const { topic } = parseMqttUrl(w.target);
+  const messages: MqttMessage[] = [{ topic, payload: JSON.stringify(jsonBody(n)), retain: options.retain }];
+  if (options.discovery) messages.push(...discoveryMessages(w, topic, n));
+  return publishAll(w.target, messages, options, TIMEOUT_MS).then(
     () => '',
     (err: Error) => err.message,
   );
+};
+
+// Home Assistant MQTT discovery: a "Last ban" sensor per channel, its state on <topic>/last_ban
+// (retained, so it survives a Home Assistant restart), the ban's details as attributes. The
+// config is sent with every message: retained and unchanged, the broker just keeps it.
+export function discoveryMessages(w: Pick<Webhook, 'id' | 'name'>, topic: string, n: Notice): MqttMessage[] {
+  const id = `banviewr_${w.id}`;
+  const config = {
+    name: 'Last ban',
+    unique_id: `${id}_last_ban`,
+    object_id: `${id}_last_ban`,
+    state_topic: `${topic}/last_ban`,
+    value_template: '{{ value_json.ip }}',
+    json_attributes_topic: `${topic}/last_ban`,
+    icon: 'mdi:shield-alert',
+    device: { identifiers: [id], name: `BanviewR ${w.name}`, manufacturer: 'BanviewR' },
+  };
+  const messages: MqttMessage[] = [
+    { topic: `homeassistant/sensor/${id}/last_ban/config`, payload: JSON.stringify(config), retain: true },
+  ];
+  const last = n.event === 'bans' ? n.bans[0] : undefined;
+  if (n.event === 'bans' && last) {
+    const state = { ...last, instance: n.instance, count: n.bans.length };
+    messages.push({ topic: `${topic}/last_ban`, payload: JSON.stringify(state), retain: true });
+  }
+  return messages;
+}
 
 // What a receiver checks: HMAC-SHA256 of "<timestamp>.<body>" with the channel's secret, and a
 // timestamp close to its own clock, so a message caught on the way cannot be sent again later

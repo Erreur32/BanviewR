@@ -26,6 +26,47 @@ function mqttProblem(target: string) {
   return null;
 }
 
+// What the URL does not say. clientId '' draws a new one per connection; a fixed one lets the
+// broker's ACL know BanviewR, but two sends at once then kick each other off (rare: one a minute).
+// tls only counts for mqtts://: verify (public CAs), ca (this PEM, a home broker), insecure (no check).
+// discovery: Home Assistant finds a "Last ban" sensor on its own (topic homeassistant/...).
+const PEM = /^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----\s*$/;
+export const mqttOptions = z
+  .object({
+    qos: z.union([z.literal(0), z.literal(1)]).default(1),
+    retain: z.boolean().default(false),
+    clientId: z
+      .string()
+      .trim()
+      .max(64)
+      .regex(/^[\w.-]*$/, 'Letters, digits, dot, dash and underscore only')
+      .default(''),
+    tls: z.enum(['verify', 'ca', 'insecure']).default('verify'),
+    ca: z.string().trim().max(16_384).regex(PEM, 'Must be a PEM certificate').nullable().default(null),
+    discovery: z.boolean().default(false),
+  })
+  .superRefine((o, ctx) => {
+    if (o.tls === 'ca' && !o.ca) ctx.addIssue({ code: 'custom', path: ['ca'], message: 'Paste the CA certificate' });
+  });
+export type MqttOptions = z.output<typeof mqttOptions>;
+export const MQTT_DEFAULTS: MqttOptions = mqttOptions.parse({});
+
+// The URL the form's fields make: credentials and topic segments encoded, an IPv6 host bracketed
+export function mqttUrl(f: {
+  host: string;
+  port: number;
+  tls: boolean;
+  username: string;
+  password: string;
+  topic: string;
+}) {
+  const enc = encodeURIComponent;
+  const auth = f.username ? `${enc(f.username)}${f.password ? `:${enc(f.password)}` : ''}@` : '';
+  const host = f.host.includes(':') && !f.host.startsWith('[') ? `[${f.host}]` : f.host;
+  const topic = f.topic.split('/').map(enc).join('/');
+  return `${f.tls ? 'mqtts' : 'mqtt'}://${auth}${host}:${f.port}/${topic}`;
+}
+
 // Minutes after midnight, in the channel's time zone
 const minuteOfDay = z.number().int().min(0).max(1439);
 
@@ -59,11 +100,13 @@ export const webhookBody = z
     enabled: z.boolean().default(true),
     onBans: z.boolean().default(true),
     onActions: z.boolean().default(false),
+    mqtt: mqttOptions.nullable().default(null),
   })
   .superRefine((w, ctx) => {
     const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
     checkHours(w, ctx);
     if (w.signed && w.kind !== 'generic') fail('signed', 'Only generic webhooks are signed');
+    if (w.mqtt && w.kind !== 'mqtt') fail('mqtt', 'MQTT options are for MQTT only');
     if (w.kind === 'telegram') {
       if (!TELEGRAM_TOKEN.test(w.target)) fail('target', 'Invalid Telegram bot token');
       if (!w.chatId || !TELEGRAM_CHAT.test(w.chatId)) fail('chatId', 'Invalid Telegram chat id');
@@ -89,6 +132,7 @@ export const webhookPatch = z
     activeTo: minuteOfDay.nullable().optional(),
     timezone: webhookFilters.shape.timezone.removeDefault().optional(),
     signed: z.literal(false).optional(),
+    mqtt: mqttOptions.optional(),
   })
   .superRefine((w, ctx) => {
     // Hours change together
@@ -112,6 +156,8 @@ export const webhookRow = z.object({
   timezone: z.string(),
   // A secret is set: each request carries X-BanviewR-Signature. The secret itself never comes back.
   signed: z.boolean(),
+  // MQTT only: its options (the CA is a public certificate, sent back for editing)
+  mqtt: mqttOptions.nullable(),
   createdAt: z.string(),
   lastSentAt: z.string().nullable(),
   // null: never sent, '': last send worked, otherwise why it failed

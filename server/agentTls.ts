@@ -43,7 +43,8 @@ const ECDSA_SHA256 = seq(oid('1.2.840.10045.4.3.2'));
 const YEARS = 10;
 
 // A self-signed ECDSA P-256 certificate, CA:true so that the agent can hold it as its only trust anchor
-export function makeCertificate(commonName = 'BanviewR central') {
+// ipv4: written as a subjectAltName too, for a client that checks the address (tests)
+export function makeCertificate(commonName = 'BanviewR central', ipv4?: string) {
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const name = seq(tlv(0x31, seq(oid('2.5.4.3'), tlv(0x0c, Buffer.from(commonName)))));
   const now = new Date();
@@ -56,6 +57,11 @@ export function makeCertificate(commonName = 'BanviewR central') {
     tlv(0x01, Buffer.from([0xff])),
     tlv(0x04, seq(tlv(0x01, Buffer.from([0xff])))),
   );
+  const extensions = [basicConstraints];
+  if (ipv4) {
+    const ip = Buffer.from(ipv4.split('.').map(Number));
+    extensions.push(seq(oid('2.5.29.17'), tlv(0x04, seq(tlv(0x87, ip)))));
+  }
   const tbs = seq(
     tlv(0xa0, tlv(0x02, Buffer.from([2]))),
     tlv(0x02, serial),
@@ -64,7 +70,7 @@ export function makeCertificate(commonName = 'BanviewR central') {
     seq(utcTime(new Date(now.getTime() - 60_000)), utcTime(until)),
     name,
     publicKey.export({ type: 'spki', format: 'der' }),
-    tlv(0xa3, seq(basicConstraints)),
+    tlv(0xa3, seq(...extensions)),
   );
   const signature = sign('sha256', tbs, privateKey);
   const der = seq(tbs, ECDSA_SHA256, tlv(0x03, Buffer.from([0]), signature));

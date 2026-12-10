@@ -817,7 +817,7 @@
       "generic": "Receives a JSON POST (event, instance, bans or action). E.g. n8n, Home Assistant, ntfy.",
       "discord": "Channel webhook URL (Channel settings, Integrations, Webhooks).",
       "telegram": "Given by @BotFather. The bot must be a member of the chat.",
-      "mqtt": "mqtt://user:password@broker:1883/banviewr/events, or mqtts:// for TLS. The path is the topic. Publishes the same JSON as the webhook (MQTT 3.1.1, QoS 0)."
+      "mqtt": "Publishes the same JSON as the webhook (MQTT 3.1.1)."
     },
     "onBans": "New bans",
     "onActions": "Manual actions (ban, unban, jails) and embedded fail2ban stops",
@@ -870,6 +870,33 @@
       "discord": "Message in a channel",
       "telegram": "Message through a bot",
       "mqtt": "Published to a broker"
+    },
+    "mqtt": {
+      "host": "Broker",
+      "hostHint": "Broker name or address (e.g. 192.168.32.200 for Home Assistant's Mosquitto).",
+      "port": "Port",
+      "tls": "TLS (mqtts)",
+      "username": "Username",
+      "password": "Password",
+      "topic": "Topic",
+      "topicHint": "Where events are published, without + or #.",
+      "options": "MQTT options",
+      "qos": "Delivery",
+      "qos1": "QoS 1: acknowledged by the broker",
+      "qos0": "QoS 0: sent without acknowledgement",
+      "retain": "Retain: the broker keeps the last message",
+      "retainHint": "A subscriber that arrives (Home Assistant restarting) gets the last event at once.",
+      "discovery": "Home Assistant discovery",
+      "discoveryHint": "Creates a \"Last ban\" sensor (last banned address, jail and country as attributes) in Home Assistant on its own, under the device \"BanviewR <name>\". Also publishes to <topic>/last_ban and homeassistant/sensor/...",
+      "clientId": "Client ID",
+      "clientIdHint": "Empty: a new one for each send. Fixed: useful for the broker's ACL.",
+      "tlsCheck": "Certificate check",
+      "tlsVerify": "Public authorities (Let's Encrypt...)",
+      "tlsCa": "My own authority (custom CA)",
+      "tlsInsecure": "No check",
+      "ca": "Authority's certificate (PEM)",
+      "caHint": "The broker's ca.crt file, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.",
+      "insecureWarning": "Without a check, someone on the way can pose as the broker and read the credentials: keep it to the local network."
     }
   },
   "firewall": {
