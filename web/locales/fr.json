@@ -1506,7 +1506,6 @@
     "added": "{{file}} ajouté à la bibliothèque",
     "search": "Chercher un fichier",
     "linkedGroups": "Groupes reliés",
-    "viaGroups": "Par les groupes : {{groups}}",
     "groups": {
       "title": "Groupes de machines",
       "intro": "Reliez un modèle à un groupe : il va sur chacune de ses machines, y compris celles ajoutées au groupe plus tard.",
@@ -1537,8 +1536,12 @@
       "allportsHint": "Utilisée par les jails qui bloquent tous les ports. Actuelle : {{current}}",
       "apply": "Appliquer",
       "saved": "banaction appliquée",
-      "problemDefault": "banaction {{action}} : {{tools}} absent, aucun ban ne peut passer",
-      "problemJail": "{{jail}} : action {{action}}, {{tools}} absent"
-    }
+      "problemDefault": "{{tools}} absent, aucun ban ne peut passer",
+      "problemJail": "action {{action}}, {{tools}} absent",
+      "tools": "Pare-feu"
+    },
+    "sep": " : ",
+    "instances": "Instances",
+    "groupsLabel": "Groupes"
   }
 }

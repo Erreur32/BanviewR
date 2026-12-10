@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.2] - 2026-12-10
+
+### Fixed
+
+- **Library cards easier to read.** Each card lays out its lines as label and value, the labels in a fixed column (Firewall, banaction, Instances, Groups) so values start at the same place on every card, and every card header has the same height. In a problem or an incompatible line, only what is wrong (the banaction, the jail, the instance) is red; the reason after it is plain text.
+
 ## [0.47.1] - 2026-12-10
 
 ### Fixed

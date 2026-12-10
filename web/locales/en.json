@@ -1506,7 +1506,6 @@
     "added": "{{file}} added to the library",
     "search": "Search a file",
     "linkedGroups": "Linked groups",
-    "viaGroups": "Through the groups: {{groups}}",
     "groups": {
       "title": "Machine groups",
       "intro": "Link a template to a group: it goes to each of its machines, those added to the group later included.",
@@ -1537,8 +1536,12 @@
       "allportsHint": "Used by jails that block every port. Now: {{current}}",
       "apply": "Apply",
       "saved": "banaction applied",
-      "problemDefault": "banaction {{action}}: {{tools}} missing, no ban can go through",
-      "problemJail": "{{jail}}: action {{action}}, {{tools}} missing"
-    }
+      "problemDefault": "{{tools}} missing, no ban can go through",
+      "problemJail": "action {{action}}, {{tools}} missing",
+      "tools": "Firewall"
+    },
+    "sep": ": ",
+    "instances": "Instances",
+    "groupsLabel": "Groups"
   }
 }

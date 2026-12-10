@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   actionOf,
@@ -56,6 +56,28 @@ export function CheckList({
         </label>
       ))}
     </fieldset>
+  );
+}
+
+// One line of a card: its label in a fixed column, so values start at the same place on every card
+export function CardField({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="grid grid-cols-[6rem_1fr] items-baseline gap-x-2 text-xs">
+      <dt className="text-muted">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+// What is wrong, then why: only the first part in red
+export function Reason({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  const { t } = useTranslation();
+  return (
+    <p className="text-xs break-words">
+      <span className="font-medium text-danger">{label}</span>
+      {t('library.sep')}
+      {children}
+    </p>
   );
 }
 
@@ -154,7 +176,7 @@ function MachineCard({ machine }: Readonly<{ machine: MachineEntry }>) {
   const { profile } = machine;
   return (
     <section className="flex flex-col gap-2 rounded-md border border-border bg-bg1 p-3 text-sm">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex min-h-8 items-start justify-between gap-2">
         <p className="truncate font-semibold">{nameOf(machine.hostId)}</p>
         {canWrite && profile && (
           <Button
@@ -171,37 +193,39 @@ function MachineCard({ machine }: Readonly<{ machine: MachineEntry }>) {
       {!profile && <p className="text-xs text-muted">{machine.error}</p>}
       {profile && (
         <>
-          {/* Firewall programs: present in the accent colour, absent struck through */}
-          {profile.tools ? (
-            <ul className="flex flex-wrap gap-1">
-              {FIREWALL_TOOLS.map((tool) => (
-                <li
-                  key={tool}
-                  className={`rounded-full border px-2 py-0.5 text-xs ${
-                    profile.tools?.[tool] ? 'border-accent text-accent' : 'border-border text-muted line-through'
-                  }`}
-                  title={t(profile.tools?.[tool] ? 'library.machines.present' : 'library.machines.absent')}
-                >
-                  {tool}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-muted">{t('library.machines.toolsUnknown')}</p>
-          )}
-          <p className="text-xs">
-            <span className="text-muted">banaction : </span>
-            <span className="font-mono">{actionOf(profile.defaults.banaction) ?? '-'}</span>
-            {profile.hostFile && <span className="text-muted"> ({t('library.machines.ownFile')})</span>}
-          </p>
+          <dl className="space-y-1.5">
+            {/* Firewall programs: present in the accent colour, absent struck through */}
+            <CardField label={t('library.machines.tools')}>
+              {profile.tools ? (
+                <ul className="flex flex-wrap gap-1">
+                  {FIREWALL_TOOLS.map((tool) => (
+                    <li
+                      key={tool}
+                      className={`rounded-full border px-2 py-0.5 text-xs ${
+                        profile.tools?.[tool] ? 'border-accent text-accent' : 'border-border text-muted line-through'
+                      }`}
+                      title={t(profile.tools?.[tool] ? 'library.machines.present' : 'library.machines.absent')}
+                    >
+                      {tool}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="text-muted">{t('library.machines.toolsUnknown')}</span>
+              )}
+            </CardField>
+            <CardField label="banaction">
+              <span className="font-mono">{actionOf(profile.defaults.banaction) ?? '-'}</span>
+              {profile.hostFile && <span className="text-muted"> ({t('library.machines.ownFile')})</span>}
+            </CardField>
+          </dl>
           {machine.problems.map((p) => (
-            <p key={`${p.jail}-${p.action}`} className="text-xs break-words text-danger">
+            <Reason key={`${p.jail}-${p.action}`} label={p.jail ?? `banaction ${p.action}`}>
               {t(p.jail ? 'library.machines.problemJail' : 'library.machines.problemDefault', {
-                jail: p.jail,
                 action: p.action,
                 tools: p.missing.join(', '),
               })}
-            </p>
+            </Reason>
           ))}
         </>
       )}
@@ -293,7 +317,7 @@ function GroupCard({ group }: Readonly<{ group: HostGroup }>) {
   });
   return (
     <section className="flex flex-col gap-2 rounded-md border border-border bg-bg1 p-3 text-sm">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex min-h-8 items-start justify-between gap-2">
         <p className="truncate font-semibold">{group.name}</p>
         {canWrite && (
           <div className="flex shrink-0 gap-1">
@@ -319,14 +343,18 @@ function GroupCard({ group }: Readonly<{ group: HostGroup }>) {
           </div>
         )}
       </div>
-      <ul className="flex flex-wrap gap-1">
-        {group.hostIds.map((id) => (
-          <li key={id} className="rounded-full border border-border px-2 py-0.5 text-xs">
-            {nameOf(id)}
-          </li>
-        ))}
-        {group.hostIds.length === 0 && <li className="text-xs text-muted">{t('library.groups.empty')}</li>}
-      </ul>
+      <dl>
+        <CardField label={t('library.groups.members')}>
+          <ul className="flex flex-wrap gap-1">
+            {group.hostIds.map((id) => (
+              <li key={id} className="rounded-full border border-border px-2 py-0.5 text-xs">
+                {nameOf(id)}
+              </li>
+            ))}
+            {group.hostIds.length === 0 && <li className="text-xs text-muted">{t('library.groups.empty')}</li>}
+          </ul>
+        </CardField>
+      </dl>
       <Modal
         open={editing}
         title={t('library.groups.editTitle', { name: group.name })}
