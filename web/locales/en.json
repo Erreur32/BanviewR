@@ -43,7 +43,8 @@
     "approvals": "Approvals",
     "config": "Configuration",
     "log": "Log",
-    "library": "Library"
+    "library": "Library",
+    "allowlist": "Allow lists"
   },
   "roles": {
     "admin": "Admin",
@@ -1543,5 +1544,38 @@
     "sep": ": ",
     "instances": "Instances",
     "groupsLabel": "Groups"
+  },
+  "allowlist": {
+    "title": "Allow lists",
+    "intro": "Addresses and networks fail2ban never bans (ignoreip), on every instance side by side. Their identity comes from the local GeoIP files and Cloudflare's published list, bundled: no address is sent anywhere. To add or remove an entry, open its jail.",
+    "youEverywhere": "Your address ({{ip}}) is allowed on every instance.",
+    "alertsTitle_one": "To look at ({{count}})",
+    "alertsTitle_other": "To look at ({{count}})",
+    "alert": {
+      "youNowhere": "your address is allowed nowhere ({{hosts}}): a typo could ban you.",
+      "youPartial": "your address is not allowed on {{hosts}}: you can ban yourself there.",
+      "localPartial": "local network missing from the allow list of {{hosts}}.",
+      "provider": "known provider allowed on {{hosts}}: nothing coming through it is ever banned.",
+      "wide": "large public range allowed on {{hosts}}: a big part of the Internet is never banned."
+    },
+    "unread": "allow list not read ({{error}})",
+    "search": "Search an address, a provider",
+    "onlyDiff": "Only differences between instances",
+    "empty": "No entry.",
+    "identity": "Identity",
+    "absent": "Not on this instance",
+    "someJails_one": "{{count}} jail",
+    "someJails_other": "{{count}} jails",
+    "wideBadge": "very wide",
+    "kind": {
+      "loopback": "loopback",
+      "private": "private network",
+      "linkLocal": "link-local",
+      "cgnat": "CGNAT (Tailscale)",
+      "ula": "IPv6 local",
+      "public": "public",
+      "dns": "DNS name"
+    },
+    "size": "{{size}} addresses"
   }
 }

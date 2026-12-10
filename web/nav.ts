@@ -18,6 +18,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/approvals', label: 'nav.approvals', icon: 'approvals' },
       { to: '/jails', label: 'nav.jails', icon: 'jails' },
+      { to: '/allowlist', label: 'nav.allowlist', icon: 'allowlist' },
       { to: '/firewall', label: 'nav.firewall', icon: 'firewall' },
       { to: '/blocklists', label: 'nav.blocklists', icon: 'blocklists' },
       { to: '/config', label: 'nav.config', icon: 'config', adminOnly: true },

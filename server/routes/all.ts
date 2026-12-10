@@ -1,6 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { allowCompare } from '../../shared/allowlist.ts';
 import { okResponse } from '../../shared/api.ts';
 import {
   banEverywhereBody,
@@ -12,6 +13,7 @@ import {
   type UnreachableHost,
   unreachableHost,
 } from '../../shared/fail2ban.ts';
+import { compareAllowLists } from '../allowlist.ts';
 import { AppError } from '../appError.ts';
 import { canAccessHost } from '../auth/access.ts';
 import { readBanHistory, readBanStats, readThreats } from '../banEvents.ts';
@@ -20,6 +22,7 @@ import type { hosts } from '../db/schema.ts';
 import { located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, ok } from '../http.ts';
 import { changeBan, listJailRows } from '../jailOps.ts';
+import { ignoreOverview } from '../jailSettings.ts';
 
 const READ = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
 const MAX_ACTIVE = 5000;
@@ -54,6 +57,32 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
     );
     return { rows: answers.flat(), unreachable: down.sort((a, b) => a.hostId - b.hostId) };
   }
+
+  // Every instance's allow list (ignoreip) side by side: one read per jail on each, in parallel. An
+  // instance that cannot answer (agent without AGENT_CONFIG, offline) is listed with the reason.
+  app.get(
+    '/all/ignoreip',
+    { config: READ, schema: { response: { 200: okResponse({ compare: allowCompare }) } } },
+    async (req) => {
+      const lists = await Promise.all(
+        visible(req).map(async (host) => {
+          try {
+            return {
+              hostId: host.id,
+              name: host.name,
+              overview: await ignoreOverview(app.connect(host), req.ip),
+              error: null,
+            };
+          } catch (err) {
+            // Only our own errors say why: anything else may hold a server path
+            const error = err instanceof AppError ? err.message : 'Instance unavailable';
+            return { hostId: host.id, name: host.name, overview: null, error };
+          }
+        }),
+      );
+      return ok({ compare: compareAllowLists(lists, req.ip, app.geo.locate) });
+    },
+  );
 
   app.get(
     '/all/stats',
