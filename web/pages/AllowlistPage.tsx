@@ -2,6 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AllowAlert, AllowCompare, AllowInfo } from '../../shared/allowlist.ts';
+
+type AlertKind = AllowAlert['kind'];
+// Alerts about one entry of the table, shown on its row; the reader's own address stays on top
+const ROW_KINDS: AlertKind[] = ['localPartial', 'provider', 'wide'];
+
 import { api } from '../api.ts';
 import { Badge, Button, CheckboxField, ErrorText, Notice, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
@@ -31,16 +36,59 @@ function Identity({ info }: Readonly<{ info: AllowInfo }>) {
   );
 }
 
-// One alert: what, then where, in plain words
-function AlertLine({ alert, nameOf }: Readonly<{ alert: AllowAlert; nameOf: (id: number) => string }>) {
+// The reader's own address: the one alert worth a full line
+function YouAlert({ alert, nameOf }: Readonly<{ alert: AllowAlert; nameOf: (id: number) => string }>) {
   const { t } = useTranslation();
-  const hosts = alert.hostIds.map(nameOf).join(', ');
   return (
-    <Notice tone={alert.kind === 'localPartial' ? 'accent' : 'warn'}>
+    <Notice tone="warn">
       <span className="font-mono font-medium">{alert.entry}</span>
       {t('library.sep')}
-      {t(`allowlist.alert.${alert.kind}`, { hosts })}
+      {t(`allowlist.alert.${alert.kind}`, { hosts: alert.hostIds.map(nameOf).join(', ') })}
     </Notice>
+  );
+}
+
+// An entry's alerts, short on its row, the whole sentence in the tooltip
+function RowAlerts({ alerts, nameOf }: Readonly<{ alerts: AllowAlert[]; nameOf: (id: number) => string }>) {
+  const { t } = useTranslation();
+  return alerts.map((a) => (
+    <span key={a.kind} title={t(`allowlist.alert.${a.kind}`, { hosts: a.hostIds.map(nameOf).join(', ') })}>
+      <Badge tone={a.kind === 'localPartial' ? 'neutral' : 'warn'}>
+        {t(`allowlist.alertShort.${a.kind}`, { hosts: a.hostIds.map(nameOf).join(', ') })}
+      </Badge>
+    </span>
+  ));
+}
+
+// One line of counters, one per kind of alert: a click shows only those entries
+function AlertFilter({
+  counts,
+  value,
+  onChange,
+}: Readonly<{ counts: Map<AlertKind, number>; value: AlertKind | null; onChange: (kind: AlertKind | null) => void }>) {
+  const { t } = useTranslation();
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  if (total === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="font-semibold">{t('allowlist.alertsTitle', { count: total })}</span>
+      {ROW_KINDS.filter((k) => counts.get(k)).map((k) => (
+        <button
+          key={k}
+          type="button"
+          aria-pressed={value === k}
+          onClick={() => onChange(value === k ? null : k)}
+          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs ${value === k ? 'border-accent bg-accent/15' : 'border-border hover:bg-bg2'}`}
+        >
+          {t(`allowlist.alertFilter.${k}`)} ({counts.get(k)})
+        </button>
+      ))}
+      {value && (
+        <button type="button" className="cursor-pointer text-xs text-muted underline" onClick={() => onChange(null)}>
+          {t('allowlist.alertFilter.all')}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -52,13 +100,19 @@ export function AllowlistPage() {
   });
   const [search, setSearch] = useState('');
   const [onlyDiff, setOnlyDiff] = useState(false);
+  const [alertKind, setAlertKind] = useState<AlertKind | null>(null);
   const data = compare.data?.compare;
+  const rowAlerts = (data?.alerts ?? []).filter((a) => ROW_KINDS.includes(a.kind));
+  const alertsOf = (entry: string) => rowAlerts.filter((a) => a.entry === entry);
+  const counts = new Map<AlertKind, number>();
+  for (const a of rowAlerts) counts.set(a.kind, (counts.get(a.kind) ?? 0) + 1);
   const readable = data?.hosts.filter((h) => !h.error) ?? [];
   const nameOf = (id: number) => data?.hosts.find((h) => h.hostId === id)?.name ?? `#${id}`;
   const needle = search.trim().toLowerCase();
   const shown = (data?.entries ?? []).filter(
     (e) =>
       (!onlyDiff || e.on.length < readable.length) &&
+      (!alertKind || rowAlerts.some((a) => a.entry === e.entry && a.kind === alertKind)) &&
       (!needle ||
         e.entry.toLowerCase().includes(needle) ||
         [e.info.org, e.info.provider].some((v) => v?.toLowerCase().includes(needle))),
@@ -80,14 +134,11 @@ export function AllowlistPage() {
           {data.you.coveredOn.length > 0 && data.you.notCoveredOn.length === 0 && (
             <Notice tone="ok">{t('allowlist.youEverywhere', { ip: data.you.ip })}</Notice>
           )}
-          {data.alerts.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-sm font-semibold">{t('allowlist.alertsTitle', { count: data.alerts.length })}</h2>
-              {data.alerts.map((a) => (
-                <AlertLine key={`${a.kind}-${a.entry}`} alert={a} nameOf={nameOf} />
-              ))}
-            </div>
-          )}
+          {data.alerts
+            .filter((a) => !ROW_KINDS.includes(a.kind))
+            .map((a) => (
+              <YouAlert key={a.kind} alert={a} nameOf={nameOf} />
+            ))}
           {data.hosts
             .filter((h) => h.error)
             .map((h) => (
@@ -97,6 +148,7 @@ export function AllowlistPage() {
                 {t('allowlist.unread', { error: h.error })}
               </p>
             ))}
+          <AlertFilter counts={counts} value={alertKind} onChange={setAlertKind} />
           <div className="flex flex-wrap items-center gap-4">
             <input
               type="search"
@@ -121,6 +173,11 @@ export function AllowlistPage() {
                   <td className="font-mono text-sm">{e.entry}</td>
                   <td>
                     <Identity info={e.info} />
+                    {alertsOf(e.entry).length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1 text-xs">
+                        <RowAlerts alerts={alertsOf(e.entry)} nameOf={nameOf} />
+                      </div>
+                    )}
                   </td>
                   {readable.map((h) => {
                     const on = e.on.find((o) => o.hostId === h.hostId);

@@ -9,6 +9,9 @@ import {
   agentCompose,
   agentInstallCommand,
   agentUpdateCommand,
+  buildCentralUrl,
+  type CentralChoice,
+  type CentralWay,
   effectiveRights,
   FULL_RIGHTS,
   presetOf,
@@ -388,12 +391,89 @@ function rightsSummary(t: TFunction, rights: AgentRights, way: AgentWay) {
   return preset === 'custom' ? list : `${t(`instances.agent.rights.preset.${preset}`)} (${list})`;
 }
 
+type AgentTls = { port: number; fingerprint: string };
+
+// How the agent reaches this server: a domain in https (through a reverse proxy); an IP and port in
+// https with this server's own certificate, pinned (AGENT_TLS_PORT); or an IP and port in plain http
+// when the path is trusted (LAN, VPN)
+function CentralPicker({
+  value,
+  onChange,
+  tls,
+}: Readonly<{
+  value: CentralChoice;
+  onChange: (value: CentralChoice) => void;
+  tls: AgentTls | null | undefined;
+}>) {
+  const { t } = useTranslation();
+  const set = (change: Partial<CentralChoice>) => onChange({ ...value, ...change });
+  // The https port is this server's AGENT_TLS_PORT; the http one, the page's own
+  const pick = (way: CentralWay) =>
+    set({ way, port: way === 'ipTls' && tls ? String(tls.port) : window.location.port || '3025' });
+  return (
+    <fieldset className="mb-3 space-y-2">
+      <legend className="mb-1 text-sm text-muted">{t('instances.agent.centralUrl')}</legend>
+      <Segmented
+        label={t('instances.agent.centralUrl')}
+        value={value.way}
+        onChange={pick}
+        options={(['domain', 'ipTls', 'ip'] as const).map((v) => ({
+          value: v,
+          label: t(`instances.agent.central.${v}`),
+        }))}
+      />
+      {value.way === 'domain' ? (
+        <TextField
+          label={t('instances.agent.central.domainLabel')}
+          hint={t('instances.agent.centralHint')}
+          value={value.domainUrl}
+          onChange={(e) => set({ domainUrl: e.target.value })}
+        />
+      ) : (
+        <div className="grid grid-cols-[1fr_7rem] gap-2">
+          <TextField
+            label={t('instances.agent.central.ipLabel')}
+            value={value.ip}
+            onChange={(e) => set({ ip: e.target.value })}
+          />
+          <TextField
+            label={t('instances.agent.central.portLabel')}
+            value={value.port}
+            inputMode="numeric"
+            onChange={(e) => set({ port: e.target.value.replace(/\D/g, '').slice(0, 5) })}
+          />
+        </div>
+      )}
+      {value.way === 'ipTls' &&
+        (tls ? (
+          <Notice tone="ok">
+            {t('instances.agent.central.pinned')} <code className="break-all font-mono text-xs">{tls.fingerprint}</code>
+          </Notice>
+        ) : (
+          <Notice tone="warn">{t('instances.agent.central.tlsOff')}</Notice>
+        ))}
+      {value.way === 'ip' && <Notice tone="warn">{t('instances.agent.central.plainWarning')}</Notice>}
+    </fieldset>
+  );
+}
+
 // Shown once: the server only keeps the code's hash. A new code from an instance row comes
 // without choices: they are asked here, open.
 function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => void }) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
-  const [central, setCentral] = useState(window.location.origin);
+  const [centralChoice, setCentralChoice] = useState<CentralChoice>({
+    way: 'domain',
+    domainUrl: window.location.origin,
+    ip: window.location.hostname,
+    port: window.location.port || '3025',
+  });
+  const tls = useQuery({
+    queryKey: ['agents', 'tls'],
+    queryFn: () => api.get<{ tls: AgentTls | null }>('/agents/tls'),
+  }).data?.tls;
+  const central = buildCentralUrl(centralChoice);
+  const pin = centralChoice.way === 'ipTls' ? (tls?.fingerprint ?? null) : null;
   const [way, setWay] = useState<AgentWay>(agent.way ?? 'binary');
   const [rights, setRights] = useState<AgentRights>(agent.rights ?? READ_ONLY_RIGHTS);
   const [choosing, setChoosing] = useState(!agent.way);
@@ -401,8 +481,8 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
   const effective = effectiveRights(rights);
   const binary = way === 'binary';
   const text = binary
-    ? agentInstallCommand(central, agent.code, version, effective)
-    : agentCompose(central, agent.code, effective);
+    ? agentInstallCommand(central, agent.code, version, effective, pin)
+    : agentCompose(central, agent.code, effective, pin);
   // The clipboard API only exists on HTTPS or localhost, the field stays selectable otherwise
   const canCopy = window.isSecureContext && 'clipboard' in navigator;
 
@@ -456,12 +536,7 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
           <Notice>{t('instances.agent.dockerWarning')}</Notice>
         </div>
       )}
-      <TextField
-        label={t('instances.agent.centralUrl')}
-        hint={t('instances.agent.centralHint')}
-        value={central}
-        onChange={(e) => setCentral(e.target.value)}
-      />
+      <CentralPicker value={centralChoice} onChange={setCentralChoice} tls={tls} />
       <textarea
         readOnly
         value={text}
