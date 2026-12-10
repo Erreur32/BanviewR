@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.1] - 2026-12-10
+
+### For users
+
+- **Agent rights in two clicks.** **Add an agent** now offers **Read only** (the default: bans, configuration with secrets masked and fail2ban's log visible, nothing changed on the machine, binary agent kept up to date), **Full access** (also bans, jail actions, configuration changes and blocklists) or **Custom**. In Custom, the configuration is two boxes, read and change, instead of a list whose "No access" left the Config page and the Library blind to the machine.
+
 ## [0.48.0] - 2026-12-10
 
 ### For users

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { agentCompose, agentInstallCommand, agentUpdateCommand, NO_RIGHTS, sameMachine } from './agentSetup.ts';
+import {
+  agentCompose,
+  agentInstallCommand,
+  agentUpdateCommand,
+  FULL_RIGHTS,
+  NO_RIGHTS,
+  presetOf,
+  READ_ONLY_RIGHTS,
+  sameMachine,
+} from './agentSetup.ts';
 
 const ALL = { write: true, config: 'write', blocklists: true, logs: true, autoUpdate: true } as const;
 // The uncommented lines of a compose file, indentation dropped
@@ -95,5 +104,17 @@ describe('agentUpdateCommand', () => {
       'curl -fsSL https://github.com/Erreur32/BanviewR/releases/download/v0.41.0/install-agent.sh | sh -s -- --version 0.41.0 --upgrade',
     );
     expect(agentUpdateCommand('container', '0.41.0')).toBe('docker compose pull && docker compose up -d');
+  });
+});
+
+describe('presetOf', () => {
+  it('names the usual choices, auto-update left aside on Docker', () => {
+    expect(presetOf(READ_ONLY_RIGHTS, 'binary')).toBe('readOnly');
+    expect(presetOf(FULL_RIGHTS, 'binary')).toBe('full');
+    expect(presetOf({ ...FULL_RIGHTS, autoUpdate: false }, 'binary')).toBe('custom');
+    expect(presetOf({ ...FULL_RIGHTS, autoUpdate: false }, 'docker')).toBe('full');
+    expect(presetOf(NO_RIGHTS, 'binary')).toBe('custom');
+    // Read only shows the files: the Library and the Config page see the machine
+    expect(agentCompose('https://c', 'bvre_abc', READ_ONLY_RIGHTS)).toContain('\n      AGENT_CONFIG: "read"');
   });
 });
