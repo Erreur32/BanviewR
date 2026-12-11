@@ -10,7 +10,8 @@
     "cancel": "Annuler",
     "delete": "Supprimer",
     "confirm": "Confirmer ?",
-    "refresh": "Actualiser"
+    "refresh": "Actualiser",
+    "retrying": "Nouvel essai..."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -197,7 +198,11 @@
       "indigo": "Indigo",
       "teal": "Sarcelle",
       "graphite": "Graphite (gris)"
-    }
+    },
+    "closedNotes": "Réafficher les notes fermées",
+    "closedNotesHint": "Les notes fermées avec leur croix (confidentialité, conseils) restent fermées dans ce navigateur.",
+    "closedNotesShown_one": "{{count}} note réaffichée",
+    "closedNotesShown_other": "{{count}} notes réaffichées"
   },
   "users": {
     "title": "Utilisateurs",

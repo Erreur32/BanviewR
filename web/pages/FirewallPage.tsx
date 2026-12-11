@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { FirewallAlignment, FirewallAudit } from '../../shared/firewall.ts';
 import { api } from '../api.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
-import { Badge, Button, Card, ErrorText, Table } from '../components/ui.tsx';
-import { errorText } from '../errors.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Button, Card, Table } from '../components/ui.tsx';
 import { notify } from '../stores/notificationStore.ts';
 import { IpLink } from './JailsPage.tsx';
 
@@ -68,7 +68,7 @@ function HostFirewall({ hostId }: { hostId: number }) {
             </Badge>
           ))}
       </div>
-      <ErrorText>{query.error && errorText(t, query.error)}</ErrorText>
+      <QueryStatus query={query} />
       {unreadable && <p className="text-sm text-danger">{t('firewall.unreadable')}</p>}
 
       {audit?.alignment && <AlignmentCard alignment={audit.alignment} />}

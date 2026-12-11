@@ -10,6 +10,7 @@ import {
 } from '../../../shared/notifications.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
+import { QueryStatus } from '../../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
@@ -17,6 +18,7 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
+  Notice,
   Table,
   TextField,
 } from '../../components/ui.tsx';
@@ -438,8 +440,10 @@ export function NotificationsPage() {
         <Button onClick={() => setCreating(true)}>{t('notifications.addButton')}</Button>
       </div>
       <p className="text-sm text-muted">{t('notifications.intro')}</p>
-      <p className="rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm">{t('notifications.privacy')}</p>
-      <ErrorText>{list.error && errorText(t, list.error)}</ErrorText>
+      <Notice tone="accent" dismiss="notifications.privacy">
+        {t('notifications.privacy')}
+      </Notice>
+      <QueryStatus query={list} />
       {list.data &&
         (list.data.webhooks.length === 0 ? (
           <p className="text-sm text-muted">{t('notifications.empty')}</p>

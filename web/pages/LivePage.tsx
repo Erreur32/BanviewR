@@ -9,8 +9,8 @@ import { BarAxis, Legend, StackedBars, Swatch } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
-import { Button, Card, ErrorText, Table } from '../components/ui.tsx';
-import { errorText } from '../errors.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Button, Card, Table } from '../components/ui.tsx';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { banKey, mergeFeed, minuteColumns, minuteKey } from '../live.ts';
@@ -97,7 +97,9 @@ function HostLive({ hostId }: { hostId: number }) {
           {paused ? t('live.resume') : t('live.pause')}
         </Button>
       </div>
-      <ErrorText>{error && errorText(t, error)}</ErrorText>
+      <QueryStatus
+        query={{ error, isPending: active.isPending, isFetching: active.isFetching || history.isFetching }}
+      />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>

@@ -25,7 +25,11 @@ export function ConfigAccessNotice({
   const { t } = useTranslation();
   const issues = access.blocked.length > 0 ? access.blocked : access.warnings;
   if (issues.length === 0) {
-    return <Notice tone="ok">{t(`configAccess.full.${purpose}`)}</Notice>;
+    return (
+      <Notice tone="ok" dismiss={`configAccess.full.${purpose}`}>
+        {t(`configAccess.full.${purpose}`)}
+      </Notice>
+    );
   }
   const title = access.blocked.length > 0 ? `configAccess.blocked.${purpose}` : 'configAccess.partial';
   return (

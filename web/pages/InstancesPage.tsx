@@ -23,6 +23,7 @@ import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { useHost } from '../components/HostSwitch.tsx';
 import { type IconName, NavIcon } from '../components/NavIcon.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
@@ -160,7 +161,7 @@ function EmbeddedCard() {
 
   return (
     <Card title={t('instances.embedded.title')}>
-      <ErrorText>{query.error && errorText(t, query.error)}</ErrorText>
+      <QueryStatus query={query} />
       {embedded && query.data && (
         <div className="space-y-2 text-sm">
           <p>
@@ -1241,8 +1242,7 @@ export function InstancesPage() {
       <p className="text-sm text-muted">{t('instances.intro')}</p>
       <DetectionCard />
       {isAdmin && <EmbeddedCard />}
-      <ErrorText>{hosts.error && errorText(t, hosts.error)}</ErrorText>
-      {hosts.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={hosts} />
       {hosts.data && (
         <Table columns={['', t('instances.name'), t('instances.status'), t('instances.paths'), '']}>
           {hosts.data.hosts.map((host) => (

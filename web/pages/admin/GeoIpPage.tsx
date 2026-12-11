@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { GeoDbStatus } from '../../../shared/geoip.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
-import { Badge, Button, Card, CheckboxField, ConfirmButton, ErrorText, Table } from '../../components/ui.tsx';
+import { QueryStatus } from '../../components/QueryStatus.tsx';
+import { Badge, Button, Card, CheckboxField, ConfirmButton, Table } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
@@ -71,7 +72,7 @@ export function GeoIpPage() {
     <div className="max-w-3xl space-y-4">
       <h1 className="text-xl font-semibold">{t('geoip.title')}</h1>
       <p className="text-sm text-muted">{t('geoip.intro')}</p>
-      <ErrorText>{status.error && errorText(t, status.error)}</ErrorText>
+      <QueryStatus query={status} />
       {status.data && (
         <Table columns={[t('geoip.database'), t('geoip.state'), t('geoip.type'), t('geoip.builtAt')]}>
           {status.data.databases.map((db) => (

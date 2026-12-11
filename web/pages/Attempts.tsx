@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { AttemptsResult } from '../../shared/logs.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
-import { Badge, ErrorText, Table } from '../components/ui.tsx';
-import { errorText } from '../errors.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Table } from '../components/ui.tsx';
 import { IpLink } from './JailsPage.tsx';
 import { LogUnreadable } from './LogPage.tsx';
 
@@ -48,8 +48,7 @@ export function Attempts({ hostId }: Readonly<{ hostId: number }>) {
   return (
     <div className="space-y-3">
       <p className="max-w-4xl text-sm text-muted">{t('attempts.intro')}</p>
-      <ErrorText>{result.error && errorText(t, result.error)}</ErrorText>
-      {result.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={result} />
       {data && !data.readable && <LogUnreadable path={null} />}
       {data?.readable &&
         (rows.length === 0 ? (

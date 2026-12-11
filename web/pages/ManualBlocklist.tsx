@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { BlocklistRow, HoldingResult, ManualAddResult, ManualEntryRow } from '../../shared/blocklists.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Badge, Button, Card, ErrorText, SelectField, Table, TextAreaField, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { useHostWritable } from '../hosts.ts';
@@ -168,7 +169,7 @@ export function ManualBlocklist({ hostId }: Readonly<{ hostId: number }>) {
           <span className="font-mono text-muted">{list.set}</span>
         </p>
       )}
-      <ErrorText>{manual.error && errorText(t, manual.error)}</ErrorText>
+      <QueryStatus query={manual} />
       {canWrite && <AddForm hostId={hostId} />}
       {list && (
         <div className="mt-4 space-y-3">
@@ -240,7 +241,7 @@ export function IpBlocklistsCard({ hostId, ip }: { hostId: number; ip: string })
 
   return (
     <Card title={t('manual.ipCardTitle')}>
-      <ErrorText>{holding.error && errorText(t, holding.error)}</ErrorText>
+      <QueryStatus query={holding} />
       {holding.data && (
         <div className="space-y-3 text-sm">
           {lists.length === 0 ? (

@@ -21,3 +21,36 @@ export function usePersisted<T extends string>(key: string, allowed: readonly T[
   };
   return [value, change] as const;
 }
+
+// Notes a user closed (privacy notes, hints), remembered in this browser; Preferences shows them again
+const NOTICE_PREFIX = 'bvr.notice.';
+
+export function useDismissed(key: string | undefined) {
+  const [closed, setClosed] = useState(() => {
+    try {
+      return key !== undefined && localStorage.getItem(NOTICE_PREFIX + key) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const close = () => {
+    setClosed(true);
+    try {
+      if (key !== undefined) localStorage.setItem(NOTICE_PREFIX + key, '1');
+    } catch {
+      // Private window: closed for this page only
+    }
+  };
+  return [closed, close] as const;
+}
+
+// Every closed note shown again; returns how many there were
+export function showClosedNotices() {
+  try {
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith(NOTICE_PREFIX));
+    for (const k of keys) localStorage.removeItem(k);
+    return keys.length;
+  } catch {
+    return 0;
+  }
+}

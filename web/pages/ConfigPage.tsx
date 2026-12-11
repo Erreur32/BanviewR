@@ -5,12 +5,14 @@ import type { ConfigCopyResult, ConfigFile, SplitJailLocalResult } from '../../s
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
   Card,
   ConfirmButton,
   ErrorText,
+  Loading,
   Modal,
   SelectField,
   TextAreaField,
@@ -54,7 +56,7 @@ function SplitJailLocal({ hostId, onClose }: Readonly<{ hostId: number; onClose:
     <div className="space-y-3 text-sm">
       <p className="text-muted">{t('config.split.intro')}</p>
       <ErrorText>{(plan.error && errorText(t, plan.error)) || (apply.error && errorText(t, apply.error))}</ErrorText>
-      {plan.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      {plan.isPending && <Loading />}
       {plan.data && (
         <ul className="max-h-96 divide-y divide-border overflow-y-auto rounded-md border border-border">
           {plan.data.jails.map((j) => (
@@ -451,7 +453,7 @@ function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
   }
   return (
     <div className="space-y-4">
-      <ErrorText>{listing.error && errorText(t, listing.error)}</ErrorText>
+      <QueryStatus query={listing} />
       {listing.data && writable.length < 2 && canWrite && (
         <p className="rounded-md border border-border bg-bg1 px-4 py-3 text-sm text-muted">
           {t(agentReadOnly ? 'config.agentRead' : 'config.notWritable')}

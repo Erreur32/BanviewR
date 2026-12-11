@@ -5,6 +5,7 @@ import type { Role, UserRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../../auth.ts';
 import { Avatar } from '../../components/Avatar.tsx';
+import { QueryStatus } from '../../components/QueryStatus.tsx';
 import { Badge, Button, ConfirmButton, ErrorText, Modal, SelectField, Table, TextField } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
@@ -278,8 +279,7 @@ export function UsersPage() {
         <Button onClick={() => setCreating(true)}>{t('users.addButton')}</Button>
       </div>
       <p className="text-sm text-muted">{t('users.intro')}</p>
-      <ErrorText>{users.error && errorText(t, users.error)}</ErrorText>
-      {users.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={users} />
       {users.data && (
         <Table columns={[t('auth.username'), t('users.role'), t('users.createdAt'), t('users.lastLogin'), '']}>
           {users.data.users.map((user) => (

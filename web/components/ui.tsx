@@ -7,6 +7,7 @@ import type {
 } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDismissed } from '../persisted.ts';
 
 export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
   return (
@@ -129,9 +130,29 @@ const NOTICE_TONES = {
 // A line of context above a page part: a warning, a confirmation, a privacy note
 export function Notice({
   tone = 'warn',
+  dismiss,
   children,
-}: Readonly<{ tone?: keyof typeof NOTICE_TONES; children: ReactNode }>) {
-  return <div className={`rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[tone]}`}>{children}</div>;
+}: Readonly<{ tone?: keyof typeof NOTICE_TONES; dismiss?: string; children: ReactNode }>) {
+  const { t } = useTranslation();
+  // A note that is not essential (privacy, hint) gets a cross and stays closed in this browser
+  const [closed, close] = useDismissed(dismiss);
+  if (closed) return null;
+  return (
+    <div className={`flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[tone]}`}>
+      <div className="min-w-0 flex-1">{children}</div>
+      {dismiss !== undefined && (
+        <button
+          type="button"
+          onClick={close}
+          aria-label={t('common.close')}
+          title={t('common.close')}
+          className="-mr-1 shrink-0 rounded px-1 leading-none opacity-70 hover:opacity-100"
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
 }
 
 // Horizontal scroll on small screens, header cells from `columns`
@@ -336,5 +357,30 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
         <Card title={title}>{children}</Card>
       </div>
     </main>
+  );
+}
+
+// Something is on its way: a turning ring, so a slow answer does not look like a broken page
+export function Spinner({ className = 'size-4' }: Readonly<{ className?: string }>) {
+  return (
+    <svg
+      className={`${className} shrink-0 animate-spin text-accent`}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Loading({ label }: Readonly<{ label?: string }>) {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className="mb-4 flex items-center gap-2 text-sm text-muted">
+      <Spinner />
+      {label ?? t('common.loading')}
+    </p>
   );
 }

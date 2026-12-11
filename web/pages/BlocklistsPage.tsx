@@ -10,6 +10,7 @@ import {
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
@@ -119,9 +120,11 @@ function AddForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () => vo
         onChange={(e) => setUrl(e.target.value)}
         required
       />
-      <p className="mb-4 rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-xs text-muted">
-        {t('blocklists.privacy')}
-      </p>
+      <div className="mb-4">
+        <Notice tone="accent" dismiss="blocklists.privacy">
+          <span className="text-xs text-muted">{t('blocklists.privacy')}</span>
+        </Notice>
+      </div>
       <CheckboxField label={t('blocklists.enableNow')} checked={enable} onChange={(e) => setEnable(e.target.checked)} />
       <div className="mt-4 flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onDone}>
@@ -401,7 +404,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
   return (
     <div className="space-y-3">
       {tabs}
-      <ErrorText>{lists.error && errorText(t, lists.error)}</ErrorText>
+      <QueryStatus query={lists} />
       {noIpset && <Notice>{t('firewallSets.noIpset')}</Notice>}
       {isAgent && !hostWritable && (
         <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('blocklists.agentOff')}</p>

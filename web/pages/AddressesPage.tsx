@@ -9,9 +9,9 @@ import { useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailsByHost } from '../components/HostTag.tsx';
 import { IpOrigin, useCountryName } from '../components/IpOrigin.tsx';
-import { Card, ErrorText, Segmented, Table, TextField } from '../components/ui.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Card, Segmented, Table, TextField } from '../components/ui.tsx';
 import { LEVEL_STYLE, SEVERITY_LEVELS, severityOf } from '../dashboard.ts';
-import { errorText } from '../errors.ts';
 import { hostBase } from '../hosts.ts';
 import { bansKey, IpLink } from './JailsPage.tsx';
 
@@ -87,7 +87,7 @@ function HostAddresses({ hostId }: { hostId: number }) {
           </Link>
         </p>
       )}
-      <ErrorText>{threats.error && errorText(t, threats.error)}</ErrorText>
+      <QueryStatus query={threats} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <button
@@ -116,7 +116,6 @@ function HostAddresses({ hostId }: { hostId: number }) {
         ))}
       </div>
 
-      {threats.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {threats.data &&
         (shown.length === 0 ? (
           <Card>
