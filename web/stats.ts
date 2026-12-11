@@ -43,7 +43,7 @@ export function foldSlots(slots: { at: number; bans: number; jail?: string }[], 
     }
   }
 
-  const dates = [...perDay.keys()].sort();
+  const dates = [...perDay.keys()].sort((a, b) => a.localeCompare(b));
   const days = [];
   const [first, last] = [dates[0], dates.at(-1)];
   if (first && last) {

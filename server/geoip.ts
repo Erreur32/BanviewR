@@ -144,7 +144,7 @@ export function openGeoIp(dir: string | null) {
     for (const kind of kinds) {
       const data = await fetchDbIp(kind, new Date());
       // Must open before it replaces a working file
-      new Reader(data);
+      if (!new Reader(data).metadata) throw new Error(`Unreadable ${kind} database`);
       writeFileSync(`${file(kind)}.tmp`, data);
       renameSync(`${file(kind)}.tmp`, file(kind));
     }
