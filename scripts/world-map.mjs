@@ -1,6 +1,6 @@
 // Builds web/world.json from Natural Earth 1:110m countries (public domain), run by hand:
 //   curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson
-//   node scripts/world-map.mjs ne_110m_admin_0_countries.geojson
+//   node scripts/world-map.mjs
 // Equirectangular, 2 units per degree, Antarctica left out: 720 x 284.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -11,7 +11,9 @@ const r = (n) => Math.round(n * 10) / 10;
 const ring = (points) =>
   `M${points.map(([lon, lat]) => `${r((lon + 180) * SCALE)},${r((TOP - Math.max(BOTTOM, lat)) * SCALE)}`).join('L')}Z`;
 
-const geo = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+// The file downloaded by the curl above, in the current folder: no path is taken from the command line
+const INPUT = 'ne_110m_admin_0_countries.geojson';
+const geo = JSON.parse(readFileSync(INPUT, 'utf8'));
 const countries = geo.features
   .filter((f) => f.properties.ISO_A2_EH !== 'AQ')
   .map((f) => {
