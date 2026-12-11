@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-11
+
+### For users
+
+- **Site icons in "Most attacked domains"** (Stats page), ported from LogviewR. Off by default: an admin ticks **Show the sites' icons** under the card. The server then fetches each listed site's icon from the site itself (home page, then `/favicon.ico`), so LAN-only sites get their real icon; the browser never calls the sites and no third-party icon service is used. Only sites already in the ban history are fetched, never the machine itself, link-local or multicast addresses, redirects stay on the same site, answers are images only, size and time are capped, and each icon is kept a week (a day when none was found). The switch is written to the audit log. Without an icon, the site's first letter shows.
+
 ## [0.56.2] - 2026-12-11
 
 ### Fixed

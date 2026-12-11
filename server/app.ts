@@ -31,6 +31,7 @@ import { blocklistRoutes } from './routes/blocklists.ts';
 import { configRoutes } from './routes/config.ts';
 import { configLibraryRoutes } from './routes/configLibrary.ts';
 import { embeddedRoutes } from './routes/embedded.ts';
+import { faviconRoutes } from './routes/favicons.ts';
 import { firewallSetRoutes } from './routes/firewallSets.ts';
 import { geoipRoutes } from './routes/geoip.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -206,6 +207,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(hostRoutes);
       await api.register(jailRoutes);
       await api.register(allRoutes);
+      await api.register(faviconRoutes);
       await api.register(mcpRoutes);
       await api.register(geoipRoutes);
       await api.register(ipRoutes);
