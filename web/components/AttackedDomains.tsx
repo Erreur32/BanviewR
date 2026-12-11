@@ -20,7 +20,6 @@ export function AttackedDomains({ hostId, days }: Readonly<{ hostId: number; day
   return (
     <Card title={t('domains.title')}>
       <p className="mb-3 text-xs text-muted">{t('domains.hint')}</p>
-      {data.unread > 0 && <p className="mb-3 text-xs text-warn">{t('domains.unread', { count: data.unread })}</p>}
       {data.domains.length === 0 ? (
         <p className="text-sm text-muted">{t('domains.none')}</p>
       ) : (
@@ -46,7 +45,7 @@ export function AttackedDomains({ hostId, days }: Readonly<{ hostId: number; day
                   ))}
                 </span>
               </td>
-              <td className="max-w-72 text-xs text-muted">
+              <td className="!w-[45%] min-w-80 max-w-0 text-xs text-muted">
                 {d.paths.map((p) => (
                   <span key={p.path} className="block truncate font-mono" title={p.path}>
                     {p.path} <span className="text-[10px]">×{p.bans}</span>
