@@ -43,3 +43,27 @@ export function JailWithHost({ name }: Readonly<{ name: string }>) {
     </span>
   );
 }
+
+// Several "instance/jail" names: one tag per instance, its jails after it
+export function JailsByHost({ names }: Readonly<{ names: string[] }>) {
+  const list = useQuery(hostsQuery).data?.hosts ?? [];
+  const groups = new Map<string, { hostId?: number; jails: string[] }>();
+  for (const name of names) {
+    const cut = name.lastIndexOf('/');
+    const host = cut < 0 ? undefined : list.find((h) => h.name === name.slice(0, cut));
+    const key = host ? String(host.id) : '';
+    const group = groups.get(key) ?? { hostId: host?.id, jails: [] };
+    group.jails.push(host ? name.slice(cut + 1) : name);
+    groups.set(key, group);
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {[...groups].map(([key, g]) => (
+        <span key={key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {g.hostId !== undefined && <HostTag hostId={g.hostId} />}
+          {g.jails.join(', ')}
+        </span>
+      ))}
+    </span>
+  );
+}

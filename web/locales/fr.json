@@ -1765,7 +1765,6 @@
   "domains": {
     "title": "Domaines les plus attaqués",
     "hint": "Lu localement dans les lignes de journal que fail2ban garde avec chaque ban (jails web). Rien n’est envoyé.",
-    "unread": "{{count}} bans pas encore lus : leur instance a un agent antérieur à 0.54.0, ou fail2ban ne les garde plus.",
     "none": "Aucun ban de la période ne nomme un site (jails ssh, mail…).",
     "domain": "Domaine",
     "bans": "Bans",
