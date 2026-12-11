@@ -7,7 +7,7 @@ import type { LocatedBan, ThreatRow } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
-import { JailWithHost } from '../components/HostTag.tsx';
+import { JailsByHost } from '../components/HostTag.tsx';
 import { IpOrigin, useCountryName } from '../components/IpOrigin.tsx';
 import { Card, ErrorText, Segmented, Table, TextField } from '../components/ui.tsx';
 import { LEVEL_STYLE, SEVERITY_LEVELS, severityOf } from '../dashboard.ts';
@@ -152,11 +152,7 @@ function HostAddresses({ hostId }: { hostId: number }) {
                   </td>
                   <td className="font-mono">{row.bans}</td>
                   <td className="text-xs text-muted">
-                    <span className="flex flex-wrap gap-x-2 gap-y-1">
-                      {row.jails.map((jail) => (
-                        <JailWithHost key={jail} name={jail} />
-                      ))}
-                    </span>
+                    <JailsByHost names={row.jails} />
                   </td>
                   <td className="whitespace-nowrap text-xs text-muted">{formatDate(row.firstBanAt)}</td>
                   <td className="whitespace-nowrap text-xs text-muted">{formatDate(row.lastBanAt)}</td>

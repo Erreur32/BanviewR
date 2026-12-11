@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **No false warning under "Most attacked domains".** The Stats card no longer says that some bans were "not read yet" because of an old agent: the count also took in bans whose log lines fail2ban no longer keeps, so it showed up with every agent up to date. The card now only lists the sites.
 - **Wider "Most tried paths" column** in the same card: it takes almost half of the table, so long paths are no longer cut short.
+- **One machine tag per group of jails** in the Jails column of "Most attacked domains" and of the Addresses page: the jails of one instance follow its tag, instead of the tag repeated before each jail.
 
 ## [0.56.1] - 2026-12-10
 
