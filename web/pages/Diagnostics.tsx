@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { DiagnosticCheck, DiagnosticResult } from '../../shared/diagnostics.ts';
 import { api } from '../api.ts';
-import { Badge, Button, ErrorText, Modal } from '../components/ui.tsx';
-import { errorText } from '../errors.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Button, Modal } from '../components/ui.tsx';
 
 const TONES = { ok: 'ok', info: 'neutral', warn: 'warn', fail: 'danger' } as const;
 
@@ -37,8 +37,7 @@ export function DiagnosticsModal({
   return (
     <Modal open title={t('diagnostics.title', { name })} onClose={onClose} size="lg">
       <div className="space-y-3">
-        <ErrorText>{result.error && errorText(t, result.error)}</ErrorText>
-        {result.isPending && <p className="text-muted">{t('diagnostics.running')}</p>}
+        <QueryStatus query={result} label={t('diagnostics.running')} />
         {data && (
           <ul className="space-y-3">
             {data.checks.map((check) => (

@@ -5,6 +5,7 @@ import type { ConfigTemplate, TemplatePushResult } from '../../shared/config.ts'
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { NavIcon } from '../components/NavIcon.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Button, ConfirmButton, ErrorText, Modal, TextAreaField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
@@ -234,8 +235,7 @@ export function LibraryPage() {
         </Button>
       </div>
       <p className="text-sm text-muted">{t('library.intro')}</p>
-      <ErrorText>{templates.error && errorText(t, templates.error)}</ErrorText>
-      {templates.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={templates} />
       {templates.data?.templates.length === 0 && (
         <p className="rounded-md border border-border border-dashed p-6 text-center text-sm text-muted">
           {t('library.empty')}

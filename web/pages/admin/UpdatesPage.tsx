@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { UpdateStatus } from '../../../shared/updates.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
-import { Badge, Button, Card, CheckboxField, ErrorText } from '../../components/ui.tsx';
+import { QueryStatus } from '../../components/QueryStatus.tsx';
+import { Badge, Button, Card, CheckboxField } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 import { updatesQuery } from '../../updates.ts';
@@ -32,7 +33,7 @@ export function UpdatesPage() {
   return (
     <div className="max-w-3xl space-y-4">
       <h1 className="text-xl font-semibold">{t('updates.title')}</h1>
-      <ErrorText>{status.error && errorText(t, status.error)}</ErrorText>
+      <QueryStatus query={status} />
       {s && (
         <Card title={t('updates.cardTitle')}>
           <p className="mb-3 text-sm">

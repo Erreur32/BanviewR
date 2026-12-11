@@ -15,6 +15,7 @@ import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { useHost } from '../components/HostSwitch.tsx';
 import { NavIcon } from '../components/NavIcon.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Button, ConfirmButton, ErrorText, Modal, SelectField, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
@@ -289,8 +290,7 @@ export function MachinesSection() {
     <div className="space-y-2">
       <h2 className="text-sm font-semibold">{t('library.machines.title')}</h2>
       <p className="text-xs text-muted">{t('library.machines.intro')}</p>
-      <ErrorText>{machines.error && errorText(t, machines.error)}</ErrorText>
-      {machines.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={machines} />
       <div className={CARD_GRID}>
         {machines.data?.machines.map((m) => (
           <MachineCard key={m.hostId} machine={m} />
@@ -421,7 +421,7 @@ export function GroupsSection() {
         )}
       </div>
       <p className="text-xs text-muted">{t('library.groups.intro')}</p>
-      <ErrorText>{groups.error && errorText(t, groups.error)}</ErrorText>
+      <QueryStatus query={groups} />
       <div className={CARD_GRID}>
         {groups.data?.groups.map((g) => (
           <GroupCard key={g.id} group={g} />

@@ -8,8 +8,8 @@ import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { BanTarget } from '../components/BanTarget.tsx';
 import { IpIdentity } from '../components/IpIdentity.tsx';
-import { Badge, Button, Card, ErrorText, Modal, Notice, Table } from '../components/ui.tsx';
-import { errorText } from '../errors.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Button, Card, Modal, Notice, Table } from '../components/ui.tsx';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { repeatOffence, stripPosition } from '../ipHistory.ts';
 import { useJailColors } from '../jailColors.ts';
@@ -152,8 +152,7 @@ export function IpPage() {
 
       {hostId !== ALL_HOSTS && <IpBlocklistsCard hostId={hostId} ip={ip} />}
 
-      <ErrorText>{history.error && errorText(t, history.error)}</ErrorText>
-      {history.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={history} />
       {history.data && past.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Fact label={t('ip.totalBans')} value={total} />
@@ -166,7 +165,7 @@ export function IpPage() {
       {past.length > 1 && <BanStrip bans={past} first={offence.first} last={offence.last} />}
 
       <h2 className="pt-2 text-base font-semibold">{t('jails.bansTitle')}</h2>
-      <ErrorText>{active.error && errorText(t, active.error)}</ErrorText>
+      <QueryStatus query={active} />
       {active.data &&
         (current.length === 0 ? (
           <p className="text-sm text-muted">{t('ip.notBanned')}</p>

@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AllowAlert, AllowCompare, AllowInfo } from '../../shared/allowlist.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 
 type AlertKind = AllowAlert['kind'];
 // Alerts about one entry of the table, shown on its row; the reader's own address stays on top
 const ROW_KINDS: AlertKind[] = ['localPartial', 'provider', 'wide'];
 
 import { api } from '../api.ts';
-import { Badge, Button, CheckboxField, ErrorText, Notice, Table } from '../components/ui.tsx';
-import { errorText } from '../errors.ts';
+import { Badge, Button, CheckboxField, Notice, Table } from '../components/ui.tsx';
 
 // How many addresses a prefix covers: 256, 65 536, or 2^64 when it gets silly
 function sizeOf(info: AllowInfo, locale: string) {
@@ -127,12 +127,13 @@ export function AllowlistPage() {
         </Button>
       </div>
       <p className="max-w-4xl text-sm text-muted">{t('allowlist.intro')}</p>
-      <ErrorText>{compare.error && errorText(t, compare.error)}</ErrorText>
-      {compare.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={compare} />
       {data && (
         <>
           {data.you.coveredOn.length > 0 && data.you.notCoveredOn.length === 0 && (
-            <Notice tone="ok">{t('allowlist.youEverywhere', { ip: data.you.ip })}</Notice>
+            <Notice tone="ok" dismiss="allowlist.youEverywhere">
+              {t('allowlist.youEverywhere', { ip: data.you.ip })}
+            </Notice>
           )}
           {data.alerts
             .filter((a) => !ROW_KINDS.includes(a.kind))

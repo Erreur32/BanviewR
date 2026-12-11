@@ -10,7 +10,8 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "confirm": "Confirm?",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "retrying": "Trying again..."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -197,7 +198,11 @@
       "indigo": "Indigo",
       "teal": "Teal",
       "graphite": "Graphite (gray)"
-    }
+    },
+    "closedNotes": "Show closed notes again",
+    "closedNotesHint": "Notes closed with their cross (privacy notes, hints) stay closed in this browser.",
+    "closedNotesShown_one": "{{count}} note shown again",
+    "closedNotesShown_other": "{{count}} notes shown again"
   },
   "users": {
     "title": "Users",

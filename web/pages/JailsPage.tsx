@@ -16,6 +16,7 @@ import { useCanChangeFail2ban, useCurrentUser, useFormatDateTime } from '../auth
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
@@ -535,8 +536,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
 
   return (
     <>
-      <ErrorText>{jails.error && errorText(t, jails.error)}</ErrorText>
-      {jails.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={jails} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <Segmented
@@ -613,7 +613,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
       )}
       {tab === 'attempts' && <Attempts hostId={hostId} />}
       {tab === 'ignore' && <IgnoreOverview hostId={hostId} />}
-      {tab === 'bans' && <ErrorText>{bans.error && errorText(t, bans.error)}</ErrorText>}
+      {tab === 'bans' && <QueryStatus query={bans} />}
       {tab === 'bans' &&
         bans.data &&
         (bans.data.bans.length === 0 ? (

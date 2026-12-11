@@ -24,10 +24,10 @@ import {
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Card, ErrorText, Segmented, SelectField, Table } from '../components/ui.tsx';
+import { Card, Loading, Segmented, SelectField, Table } from '../components/ui.tsx';
 import { previousWindow, trend } from '../dashboard.ts';
-import { errorText } from '../errors.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import type en from '../locales/en.json';
@@ -362,7 +362,7 @@ function Where({ stats, hostId }: Readonly<{ stats: BanStats; hostId: number }>)
           );
         return (
           <>
-            <Suspense fallback={<p className="text-sm text-muted">{t('common.loading')}</p>}>
+            <Suspense fallback={<Loading />}>
               <WorldMap countries={stats.countries} places={stats.places} recent={recent} />
             </Suspense>
             {located < stats.totalBans && (
@@ -522,8 +522,7 @@ function HostStats({ hostId }: { hostId: number }) {
           ))}
         </SelectField>
       </div>
-      <ErrorText>{stats.error && errorText(t, stats.error)}</ErrorText>
-      {stats.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={stats} />
       {data &&
         fold &&
         (data.totalBans === 0 ? (

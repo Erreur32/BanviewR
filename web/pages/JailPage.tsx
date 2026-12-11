@@ -7,6 +7,7 @@ import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { ConfigAccessNotice, useConfigAccess } from '../components/ConfigAccessNotice.tsx';
 import { DurationField } from '../components/DurationField.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
@@ -348,7 +349,7 @@ export function JailPage() {
         </h1>
         {host && <p className="text-sm text-muted">{t('ip.onInstance', { name: host.name })}</p>}
       </div>
-      <ErrorText>{status.error && errorText(t, status.error)}</ErrorText>
+      <QueryStatus query={status} />
       {(settings.data || access.blocked.length > 0) && <ConfigAccessNotice access={access} purpose="edit" />}
       <div className="masonry">
         {status.data && (

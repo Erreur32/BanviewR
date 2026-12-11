@@ -10,8 +10,9 @@ import { BarAxis, BarList, Donut, Legend, Ring, Spark, StackedBars, Swatch, sum 
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Badge, ErrorText, Segmented } from '../components/ui.tsx';
+import { Badge, Segmented } from '../components/ui.tsx';
 import {
   dayColumns,
   hourColumns,
@@ -24,7 +25,6 @@ import {
   trend,
   verdict,
 } from '../dashboard.ts';
-import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostBase, hostsQuery } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { usePersisted } from '../persisted.ts';
@@ -98,8 +98,14 @@ function useHostData(hostId: number, full: boolean) {
     fortnight.data?.stats.firstBanAt ?? null,
   );
   const threatList = threats.data?.threats ?? [];
+  const error = day.error ?? fortnight.error ?? threats.error;
   return {
-    error: day.error ?? fortnight.error ?? threats.error,
+    // The page's figures as one query, for the spinner and the error line
+    status: {
+      error,
+      isPending: day.isPending || active.isPending || jails.isPending,
+      isFetching: day.isFetching || fortnight.isFetching || threats.isFetching,
+    },
     // Global view: instances whose fail2ban did not answer, left out of the live figures
     unreachable: active.data?.unreachable ?? jails.data?.unreachable ?? [],
     stats,
@@ -508,7 +514,7 @@ function HostDashboard({ hostId, mode }: { hostId: number; mode: Mode }) {
           </span>
         ))}
       </p>
-      <ErrorText>{data.error && errorText(t, data.error)}</ErrorText>
+      <QueryStatus query={data.status} />
       {data.unreachable.length > 0 && (
         <p className="text-sm text-danger">
           {t('dashboard.partial', { names: data.unreachable.map((h) => h.name).join(', ') })}

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-11
+
+### For users
+
+- **A turning ring while a page loads.** Every page that waits for fail2ban, an agent or the database (Jails, Live, Dashboard, Addresses, Log, Firewall, firewall sets, blocklists, configuration, instances, address page, admin pages) shows a spinner instead of a plain "Loading..." line. When a try failed (an agent still reconnecting after the central restarted, a slow instance), the error shows with a spinner and "Trying again..." while the next try runs, so a page that is still trying no longer looks broken.
+- **Notes that are not essential can be closed** with their cross: the privacy notes of Notifications and Blocklists, "your address is covered" on the Allowlist and Ignore tabs, the full configuration access note. They stay closed in this browser; **Preferences, Show closed notes again** brings them back. Warnings about a real problem cannot be closed.
+
 ## [0.57.0] - 2026-12-11
 
 ### For users

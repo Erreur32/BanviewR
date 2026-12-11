@@ -10,7 +10,8 @@ import {
   type SetEntriesResult,
 } from '../../shared/firewallSets.ts';
 import { api } from '../api.ts';
-import { Badge, Button, ConfirmButton, ErrorText, Modal, Notice, Table, TextField } from '../components/ui.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Button, ConfirmButton, Modal, Notice, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { useSettled } from '../settled.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -52,7 +53,7 @@ export function SetEntries({ hostId, ids }: Readonly<{ hostId: number; ids: stri
         onChange={(e) => setSearch(e.target.value)}
         autoFocus
       />
-      <ErrorText>{entries.error && errorText(t, entries.error)}</ErrorText>
+      <QueryStatus query={entries} />
       {data && !data.readable && <p className="text-warn">{t('firewallSets.unreadable')}</p>}
       {data?.readable && data.missing.length === ids.length && (
         <p className="text-muted">{t('firewallSets.missing')}</p>
@@ -195,7 +196,7 @@ export function FirewallSets({
   return (
     <div className="space-y-3">
       <p className="max-w-4xl text-sm text-muted">{t('firewallSets.intro')}</p>
-      <ErrorText>{sets.error && errorText(t, sets.error)}</ErrorText>
+      <QueryStatus query={sets} />
       {unreadable.length > 0 && <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="w-full max-w-xs">

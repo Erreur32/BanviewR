@@ -12,6 +12,7 @@ import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, Text
 import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
 import { LANGUAGES, setLanguage } from '../i18n.ts';
+import { showClosedNotices } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { setTheme, storedTheme, THEME_SWATCHES, THEMES, type Theme } from '../theme.ts';
 
@@ -120,6 +121,15 @@ function DisplayCard() {
       <ErrorText>{save.error && errorText(t, save.error)}</ErrorText>
       <Button onClick={() => save.mutate()} disabled={save.isPending || timezone === user.timezone}>
         {t('common.save')}
+      </Button>
+
+      <p className="mt-4 text-xs text-muted">{t('prefs.closedNotesHint')}</p>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => notify('success', t('prefs.closedNotesShown', { count: showClosedNotices() }))}
+      >
+        {t('prefs.closedNotes')}
       </Button>
     </Card>
   );

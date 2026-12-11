@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Scope, TokenRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
+import { QueryStatus } from '../../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
@@ -293,8 +294,7 @@ export function TokensPage() {
         <Button onClick={() => setCreating(true)}>{t('tokens.addButton')}</Button>
       </div>
       <p className="text-sm text-muted">{t('tokens.intro')}</p>
-      <ErrorText>{tokens.error && errorText(t, tokens.error)}</ErrorText>
-      {tokens.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={tokens} />
       {tokens.data &&
         (tokens.data.tokens.length === 0 ? (
           <p className="text-sm text-muted">{t('tokens.empty')}</p>

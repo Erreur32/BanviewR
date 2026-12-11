@@ -10,7 +10,8 @@ import { BanTarget } from '../components/BanTarget.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { HostTag } from '../components/HostTag.tsx';
 import { Flag, useCountryName } from '../components/IpOrigin.tsx';
-import { Badge, Button, CheckboxField, ErrorText, Notice } from '../components/ui.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Button, CheckboxField, Notice } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, useHostWritable } from '../hosts.ts';
 import { useSettled } from '../settled.ts';
@@ -192,8 +193,7 @@ function LogResults({
   const geo = Object.assign({}, ...(log.data?.pages.map((p) => p.geo ?? {}) ?? []));
   return (
     <>
-      <ErrorText>{log.error && errorText(t, log.error)}</ErrorText>
-      {log.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={log} />
       {first && !first.readable && <LogUnreadable path={first.path} />}
       {(first?.unreadable?.length ?? 0) + (first?.unreachable?.length ?? 0) > 0 && (
         <Notice>

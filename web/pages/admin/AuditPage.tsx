@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { AuditRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
-import { Badge, Button, ErrorText, Table } from '../../components/ui.tsx';
-import { errorText } from '../../errors.ts';
+import { QueryStatus } from '../../components/QueryStatus.tsx';
+import { Badge, Button, Table } from '../../components/ui.tsx';
 
 const PAGE_SIZE = 100;
 
@@ -30,8 +30,7 @@ export function AuditPage() {
         </Button>
       </div>
       <p className="text-sm text-muted">{t('audit.intro')}</p>
-      <ErrorText>{audit.error && errorText(t, audit.error)}</ErrorText>
-      {audit.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      <QueryStatus query={audit} />
       {audit.data &&
         (entries.length === 0 ? (
           <p className="text-sm text-muted">{t('audit.empty')}</p>
