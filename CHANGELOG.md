@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Old SonarCloud findings cleared** (reliability and security ratings back from D to A): the dates of the stats charts sort with `localeCompare`; a downloaded GeoIP database is checked through its metadata before it replaces the working one (same behavior, written so the check is explicit); `scripts/world-map.mjs` only reads a `.geojson` file in the current folder; `server/test-utils.ts` (test helpers with fake `/tmp` paths) is left out of the analysis like the tests.
+- **Old SonarCloud findings cleared** (reliability and security ratings back from D to A): the dates of the stats charts sort with `localeCompare`; a downloaded GeoIP database is checked through its metadata before it replaces the working one (same behavior, written so the check is explicit); `scripts/world-map.mjs` takes no path from the command line (it reads `ne_110m_admin_0_countries.geojson` in the current folder); `server/test-utils.ts` (test helpers with fake `/tmp` paths) is left out of the analysis like the tests.
 
 ## [0.58.0] - 2026-12-11
 
