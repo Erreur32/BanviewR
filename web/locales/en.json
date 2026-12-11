@@ -1771,6 +1771,10 @@
     "ips": "Addresses",
     "jails": "Jails",
     "paths": "Most tried paths",
-    "target": "Targeted site"
+    "target": "Targeted site",
+    "icons": "Show the sites' icons",
+    "iconsPrivacy": "Off by default. When on, this BanviewR server fetches the icon of each site listed here from the site itself (its home page, then /favicon.ico), at most once a week per site. Only sites already in the ban history are contacted, never the address of the machine itself; the browser never calls them, and no third-party icon service is used.",
+    "iconsOn": "Site icons turned on",
+    "iconsOff": "Site icons turned off"
   }
 }

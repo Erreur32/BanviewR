@@ -1771,6 +1771,10 @@
     "ips": "Adresses",
     "jails": "Jails",
     "paths": "Chemins les plus tentés",
-    "target": "Site visé"
+    "target": "Site visé",
+    "icons": "Afficher l'icône des sites",
+    "iconsPrivacy": "Désactivé par défaut. Activé, ce serveur BanviewR récupère l'icône de chaque site listé ici sur le site lui-même (sa page d'accueil, puis /favicon.ico), au plus une fois par semaine et par site. Seuls les sites déjà présents dans l'historique des bans sont contactés, jamais l'adresse de la machine elle-même ; le navigateur ne les appelle jamais, et aucun service d'icônes tiers n'est utilisé.",
+    "iconsOn": "Icônes des sites activées",
+    "iconsOff": "Icônes des sites désactivées"
   }
 }

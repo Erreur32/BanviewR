@@ -1,14 +1,47 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { DomainStats } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
+import { useCurrentUser } from '../auth.ts';
+import { errorText } from '../errors.ts';
+import { faviconsQuery } from '../favicons.ts';
 import { hostBase } from '../hosts.ts';
+import { notify } from '../stores/notificationStore.ts';
 import { JailsByHost } from './HostTag.tsx';
-import { Card, Table } from './ui.tsx';
+import { SiteIcon } from './SiteIcon.tsx';
+import { Card, CheckboxField, Table } from './ui.tsx';
+
+// Admins only: the server then fetches each site's icon from the site itself (off by default)
+function FaviconSwitch() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const enabled = useQuery(faviconsQuery).data;
+  const toggle = useMutation({
+    mutationFn: (on: boolean) => api.put<{ enabled: boolean }>('/favicons', { enabled: on }),
+    onSuccess: (r) => {
+      queryClient.setQueryData(faviconsQuery.queryKey, r.enabled);
+      notify('success', t(r.enabled ? 'domains.iconsOn' : 'domains.iconsOff'));
+    },
+    onError: (err: Error) => notify('error', errorText(t, err)),
+  });
+  if (enabled === undefined) return null;
+  return (
+    <div className="mt-3">
+      <CheckboxField
+        label={t('domains.icons')}
+        checked={enabled}
+        disabled={toggle.isPending}
+        onChange={(e) => toggle.mutate(e.target.checked)}
+      />
+      <p className="mt-1 text-xs text-muted">{t('domains.iconsPrivacy')}</p>
+    </div>
+  );
+}
 
 // The sites the bans were about, read locally from the log lines fail2ban keeps with each ban
 export function AttackedDomains({ hostId, days }: Readonly<{ hostId: number; days: number }>) {
   const { t } = useTranslation();
+  const isAdmin = useCurrentUser().role === 'admin';
   const query = useQuery({
     queryKey: ['hosts', hostId, 'domains', days],
     queryFn: () => api.get<{ stats: DomainStats }>(`${hostBase(hostId)}/domains?days=${days}`),
@@ -34,7 +67,10 @@ export function AttackedDomains({ hostId, days }: Readonly<{ hostId: number; day
                   className="absolute inset-y-1 left-0 rounded bg-danger/15"
                   style={{ width: `${(d.bans / max) * 100}%` }}
                 />
-                <span className="relative font-mono text-xs font-semibold">{d.domain}</span>
+                <span className="relative inline-flex items-center gap-2 font-mono text-xs font-semibold">
+                  <SiteIcon domain={d.domain} />
+                  {d.domain}
+                </span>
               </td>
               <td className="font-mono text-xs">{d.bans}</td>
               <td className="font-mono text-xs text-muted">{d.ips}</td>
@@ -52,6 +88,7 @@ export function AttackedDomains({ hostId, days }: Readonly<{ hostId: number; day
           ))}
         </Table>
       )}
+      {isAdmin && <FaviconSwitch />}
     </Card>
   );
 }
