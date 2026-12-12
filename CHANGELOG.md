@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.2] - 2026-12-12
+
+### Documentation
+
+- **README: how BanviewR stays in step with fail2ban.** New section at the top of "Managing fail2ban": BanviewR keeps no copy of fail2ban and reads it live, so changes made by hand are fine and show at once (history within a minute); what BanviewR adds (audit log, test, rollback); five things to know, among them that a setting changed in BanviewR (`jail.d/zz-banviewr.local`) wins over the same setting in `jail.local`.
+
 ## [0.58.1] - 2026-12-11
 
 ### Fixed
