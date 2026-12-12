@@ -1781,5 +1781,48 @@
     "iconsPrivacy": "Off by default. When on, this BanviewR server fetches the icon of each site listed here from the site itself (its home page, then /favicon.ico), at most once a week per site. Only sites already in the ban history are contacted, never the address of the machine itself; the browser never calls them, and no third-party icon service is used.",
     "iconsOn": "Site icons turned on",
     "iconsOff": "Site icons turned off"
+  },
+  "jailChecks": {
+    "title": "Jails: do they see what they should catch?",
+    "intro": "Each running jail's last log lines (its files, or the journal) go through its filter with fail2ban-regex, on the instance's machine. Only counts come back: no log line, address or user name. Checked again every 6 hours: a jail that stops seeing its log sends a notification.",
+    "running": "Testing each jail's filter…",
+    "again": "Check again",
+    "checkedAt": "Checked {{date}}",
+    "none": "No running jail.",
+    "source": {
+      "file": "file",
+      "journal": "journal",
+      "none": "no log"
+    },
+    "state": {
+      "ok": "Sees",
+      "quiet": "Quiet",
+      "blind": "Blind",
+      "noSource": "No log",
+      "unknown": "Unknown",
+      "filterError": "Filter error"
+    },
+    "text": {
+      "ok": "{{matched}} of the last {{lines}} lines ({{source}}) match the filter.",
+      "quiet": "Nothing to catch in the last {{lines}} lines ({{source}}): no failure the filter misses.",
+      "blind": "{{failures}} of the last {{lines}} lines ({{source}}) read like failures, and the filter matches none: attacks go unbanned.",
+      "noSource": "Its log cannot be read here: {{detail}}",
+      "unknown": "Cannot be checked from here. {{detail}}",
+      "filterError": "fail2ban-regex refused the filter: {{detail}}"
+    },
+    "hint": {
+      "sshdSession": "Since OpenSSH 9.8 (Debian 13), sshd writes its connections as sshd-session, and this filter only knows sshd: often an old filter.d/sshd.conf kept by an upgrade.",
+      "staleFilter": "The package shipped a newer version of this jail's filter, next to the one kept (see below)."
+    },
+    "fix": {
+      "sshdSession": "/etc/fail2ban/filter.d/sshd.local\n[Definition]\n_daemon = sshd(?:-session)?\nthen: sudo fail2ban-client reload {{jail}}",
+      "staleFilter": "Compare the two files, keep your changes in a .local file, then use the new one:\ndiff -u /etc/fail2ban/filter.d/<filter>.conf /etc/fail2ban/filter.d/<filter>.conf.dpkg-dist"
+    },
+    "stale": {
+      "badge": "Upgrade",
+      "title": "Config files left behind by an upgrade",
+      "text_one": "The package shipped a newer version of 1 file but kept yours, changed here: fail2ban still reads the old one, which may miss what the new programs write.",
+      "text_other": "The package shipped a newer version of {{count}} files but kept yours, changed here: fail2ban still reads the old ones, which may miss what the new programs write."
+    }
   }
 }

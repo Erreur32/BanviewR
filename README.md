@@ -49,7 +49,7 @@ It runs as one Docker container next to the fail2ban already installed on the ma
 - **Bans**: manual ban and unban, a pasted list of addresses at once, bans shorter than the jail's `bantime`
 - **Guided jail creation**: a new jail and its filter from a form, tested by fail2ban, removed again if it does not start
 - **Config editor** for the `.local` files of `jail.d` and `filter.d`, each save tested, reloaded and rolled back on error, secrets masked
-- **Diagnostics** per instance: what BanviewR can reach and which fail2ban settings deserve a look, with the line to fix each
+- **Diagnostics** per instance: what BanviewR can reach and which fail2ban settings deserve a look, with the line to fix each, and whether each jail's filter still matches its log (a jail gone blind after an upgrade is notified)
 
 **Firewall**
 
@@ -181,6 +181,32 @@ BanviewR writes to fail2ban only when someone asks it to. It never puts back its
 3. **Leave BanviewR's own firewall sets alone.** Blocklists and manual lists are managed by BanviewR, which loads them into the firewall again (blocklists at start and every 6 hours). Unbanning by hand an address that has a timed unban is fine.
 4. **History stays in BanviewR.** When fail2ban cleans its database (`dbpurgeage`), BanviewR keeps its own copy, for as long as its retention setting says.
 5. **Do not edit a file while BanviewR is saving it.** The last save wins.
+
+### Is each jail working?
+
+A jail can run for months without banning anything, and look fine: after an upgrade, the program it watches may write its lines differently. Example: since OpenSSH 9.8 (Debian 13), sshd writes its connections as `sshd-session`. An old `filter.d/sshd.conf` only knows `sshd`, so SSH attacks are never banned.
+
+BanviewR checks this for you. **Instances, Diagnostics** has a **Jails** section:
+
+1. For each running jail, BanviewR reads the last lines of its log (its files, or the systemd journal through its `journalmatch`), on the instance's machine.
+2. It puts them through the jail's filter with `fail2ban-regex`, the same test fail2ban does.
+3. It tells you what it found:
+
+| State            | Meaning                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| **Sees**         | The filter matches lines: the jail works                                                             |
+| **Quiet**        | Nothing to catch lately: no failure the filter misses                                                |
+| **Blind**        | The log holds failures (failed, invalid, denied...) and the filter matches none: attacks go unbanned |
+| **No log**       | The jail's log file cannot be read                                                                   |
+| **Filter error** | `fail2ban-regex` refuses the filter                                                                  |
+
+When it knows the cause, it names it and gives the fix (for `sshd-session`: a 3-line `filter.d/sshd.local`).
+
+It also lists **config files left behind by an upgrade**: when you changed a file such as `filter.d/sshd.conf`, the package does not replace it but puts its new version next to it (`sshd.conf.dpkg-dist`, `.rpmnew`). fail2ban keeps reading your old one. That is how the `sshd-session` problem happens.
+
+The check runs again **every 6 hours**. When a jail turns blind, loses its log, or an upgrade leaves a file behind, a notification goes to the destinations that send manual actions, and another one once it is fixed.
+
+Only counts leave the machine: no log line, address or user name. Through an agent (0.59.0 or later), `AGENT_LOGS` is not needed. With the Docker image, a jail reading the journal is checked when the machine keeps a persistent journal (`/var/log/journal`, inside the default `/var/log` mount).
 
 ### Jail settings
 
@@ -413,7 +439,7 @@ AI agents reach BanviewR with an API token, with the same scopes, instance limit
 
 Read tools (`read` scope): `list_instances`, `list_jails`, `active_bans`, `ban_history`, `ban_stats`, `active_threats`, `firewall_audit`, `firewall_sets`, `firewall_set_entries`, `blocklist_check`, `fail2ban_log`, `attempts`, and the `banviewr://threats` resource.
 
-Admin tool (`admin` scope): `diagnostics` (fail2ban reachable, database and log readable, history length, growing bans, recidive, firewall tools).
+Admin tools (`admin` scope): `diagnostics` (fail2ban reachable, database and log readable, history length, growing bans, recidive, firewall tools), `jail_checks` (each jail's last log lines through its filter, config files left behind by an upgrade).
 
 Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the instance's own blocklist), `approval_status`. They are hidden unless `MCP_WRITE=true`. An agent cannot ban private, local or link-local addresses, nor an address a user is signed in from; these refusals go to the audit log. By default a change asked through MCP does not run: it waits on the **Approvals** page (menu badge, and a notification on the channels set for actions) for a person to accept or refuse it, and expires after 15 minutes. Accepted, it runs as that person, with the same checks, and the audit log keeps the request, the decision and the change. The model can pass a `reason`, shown quoted as its own words, and follow its request with `approval_status`. Only a signed-in person can decide, never a token. A token created with "Run without approval" skips this step: keep it for a trusted script. The option only shows for a token with the `write` or `admin` scope; a read-only token has nothing to approve.
 

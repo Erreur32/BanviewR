@@ -14,6 +14,7 @@ import { startFirewallWatch } from './firewallWatch.ts';
 import { openGeoIp } from './geoip.ts';
 import { startGeoIpUpdates } from './geoipUpdates.ts';
 import { startTimedUnbans } from './jailSettings.ts';
+import { startJailWatch } from './jailWatch.ts';
 import { startManualExpiry } from './manualBlocklist.ts';
 import { startUpdateChecks } from './updateCheck.ts';
 
@@ -63,6 +64,7 @@ startTimedUnbans(app);
 startGeoIpUpdates(app);
 startUpdateChecks(app);
 startFirewallWatch(app);
+startJailWatch(app);
 app.embedded.startWatch();
 void app.embedded.resume();
 

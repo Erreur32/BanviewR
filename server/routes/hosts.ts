@@ -7,6 +7,7 @@ import { olderThan } from '../../shared/agents.ts';
 import { okResponse } from '../../shared/api.ts';
 import { diagnosticResult } from '../../shared/diagnostics.ts';
 import { type AgentInfo, type HostRow, hostBody, hostPatch, hostRow } from '../../shared/hosts.ts';
+import { jailChecksQuery, jailChecksResult } from '../../shared/jailChecks.ts';
 import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
 import { removeCopy, setName } from '../blocklists.ts';
@@ -16,6 +17,7 @@ import { agents, blocklists, hosts } from '../db/schema.ts';
 import { runDiagnostics } from '../diagnostics.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
+import { jailChecksOf } from '../jailWatch.ts';
 
 // Two rows on one socket would be the same fail2ban counted twice. Agent rows have no socket.
 export function assertFree(db: Db, { name, socketPath }: { name: string; socketPath: string }, ignoreId = 0) {
@@ -114,6 +116,24 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const host = getHost(db, req.params.hostId);
       return ok({ diagnostics: await runDiagnostics(app.connect(host), host.mode === 'agent') });
+    },
+  );
+
+  // Each jail's last log lines through its filter (fail2ban-regex), with file paths: admins only.
+  // Kept 10 minutes, fresh=1 runs it again.
+  app.get(
+    '/hosts/:hostId/jail-checks',
+    {
+      config: { access: 'admin', rateLimit: { max: 6, timeWindow: '1 minute' } },
+      schema: {
+        params: hostParams,
+        querystring: jailChecksQuery,
+        response: { 200: okResponse({ checks: jailChecksResult }) },
+      },
+    },
+    async (req) => {
+      const host = getHost(db, req.params.hostId);
+      return ok({ checks: await jailChecksOf(db, host.id, app.connect(host), req.query.fresh === '1') });
     },
   );
 

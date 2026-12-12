@@ -36,6 +36,7 @@ export type Notice =
       actor: string;
     }
   | { event: 'firewall'; instance: string; state: 'aligned' | 'issues'; issues: string[] }
+  | { event: 'jails'; instance: string; state: 'healthy' | 'issues'; issues: string[] }
   | { event: 'test' };
 
 function text(n: Notice) {
@@ -44,6 +45,10 @@ function text(n: Notice) {
     return n.state === 'aligned'
       ? `BanviewR ${n.instance}: firewall aligned again`
       : `BanviewR ${n.instance}: firewall not aligned (${n.issues.join(', ')}). See its Firewall page.`;
+  if (n.event === 'jails')
+    return n.state === 'healthy'
+      ? `BanviewR ${n.instance}: every jail sees its log again`
+      : `BanviewR ${n.instance}: jails to check (${n.issues.join(', ')}). See Instances, Diagnostics.`;
   if (n.event === 'embedded')
     return `BanviewR: embedded fail2ban stopped, a fail2ban appeared on the machine (${n.found}). Never both at once.`;
   // The model's reason stays out of chat messages: it is text a page could have planted
@@ -268,6 +273,13 @@ export function notifyApproval(
 // Sent with the manual actions: the machine's firewall drifted, or came back in line
 export function notifyFirewall(db: Db, hostId: number, state: 'aligned' | 'issues', issues: string[]) {
   dispatch(db, 'onActions', { event: 'firewall', instance: instanceName(db, hostId), state, issues });
+}
+
+// Sent with the manual actions: a jail stopped seeing its log (blind filter, file gone, filter
+// refused) or a package left a newer config next to the one kept; or all of it got fixed
+export function notifyJails(db: Db, hostId: number, issues: string[]) {
+  const state = issues.length > 0 ? 'issues' : 'healthy';
+  dispatch(db, 'onActions', { event: 'jails', instance: instanceName(db, hostId), state, issues });
 }
 
 // Sent with the manual actions: it is a change nobody asked for in the UI

@@ -20,6 +20,7 @@ import { readFirewallAudit } from '../firewallAudit.ts';
 import { listedSets, readHostSets, searchEntries } from '../firewallSets.ts';
 import { type Locate, located } from '../geoip.ts';
 import { changeBan, checkAgentBan, listJailRows, runJailAction } from '../jailOps.ts';
+import { jailChecksOf } from '../jailWatch.ts';
 import { addManualEntries, checkManualTarget, listsHolding, problemText } from '../manualBlocklist.ts';
 
 export type McpContext = {
@@ -169,6 +170,17 @@ export function buildMcpServer(ctx: McpContext) {
     async ({ hostId }) => {
       const row = getHost(db, hostId);
       return runDiagnostics(connect(row), row.mode === 'agent');
+    },
+  );
+
+  tool(
+    'jail_checks',
+    'admin',
+    "Whether each running jail of an instance sees what it should catch: its last log lines (files or journal) put through its filter with fail2ban-regex, on the instance's machine. state: ok (matches), quiet (nothing to catch), blind (failure lines, none matched), noSource (log not readable), unknown, filterError. hint: sshdSession (OpenSSH 9.8+ writes sshd-session, the filter only knows sshd), staleFilter. stale: config files the package updated next to the kept one (.dpkg-dist, .rpmnew). Counts only. Kept 10 minutes unless fresh. Read-only.",
+    { hostId, fresh: z.boolean().optional() },
+    async ({ hostId, fresh }) => {
+      const row = getHost(db, hostId);
+      return jailChecksOf(db, row.id, connect(row), fresh === true);
     },
   );
 

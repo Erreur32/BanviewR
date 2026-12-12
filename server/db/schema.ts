@@ -402,3 +402,14 @@ export const firewallAlignment = sqliteTable('firewall_alignment', {
   kinds: text('kinds', { mode: 'json' }).$type<string[]>().notNull().default([]),
   checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull(),
 });
+
+// Last jail check of each instance (jailWatch.ts): the problems found, so a notification goes out
+// when they change, not at each check
+export const jailHealth = sqliteTable('jail_health', {
+  hostId: integer('host_id')
+    .primaryKey()
+    .references(() => hosts.id, { onDelete: 'cascade' }),
+  // "blind:sshd", "stale:filter.d/sshd.conf", sorted
+  issues: text('issues', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull(),
+});
