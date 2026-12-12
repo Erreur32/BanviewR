@@ -153,6 +153,35 @@ Switching to read-only removes nothing either: blocklist rules already in the fi
 
 ## Managing fail2ban
 
+### How BanviewR stays in step with fail2ban
+
+**Short answer: you can still change fail2ban by hand.** BanviewR has no copy of fail2ban to keep in sync. Each time a page opens, it asks the fail2ban of the machine, so what you see is always what fail2ban has right now.
+
+Whether a change comes from BanviewR or from you (an edit in `/etc/fail2ban`, a `fail2ban-client` command, a reload), fail2ban ends up in the same state. What BanviewR adds:
+
+- every change it makes is written to the **audit log** (who, when, what);
+- fail2ban **tests** the change before it applies;
+- if fail2ban refuses it, BanviewR **rolls it back** by itself.
+
+**When does BanviewR see a change made by hand?**
+
+| What you change                                                    | When BanviewR shows it    | Why                                          |
+| ------------------------------------------------------------------ | ------------------------- | -------------------------------------------- |
+| Bans, unbans, jail start or stop                                   | At once                   | Asked live from fail2ban                     |
+| Config files (`jail.d`, `filter.d`, ...)                           | At once                   | Read from disk each time                     |
+| Ban history                                                        | Within a minute           | Copied from `fail2ban.sqlite3` once a minute |
+| A file that also exists as a template in the Configuration library | At once, marked "differs" | Compared, never pushed back by itself        |
+
+BanviewR writes to fail2ban only when someone asks it to. It never puts back its own version over a change made by hand.
+
+**Five things to know**
+
+1. **A setting changed in BanviewR wins over the same setting in `jail.local`.** BanviewR saves jail settings in `jail.d/zz-banviewr.local`, which fail2ban reads last. To use your own value again, change it in BanviewR, or delete that line from `zz-banviewr.local`.
+2. **Do not move the socket or the database.** If you change `socket` or `dbfile` in `fail2ban.conf`, the instance shows as unreachable until BanviewR (or its agent) uses the new path.
+3. **Leave BanviewR's own firewall sets alone.** Blocklists and manual lists are managed by BanviewR, which loads them into the firewall again (blocklists at start and every 6 hours). Unbanning by hand an address that has a timed unban is fine.
+4. **History stays in BanviewR.** When fail2ban cleans its database (`dbpurgeage`), BanviewR keeps its own copy, for as long as its retention setting says.
+5. **Do not edit a file while BanviewR is saving it.** The last save wins.
+
 ### Jail settings
 
 Each jail has its page (click its name on the Jails page): bans now and **Unban all**, `bantime`, `findtime` and `maxretry`, incremental bans (`bantime.increment`, `bantime.factor`, `bantime.maxtime`, shown when fail2ban knows them) and `usedns`, the allow list (`ignoreip`), and a filter test that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`. Settings and the allow list are for admins, the rest for operators too; every change goes to the audit log.
