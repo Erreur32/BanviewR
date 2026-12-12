@@ -1820,9 +1820,12 @@
     },
     "stale": {
       "badge": "Mise à jour",
-      "title": "Fichiers de config laissés de côté par une mise à jour",
-      "text_one": "Le paquet a livré une version plus récente d'1 fichier mais a gardé le vôtre, modifié ici : fail2ban lit toujours l'ancien, qui peut rater ce qu'écrivent les nouveaux programmes.",
-      "text_other": "Le paquet a livré une version plus récente de {{count}} fichiers mais a gardé les vôtres, modifiés ici : fail2ban lit toujours les anciens, qui peuvent rater ce qu'écrivent les nouveaux programmes."
+      "title": "Filtres laissés de côté par une mise à jour",
+      "text_one": "Le paquet a livré une version plus récente du filtre d'une jail active mais a gardé le vôtre, modifié ici : fail2ban lit toujours l'ancien, qui peut rater ce qu'écrivent les nouveaux programmes.",
+      "text_other": "Le paquet a livré une version plus récente des filtres de {{count}} jails actives mais a gardé les vôtres, modifiés ici : fail2ban lit toujours les anciens, qui peuvent rater ce qu'écrivent les nouveaux programmes.",
+      "other_one": "1 autre fichier laissé par une mise à jour, qu'aucune jail active n'utilise",
+      "other_other": "{{count}} autres fichiers laissés par une mise à jour, qu'aucune jail active n'utilise",
+      "otherText": "Des actions qu'aucune jail n'utilise, ou jail.conf sous votre jail.local : rien à faire, sauf si vous voulez la version du paquet."
     }
   }
 }

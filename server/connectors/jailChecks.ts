@@ -121,7 +121,7 @@ export async function staleConfigs(confPath: string): Promise<StaleConfig[]> {
       if (!suffix) continue;
       const kept = name.slice(0, -suffix.length);
       if (!names.includes(kept)) continue;
-      stale.push({ file: dir ? `${dir}/${kept}` : kept, packaged: dir ? `${dir}/${name}` : name });
+      stale.push({ file: dir ? `${dir}/${kept}` : kept, packaged: dir ? `${dir}/${name}` : name, used: false });
     }
   }
   return stale.sort((a, b) => a.file.localeCompare(b.file));
@@ -167,7 +167,14 @@ async function checkJail(deps: JailCheckDeps, jail: string, stale: StaleConfig[]
 }
 
 export async function runJailChecks(deps: JailCheckDeps, jails: string[]): Promise<JailChecks> {
-  const stale = await staleConfigs(deps.confPath);
+  // A filter some running jail reads is the stale file that matters
+  const filters = new Set(
+    jails.flatMap((jail) => {
+      const filter = deps.filterOf(jail);
+      return filter ? [`filter.d/${filterName(filter)}.conf`] : [];
+    }),
+  );
+  const stale = (await staleConfigs(deps.confPath)).map((s) => ({ ...s, used: filters.has(s.file) }));
   const checks: JailCheck[] = [];
   // One at a time: fail2ban-regex takes a second or two per jail, the machine keeps working
   for (const jail of jails) {

@@ -35,6 +35,9 @@ export type JailCheck = z.infer<typeof jailCheck>;
 export const staleConfig = z.object({
   file: z.string().max(512),
   packaged: z.string().max(512),
+  // The filter of a running jail: the one that can make it blind. The rest (unused actions,
+  // jail.conf under a jail.local) is said, not warned about. Agents 0.59.0 do not say: false.
+  used: z.boolean().default(false),
 });
 export type StaleConfig = z.infer<typeof staleConfig>;
 
@@ -60,7 +63,7 @@ export function jailCheckIssues(checks: JailChecks): string[] {
     ...checks.jails
       .filter((j) => ['blind', 'noSource', 'filterError'].includes(j.state))
       .map((j) => `${j.state}:${j.jail}`),
-    ...checks.stale.map((s) => `stale:${s.file}`),
+    ...checks.stale.filter((s) => s.used).map((s) => `stale:${s.file}`),
   ];
   return [...new Set(issues)].sort((a, b) => a.localeCompare(b));
 }

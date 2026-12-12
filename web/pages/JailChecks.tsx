@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { JailCheck, JailChecksResult } from '../../shared/jailChecks.ts';
+import type { JailCheck, JailChecksResult, StaleConfig } from '../../shared/jailChecks.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
 import { QueryStatus } from '../components/QueryStatus.tsx';
@@ -38,6 +38,36 @@ function JailRow({ check }: Readonly<{ check: JailCheck }>) {
   );
 }
 
+// Files a package left next to the kept ones: a running jail's filter is worth a look (it can make
+// the jail blind), the rest only said, folded
+function StaleFiles({ files, variant }: Readonly<{ files: StaleConfig[]; variant: 'used' | 'other' }>) {
+  const { t } = useTranslation();
+  if (files.length === 0) return null;
+  const diff = (
+    <pre className={fixBox}>
+      {files.map((f) => `diff -u /etc/fail2ban/${f.file} /etc/fail2ban/${f.packaged}`).join('\n')}
+    </pre>
+  );
+  if (variant === 'other')
+    return (
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted">{t('jailChecks.stale.other', { count: files.length })}</summary>
+        <p className="mt-1 text-muted">{t('jailChecks.stale.otherText')}</p>
+        {diff}
+      </details>
+    );
+  return (
+    <div className="rounded border border-warn/40 p-2">
+      <p className="text-sm">
+        <Badge tone="warn">{t('jailChecks.stale.badge')}</Badge>{' '}
+        <span className="font-medium">{t('jailChecks.stale.title')}</span>
+      </p>
+      <p className="mt-1 text-sm text-muted">{t('jailChecks.stale.text', { count: files.length })}</p>
+      {diff}
+    </div>
+  );
+}
+
 // Whether each jail sees what it is meant to catch, and config files a package left behind
 export function JailChecksSection({ hostId }: Readonly<{ hostId: number }>) {
   const { t } = useTranslation();
@@ -68,18 +98,8 @@ export function JailChecksSection({ hostId }: Readonly<{ hostId: number }>) {
       <QueryStatus query={result} label={t('jailChecks.running')} />
       {data && (
         <>
-          {data.stale.length > 0 && (
-            <div className="rounded border border-warn/40 p-2">
-              <p className="text-sm">
-                <Badge tone="warn">{t('jailChecks.stale.badge')}</Badge>{' '}
-                <span className="font-medium">{t('jailChecks.stale.title')}</span>
-              </p>
-              <p className="mt-1 text-sm text-muted">{t('jailChecks.stale.text', { count: data.stale.length })}</p>
-              <pre className={fixBox}>
-                {data.stale.map((s) => `diff -u /etc/fail2ban/${s.file} /etc/fail2ban/${s.packaged}`).join('\n')}
-              </pre>
-            </div>
-          )}
+          <StaleFiles files={data.stale.filter((f) => f.used)} variant="used" />
+          <StaleFiles files={data.stale.filter((f) => !f.used)} variant="other" />
           {jails.length === 0 ? (
             <p className="text-sm text-muted">{t('jailChecks.none')}</p>
           ) : (

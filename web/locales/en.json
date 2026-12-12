@@ -1820,9 +1820,12 @@
     },
     "stale": {
       "badge": "Upgrade",
-      "title": "Config files left behind by an upgrade",
-      "text_one": "The package shipped a newer version of 1 file but kept yours, changed here: fail2ban still reads the old one, which may miss what the new programs write.",
-      "text_other": "The package shipped a newer version of {{count}} files but kept yours, changed here: fail2ban still reads the old ones, which may miss what the new programs write."
+      "title": "Filters left behind by an upgrade",
+      "text_one": "The package shipped a newer version of the filter of a running jail but kept yours, changed here: fail2ban still reads the old one, which may miss what the new programs write.",
+      "text_other": "The package shipped newer versions of {{count}} filters of running jails but kept yours, changed here: fail2ban still reads the old ones, which may miss what the new programs write.",
+      "other_one": "1 other file left behind by an upgrade, not used by a running jail",
+      "other_other": "{{count}} other files left behind by an upgrade, not used by a running jail",
+      "otherText": "Actions no jail uses, or jail.conf under your jail.local: nothing to do, unless you want the package's version."
     }
   }
 }
