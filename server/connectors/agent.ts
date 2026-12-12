@@ -3,6 +3,7 @@ import {
   AGENT_CONFIG_BATCH_VERSION,
   AGENT_CONFIG_VERSION,
   AGENT_DIAGNOSTICS_VERSION,
+  AGENT_JAIL_CHECKS_VERSION,
   AGENT_JAIL_EXTRA_VERSION,
   AGENT_LOGS_VERSION,
   AGENT_PROFILE_VERSION,
@@ -25,6 +26,8 @@ import type { ConnectorReads } from './readOnly.ts';
 const FILTER_TEST_TIMEOUT_MS = 30_000;
 const CONFIG_TIMEOUT_MS = 90_000;
 const BLOCKLIST_TIMEOUT_MS = 120_000;
+// Every jail through fail2ban-regex, one after the other
+const JAIL_CHECKS_TIMEOUT_MS = 180_000;
 
 // A list in messages well under the 1 MiB one frame may carry
 const chunks = (entries: string[]) => {
@@ -160,6 +163,18 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     attempts: async (windows) => {
       withLogs();
       return hub.call(id, 'attempts', [windows]);
+    },
+    jailChecks: async () => {
+      const presence = hub.online(id);
+      if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+      if (olderThan(presence.version, AGENT_JAIL_CHECKS_VERSION)) {
+        throw new AppError(
+          'FORBIDDEN',
+          `Update this agent to ${AGENT_JAIL_CHECKS_VERSION} or later for the jail checks (it runs ${presence.version})`,
+        );
+      }
+      // fail2ban-regex on each jail in turn: well past a usual call
+      return hub.call(id, 'jailChecks', [], JAIL_CHECKS_TIMEOUT_MS);
     },
     machineFacts: async () => {
       const presence = hub.online(id);

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-12
+
+### For users
+
+- **Is each jail working? (Instances, Diagnostics, new Jails section).** For each running jail, BanviewR reads the last lines of its log (files, or the systemd journal through its `journalmatch`) on the instance's machine and puts them through the jail's filter with `fail2ban-regex`. Each jail is shown as Sees, Quiet, Blind (failures in the log, none matched: attacks go unbanned), No log, or Filter error. Known causes are named with their fix: since OpenSSH 9.8 (Debian 13) sshd writes `sshd-session`, which an old `filter.d/sshd.conf` does not know. Found on a real machine whose sshd jail had been blind since its Debian 13 upgrade.
+- **Config files left behind by an upgrade** are listed: a `.dpkg-dist`, `.dpkg-new`, `.ucf-dist` or `.rpmnew` next to a fail2ban file means the package shipped a newer version and fail2ban still reads yours.
+- **Notification when a jail goes blind.** The check runs every 6 hours on every instance; a jail turning blind, losing its log or its filter, or a file left behind by an upgrade sends a notification (with the manual actions), and another one once fixed.
+- Only counts leave the machine: no log line, address or user name. Results are kept 10 minutes, **Check again** runs a fresh one.
+
+### API and MCP
+
+- `GET /api/hosts/:hostId/jail-checks` (`admin`, `fresh=1` to skip the 10-minute result) and the MCP tool `jail_checks`.
+- Agents: new `jailChecks` call, from agent 0.59.0. It does not need `AGENT_LOGS`: only counts are sent.
+
 ## [0.58.2] - 2026-12-12
 
 ### Documentation

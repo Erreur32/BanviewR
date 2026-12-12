@@ -21,6 +21,7 @@ import {
   writeAtomic,
 } from './configFiles.ts';
 import type { Fail2banConnector } from './connector.ts';
+import { runJailChecks } from './jailChecks.ts';
 import {
   EXTRA_KEYS,
   jailExtraChanges,
@@ -31,6 +32,7 @@ import {
   readJailConfigs,
   writeJailOverrides,
 } from './jailConfig.ts';
+import { JOURNAL_READER, journalFolder } from './journalReader.ts';
 import { lastValue, readMachineFacts } from './machineFacts.ts';
 import {
   detectFirewallTools,
@@ -102,6 +104,24 @@ export async function dump(cmd: string, args: string[] = []) {
     return (await run(cmd, args, { timeout: DUMP_TIMEOUT_MS, maxBuffer: DUMP_MAX })).stdout;
   } catch {
     return null;
+  }
+}
+
+// The last journal entries these terms select, as syslog lines fail2ban-regex reads. No journal
+// here (a container without the machine's /var/log/journal, no python3-systemd) throws, saying so.
+async function readJournal(terms: string[]) {
+  const folder = journalFolder();
+  if (folder === null)
+    throw new AppError('UNAVAILABLE', "The machine's journal is not mounted here (/var/log/journal)");
+  const args = ['-c', JOURNAL_READER, folder, '5000', ...terms];
+  try {
+    return (await run('python3', args, { timeout: DUMP_TIMEOUT_MS, maxBuffer: MAX_OUTPUT })).stdout;
+  } catch (err) {
+    const { code, stderr } = err as { code?: string; stderr?: string };
+    if (code === 'ENOENT') throw new AppError('UNAVAILABLE', 'python3 is not available here');
+    if (String(stderr).includes('ModuleNotFoundError'))
+      throw new AppError('UNAVAILABLE', 'python3-systemd is not installed here');
+    throw new AppError('UNAVAILABLE', 'The journal could not be read');
   }
 }
 
@@ -353,14 +373,16 @@ export function localConnector(
       .filter(Boolean);
 
   // fail2ban-regex on some lines; its report, also when it ends in error
-  async function runRegex(filter: string, lines: string) {
+  // print: every matched and missed line in the report, for the filter tester
+  async function runRegex(filter: string, lines: string, print = true) {
     const dir = await mkdtemp(join(tmpdir(), 'bvr-regex-'));
     try {
       const log = join(dir, 'lines.log');
       // fail2ban-regex skips a last line without its newline: pasted text often ends that way
       await writeFile(log, lines.endsWith('\n') ? lines : `${lines}\n`);
       // -- ends the options: a regex starting with - stays a regex
-      const args = ['--print-all-matched', '--print-all-missed', '-c', host.confPath, '--', log, filter];
+      const shown = print ? ['--print-all-matched', '--print-all-missed'] : [];
+      const args = [...shown, '-c', host.confPath, '--', log, filter];
       const { stdout } = await limited(() =>
         run(regexTool, args, { timeout: REGEX_TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
       ).catch((err: { stdout?: string; killed?: boolean }) => {
@@ -506,6 +528,20 @@ export function localConnector(
     jailConfigs: async () => readJailConfigs(host.confPath),
     listJails: async () => Promise.all(parseJailList(await command(['status'])).map(jail)),
     ...logReader(async () => lastValue(await command(['get', 'logtarget']))),
+    async jailChecks() {
+      // Read once for every jail
+      const configs = readJailConfigs(host.confPath);
+      return runJailChecks(
+        {
+          command,
+          confPath: host.confPath,
+          filterOf: (name) => configs.find((c) => c.name === name)?.filter ?? undefined,
+          regex: (filter, lines) => runRegex(filter, lines, false),
+          journal: readJournal,
+        },
+        parseJailList(await command(['status'])),
+      );
+    },
     machineFacts: async () => readMachineFacts(command, parseJailList(await command(['status'])), host.dbPath),
     ban: async (name, target) => void (await command(['set', name, 'banip', target])),
     unban: async (name, target) => void (await command(['set', name, 'unbanip', target])),

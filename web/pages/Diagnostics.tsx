@@ -4,6 +4,7 @@ import type { DiagnosticCheck, DiagnosticResult } from '../../shared/diagnostics
 import { api } from '../api.ts';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Badge, Button, Modal } from '../components/ui.tsx';
+import { JailChecksSection } from './JailChecks.tsx';
 
 const TONES = { ok: 'ok', info: 'neutral', warn: 'warn', fail: 'danger' } as const;
 
@@ -54,10 +55,13 @@ export function DiagnosticsModal({
             ))}
           </ul>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end">
           <Button variant="secondary" size="sm" onClick={() => result.refetch()} disabled={result.isFetching}>
             {t('diagnostics.again')}
           </Button>
+        </div>
+        <JailChecksSection hostId={hostId} />
+        <div className="flex justify-end gap-2">
           <Button variant="secondary" size="sm" onClick={onClose}>
             {t('common.close')}
           </Button>

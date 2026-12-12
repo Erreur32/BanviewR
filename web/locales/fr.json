@@ -1781,5 +1781,48 @@
     "iconsPrivacy": "Désactivé par défaut. Activé, ce serveur BanviewR récupère l'icône de chaque site listé ici sur le site lui-même (sa page d'accueil, puis /favicon.ico), au plus une fois par semaine et par site. Seuls les sites déjà présents dans l'historique des bans sont contactés, jamais l'adresse de la machine elle-même ; le navigateur ne les appelle jamais, et aucun service d'icônes tiers n'est utilisé.",
     "iconsOn": "Icônes des sites activées",
     "iconsOff": "Icônes des sites désactivées"
+  },
+  "jailChecks": {
+    "title": "Jails : voient-elles ce qu'elles doivent attraper ?",
+    "intro": "Les dernières lignes du journal de chaque jail active (ses fichiers, ou le journal systemd) passent dans son filtre avec fail2ban-regex, sur la machine de l'instance. Seuls des nombres reviennent : aucune ligne, adresse ni nom d'utilisateur. Contrôle refait toutes les 6 heures : une jail qui ne voit plus son journal envoie une notification.",
+    "running": "Test du filtre de chaque jail…",
+    "again": "Vérifier à nouveau",
+    "checkedAt": "Vérifié le {{date}}",
+    "none": "Aucune jail active.",
+    "source": {
+      "file": "fichier",
+      "journal": "journal",
+      "none": "pas de journal"
+    },
+    "state": {
+      "ok": "Voit",
+      "quiet": "Calme",
+      "blind": "Aveugle",
+      "noSource": "Pas de journal",
+      "unknown": "Inconnu",
+      "filterError": "Filtre en erreur"
+    },
+    "text": {
+      "ok": "{{matched}} des {{lines}} dernières lignes ({{source}}) correspondent au filtre.",
+      "quiet": "Rien à attraper dans les {{lines}} dernières lignes ({{source}}) : aucun échec que le filtre raterait.",
+      "blind": "{{failures}} des {{lines}} dernières lignes ({{source}}) ressemblent à des échecs, et le filtre n'en reconnaît aucune : les attaques ne sont pas bannies.",
+      "noSource": "Son journal ne peut pas être lu ici : {{detail}}",
+      "unknown": "Impossible à vérifier d'ici. {{detail}}",
+      "filterError": "fail2ban-regex refuse le filtre : {{detail}}"
+    },
+    "hint": {
+      "sshdSession": "Depuis OpenSSH 9.8 (Debian 13), sshd écrit ses connexions sous le nom sshd-session, et ce filtre ne connaît que sshd : souvent un ancien filter.d/sshd.conf gardé lors d'une mise à jour.",
+      "staleFilter": "Le paquet a livré une version plus récente du filtre de cette jail, à côté de celle gardée (voir plus bas)."
+    },
+    "fix": {
+      "sshdSession": "/etc/fail2ban/filter.d/sshd.local\n[Definition]\n_daemon = sshd(?:-session)?\npuis : sudo fail2ban-client reload {{jail}}",
+      "staleFilter": "Comparer les deux fichiers, garder vos changements dans un fichier .local, puis prendre le nouveau :\ndiff -u /etc/fail2ban/filter.d/<filtre>.conf /etc/fail2ban/filter.d/<filtre>.conf.dpkg-dist"
+    },
+    "stale": {
+      "badge": "Mise à jour",
+      "title": "Fichiers de config laissés de côté par une mise à jour",
+      "text_one": "Le paquet a livré une version plus récente d'1 fichier mais a gardé le vôtre, modifié ici : fail2ban lit toujours l'ancien, qui peut rater ce qu'écrivent les nouveaux programmes.",
+      "text_other": "Le paquet a livré une version plus récente de {{count}} fichiers mais a gardé les vôtres, modifiés ici : fail2ban lit toujours les anciens, qui peuvent rater ce qu'écrivent les nouveaux programmes."
+    }
   }
 }

@@ -1,0 +1,119 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { jailCheckIssues } from '../../shared/jailChecks.ts';
+import { fileList, journalArgs, runJailChecks, staleConfigs } from './jailChecks.ts';
+
+const dirs: string[] = [];
+const tempDir = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bvr-jailchecks-'));
+  dirs.push(dir);
+  return dir;
+};
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+const sessionLines = Array.from(
+  { length: 6 },
+  (_, i) => `Dec 12 16:16:32 host sshd-session[${100 + i}]: Invalid user zz${i} from 203.0.113.${i} port 5815${i}`,
+);
+const report = (matched: number) => `Lines: 12 lines, 0 ignored, ${matched} matched, ${12 - matched} missed\n`;
+
+describe('journalArgs', () => {
+  it('passes fail2ban journal matches to journalctl as they are', () => {
+    const status = '|  `- Journal matches:\t_SYSTEMD_UNIT=ssh.service + _COMM=sshd\n`- Actions';
+    expect(journalArgs(status)).toEqual(['_SYSTEMD_UNIT=ssh.service', '+', '_COMM=sshd']);
+  });
+
+  it('refuses anything that is not FIELD=value or +', () => {
+    expect(journalArgs('Journal matches: _COMM=sshd --since=yesterday')).toBeNull();
+    expect(journalArgs('Journal matches: + _COMM=sshd')).toBeNull();
+    expect(journalArgs('File list: /var/log/auth.log')).toBeNull();
+  });
+});
+
+describe('fileList', () => {
+  it('reads the files of a jail status', () => {
+    expect(fileList('|  `- File list:\t/var/log/auth.log /var/log/a b\n')).toEqual(['/var/log/auth.log', '/var/log/a']);
+  });
+});
+
+describe('staleConfigs', () => {
+  it('finds files a package left next to the ones kept', async () => {
+    const conf = tempDir();
+    mkdirSync(join(conf, 'filter.d'));
+    writeFileSync(join(conf, 'filter.d', 'sshd.conf'), '');
+    writeFileSync(join(conf, 'filter.d', 'sshd.conf.dpkg-dist'), '');
+    // Nothing kept next to it: nothing stale
+    writeFileSync(join(conf, 'filter.d', 'gone.conf.rpmnew'), '');
+    writeFileSync(join(conf, 'jail.conf'), '');
+    writeFileSync(join(conf, 'jail.conf.ucf-dist'), '');
+    expect(await staleConfigs(conf)).toEqual([
+      { file: 'filter.d/sshd.conf', packaged: 'filter.d/sshd.conf.dpkg-dist' },
+      { file: 'jail.conf', packaged: 'jail.conf.ucf-dist' },
+    ]);
+  });
+});
+
+describe('runJailChecks', () => {
+  const deps = (conf: string, statuses: Record<string, string>, matched: Record<string, number>) => ({
+    command: async (args: string[]) => statuses[args[1] ?? ''] ?? '',
+    confPath: conf,
+    filterOf: (jail: string) => (jail === 'nofilter' ? undefined : jail),
+    regex: async (filter: string) =>
+      filter === 'broken' ? 'ERROR: Unable to compile regex\n' : report(matched[filter] ?? 0),
+    journal: async (args: string[]) => {
+      if (args.includes('_COMM=none')) throw new Error('journalctl is not available here');
+      return `${sessionLines.join('\n')}\n`;
+    },
+  });
+
+  it('says which jails see their log, are blind, quiet or cannot be read', async () => {
+    const conf = tempDir();
+    const log = join(conf, 'auth.log');
+    writeFileSync(log, `${sessionLines.join('\n')}\n`);
+    const quiet = join(conf, 'quiet.log');
+    writeFileSync(quiet, 'Dec 12 16:00:00 host app[1]: all good\n');
+    const result = await runJailChecks(
+      deps(
+        conf,
+        {
+          sshd: `File list:\t${log}`,
+          seen: `File list:\t${log}`,
+          calm: `File list:\t${quiet}`,
+          gone: `File list:\t${join(conf, 'missing.log')}`,
+          journald: 'Journal matches:\t_SYSTEMD_UNIT=ssh.service + _COMM=sshd',
+          nojournal: 'Journal matches:\t_COMM=none',
+          broken: `File list:\t${log}`,
+          nofilter: `File list:\t${log}`,
+        },
+        { seen: 6 },
+      ),
+      ['sshd', 'seen', 'calm', 'gone', 'journald', 'nojournal', 'broken', 'nofilter'],
+    );
+    const by = Object.fromEntries(result.jails.map((j) => [j.jail, j]));
+    expect(by.sshd).toMatchObject({ state: 'blind', source: 'file', lines: 6, failures: 6, hint: 'sshdSession' });
+    expect(by.seen).toMatchObject({ state: 'ok', matched: 6, hint: null });
+    expect(by.calm).toMatchObject({ state: 'quiet', lines: 1, failures: 0 });
+    expect(by.gone).toMatchObject({ state: 'noSource', detail: join(conf, 'missing.log') });
+    expect(by.journald).toMatchObject({ state: 'blind', source: 'journal', hint: null });
+    expect(by.nojournal).toMatchObject({ state: 'unknown', source: 'journal' });
+    expect(by.broken).toMatchObject({ state: 'filterError', detail: 'Unable to compile regex' });
+    expect(by.nofilter).toMatchObject({ state: 'quiet', source: 'none' });
+    expect(jailCheckIssues(result)).toEqual(['blind:journald', 'blind:sshd', 'filterError:broken', 'noSource:gone']);
+  });
+
+  it('names a filter the package updated without replacing it', async () => {
+    const conf = tempDir();
+    mkdirSync(join(conf, 'filter.d'));
+    writeFileSync(join(conf, 'filter.d', 'nginx.conf'), '');
+    writeFileSync(join(conf, 'filter.d', 'nginx.conf.dpkg-dist'), '');
+    const log = join(conf, 'error.log');
+    writeFileSync(log, 'ok line\n');
+    const result = await runJailChecks(deps(conf, { nginx: `File list:\t${log}` }, {}), ['nginx']);
+    expect(result.jails[0]).toMatchObject({ state: 'quiet', hint: 'staleFilter' });
+    expect(jailCheckIssues(result)).toEqual(['stale:filter.d/nginx.conf']);
+  });
+});

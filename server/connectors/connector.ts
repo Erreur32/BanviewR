@@ -12,6 +12,7 @@ import type {
   Loglevel,
 } from '../../shared/fail2ban.ts';
 import type { HostStatus } from '../../shared/hosts.ts';
+import type { JailChecks } from '../../shared/jailChecks.ts';
 import type { Attempt, LogQuery, LogResult } from '../../shared/logs.ts';
 import type { hosts } from '../db/schema.ts';
 import type { RawBan } from './sqliteReader.ts';
@@ -69,6 +70,9 @@ export interface Fail2banConnector {
   firewall(): Promise<FirewallDump>;
   // fail2ban's database and log settings, and whether BanviewR can read them, for the diagnostics
   machineFacts(): Promise<MachineFacts>;
+  // Each running jail's last log lines through its filter, and config files the package updated
+  // next to the ones kept: counts only, read where fail2ban runs
+  jailChecks(): Promise<JailChecks>;
   // fail2ban's own log, newest first, filtered there
   logLines(query: LogQuery): Promise<LogResult>;
   // Failures per address and jail in each jail's window (findtime in seconds, by jail)

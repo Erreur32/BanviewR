@@ -1,0 +1,104 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { JailCheck, JailChecksResult } from '../../shared/jailChecks.ts';
+import { api } from '../api.ts';
+import { useFormatDateTime } from '../auth.ts';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Button } from '../components/ui.tsx';
+
+const TONES = {
+  ok: 'ok',
+  quiet: 'neutral',
+  blind: 'warn',
+  noSource: 'warn',
+  unknown: 'neutral',
+  filterError: 'danger',
+} as const;
+
+const fixBox = 'mt-1 overflow-x-auto rounded bg-bg2 px-2 py-1 font-mono text-xs whitespace-pre-wrap';
+
+function JailRow({ check }: Readonly<{ check: JailCheck }>) {
+  const { t } = useTranslation();
+  const params = { ...check, detail: check.detail ?? '', source: t(`jailChecks.source.${check.source}`) };
+  return (
+    <li className="border-b border-border pb-2 last:border-0">
+      <p className="text-sm">
+        <Badge tone={TONES[check.state]}>{t(`jailChecks.state.${check.state}`)}</Badge>{' '}
+        <span className="font-medium">{check.jail}</span>
+      </p>
+      <p className="mt-1 text-sm text-muted">{t(`jailChecks.text.${check.state}`, params)}</p>
+      {check.hint && (
+        <>
+          <p className="mt-1 text-sm">{t(`jailChecks.hint.${check.hint}`)}</p>
+          <pre className={fixBox}>{t(`jailChecks.fix.${check.hint}`, { jail: check.jail })}</pre>
+        </>
+      )}
+    </li>
+  );
+}
+
+// Whether each jail sees what it is meant to catch, and config files a package left behind
+export function JailChecksSection({ hostId }: Readonly<{ hostId: number }>) {
+  const { t } = useTranslation();
+  const formatDateTime = useFormatDateTime();
+  // "Check again" skips the result the server keeps for a few minutes
+  const fresh = useRef(false);
+  const result = useQuery({
+    queryKey: ['hosts', hostId, 'jail-checks'],
+    queryFn: () => {
+      const query = fresh.current ? '?fresh=1' : '';
+      fresh.current = false;
+      return api.get<{ checks: JailChecksResult }>(`/hosts/${hostId}/jail-checks${query}`);
+    },
+  });
+  const again = () => {
+    fresh.current = true;
+    void result.refetch();
+  };
+  const data = result.data?.checks;
+  // Problems first, then the rest in fail2ban's order
+  const order = ['blind', 'filterError', 'noSource', 'unknown', 'quiet', 'ok'];
+  const jails = data ? [...data.jails].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)) : [];
+
+  return (
+    <section className="space-y-2 border-t border-border pt-3">
+      <h3 className="font-medium">{t('jailChecks.title')}</h3>
+      <p className="text-sm text-muted">{t('jailChecks.intro')}</p>
+      <QueryStatus query={result} label={t('jailChecks.running')} />
+      {data && (
+        <>
+          {data.stale.length > 0 && (
+            <div className="rounded border border-warn/40 p-2">
+              <p className="text-sm">
+                <Badge tone="warn">{t('jailChecks.stale.badge')}</Badge>{' '}
+                <span className="font-medium">{t('jailChecks.stale.title')}</span>
+              </p>
+              <p className="mt-1 text-sm text-muted">{t('jailChecks.stale.text', { count: data.stale.length })}</p>
+              <pre className={fixBox}>
+                {data.stale.map((s) => `diff -u /etc/fail2ban/${s.file} /etc/fail2ban/${s.packaged}`).join('\n')}
+              </pre>
+            </div>
+          )}
+          {jails.length === 0 ? (
+            <p className="text-sm text-muted">{t('jailChecks.none')}</p>
+          ) : (
+            <ul className="space-y-2">
+              {jails.map((check) => (
+                <JailRow key={check.jail} check={check} />
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted">
+              {t('jailChecks.checkedAt', { date: formatDateTime(data.checkedAt) })}
+            </span>
+            <Button variant="secondary" size="sm" onClick={again} disabled={result.isFetching}>
+              {t('jailChecks.again')}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
