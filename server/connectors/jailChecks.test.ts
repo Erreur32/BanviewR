@@ -51,8 +51,8 @@ describe('staleConfigs', () => {
     writeFileSync(join(conf, 'jail.conf'), '');
     writeFileSync(join(conf, 'jail.conf.ucf-dist'), '');
     expect(await staleConfigs(conf)).toEqual([
-      { file: 'filter.d/sshd.conf', packaged: 'filter.d/sshd.conf.dpkg-dist' },
-      { file: 'jail.conf', packaged: 'jail.conf.ucf-dist' },
+      { file: 'filter.d/sshd.conf', packaged: 'filter.d/sshd.conf.dpkg-dist', used: false },
+      { file: 'jail.conf', packaged: 'jail.conf.ucf-dist', used: false },
     ]);
   });
 });
@@ -110,10 +110,18 @@ describe('runJailChecks', () => {
     mkdirSync(join(conf, 'filter.d'));
     writeFileSync(join(conf, 'filter.d', 'nginx.conf'), '');
     writeFileSync(join(conf, 'filter.d', 'nginx.conf.dpkg-dist'), '');
+    // An action left behind is said, not warned about
+    mkdirSync(join(conf, 'action.d'));
+    writeFileSync(join(conf, 'action.d', 'pf.conf'), '');
+    writeFileSync(join(conf, 'action.d', 'pf.conf.dpkg-dist'), '');
     const log = join(conf, 'error.log');
     writeFileSync(log, 'ok line\n');
     const result = await runJailChecks(deps(conf, { nginx: `File list:\t${log}` }, {}), ['nginx']);
     expect(result.jails[0]).toMatchObject({ state: 'quiet', hint: 'staleFilter' });
+    expect(result.stale).toEqual([
+      { file: 'action.d/pf.conf', packaged: 'action.d/pf.conf.dpkg-dist', used: false },
+      { file: 'filter.d/nginx.conf', packaged: 'filter.d/nginx.conf.dpkg-dist', used: true },
+    ]);
     expect(jailCheckIssues(result)).toEqual(['stale:filter.d/nginx.conf']);
   });
 });

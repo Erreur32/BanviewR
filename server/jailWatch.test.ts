@@ -46,7 +46,10 @@ describe('jail watch', () => {
   it('speaks up at the first look only when there are issues', () => {
     recordJailHealth(app.db, 1, {
       jails: [],
-      stale: [{ file: 'filter.d/sshd.conf', packaged: 'filter.d/sshd.conf.dpkg-dist' }],
+      stale: [
+        { file: 'filter.d/sshd.conf', packaged: 'filter.d/sshd.conf.dpkg-dist', used: true },
+        { file: 'action.d/pf.conf', packaged: 'action.d/pf.conf.dpkg-dist', used: false },
+      ],
     });
     expect(sent).toEqual([{ hostId: 1, issues: ['stale:filter.d/sshd.conf'] }]);
   });

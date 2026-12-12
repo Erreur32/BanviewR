@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.59.1] - 2026-12-12
+
+### Changed
+
+- **Files left behind by an upgrade: only the ones that matter warn.** The filter of a running jail (the one that can make it blind, as `filter.d/sshd.conf` did) is flagged and notified; other files the package updated next to yours (actions no jail uses, `jail.conf` under a `jail.local`) are listed folded, as information, without a notification. Seen on a real machine with 14 such files, 13 harmless (typo fixes).
+
 ## [0.59.0] - 2026-12-12
 
 ### For users
