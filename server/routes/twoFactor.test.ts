@@ -121,6 +121,31 @@ describe('two-factor sign-in', () => {
     expect(secret).toBeTruthy();
   });
 
+  it('keeps counting wrong codes when the right password is typed again', async () => {
+    await enable();
+    const first = (await login()).json().result.challenge;
+    for (let i = 0; i < 4; i++) await secondStep(first, '000000');
+    const second = (await login()).json().result.challenge;
+    await secondStep(second, '000000');
+    expect((await login()).json().result.code).toBe('LOCKED');
+  });
+
+  it('locks the wrong codes of a signed-in session, whatever the password typed in between', async () => {
+    const { secret } = await enable();
+    const wrong = () => result('POST', '/api/auth/totp/disable', { code: '000000' });
+    for (let i = 0; i < 4; i++) expect((await wrong()).code).toBe('INVALID_CODE');
+    expect((await result('POST', '/api/auth/confirm', { password: ADMIN.password })).ok).toBe(true);
+    await wrong();
+    expect((await result('POST', '/api/auth/totp/disable', { code: codeAt(secret, 1) })).code).toBe('LOCKED');
+  });
+
+  it('locks the password change after five wrong current passwords', async () => {
+    const change = (currentPassword: string) =>
+      result('POST', '/api/auth/password', { currentPassword, newPassword: pw('totp-next') });
+    for (let i = 0; i < 5; i++) expect((await change(pw(`wrong-${i}`))).code).toBe('INVALID_CREDENTIALS');
+    expect((await change(ADMIN.password)).code).toBe('LOCKED');
+  });
+
   it('is turned off or gets new recovery codes only with a code', async () => {
     const { secret, recoveryCodes } = await enable();
     expect((await result('POST', '/api/auth/totp/recovery-codes', { code: '000000' })).code).toBe('INVALID_CODE');

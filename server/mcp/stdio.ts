@@ -5,6 +5,7 @@ import { resolveApiToken } from '../auth/apiTokens.ts';
 import { config } from '../config.ts';
 import { localConnector } from '../connectors/local.ts';
 import { readOnlyRefusal, refuseWrites } from '../connectors/readOnly.ts';
+import { serverOnlyConnector } from '../connectors/serverOnly.ts';
 import { openDb } from '../db/index.ts';
 import { AppError } from '../errors.ts';
 import { openGeoIp } from '../geoip.ts';
@@ -33,10 +34,11 @@ try {
   const server = buildMcpServer({
     db,
     // Read-only: write tools hidden, and the connector refuses changes all the same
-    connect: (host) =>
-      config.readOnly
-        ? refuseWrites(localConnector(host, config.f2bClient), readOnlyRefusal)
-        : localConnector(host, config.f2bClient),
+    connect: (host) => {
+      if (host.mode === 'agent') return serverOnlyConnector();
+      const connector = localConnector(host, config.f2bClient);
+      return config.readOnly ? refuseWrites(connector, readOnlyRefusal) : connector;
+    },
     writeEnabled: config.mcpWrite && !config.readOnly,
     locate: openGeoIp(join(config.dataDir, 'geoip')).locate,
     caller,

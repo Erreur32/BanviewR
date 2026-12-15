@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
 import { type ConfigDir, HOST_FILE, hostActionsBody, type MachineProfile, missingTools } from '../../shared/config.ts';
-import type { JailStatus } from '../../shared/fail2ban.ts';
+import { type JailStatus, jailName } from '../../shared/fail2ban.ts';
 import { AppError } from '../appError.ts';
 import { logReader } from '../fail2banLog.ts';
 import { formatRange, ipRange } from '../ipRange.ts';
@@ -329,6 +329,12 @@ async function putBack(done: { file: string; content: string | null; before: str
   }
 }
 
+// The jail of a `set` command, checked here too, whoever calls: some names are fail2ban's own settings
+function settable(name: string) {
+  if (!jailName.safeParse(name).success) throw new AppError('VALIDATION', 'Invalid jail name');
+  return name;
+}
+
 // Talks to a fail2ban on this machine through its own client, its instance socket and its database
 export function localConnector(
   // mode embedded: this fail2ban runs here, its firewall programs are this container's own
@@ -543,11 +549,11 @@ export function localConnector(
       );
     },
     machineFacts: async () => readMachineFacts(command, parseJailList(await command(['status'])), host.dbPath),
-    ban: async (name, target) => void (await command(['set', name, 'banip', target])),
-    unban: async (name, target) => void (await command(['set', name, 'unbanip', target])),
+    ban: async (name, target) => void (await command(['set', settable(name), 'banip', target])),
+    unban: async (name, target) => void (await command(['set', settable(name), 'unbanip', target])),
     async unbanMany(name, targets) {
       for (let i = 0; i < targets.length; i += UNBAN_CHUNK) {
-        await command(['set', name, 'unbanip', ...targets.slice(i, i + UNBAN_CHUNK)]);
+        await command(['set', settable(name), 'unbanip', ...targets.slice(i, i + UNBAN_CHUNK)]);
       }
     },
     jailSettings,
@@ -610,6 +616,7 @@ export function localConnector(
       await writeConfigFiles('jail.d', [{ name: HOST_FILE, content }], true);
     },
     async setJailSettings(name, change) {
+      settable(name);
       const changed: Record<string, string> = {};
       for (const key of ['bantime', 'findtime', 'maxretry'] as const) {
         const value = change[key];

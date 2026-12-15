@@ -18,6 +18,7 @@ import { audit } from '../audit.ts';
 import { clearSessionCookie, setSessionCookie } from '../auth/access.ts';
 import {
   type AttemptKey,
+  assertUnlocked,
   clearFailures,
   lockedUntil,
   MAX_FAILURES,
@@ -77,6 +78,30 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     [`ip:${req.ip}`, MAX_FAILURES.ip],
     [userKey(username), MAX_FAILURES.user],
   ];
+  // Only once fully signed in: with two-factor, the right password alone must not reset the count of wrong
+  // codes. The address keeps its own count, or any account would let it guess the others without end.
+  const signInDone = (req: FastifyRequest, username: string) => {
+    clearFailures(db, pairKey(username, req.ip));
+    clearFailures(db, userKey(username));
+  };
+  // The password typed again by someone signed in, same lockout as signing in. Returns its hash.
+  async function provePassword(
+    req: FastifyRequest,
+    who: { id: number; name: string },
+    typed: string,
+    action: 'auth.password' | 'auth.confirm',
+  ) {
+    const key = pairKey(who.name, req.ip);
+    assertUnlocked(db, key);
+    const hash = db.select().from(users).where(eq(users.id, who.id)).get()?.passwordHash;
+    if (!(await verifyPassword(hash, typed))) {
+      recordFailure(db, key, MAX_FAILURES.pair);
+      audit(req, { action, ok: false, detail: 'wrong password' });
+      throw new AppError('INVALID_CREDENTIALS', 'Wrong password');
+    }
+    clearFailures(db, key);
+    return hash;
+  }
   const userCount = () => db.select({ n: count() }).from(users).get()?.n ?? 0;
 
   app.get(
@@ -133,7 +158,6 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new AppError('INVALID_CREDENTIALS', 'Invalid username or password');
       }
 
-      for (const [key] of keys) clearFailures(db, key);
       // Told only to someone who knows the password
       if (user.disabledAt) {
         audit(req, { action: 'auth.login', ok: false, detail: 'disabled', actor: { ...actor, id: user.id } });
@@ -149,6 +173,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         });
         return ok({ user: null, challenge: createChallenge(db, user.id) });
       }
+      signInDone(req, username);
       openSession(req, reply, user);
       return ok({ user: toUserInfo(user), challenge: null });
     },
@@ -181,7 +206,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new AppError('INVALID_CODE', 'Wrong or expired code');
       }
       endChallenge(db, challenge.id);
-      for (const [key] of keys) clearFailures(db, key);
+      signInDone(req, user.username);
       openSession(req, reply, user, proof === 'recovery' ? 'recovery code' : 'code');
       return ok({ user: toUserInfo(user) });
     },
@@ -227,13 +252,9 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const p = req.principal;
       if (p?.kind !== 'user') throw new AppError('UNAUTHORIZED', 'Authentication required');
-      const user = db.select().from(users).where(eq(users.id, p.id)).get();
-      if (!(await verifyPassword(user?.passwordHash, req.body.currentPassword))) {
-        audit(req, { action: 'auth.password', ok: false, detail: 'wrong current password' });
-        throw new AppError('INVALID_CREDENTIALS', 'Current password is wrong');
-      }
+      const currentHash = await provePassword(req, p, req.body.currentPassword, 'auth.password');
       // The password an admin chose must really go
-      if (await verifyPassword(user?.passwordHash, req.body.newPassword)) {
+      if (await verifyPassword(currentHash, req.body.newPassword)) {
         throw new AppError('CONFLICT', 'The new password must differ from the current one');
       }
       const passwordHash = await hashPassword(req.body.newPassword);
@@ -255,15 +276,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const p = req.principal;
       if (p?.kind !== 'user') throw new AppError('UNAUTHORIZED', 'Authentication required');
-      const key = pairKey(p.name, req.ip);
-      if (lockedUntil(db, key)) throw new AppError('LOCKED', 'Too many failed attempts, retry later');
-      const user = db.select().from(users).where(eq(users.id, p.id)).get();
-      if (!(await verifyPassword(user?.passwordHash, req.body.password))) {
-        recordFailure(db, key, MAX_FAILURES.pair);
-        audit(req, { action: 'auth.confirm', ok: false });
-        throw new AppError('INVALID_CREDENTIALS', 'Wrong password');
-      }
-      clearFailures(db, key);
+      await provePassword(req, p, req.body.password, 'auth.confirm');
       confirmSession(db, p.sessionId);
       audit(req, { action: 'auth.confirm', ok: true });
       return ok();

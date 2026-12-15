@@ -2,8 +2,25 @@ import { z } from 'zod';
 import { countryCount, ipGeo, orgCount, placeCount } from './geoip.ts';
 import { safeRangeId } from './safeRanges.ts';
 
+// fail2ban's own settings, where `set <name> ...` expects a jail: "set logtarget banip 203.0.113.7"
+// would send its log to a file named banip. Never taken as jail names.
+const SERVER_SETTINGS = new Set([
+  'loglevel',
+  'logtarget',
+  'syslogsocket',
+  'allowipv6',
+  'thread',
+  'dbfile',
+  'dbmaxmatches',
+  'dbpurgeage',
+]);
+const notServerSetting = (name: string) => !SERVER_SETTINGS.has(name.toLowerCase());
+
 // Passed to fail2ban-client as an argument: the first character rules out option-like names
-export const jailName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/, 'Invalid jail name');
+export const jailName = z
+  .string()
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/, 'Invalid jail name')
+  .refine(notServerSetting, "One of fail2ban's own settings, not a jail");
 
 // A very wide network would cut the host off from the world, its admins included
 const MIN_PREFIX = { v4: 8, v6: 16 };
@@ -30,7 +47,10 @@ export const loglevelResult = z.object({
 
 // A new jail from the Jails page: a jail.d file, and a filter.d file when the failregex is new.
 // Names that are also file names: no colon, unlike jailName.
-export const newJailName = z.string().regex(/^[A-Za-z0-9][\w.-]{0,40}$/, 'Letters, digits, dot, dash, underscore');
+export const newJailName = z
+  .string()
+  .regex(/^[A-Za-z0-9][\w.-]{0,40}$/, 'Letters, digits, dot, dash, underscore')
+  .refine(notServerSetting, "One of fail2ban's own settings, not a jail");
 export const filterName = z.string().regex(/^[A-Za-z0-9][\w.-]{0,80}$/, 'Invalid filter name');
 export const jailPort = z
   .string()
@@ -131,7 +151,7 @@ export const banBody = z.object({
 export const banEverywhereBody = z.object({
   target: banTarget,
   on: z
-    .array(z.object({ hostId: z.number().int().positive(), jail: z.string().min(1).max(80) }))
+    .array(z.object({ hostId: z.number().int().positive(), jail: jailName }))
     .min(1)
     .max(50)
     .refine((list) => new Set(list.map((o) => o.hostId)).size === list.length, 'One jail per instance'),

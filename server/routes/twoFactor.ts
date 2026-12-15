@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
 import { secondFactor, totpSetup, totpStatus } from '../../shared/auth.ts';
 import { audit } from '../audit.ts';
+import { assertUnlocked, clearFailures, codeKey, MAX_FAILURES, recordFailure } from '../auth/bruteForce.ts';
 import { deleteUserSessions } from '../auth/sessions.ts';
 import { newTotpSecret, otpauthUri, qrSvg, verifyTotp } from '../auth/totp.ts';
 import {
@@ -39,10 +40,14 @@ export const twoFactorRoutes: FastifyPluginAsyncZod = async (app) => {
   // A code from the app or a recovery code, before turning it off or replacing the recovery codes
   function proveSecondFactor(req: FastifyRequest, user: typeof users.$inferSelect, code: string, action: string) {
     if (!hasTwoFactor(user)) throw new AppError('CONFLICT', 'Two-factor sign-in is off');
+    const key = codeKey(user.username, req.ip);
+    assertUnlocked(db, key);
     if (!checkSecondFactor(db, user, code)) {
+      recordFailure(db, key, MAX_FAILURES.pair);
       audit(req, { action, ok: false, detail: 'wrong code' });
       throw new AppError('INVALID_CODE', 'Wrong or expired code');
     }
+    clearFailures(db, key);
   }
 
   app.get('/auth/totp', { config: OWN, schema: { response: { 200: okResponse(totpStatus.shape) } } }, async (req) => {

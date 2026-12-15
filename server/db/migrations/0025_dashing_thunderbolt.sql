@@ -1,0 +1,1 @@
+ALTER TABLE `api_tokens` ADD `mcp_only` integer DEFAULT false NOT NULL;
