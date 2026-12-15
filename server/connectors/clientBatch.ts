@@ -33,6 +33,8 @@ type Answer = { ok: boolean; text: string };
 // null: no fail2ban classes for this python3, the caller asks one by one
 export type RunBatch = (socketPath: string, commands: string[][]) => Promise<Answer[] | null>;
 
+// The system's own, which fail2ban's package installs its classes for, never one found in PATH
+const PYTHON = '/usr/bin/python3';
 const NO_MODULE = 3;
 const BATCH_MAX = 200;
 const BATCH_TIMEOUT_MS = 30_000;
@@ -44,7 +46,7 @@ const MAX_OUTPUT = 128 * 1024 * 1024;
 export const runPythonBatch: RunBatch = (socketPath, commands) =>
   new Promise((resolve, reject) => {
     const child = execFile(
-      'python3',
+      PYTHON,
       ['-I', '-c', BATCH_READER, socketPath],
       { timeout: BATCH_TIMEOUT_MS, maxBuffer: MAX_OUTPUT },
       (err, stdout) => {
