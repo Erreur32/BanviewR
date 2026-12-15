@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-15
+
+### Changed
+
+- **Far less work for the machine running fail2ban.** Each question to fail2ban used to start a `fail2ban-client` process. The questions asked together now go in a single process over one connection, with fail2ban's own client classes and the same answers. On a real fail2ban 1.1, 80 questions went from 4.4 s to 0.04 s. Attempts, allow lists, the firewall audit and the jail list all gain, and so do agents once updated. Where python3 does not know fail2ban, or with your own `F2B_CLIENT`, BanviewR asks one by one as before.
+- **Reading new bans every minute uses fail2ban's own index** instead of reading its whole database.
+- **An address's history and the site of each running ban** are read through a new index (added at the first start, nothing to do).
+- **Banning many addresses for a chosen time** reads the jail's bantime once, not once per address.
+
 ## [0.59.2] - 2026-12-15
 
 ### Security

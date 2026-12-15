@@ -1,0 +1,1 @@
+CREATE INDEX `ban_events_host_ip` ON `ban_events` (`host_id`,`ip`,`banned_at`);

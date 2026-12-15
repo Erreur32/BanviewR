@@ -10,6 +10,7 @@ import { type JailStatus, jailName } from '../../shared/fail2ban.ts';
 import { AppError } from '../appError.ts';
 import { logReader } from '../fail2banLog.ts';
 import { formatRange, ipRange } from '../ipRange.ts';
+import { isRead, refusal, sharedReader } from './clientBatch.ts';
 import {
   checkConfigContent,
   configPath,
@@ -45,6 +46,7 @@ import {
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
 const run = promisify(execFile);
+const DEFAULT_CLIENT = 'fail2ban-client';
 const TIMEOUT_MS = 10_000;
 // Addresses per unbanip command: one process instead of thousands
 const UNBAN_CHUNK = 500;
@@ -339,7 +341,7 @@ function settable(name: string) {
 export function localConnector(
   // mode embedded: this fail2ban runs here, its firewall programs are this container's own
   host: { socketPath: string; dbPath: string; confPath: string; mode?: string },
-  client = 'fail2ban-client',
+  client = DEFAULT_CLIENT,
   regexTool = 'fail2ban-regex',
 ): Fail2banConnector {
   const exec = (args: string[]) =>
@@ -352,12 +354,15 @@ export function localConnector(
     } catch (err) {
       const { stdout, stderr } = err as { stdout?: string; stderr?: string };
       // Printed on stdout, the exit code is the generic 255
-      if (String(stdout).includes('does not exist')) throw new AppError('NOT_FOUND', 'Jail not found');
-      configFailure(`${stdout}\n${stderr}`);
-      throw new AppError('UNAVAILABLE', 'fail2ban did not answer');
+      const refused = refusal(String(stdout));
+      if (refused.code !== 'NOT_FOUND') configFailure(`${stdout}\n${stderr}`);
+      throw refused;
     }
   }
-  const command = async (args: string[]) => (await runClient(args)).stdout.trim();
+  const single = async (args: string[]) => (await runClient(args)).stdout.trim();
+  // Another client (F2B_CLIENT) may reach a fail2ban whose socket is not here: always asked itself
+  const read = client === DEFAULT_CLIENT ? sharedReader(host.socketPath, single) : single;
+  const command = (args: string[]) => (isRead(args) ? read(args) : single(args));
 
   // Commands that make the client read the jail files (reload, start). It can fail there and still
   // exit 0, saying so on stderr: then nothing was reloaded.
@@ -419,18 +424,12 @@ export function localConnector(
   }
 
   async function jailSettings(name: string) {
-    const [bantime, findtime, maxretry, ignored] = await Promise.all(
-      ['bantime', 'findtime', 'maxretry', 'ignoreip'].map((key) => command(['get', name, key])),
-    );
-    // An older fail2ban does not know them: left out, the page then hides them
-    const [increment, factor, maxtime, usedns] = await Promise.all(
-      EXTRA_KEYS.map((key) =>
-        command(['get', name, key]).then(
-          (v) => v.trim(),
-          () => undefined,
-        ),
-      ),
-    );
+    // Asked together: one process for all of them
+    const [[bantime, findtime, maxretry, ignored], [increment, factor, maxtime, usedns]] = await Promise.all([
+      Promise.all(['bantime', 'findtime', 'maxretry', 'ignoreip'].map((key) => command(['get', name, key]))),
+      // An older fail2ban does not know them: left out, the page then hides them
+      Promise.all(EXTRA_KEYS.map((key) => command(['get', name, key]).catch(() => undefined))),
+    ]);
     return {
       bantime: Number(bantime),
       findtime: Number(findtime),

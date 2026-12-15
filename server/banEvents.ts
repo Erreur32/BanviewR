@@ -23,21 +23,24 @@ type Read = Awaited<ReturnType<Fail2banConnector['bansSince']>>;
 
 // Rows already there get their site once an agent sends it (0.54.0 and later): only where unread
 function fillTargets(db: Db, hostId: number, rows: Read) {
-  for (const row of rows) {
-    if (row.domain === undefined) continue;
-    db.update(banEvents)
-      .set({ domain: row.domain, path: row.path ?? '' })
-      .where(
-        and(
-          eq(banEvents.hostId, hostId),
-          eq(banEvents.jail, row.jail),
-          eq(banEvents.ip, row.ip),
-          eq(banEvents.bannedAt, row.timeofban),
-          isNull(banEvents.domain),
-        ),
-      )
-      .run();
-  }
+  // One transaction: one write to disk for the page, not one per ban
+  db.transaction((tx) => {
+    for (const row of rows) {
+      if (row.domain === undefined) continue;
+      tx.update(banEvents)
+        .set({ domain: row.domain, path: row.path ?? '' })
+        .where(
+          and(
+            eq(banEvents.hostId, hostId),
+            eq(banEvents.jail, row.jail),
+            eq(banEvents.ip, row.ip),
+            eq(banEvents.bannedAt, row.timeofban),
+            isNull(banEvents.domain),
+          ),
+        )
+        .run();
+    }
+  });
 }
 
 const backfillKey = (hostId: number) => `domains.backfilled.${hostId}`;

@@ -91,8 +91,10 @@ export async function timedBan(
   host: Fail2banConnector,
   { hostId, jail, target, duration }: { hostId: number; jail: string; target: string; duration: number },
   notify = true,
+  // A batch reads it once for all its addresses
+  reading = jailBantime(host, jail),
 ) {
-  const bantime = await jailBantime(host, jail);
+  const bantime = await reading;
   if (bantime === null) throw new AppError('UNAVAILABLE', "The jail's bantime could not be read");
   if (bantime !== -1 && duration >= bantime) {
     throw new AppError(
@@ -122,12 +124,15 @@ export async function banMany(
 ) {
   let banned = 0;
   const failed: { target: string; error: string }[] = [];
+  let bantime: ReturnType<typeof jailBantime> | undefined;
   const banOne = async (target: string) => {
     const valid = banTarget.safeParse(target);
     try {
       if (!valid.success) throw new AppError('VALIDATION', valid.error.issues[0]?.message ?? 'Invalid address');
-      if (duration) await timedBan(db, caller, host, { hostId, jail, target, duration }, false);
-      else await changeBan(db, caller, host, 'ban', { hostId, jail, target }, false);
+      if (duration) {
+        bantime ??= jailBantime(host, jail);
+        await timedBan(db, caller, host, { hostId, jail, target, duration }, false, bantime);
+      } else await changeBan(db, caller, host, 'ban', { hostId, jail, target }, false);
       banned++;
     } catch (err) {
       failed.push({ target, error: err instanceof AppError ? err.message : 'Failed' });

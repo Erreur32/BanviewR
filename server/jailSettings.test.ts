@@ -239,6 +239,18 @@ describe('ignoreip overview', () => {
 });
 
 describe('ban many', () => {
+  it('reads the bantime once for a whole batch of a chosen length', async () => {
+    const ban = vi.fn(async () => {});
+    const jailSettings = vi.fn(async () => SETTINGS);
+    await start({ ban, jailSettings });
+    const targets = Array.from({ length: 30 }, (_, i) => `203.0.113.${i + 1}`);
+    const result = await send('POST', '/hosts/1/jails/sshd/ban-many', { targets, duration: 600 });
+    expect(result).toMatchObject({ banned: 30, failed: [] });
+    expect(ban).toHaveBeenCalledTimes(30);
+    expect(jailSettings).toHaveBeenCalledTimes(1);
+    expect(app.db.select().from(timedUnbans).all()).toHaveLength(30);
+  });
+
   it('bans each address on its own, lists the refused ones, one audit line per ban', async () => {
     const ban = vi.fn(async () => {});
     await start({ ban });

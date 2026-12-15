@@ -214,6 +214,8 @@ export const banEvents = sqliteTable(
   (t) => [
     uniqueIndex('ban_events_identity').on(t.hostId, t.jail, t.ip, t.bannedAt),
     index('ban_events_host_time').on(t.hostId, t.bannedAt),
+    // An address's history, and the site of each running ban
+    index('ban_events_host_ip').on(t.hostId, t.ip, t.bannedAt),
   ],
 );
 

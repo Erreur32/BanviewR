@@ -56,12 +56,21 @@ export const recentBans = (dbPath: string, limit: number) =>
     return rows.map(toBanRow);
   });
 
+// Every jail with bans, one index step each, so that its (jail, timeofban) index serves a read by time:
+// fail2ban has none on the time alone, and this runs every minute on up to years of bans
+const JAILS = `WITH RECURSIVE jail_names(name) AS (
+    SELECT MIN(jail) FROM bans
+    UNION ALL
+    SELECT (SELECT MIN(jail) FROM bans WHERE jail > name) FROM jail_names WHERE name IS NOT NULL
+  )`;
+
 export const bansSince = (dbPath: string, since: number, limit: number, offset: number) =>
   withDb(dbPath, (db) => {
     const rows = db
       .prepare(
-        `SELECT ${BAN_COLUMNS}, json_extract(data, '$.matches') AS matches FROM bans
-          WHERE timeofban >= ? AND ip IS NOT NULL ORDER BY timeofban, rowid LIMIT ? OFFSET ?`,
+        `${JAILS} SELECT ${BAN_COLUMNS}, json_extract(data, '$.matches') AS matches FROM bans
+          WHERE jail IN (SELECT name FROM jail_names) AND timeofban >= ? AND ip IS NOT NULL
+          ORDER BY timeofban, rowid LIMIT ? OFFSET ?`,
       )
       .all(since, limit, offset) as (RawBan & { matches: string | null })[];
     // The lines stay here: only the site and path they name travel
