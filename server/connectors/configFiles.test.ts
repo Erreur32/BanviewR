@@ -111,6 +111,30 @@ describe('secrets in config files', () => {
     expect(refused('jail.d', `[sshd]\nbantime = ${MASKED}\n`)).toMatch(/hidden by BanviewR/);
   });
 
+  it('hides addresses that carry a secret, whatever their key is called', () => {
+    const jail = [
+      '[DEFAULT]',
+      'mta = sendmail',
+      'action = %(action_)s',
+      '         slack[url="https://hooks.slack.com/services/T000/B000/abcdef"]', // example value
+      // A Discord-style address on another host: the path alone gives it away
+      'notify_url = https://chat.example.org/api/webhooks/123/abc',
+      'telegram = https://api.telegram.org/bot123456:ABC-def/sendMessage', // example value
+      'relay = smtp://mailer:hunter2@mail.example.org:587',
+      'extra_header = Authorization: Basic dXNlcjpwYXNz',
+      'homepage = https://example.org/about',
+      '[sshd]',
+      'logpath = /var/log/auth.log',
+    ].join('\n');
+    const shown = maskSecrets('', jail);
+    for (const secret of ['abcdef', '/api/webhooks/123', 'bot123456', 'hunter2', 'dXNlcjpwYXNz']) {
+      expect(shown, secret).not.toContain(secret);
+    }
+    expect(shown).toContain('homepage = https://example.org/about');
+    expect(shown).toContain('logpath = /var/log/auth.log');
+    expect(shown).toContain('mta = sendmail');
+  });
+
   it('reads a long line in one pass', () => {
     const long = `[sshd]\nlogpath = ${'a'.repeat(200_000)}${'.'.repeat(50_000)}!\n[INCLUDES]\nbefore = ${'a.'.repeat(100_000)}!`;
     const start = Date.now();

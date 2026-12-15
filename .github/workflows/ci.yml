@@ -35,3 +35,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Build only, nothing is published
       - run: docker build -t banviewr:ci .
+      # Known vulnerabilities with a fix, high or critical, in the image as it would ship. Trivy runs
+      # from its own image pinned by digest, never through its composite action (which downloads more
+      # scripts): its publishing chain was compromised in March 2026, 0.77.0 is from December 2026.
+      # This job holds no secret and a read-only token. Dependabot does not update this digest:
+      # bump it by hand with its version, after reading the release notes.
+      - run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --quiet --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 banviewr:ci

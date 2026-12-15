@@ -6,7 +6,9 @@
 #   install-agent.sh --version X.Y.Z --upgrade      new binary, settings and secret kept
 #   install-agent.sh --uninstall                    service and binary removed, settings set aside
 #   --file <binary>   installs a binary already on this machine (no Internet access here): copy
-#                     the one of this machine's platform from the release page, nothing is downloaded
+#                     the one of this machine's platform and SHA256SUMS from the same release page
+#                     into one folder, nothing is downloaded; the binary is checked against them
+#   --sums <file>     the SHA256SUMS of that release, when it is not next to the binary
 #   --write --config read|write --blocklists --logs
 #                     turn these rights on in agent.env (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS,
 #                     AGENT_LOGS). Left out, a right keeps its current value: off on a first install
@@ -38,6 +40,7 @@ VERSION=""
 CENTRAL=""
 CODE=""
 FILE=""
+SUMS=""
 FINGERPRINT=""
 ACTION="install"
 # Rights asked on the command line, "KEY=value" lines; empty = leave agent.env as it is
@@ -55,6 +58,7 @@ while [ $# -gt 0 ]; do
     --code) CODE="${2:-}"; shift 2 ;;
     --fingerprint) FINGERPRINT="${2:-}"; shift 2 ;;
     --file) FILE="${2:-}"; shift 2 ;;
+    --sums) SUMS="${2:-}"; shift 2 ;;
     --write) RIGHTS="$RIGHTS AGENT_WRITE=true"; shift ;;
     --config)
       case "${2:-}" in
@@ -69,7 +73,7 @@ while [ $# -gt 0 ]; do
     --no-auto-update) RIGHTS="$RIGHTS AGENT_AUTO_UPDATE=false"; shift ;;
     --upgrade) ACTION="upgrade"; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
-    -h | --help) sed -n '2,19p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,22p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option $1" ;;
   esac
 done
@@ -163,7 +167,15 @@ trap 'rm -rf "$tmp"' EXIT
 file="banviewr-agent-linux-$ARCH"
 if [ -n "$FILE" ]; then
   [ -f "$FILE" ] || fail "--file $FILE: no such file"
+  # Checked as a download is: a binary run as root must be the one the release lists
+  [ -n "$SUMS" ] || SUMS="$(dirname "$FILE")/SHA256SUMS"
+  [ -f "$SUMS" ] || fail "no SHA256SUMS next to $FILE: copy it from the same release page (or pass --sums)"
   cp "$FILE" "$tmp/$file"
+  cp "$SUMS" "$tmp/SHA256SUMS"
+  (cd "$tmp" && grep " $file\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1) ||
+    fail "$FILE is not the $file of that SHA256SUMS (another version or platform, or altered)"
+elif [ -n "$SUMS" ]; then
+  fail "--sums goes with --file"
 else
   if command -v curl >/dev/null 2>&1; then
     fetch() {
@@ -308,6 +320,13 @@ ProtectControlGroups=yes
 ProtectKernelLogs=yes
 ProtectKernelTunables=yes
 SystemCallArchitectures=native
+# Other processes are hidden: the agent only talks to fail2ban through its socket
+ProtectProc=invisible
+# The usual system calls of a service, no more: a refused one fails with EPERM, the agent stays up.
+# Left out on purpose: ProtectKernelModules (ipset and iptables load their modules on first use)
+# and MemoryDenyWriteExecute (Node's JIT needs it).
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target
