@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-15
+
+### Security
+
+- **Signed build provenance.** Each release's agent binaries, `SHA256SUMS`, `install-agent.sh` and the Docker image now carry a GitHub build attestation (Sigstore): `gh attestation verify <file> --repo Erreur32/BanviewR` tells they were built by this repository's release workflow from that tag.
+- **The Docker image ships without npm** (never run there) and with the Debian fixes of the day it was built. An image scan (Trivy, pinned) now fails the CI on a known high or critical vulnerability that has a fix: the 0.60.0 image had 45 such findings, this one none.
+- **Offline agent install checks the binary.** `install-agent.sh --file` now wants the release's `SHA256SUMS` next to the binary (or `--sums <file>`) and refuses a binary that does not match it, as a download is checked.
+- **The agent's service is held in further:** other processes hidden (`ProtectProc=invisible`) and only the usual system calls of a service (`SystemCallFilter=@system-service`). An agent installed before keeps its unit: run `install-agent.sh --version X.Y.Z --upgrade` once.
+- **More secrets masked in the config editor:** an address holding `user:password@`, Slack, Discord and Telegram bot addresses, and `Authorization` or `Bearer` values, whatever their key is called.
+
 ## [0.60.0] - 2026-12-15
 
 ### Changed

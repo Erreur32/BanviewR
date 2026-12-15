@@ -70,6 +70,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
           cache-to: type=gha,mode=max,scope=${{ env.PLATFORM_PAIR }}
+          # The last stage always built again: its apt-get upgrade brings that day's Debian fixes
+          no-cache-filters: runtime
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }},push-by-digest=true,name-canonical=true,push=${{ github.event_name == 'push' }}
       - if: github.event_name == 'push'
         run: |
@@ -92,6 +94,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Build provenance of the image, signed with GitHub's OIDC identity (Sigstore)
+      id-token: write
+      attestations: write
     steps:
       - run: echo "IMAGE_NAME_LC=$(echo '${{ env.IMAGE_NAME }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -122,7 +127,17 @@ jobs:
             $(printf '${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}@sha256:%s ' *)
         env:
           DOCKER_METADATA_OUTPUT_JSON: ${{ steps.meta.outputs.json }}
-      - run: docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:${{ steps.meta.outputs.version }}
+      - id: image
+        run: |
+          ref="${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:${{ steps.meta.outputs.version }}"
+          docker buildx imagetools inspect "$ref"
+          echo "digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)" >> "$GITHUB_OUTPUT"
+      # Anyone can check it: gh attestation verify oci://ghcr.io/erreur32/banviewr:X.Y.Z --repo Erreur32/BanviewR
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
 
   # The agent without Docker: one binary per platform, built on its own native runner from the
   # Node binary setup-node installs (the official build, glibc 2.28 or later)
@@ -130,6 +145,10 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -147,6 +166,10 @@ jobs:
       - run: npm ci
       - run: npm run build:agent && mv dist-agent/banviewr-agent "dist-agent/banviewr-agent-linux-${{ matrix.arch }}"
       - run: test "v$(dist-agent/banviewr-agent-linux-${{ matrix.arch }} --version)" = "$GITHUB_REF_NAME"
+      # Says this binary was built here, by this workflow, from this tag: gh attestation verify
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist-agent/banviewr-agent-linux-${{ matrix.arch }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: agent-${{ matrix.arch }}
@@ -163,6 +186,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -170,12 +195,19 @@ jobs:
           path: assets
           pattern: agent-*
           merge-multiple: true
+      - run: |
+          cp scripts/install-agent.sh assets/
+          (cd assets && sha256sum banviewr-agent-linux-* install-agent.sh > SHA256SUMS && cat SHA256SUMS)
+      # The checksums the agents and the installer trust, and the installer itself
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            assets/SHA256SUMS
+            assets/install-agent.sh
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          cp scripts/install-agent.sh assets/
-          (cd assets && sha256sum banviewr-agent-linux-* install-agent.sh > SHA256SUMS && cat SHA256SUMS)
           # Releases are immutable (repository setting, 2026-12-10): a published one keeps its files,
           # which agents download and check. A new version is the only way to change them.
           if gh release view "$TAG" >/dev/null 2>&1; then

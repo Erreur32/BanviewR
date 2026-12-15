@@ -68,10 +68,32 @@ export async function listConfigFiles(confDir: string) {
 
 // What stands for a hidden value: a file still holding it cannot be saved
 export const MASKED = '********(hidden by BanviewR)';
-const SECRET_WORDS = ['pass', 'secret', 'token', 'apikey', 'api_key', 'credential', 'webhook'];
+const SECRET_WORDS = [
+  'pass',
+  'secret',
+  'token',
+  'apikey',
+  'api_key',
+  'credential',
+  'webhook',
+  'authorization',
+  'bearer',
+];
+// Values that carry their secret whatever their key is called: a user:password@ in an address, and
+// the addresses that are themselves the secret (Slack, Discord, Telegram bot)
+const SECRET_VALUES = [
+  /\/\/[^\s/@:]*:[^\s/@]*@/,
+  /hooks\.slack\.com\//i,
+  /\/api\/webhooks\//i,
+  /api\.telegram\.org\/bot/i,
+];
 const looksSecret = (key: string, value: string) => {
   const text = `${key} ${value}`.toLowerCase();
-  return key.endsWith('key') || SECRET_WORDS.some((word) => text.includes(word));
+  return (
+    key.endsWith('key') ||
+    SECRET_WORDS.some((word) => text.includes(word)) ||
+    SECRET_VALUES.some((pattern) => pattern.test(value))
+  );
 };
 
 // fail2ban's jail files can hold API keys and mail passwords, often as action parameters
