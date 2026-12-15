@@ -2,7 +2,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PENDING_MAX } from '../approvals.ts';
 import type { Fail2banConnector } from '../connectors/connector.ts';
+import { serverOnlyConnector } from '../connectors/serverOnly.ts';
 import { approvals, auditLog, banEvents, sessions } from '../db/schema.ts';
 import { buildTestApp, fakeConnector, pw } from '../test-utils.ts';
 
@@ -249,6 +251,60 @@ describe('MCP over HTTP', () => {
     expect(withCookie.json().result.code).toBe('FORBIDDEN');
     const anonymous = await app.inject({ method: 'POST', url: '/api/mcp', headers: ORIGIN, payload: body });
     expect(anonymous.json().result.code).toBe('UNAUTHORIZED');
+  });
+
+  it('keeps a token made for an AI out of the REST API', async () => {
+    const ban = vi.fn(async () => {});
+    await start({ ban, activeBans: async () => [] }, true);
+    const secret = await token({ scopes: ['write'], mcpOnly: true });
+    await connect(secret);
+    expect(await call('active_bans', { hostId: 1 })).toEqual({ bans: [] });
+    const headers = { authorization: `Bearer ${secret}` };
+    const direct = await app.inject({
+      method: 'POST',
+      url: '/api/hosts/1/jails/sshd/ban',
+      headers,
+      payload: { target: '203.0.113.7' },
+    });
+    expect(direct.json().result.code).toBe('FORBIDDEN');
+    expect((await app.inject({ method: 'GET', url: '/api/hosts', headers })).json().result.code).toBe('FORBIDDEN');
+    expect(ban).not.toHaveBeenCalled();
+  });
+
+  it('refuses a batch: many tools for one request of the rate limit', async () => {
+    const firewall = vi.fn();
+    await start({ firewall });
+    const secret = await token({ scopes: ['read'] });
+    const message = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'firewall_audit', arguments: { hostId: 1 } },
+    };
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/mcp',
+      headers: { authorization: `Bearer ${secret}`, accept: 'application/json, text/event-stream' },
+      payload: [message, { ...message, id: 2 }],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(firewall).not.toHaveBeenCalled();
+  });
+
+  it('caps the changes of one token waiting for a person', async () => {
+    await start({}, true);
+    await connect(await token({ scopes: ['write'] }));
+    const ask = (i: number) => call('unban', { hostId: 1, jail: 'sshd', target: `203.0.113.${i}` });
+    for (let i = 0; i < PENDING_MAX; i++) expect(await ask(i)).toMatchObject({ status: 'pending' });
+    expect((await ask(100)).error).toContain('RATE_LIMITED');
+    expect(app.db.select().from(approvals).all()).toHaveLength(PENDING_MAX);
+  });
+
+  it('never acts on this machine for a remote instance outside the server (stdio)', async () => {
+    const remote = serverOnlyConnector();
+    expect(await remote.status()).toMatchObject({ reachable: false, error: 'AGENT_OFFLINE' });
+    expect(() => remote.addToBlocklist('bvr-bl-1', ['203.0.113.7'], 'in')).toThrow('HTTP MCP endpoint');
+    expect(() => remote.firewall()).toThrow('HTTP MCP endpoint');
   });
 
   it('answers 405 on GET', async () => {

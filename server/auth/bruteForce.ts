@@ -1,6 +1,7 @@
 import { eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { loginAttempts } from '../db/schema.ts';
+import { AppError } from '../errors.ts';
 
 const WINDOW_MS = 30 * 60 * 1000;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -14,9 +15,18 @@ export type AttemptKey = `user:${string}` | `pair:${string}` | `ip:${string}`;
 export const pairKey = (username: string, ip: string): AttemptKey => `pair:${username.toLowerCase()}@${ip}`;
 export const userKey = (username: string): AttemptKey => `user:${username.toLowerCase()}`;
 
+// Codes typed while signed in, counted apart: typing the right password must not reset them
+// (# is not allowed in a username)
+export const codeKey = (username: string, ip: string): AttemptKey => `pair:${username.toLowerCase()}#code@${ip}`;
+
 export function lockedUntil(db: Db, key: AttemptKey): Date | null {
   const row = db.select().from(loginAttempts).where(eq(loginAttempts.key, key)).get();
   return row?.lockedUntil && row.lockedUntil.getTime() > Date.now() ? row.lockedUntil : null;
+}
+
+// For someone signed in already, who proves who they are again
+export function assertUnlocked(db: Db, key: AttemptKey) {
+  if (lockedUntil(db, key)) throw new AppError('LOCKED', 'Too many failed attempts, retry later');
 }
 
 export function recordFailure(db: Db, key: AttemptKey, max: number) {
@@ -42,10 +52,14 @@ export function clearFailures(db: Db, key: AttemptKey) {
 
 // Every count of an account, from any address (password reset from the command line)
 export function clearAccountFailures(db: Db, username: string) {
-  const prefix = `pair:${username.toLowerCase()}@`;
+  const startsWith = (prefix: string) => sql`substr(${loginAttempts.key}, 1, ${prefix.length}) = ${prefix}`;
   db.delete(loginAttempts)
     .where(
-      or(eq(loginAttempts.key, userKey(username)), sql`substr(${loginAttempts.key}, 1, ${prefix.length}) = ${prefix}`),
+      or(
+        eq(loginAttempts.key, userKey(username)),
+        startsWith(pairKey(username, '')),
+        startsWith(codeKey(username, '')),
+      ),
     )
     .run();
 }

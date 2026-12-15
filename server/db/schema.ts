@@ -156,6 +156,9 @@ export const apiTokens = sqliteTable('api_tokens', {
   // MCP write tools run at once for this token. Off (the default): each change waits for a person
   // to approve it in the web app, so a model misled by what it read cannot act alone.
   mcpDirectWrite: integer('mcp_direct_write', { mode: 'boolean' }).notNull().default(false),
+  // For an AI: refused by the whole REST API, so the approvals above cannot be walked around with a
+  // plain HTTP call holding the same token
+  mcpOnly: integer('mcp_only', { mode: 'boolean' }).notNull().default(false),
 });
 
 // A change asked through MCP, waiting for a person (approvals page) or decided. reason is the model's

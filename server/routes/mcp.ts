@@ -5,7 +5,7 @@ import { AppError } from '../errors.ts';
 import { CLIENT_RATE_LIMIT } from '../http.ts';
 import { buildMcpServer } from '../mcp/server.ts';
 
-const MCP = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
+const MCP = { access: 'read', mcp: true, rateLimit: CLIENT_RATE_LIMIT } as const;
 
 // Stateless: a server per request and no session, so every call is authenticated on its own.
 // The body is a JSON-RPC message, validated by the MCP SDK.
@@ -13,6 +13,11 @@ export const mcpRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post('/mcp', { config: MCP, schema: { body: z.unknown() } }, async (req, reply) => {
     const { principal } = req;
     if (principal?.kind !== 'token') throw new AppError('FORBIDDEN', 'MCP needs an API token');
+    // A batch would run many tools for one request of the rate limit. Gone from MCP since 2025-06-18.
+    if (Array.isArray(req.body) && req.body.length > 1) {
+      reply.code(400);
+      return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'One message per request, no batch' } };
+    }
     const server = buildMcpServer({
       db: app.db,
       connect: app.connect,

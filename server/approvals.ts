@@ -1,4 +1,4 @@
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { and, count, desc, eq, lt } from 'drizzle-orm';
 import type { ApprovalRow } from '../shared/approvals.ts';
 import type { JailAction } from '../shared/fail2ban.ts';
 import { type Caller, recordAudit } from './audit.ts';
@@ -16,6 +16,8 @@ import { notifyApproval } from './notifications.ts';
 // A request nobody decided on goes stale: the situation it answered has moved on
 export const APPROVAL_TTL_MS = 15 * 60 * 1000;
 const REASON_MAX = 500;
+// Waiting at once for one token: more would bury the person who decides, and their notifications
+export const PENDING_MAX = 20;
 
 type Approval = typeof approvals.$inferSelect;
 // block: add target to the instance's manual blocklist (jail holds BLOCK_JAIL)
@@ -39,11 +41,20 @@ export function requestApproval(
   change: ChangeRequest,
   reason?: string,
 ) {
+  const tokenId = caller.principal.kind === 'token' ? caller.principal.id : null;
+  if (tokenId !== null) {
+    expireApprovals(db);
+    const mine = and(eq(approvals.tokenId, tokenId), eq(approvals.status, 'pending'));
+    const waiting = db.select({ n: count() }).from(approvals).where(mine).get()?.n ?? 0;
+    if (waiting >= PENDING_MAX) {
+      throw new AppError('RATE_LIMITED', `${waiting} requests of this token wait for a person already: wait for them`);
+    }
+  }
   const row = db
     .insert(approvals)
     .values({
       hostId: change.hostId,
-      tokenId: caller.principal.kind === 'token' ? caller.principal.id : null,
+      tokenId,
       tokenName: caller.principal.name,
       action: change.action,
       jail: change.jail,

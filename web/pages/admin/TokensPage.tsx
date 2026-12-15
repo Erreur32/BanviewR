@@ -81,6 +81,7 @@ function CreateTokenForm({
   // Every instance by default, those added later included: the list only when choosing
   const [choosing, setChoosing] = useState(false);
   const [direct, setDirect] = useState(false);
+  const [mcpOnly, setMcpOnly] = useState(false);
   const hosts = useQuery(hostsQuery);
   const writes = scopes.some((s) => s !== 'read');
   // The admin scope is global, the server refuses it on a limited token
@@ -94,6 +95,7 @@ function CreateTokenForm({
         hostIds: limitable && choosing && hostIds.length > 0 ? hostIds : null,
         expiresInDays: expiresInDays ? Number(expiresInDays) : null,
         mcpDirectWrite: writes && direct,
+        mcpOnly,
       }),
     onSuccess: ({ token, secret }) => {
       queryClient.invalidateQueries({ queryKey: tokensKey });
@@ -185,6 +187,11 @@ function CreateTokenForm({
         )}
         <p className="mt-1 text-xs text-muted">{t(limitable ? 'tokens.instancesHint' : 'tokens.instancesAdminHint')}</p>
       </fieldset>
+      <fieldset className="mb-4">
+        <legend className="mb-1 text-sm text-muted">{t('tokens.usedBy')}</legend>
+        <CheckboxField label={t('tokens.mcpOnly')} checked={mcpOnly} onChange={(e) => setMcpOnly(e.target.checked)} />
+        <p className="mt-1 text-xs text-muted">{t('tokens.mcpOnlyHint')}</p>
+      </fieldset>
       {/* Off by default: each MCP change waits for a person on the approvals page. A read-only
           token changes nothing, so it has nothing to approve. */}
       {writes && (
@@ -244,6 +251,7 @@ function TokenRowView({ token }: { token: TokenRow }) {
           {token.scopes.map((s) => (
             <Badge key={s}>{s}</Badge>
           ))}
+          {token.mcpOnly && <Badge tone="accent">{t('tokens.mcpOnlyBadge')}</Badge>}
           {token.mcpDirectWrite && <Badge tone="danger">{t('tokens.mcpDirectBadge')}</Badge>}
         </div>
       </td>

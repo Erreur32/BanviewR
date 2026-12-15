@@ -176,6 +176,13 @@
       "when": 1797092398880,
       "tag": "0024_hot_mulholland_black",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797367341056,
+      "tag": "0025_dashing_thunderbolt",
+      "breakpoints": true
     }
   ]
 }

@@ -20,7 +20,7 @@ export type Principal =
       confirmedAt: Date | null;
       mustChangePassword: boolean;
     }
-  | { kind: 'token'; id: number; name: string; scopes: Scope[]; hostIds: number[] | null };
+  | { kind: 'token'; id: number; name: string; scopes: Scope[]; hostIds: number[] | null; mcpOnly: boolean };
 
 // 'public' routes skip authentication, the others need a principal holding the scope
 export type Access = 'public' | Scope;
@@ -40,6 +40,8 @@ declare module 'fastify' {
     passwordPending?: boolean;
     // Changes fail2ban or the firewall: refused when BanviewR runs read-only (READ_ONLY=true)
     changesFail2ban?: boolean;
+    // The MCP endpoint: the only place a token made for an AI (mcpOnly) is accepted
+    mcp?: boolean;
   }
 }
 
@@ -72,6 +74,7 @@ export const tokenPrincipal = (token: typeof apiTokens.$inferSelect): Principal 
   name: token.name,
   scopes: token.scopes,
   hostIds: token.hostIds,
+  mcpOnly: token.mcpOnly,
 });
 
 function resolvePrincipal(db: Db, req: FastifyRequest, reply: FastifyReply): Principal | null {
@@ -119,7 +122,14 @@ export async function registerAccessControl(app: FastifyInstance) {
   app.addHook('onRequest', async (req, reply) => {
     // Unknown routes go to the not-found handler
     if (!req.routeOptions.url) return;
-    const { access = 'admin', sessionOnly, recentAuth, passwordPending, changesFail2ban } = req.routeOptions.config;
+    const {
+      access = 'admin',
+      sessionOnly,
+      recentAuth,
+      passwordPending,
+      changesFail2ban,
+      mcp,
+    } = req.routeOptions.config;
 
     // Browsers attach cookies on their own: every unsafe request without a Bearer token
     // must come from our origin, including public ones (login CSRF, setup)
@@ -131,6 +141,9 @@ export async function registerAccessControl(app: FastifyInstance) {
 
     if (!principal) throw new AppError('UNAUTHORIZED', 'Authentication required');
     if (sessionOnly && principal.kind !== 'user') throw new AppError('FORBIDDEN', 'Only available to signed-in users');
+    if (principal.kind === 'token' && principal.mcpOnly && !mcp) {
+      throw new AppError('FORBIDDEN', 'This token only works with the MCP endpoint');
+    }
     if (principal.kind === 'user' && principal.mustChangePassword && !passwordPending) {
       throw new AppError('PASSWORD_CHANGE_REQUIRED', 'Choose a new password first');
     }

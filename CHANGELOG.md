@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.59.2] - 2026-12-15
+
+### Security
+
+- **fail2ban's own settings are no longer taken for jails.** A `write` token or an operator could ban "in the jail" `logtarget`, `syslogsocket` or `allowipv6`: fail2ban read it as a change of that setting and, with `logtarget`, stopped writing its log where `recidive` and the Log page read it. These names are refused everywhere (API, MCP, agents), and once more right before the command. `POST /api/all/ban` now checks its jail names like the other routes.
+- **Two-factor sign-in: typing the right password again no longer resets the count of wrong codes.** Someone holding the password could guess codes without ever being locked out. The count of failures of an address over every account is no longer reset by a successful sign-in either.
+- **Wrong passwords when changing one's password, and wrong codes when turning two-factor off or renewing the recovery codes, lock after 5**, like the sign-in.
+- **MCP: one message per request.** A batch of 100 tool calls counted as one request for the rate limit. A token can have 20 changes waiting for approval at most.
+- **MCP over stdio never touches this machine for a remote instance**: instances behind an agent are refused there, use the HTTP endpoint.
+
+### Added
+
+- **Tokens for an AI, through MCP only** (API tokens, New token). Such a token is refused by the REST API, so a change cannot skip the approval with a direct call. Existing tokens keep working as before: create a new one for each AI that has the `write` scope.
+
 ## [0.59.1] - 2026-12-12
 
 ### Changed
