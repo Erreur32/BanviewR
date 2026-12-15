@@ -8,7 +8,17 @@ import { authStatusQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { squarePicture } from '../avatar.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { TwoFactorCard } from '../components/TwoFactorCard.tsx';
-import { Badge, Button, Card, ConfirmButton, ErrorText, SelectField, Table, TextField } from '../components/ui.tsx';
+import {
+  Badge,
+  Button,
+  Card,
+  CheckboxField,
+  ConfirmButton,
+  ErrorText,
+  SelectField,
+  Table,
+  TextField,
+} from '../components/ui.tsx';
 import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
 import { LANGUAGES, setLanguage } from '../i18n.ts';
@@ -217,14 +227,24 @@ export function PasswordCard({ onDone }: { onDone?: () => void }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [mismatch, setMismatch] = useState(false);
+  // Only admins create API tokens; not offered on the forced first change
+  const offerTokens = useCurrentUser().role === 'admin' && !onDone;
+  const [revokeTokens, setRevokeTokens] = useState(false);
 
   const change = useMutation({
-    mutationFn: () => api.post('/auth/password', { currentPassword, newPassword }),
-    onSuccess: () => {
+    mutationFn: () =>
+      api.post<{ revokedTokens: number }>('/auth/password', {
+        currentPassword,
+        newPassword,
+        revokeTokens: offerTokens && revokeTokens,
+      }),
+    onSuccess: ({ revokedTokens }) => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirm('');
+      setRevokeTokens(false);
       notify('success', t('prefs.passwordChanged'));
+      if (revokedTokens > 0) notify('warning', t('prefs.tokensRevoked', { count: revokedTokens }));
       onDone?.();
     },
   });
@@ -264,6 +284,16 @@ export function PasswordCard({ onDone }: { onDone?: () => void }) {
         autoComplete="new-password"
         required
       />
+      {offerTokens && (
+        <div className="mb-4">
+          <CheckboxField
+            label={t('prefs.revokeTokens')}
+            checked={revokeTokens}
+            onChange={(e) => setRevokeTokens(e.target.checked)}
+          />
+          <p className="mt-1 text-xs text-muted">{t('prefs.revokeTokensHint')}</p>
+        </div>
+      )}
       <Button type="submit" disabled={change.isPending}>
         {t('prefs.passwordSubmit')}
       </Button>

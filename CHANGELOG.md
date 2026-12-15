@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.61.1] - 2026-12-15
+
+### Security
+
+- **IPv6 clients are counted by their /64.** Sign-in lockouts and every rate limit used to count each address: one machine holds a whole /64 and could pick a fresh address for each try. IPv4 is counted as before, and IPv4 written as IPv6 (`::ffff:203.0.113.7`) as IPv4.
+- **Filter tests have their own two slots.** A slow regex could keep `fail2ban-regex` running 15 seconds in each of the five slots that bans, pages and agents share with it, holding them all up; filter tests and jail checks now wait among themselves.
+- **Changing your password can revoke your API tokens** (Preferences, for admins): tick "Also revoke the API tokens I created" when the old password may have leaked, since a token made with it would keep working. `POST /api/auth/password` takes `revokeTokens` and answers `revokedTokens`.
+
 ## [0.61.0] - 2026-12-15
 
 ### Security

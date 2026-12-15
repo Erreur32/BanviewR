@@ -59,23 +59,29 @@ const MAX_OUTPUT = 16 * 1024 * 1024;
 const DUMP_MAX = 128 * 1024 * 1024;
 const DUMP_TIMEOUT_MS = 30_000;
 
-// Each client is a Python process and the socket serves them one at a time
-const MAX_CLIENTS = 5;
-let clients = 0;
-const waiting: (() => void)[] = [];
-
-async function limited<T>(task: () => Promise<T>) {
-  if (clients < MAX_CLIENTS) clients++;
-  else await new Promise<void>((resolve) => waiting.push(resolve));
-  try {
-    return await task();
-  } finally {
-    // A waiting task inherits the slot
-    const next = waiting.shift();
-    if (next) next();
-    else clients--;
-  }
+// At most `slots` tasks at once, the others wait their turn
+function pool(slots: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>) => {
+    if (running < slots) running++;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return await task();
+    } finally {
+      // A waiting task inherits the slot
+      const next = waiting.shift();
+      if (next) next();
+      else running--;
+    }
+  };
 }
+
+// Each client is a Python process and the socket serves them one at a time
+const limited = pool(5);
+// fail2ban-regex runs up to REGEX_TIMEOUT_MS on a user's regex: kept apart, so filter tests can
+// never take the slots that bans and pages need
+const regexLimited = pool(2);
 
 export function parseJailList(output: string) {
   const list = output.match(/Jail list:[ \t]*(.*)/)?.[1] ?? '';
@@ -394,7 +400,7 @@ export function localConnector(
       // -- ends the options: a regex starting with - stays a regex
       const shown = print ? ['--print-all-matched', '--print-all-missed'] : [];
       const args = [...shown, '-c', host.confPath, '--', log, filter];
-      const { stdout } = await limited(() =>
+      const { stdout } = await regexLimited(() =>
         run(regexTool, args, { timeout: REGEX_TIMEOUT_MS, maxBuffer: MAX_OUTPUT }),
       ).catch((err: { stdout?: string; killed?: boolean }) => {
         if (err.killed) throw new AppError('UNAVAILABLE', 'fail2ban-regex took too long');

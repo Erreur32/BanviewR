@@ -19,6 +19,7 @@ import { agents } from './db/schema.ts';
 import { createEmbedded, type Embedded, type EmbeddedOptions, settingsStore } from './embedded.ts';
 import { registerErrorHandling } from './errors.ts';
 import type { GeoIp } from './geoip.ts';
+import { clientKey } from './ipRange.ts';
 import { notifyEmbeddedStop } from './notifications.ts';
 import { registerOpenApi } from './openapi.ts';
 import { agentRoutes } from './routes/agents.ts';
@@ -186,7 +187,8 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
   // The app is often reached over plain HTTP on a LAN, where upgrading would block its own assets
   await app.register(helmet, { contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } });
   // Per IP, auth routes set a stricter limit
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  // Every route's limit counts an IPv6 client by its /64, not by each address it can pick
+  await app.register(rateLimit, { max: 300, timeWindow: '1 minute', keyGenerator: (req) => clientKey(req.ip) });
   // Agents send large pages of bans and firewall dumps
   await app.register(websocket, { options: { maxPayload: AGENT_MESSAGE_MAX } });
   await registerAccessControl(app);
