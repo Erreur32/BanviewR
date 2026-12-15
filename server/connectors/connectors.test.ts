@@ -262,6 +262,21 @@ describe('localConnector commands', () => {
     expect(await host.testFilter('sshd', 'a\nb\n', 'x from <HOST>')).toMatchObject({ lines: 2 });
   });
 
+  it('keeps slow filter tests apart from the slots fail2ban-client needs', async () => {
+    const regex = script('slow-regex', 'sleep 2; echo "Lines: 1 lines, 0 ignored, 0 matched, 1 missed"');
+    const host = localConnector(
+      { socketPath: '/run/x.sock', dbPath: '/none', confPath: dir },
+      script('quick-client', 'echo "Status for the jail: $3"'),
+      regex,
+    );
+    const tests = Array.from({ length: 6 }, () => host.testFilter('sshd', 'a line', 'x from <HOST>'));
+    const start = Date.now();
+    await host.ban('sshd', '203.0.113.7');
+    // Six tests at 2 s each would hold every slot for 4 s or more with a shared pool
+    expect(Date.now() - start).toBeLessThan(1500);
+    await Promise.all(tests);
+  }, 15_000);
+
   it('hides client errors behind UNAVAILABLE', async () => {
     const failing = 'echo "/secret/path: denied" >&2; exit 255';
     await expect(connector(failing).ban('x', '203.0.113.7')).rejects.toMatchObject({

@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -20,6 +20,7 @@ import {
   type AttemptKey,
   assertUnlocked,
   clearFailures,
+  ipKey,
   lockedUntil,
   MAX_FAILURES,
   pairKey,
@@ -44,7 +45,7 @@ import {
 } from '../auth/twoFactor.ts';
 import { toUserInfo } from '../auth/userInfo.ts';
 import { usernameIs } from '../db/queries.ts';
-import { sessions, users } from '../db/schema.ts';
+import { apiTokens, sessions, users } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { ok } from '../http.ts';
 
@@ -75,7 +76,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   }
   const loginKeys = (req: FastifyRequest, username: string): [AttemptKey, number][] => [
     [pairKey(username, req.ip), MAX_FAILURES.pair],
-    [`ip:${req.ip}`, MAX_FAILURES.ip],
+    [ipKey(req.ip), MAX_FAILURES.ip],
     [userKey(username), MAX_FAILURES.user],
   ];
   // Only once fully signed in: with two-factor, the right password alone must not reset the count of wrong
@@ -245,8 +246,14 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       config: { access: 'read', sessionOnly: true, passwordPending: true, rateLimit: AUTH_RATE_LIMIT },
       schema: {
-        body: z.object({ currentPassword: z.string().max(256), newPassword: password }),
-        response: { 200: okResponse() },
+        body: z.object({
+          currentPassword: z.string().max(256),
+          newPassword: password,
+          // The API tokens this person created stop working too: a password that leaked may have
+          // been used to make one
+          revokeTokens: z.boolean().default(false),
+        }),
+        response: { 200: okResponse({ revokedTokens: z.number().int() }) },
       },
     },
     async (req) => {
@@ -261,8 +268,19 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       db.update(users).set({ passwordHash, mustChangePassword: false }).where(eq(users.id, p.id)).run();
       deleteUserSessions(db, p.id, p.sessionId);
       confirmSession(db, p.sessionId);
-      audit(req, { action: 'auth.password', ok: true });
-      return ok();
+      const revokedTokens = req.body.revokeTokens
+        ? db
+            .update(apiTokens)
+            .set({ revokedAt: new Date() })
+            .where(and(eq(apiTokens.createdBy, p.id), isNull(apiTokens.revokedAt)))
+            .run().changes
+        : 0;
+      audit(req, {
+        action: 'auth.password',
+        ok: true,
+        ...(revokedTokens && { detail: `${revokedTokens} tokens revoked` }),
+      });
+      return ok({ revokedTokens });
     },
   );
 

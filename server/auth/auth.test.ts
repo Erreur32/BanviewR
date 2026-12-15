@@ -104,6 +104,20 @@ describe('login', () => {
     expect((await from('192.0.2.10', ADMIN)).json().result).toMatchObject({ user: { username: 'admin' } });
   });
 
+  it('counts an IPv6 client by its /64: a new address in it is the same client', async () => {
+    await setupAdmin();
+    const from = (remoteAddress: string, body: object) =>
+      app.inject({ method: 'POST', url: '/api/auth/login', headers: ORIGIN, payload: body, remoteAddress });
+    for (let i = 1; i <= 5; i++) await from(`2001:db8:1:2::${i}`, { ...ADMIN, password: pw('wrong-password') });
+    expect((await from('2001:db8:1:2:ffff::9', ADMIN)).json().result).toMatchObject({ code: 'LOCKED' });
+    expect((await from('2001:db8:1:3::1', ADMIN)).json().result).toMatchObject({ user: { username: 'admin' } });
+    // The rate limit counts it the same way: 10 a minute for the whole /64
+    const many = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => from(`2001:db8:9:9::${i + 1}`, { ...ADMIN, password: pw('wrong') })),
+    );
+    expect(many.filter((r) => r.json().result.code === 'RATE_LIMITED')).toHaveLength(2);
+  });
+
   it('signing in again replaces the presented session', async () => {
     const first = await setupAdmin();
     const res = await call('POST', '/api/auth/login', { cookie: first, body: ADMIN });
@@ -128,9 +142,35 @@ describe('login', () => {
     const first = await setupAdmin();
     const second = sessionCookie(await call('POST', '/api/auth/login', { body: ADMIN }));
     const body = { currentPassword: ADMIN.password, newPassword: pw('brand-new-password') };
-    expect(result(await call('POST', '/api/auth/password', { cookie: first, body }))).toEqual({ ok: true });
+    expect(result(await call('POST', '/api/auth/password', { cookie: first, body }))).toEqual({
+      ok: true,
+      revokedTokens: 0,
+    });
     expect(result(await call('GET', '/api/users', { cookie: first }))).toMatchObject({ ok: true });
     expect(result(await call('GET', '/api/users', { cookie: second }))).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});
+
+describe('password change and API tokens', () => {
+  it('revokes the tokens one created when asked, and only theirs', async () => {
+    const admin = await setupAdmin();
+    const mine = await createToken(admin, { name: 'mine', scopes: ['read'] });
+    const other = await createUser(admin, 'bob', 'admin');
+    const theirs = await createToken(other, { name: 'theirs', scopes: ['read'] });
+    const body = { currentPassword: ADMIN.password, newPassword: pw('next-password-1'), revokeTokens: true };
+    expect(result(await call('POST', '/api/auth/password', { cookie: admin, body }))).toEqual({
+      ok: true,
+      revokedTokens: 1,
+    });
+    expect(result(await call('GET', '/api/hosts/1/ping', { token: mine }))).toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(result(await call('GET', '/api/hosts/1/ping', { token: theirs }))).toMatchObject({ ok: true });
+    const entry = app.db
+      .select()
+      .from(auditLog)
+      .all()
+      .filter((e) => e.action === 'auth.password')
+      .at(-1);
+    expect(entry).toMatchObject({ ok: true, detail: '1 tokens revoked' });
   });
 });
 

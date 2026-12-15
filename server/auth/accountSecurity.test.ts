@@ -69,7 +69,7 @@ describe('password chosen by an admin', () => {
     const same = { currentPassword: pw('given-password'), newPassword: pw('given-password') };
     expect(await call('POST', '/api/auth/password', bob, same)).toMatchObject({ code: 'CONFLICT' });
     const own = { currentPassword: pw('given-password'), newPassword: pw('bob-own-password') };
-    expect(await call('POST', '/api/auth/password', bob, own)).toEqual({ ok: true });
+    expect(await call('POST', '/api/auth/password', bob, own)).toEqual({ ok: true, revokedTokens: 0 });
     expect(await call('GET', '/api/hosts', bob)).toMatchObject({ ok: true });
 
     await call('PATCH', '/api/users/2', admin, { password: pw('reset-password') });

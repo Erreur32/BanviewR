@@ -105,4 +105,12 @@ export function formatRange({ version, first, bits }: IpRange) {
   return bits === MAX_BITS[version] ? address : `${address}/${bits}`;
 }
 
+// Who a limit or a lockout counts: an IPv4 address, or the /64 network of an IPv6 one. One machine
+// usually holds a whole /64 and can pick a new address in it for each try.
+export function clientKey(ip: string) {
+  const range = ipRange(ip);
+  if (!range) return ip;
+  return range.version === 4 ? formatRange(range) : formatRange(ipRange(`${formatRange(range)}/64`) ?? range);
+}
+
 export const overlaps = (a: IpRange, b: IpRange) => a.version === b.version && a.first <= b.last && b.first <= a.last;

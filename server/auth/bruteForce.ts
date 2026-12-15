@@ -2,6 +2,7 @@ import { eq, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { loginAttempts } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
+import { clientKey } from '../ipRange.ts';
 
 const WINDOW_MS = 30 * 60 * 1000;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -12,12 +13,16 @@ export const MAX_FAILURES = { pair: 5, ip: 20, user: 100 } as const;
 
 export type AttemptKey = `user:${string}` | `pair:${string}` | `ip:${string}`;
 
-export const pairKey = (username: string, ip: string): AttemptKey => `pair:${username.toLowerCase()}@${ip}`;
+// ip is counted by clientKey: an IPv6 /64 is one client
+export const pairKey = (username: string, ip: string): AttemptKey =>
+  `pair:${username.toLowerCase()}@${ip && clientKey(ip)}`;
+export const ipKey = (ip: string): AttemptKey => `ip:${clientKey(ip)}`;
 export const userKey = (username: string): AttemptKey => `user:${username.toLowerCase()}`;
 
 // Codes typed while signed in, counted apart: typing the right password must not reset them
 // (# is not allowed in a username)
-export const codeKey = (username: string, ip: string): AttemptKey => `pair:${username.toLowerCase()}#code@${ip}`;
+export const codeKey = (username: string, ip: string): AttemptKey =>
+  `pair:${username.toLowerCase()}#code@${ip && clientKey(ip)}`;
 
 export function lockedUntil(db: Db, key: AttemptKey): Date | null {
   const row = db.select().from(loginAttempts).where(eq(loginAttempts.key, key)).get();
