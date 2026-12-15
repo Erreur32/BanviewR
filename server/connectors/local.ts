@@ -549,8 +549,12 @@ export function localConnector(
       );
     },
     machineFacts: async () => readMachineFacts(command, parseJailList(await command(['status'])), host.dbPath),
-    ban: async (name, target) => void (await command(['set', settable(name), 'banip', target])),
-    unban: async (name, target) => void (await command(['set', settable(name), 'unbanip', target])),
+    async ban(name, target) {
+      await command(['set', settable(name), 'banip', target]);
+    },
+    async unban(name, target) {
+      await command(['set', settable(name), 'unbanip', target]);
+    },
     async unbanMany(name, targets) {
       for (let i = 0; i < targets.length; i += UNBAN_CHUNK) {
         await command(['set', settable(name), 'unbanip', ...targets.slice(i, i + UNBAN_CHUNK)]);
