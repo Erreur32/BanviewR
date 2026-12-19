@@ -58,11 +58,12 @@ async function call(token: string, method: string, path: string, body?: unknown)
     .map((e) => `${e.message ?? ''} (${e.code ?? '?'})`.trim())
     .join(', ')
     .slice(0, 300);
-  throw new AppError('UNAVAILABLE', `Cloudflare: HTTP ${res.status}${said ? `, ${said}` : ''}`);
+  throw new AppError('UNAVAILABLE', ['Cloudflare: HTTP', res.status, said].filter(Boolean).join(' '));
 }
 
 type ListInfo = { id: string; name: string; kind: string; num_items?: number };
-const listsPath = (accountId: string) => `/accounts/${accountId}/rules/lists`;
+// Ids are encoded where they enter a path: whatever they hold, the call stays on that path
+const listsPath = (accountId: string) => `/accounts/${encodeURIComponent(accountId)}/rules/lists`;
 const readLists = async (token: string, accountId: string) =>
   ((await call(token, 'GET', listsPath(accountId))).result ?? []) as ListInfo[];
 
@@ -96,7 +97,7 @@ export type CloudflareClient = {
 
 function listClient(target: Target): CloudflareClient {
   const base = listsPath(target.scopeId);
-  const path = `${base}/${target.listId}/items`;
+  const path = `${base}/${encodeURIComponent(target.listId ?? '')}/items`;
   // Waits for the change to be done: the next one would be refused before that
   const change = async (method: 'POST' | 'DELETE', body: unknown) => {
     const { operation_id: id } = (await call(target.token, method, path, body)).result as { operation_id: string };
@@ -118,8 +119,8 @@ function listClient(target: Target): CloudflareClient {
       const items: RemoteItem[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < MAX_PAGES; page++) {
-        const query = `?per_page=${LIST_PAGE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-        const answer = await call(target.token, 'GET', `${path}${query}`);
+        const query = new URLSearchParams({ per_page: String(LIST_PAGE), ...(cursor && { cursor }) });
+        const answer = await call(target.token, 'GET', `${path}?${query}`);
         for (const item of (answer.result ?? []) as { id: string; ip: string; comment?: string }[]) {
           items.push({ id: item.id, entry: normal(item.ip), ours: isOurs(target, item.comment) });
         }
@@ -159,7 +160,7 @@ function ruleConfiguration(entry: string) {
 }
 
 function rulesClient(target: Target): CloudflareClient {
-  const path = `/${target.scope}s/${target.scopeId}/firewall/access_rules/rules`;
+  const path = `/${target.scope === 'zone' ? 'zones' : 'accounts'}/${encodeURIComponent(target.scopeId)}/firewall/access_rules/rules`;
   return {
     async items() {
       const items: RemoteItem[] = [];

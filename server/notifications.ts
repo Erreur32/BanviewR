@@ -40,6 +40,15 @@ export type Notice =
   | { event: 'cloudflare'; target: string; state: 'ok' | 'held' | 'full' | 'error'; detail: string }
   | { event: 'test' };
 
+const cloudflareText = ({ target, state, detail }: Extract<Notice, { event: 'cloudflare' }>) =>
+  `BanviewR, Cloudflare ${target}: ${state === 'ok' ? 'bans sent again' : detail}. See its Cloudflare page.`;
+
+function bansText(n: Extract<Notice, { event: 'bans' }>) {
+  const lines = n.bans.slice(0, MAX_LINES).map((b) => `${b.ip}${b.country ? ` (${b.country})` : ''} in ${b.jail}`);
+  if (n.bans.length > MAX_LINES) lines.push(`and ${n.bans.length - MAX_LINES} more`);
+  return [`BanviewR ${n.instance}: ${n.bans.length} new ban(s)`, ...lines].join('\n');
+}
+
 function text(n: Notice) {
   if (n.event === 'test') return 'BanviewR: test notification';
   if (n.event === 'firewall')
@@ -50,8 +59,7 @@ function text(n: Notice) {
     return n.state === 'healthy'
       ? `BanviewR ${n.instance}: every jail sees its log again`
       : `BanviewR ${n.instance}: jails to check (${n.issues.join(', ')}). See Instances, Diagnostics.`;
-  if (n.event === 'cloudflare')
-    return `BanviewR, Cloudflare ${n.target}: ${n.state === 'ok' ? 'bans sent again' : n.detail}. See its Cloudflare page.`;
+  if (n.event === 'cloudflare') return cloudflareText(n);
   if (n.event === 'embedded')
     return `BanviewR: embedded fail2ban stopped, a fail2ban appeared on the machine (${n.found}). Never both at once.`;
   // The model's reason stays out of chat messages: it is text a page could have planted
@@ -59,9 +67,7 @@ function text(n: Notice) {
     return `BanviewR ${n.instance}: ${n.actor} asks to ${n.action} ${n.target ?? n.jail}${n.target ? ` in ${n.jail}` : ''}. Approve or refuse it in BanviewR (request #${n.id}).`;
   if (n.event === 'action')
     return `BanviewR ${n.instance}: ${n.actor} ${n.action} ${n.target}${n.jail ? ` in ${n.jail}` : ''}`;
-  const lines = n.bans.slice(0, MAX_LINES).map((b) => `${b.ip}${b.country ? ` (${b.country})` : ''} in ${b.jail}`);
-  if (n.bans.length > MAX_LINES) lines.push(`and ${n.bans.length - MAX_LINES} more`);
-  return [`BanviewR ${n.instance}: ${n.bans.length} new ban(s)`, ...lines].join('\n');
+  return bansText(n);
 }
 
 // The JSON event for generic webhooks and MQTT, bans capped

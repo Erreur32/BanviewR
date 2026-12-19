@@ -49,30 +49,35 @@ async function ignoredOn(app: FastifyInstance, host: typeof hosts.$inferSelect) 
 
 const laterEnd = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.max(a, b));
 
-// What should be blocked, newest ban first, and the instances that did not answer
-async function wantedOf(app: FastifyInstance, target: TargetRow, client: CloudflareClient) {
+type Ban = { hostId: number; jail: string; ip: string; at: number; endsAt: number | null };
+
+// The running bans of the chosen jails, newest first, what those instances never ban, and the ones
+// that did not answer
+async function readSources(app: FastifyInstance, target: TargetRow) {
   const silent: number[] = [];
   const ignored: string[] = [];
-  const bans: { hostId: number; jail: string; ip: string; at: number; endsAt: number | null }[] = [];
+  const bans: Ban[] = [];
   for (const { hostId, jails } of target.sources) {
     const host = app.db.select().from(hosts).where(eq(hosts.id, hostId)).get();
     // Removed from BanviewR: its blocks go
     if (!host) continue;
     try {
-      const connector = app.connect(host);
-      const [running, allowed] = await Promise.all([connector.activeBans(), ignoredOn(app, host)]);
+      const [running, allowed] = await Promise.all([app.connect(host).activeBans(), ignoredOn(app, host)]);
       ignored.push(...allowed);
-      for (const ban of running) {
-        if (!jails.includes(ban.jail)) continue;
-        const at = Math.floor(Date.parse(ban.bannedAt) / 1000);
-        const endsAt = ban.bantime < 0 ? null : at + ban.bantime;
-        bans.push({ hostId, jail: ban.jail, ip: ban.ip, at, endsAt });
+      for (const { ip, jail, bannedAt, bantime } of running.filter((b) => jails.includes(b.jail))) {
+        const at = Math.floor(Date.parse(bannedAt) / 1000);
+        bans.push({ hostId, jail, ip, at, endsAt: bantime < 0 ? null : at + bantime });
       }
     } catch {
       silent.push(hostId);
     }
   }
-  bans.sort((a, b) => b.at - a.at);
+  return { bans: bans.sort((a, b) => b.at - a.at), ignored, silent };
+}
+
+// What should be blocked, newest ban first: one entry per address, with every jail banning it
+async function wantedOf(app: FastifyInstance, target: TargetRow, client: CloudflareClient) {
+  const { bans, ignored, silent } = await readSources(app, target);
   const guarded = guardedRanges([...ignored, ...signedInIps(app.db)]);
   const wanted = new Map<string, Wanted>();
   const skipped = new Set<string>();
@@ -84,13 +89,10 @@ async function wantedOf(app: FastifyInstance, target: TargetRow, client: Cloudfl
       continue;
     }
     const before = wanted.get(checked.entry);
-    const source = { hostId, jail, ip };
-    wanted.set(
-      checked.entry,
-      before
-        ? { sources: [...before.sources, source], endsAt: laterEnd(before.endsAt, endsAt) }
-        : { sources: [source], endsAt },
-    );
+    wanted.set(checked.entry, {
+      sources: [...(before?.sources ?? []), { hostId, jail, ip }],
+      endsAt: before ? laterEnd(before.endsAt, endsAt) : endsAt,
+    });
   }
   return { wanted, skipped: skipped.size, silent, guarded };
 }
@@ -253,12 +255,14 @@ export function startCloudflareSync(app: FastifyInstance) {
     }
     if (!stopped) timer = setTimeout(round, SYNC_MS);
   }
-  app.addHook('onReady', async () => {
+  app.addHook('onReady', (done) => {
     // Agents need a moment to connect
     timer = setTimeout(round, SYNC_MS);
+    done();
   });
-  app.addHook('onClose', async () => {
+  app.addHook('onClose', (_instance, done) => {
     stopped = true;
     clearTimeout(timer);
+    done();
   });
 }

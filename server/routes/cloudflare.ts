@@ -47,8 +47,7 @@ export const cloudflareRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/cloudflare',
     { config: ADMIN_SESSION, schema: { response: { 200: okResponse({ targets: z.array(cloudflareRow) }) } } },
-    async () =>
-      ok({ targets: db.select().from(cloudflareTargets).orderBy(desc(cloudflareTargets.id)).all().map(toRow) }),
+    () => ok({ targets: db.select().from(cloudflareTargets).orderBy(desc(cloudflareTargets.id)).all().map(toRow) }),
   );
 
   // Checks the token and finds or makes the list; sends no ban: created disabled
@@ -75,7 +74,7 @@ export const cloudflareRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/cloudflare/:id',
     { config: CHANGE, schema: { params: idParams, body: cloudflarePatch, response: { 200: rowResponse } } },
-    async (req) => {
+    (req) => {
       writable();
       const { id } = getTarget(req.params.id);
       const target = db
@@ -171,7 +170,7 @@ export const cloudflareRoutes: FastifyPluginAsyncZod = async (app) => {
       config: ADMIN_SESSION,
       schema: { params: idParams, response: { 200: okResponse({ entries: z.array(cloudflareEntry) }) } },
     },
-    async (req) => {
+    (req) => {
       const { id } = getTarget(req.params.id);
       const rows = db
         .select()
