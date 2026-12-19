@@ -124,6 +124,8 @@ export function agentInstallCommand(
     `--version ${v}`,
     `--central '${shellSafe(centralUrl)}'`,
     `--code '${shellSafe(code)}'`,
+    // Plain http is refused by the installer unless it is asked for
+    isPlainHttp(centralUrl) && '--insecure',
     fingerprint && `--fingerprint ${shellSafe(fingerprint)}`,
     rights.write && '--write',
     rights.config !== 'off' && `--config ${rights.config}`,

@@ -77,8 +77,10 @@ export function createAgentHub(
   }
 
   return {
-    // A socket whose secret was checked: it counts once its hello arrives, and replaces an older one
-    accept(hostId: number, socket: WebSocket) {
+    // A socket whose secret was checked: it counts once its hello arrives, and replaces an older one.
+    // stillValid: that secret checked again then, as it may be revoked or replaced in between, when
+    // disconnect() does not know this socket yet
+    accept(hostId: number, socket: WebSocket, stillValid: () => boolean) {
       const timer = setTimeout(() => socket.close(1008, 'Hello expected'), HELLO_TIMEOUT_MS);
       socket.once('close', () => clearTimeout(timer));
       socket.once('message', (data, isBinary) => {
@@ -86,6 +88,10 @@ export function createAgentHub(
         const hello = agentHello.safeParse(isBinary ? undefined : parseJson(data));
         if (!hello.success) {
           socket.close(1008, 'Hello expected');
+          return;
+        }
+        if (!stillValid()) {
+          socket.close(4001, 'Secret revoked');
           return;
         }
         links.get(hostId)?.socket.close(4000, 'Replaced by a newer connection');

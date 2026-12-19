@@ -70,3 +70,7 @@ export function postPinned(url: string, headers: Record<string, string>, tls: ob
     req.end();
   });
 }
+
+// The central answered 401 to this agent's secret. The exact message of ws: an address or a port holding
+// "401" in a network error (connect ECONNREFUSED ...:4010) is an outage, not a refusal.
+export const isRefusal = (err: Error) => err.message === 'Unexpected server response: 401';

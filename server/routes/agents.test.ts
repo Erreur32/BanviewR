@@ -5,7 +5,7 @@ import WebSocket from 'ws';
 import pkg from '../../package.json' with { type: 'json' };
 import type { JailStatus } from '../../shared/fail2ban.ts';
 import { agentBlocklists } from '../agentBlocklists.ts';
-import { fetchPinnedCert, pinnedTls, postPinned } from '../agentPin.ts';
+import { fetchPinnedCert, isRefusal, pinnedTls, postPinned } from '../agentPin.ts';
 import { type AgentWriteLog, answerCall } from '../agentRpc.ts';
 import { makeCertificate, startAgentTlsServer } from '../agentTls.ts';
 import { updateAgent } from '../agentUpdates.ts';
@@ -462,6 +462,47 @@ describe('agent connection', () => {
         .all()
         .map((e) => e.action),
     ).toContain('agent.revoke');
+  });
+});
+
+describe('agent cut off between its connection and its hello', () => {
+  const HELLO = JSON.stringify({ type: 'hello', version: '9.9.9', write: true, config: true });
+  // Connected with a secret still valid, silent so far
+  async function connectSilently(secret: string) {
+    const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: `Bearer ${secret}` } });
+    sockets.push(ws);
+    await new Promise((resolve) => ws.on('open', resolve));
+    return { ws, closed: new Promise<number>((resolve) => ws.on('close', resolve)) };
+  }
+
+  it('refuses the hello of an agent revoked meanwhile', async () => {
+    const { hostId, secret } = await addAgent();
+    const { ws, closed } = await connectSilently(secret);
+    expect(await asAdmin('POST', `/api/agents/${hostId}/revoke`)).toMatchObject({ ok: true });
+    ws.send(HELLO);
+    expect(await closed).toBe(4001);
+    expect(app.agents.online(hostId)).toBeNull();
+  });
+
+  it('refuses the hello of an old secret once a new one was given, and keeps the new agent', async () => {
+    const { hostId, secret } = await addAgent();
+    const { ws, closed } = await connectSilently(secret);
+    const { code } = await asAdmin('POST', `/api/agents/${hostId}/code`);
+    runAgent((await enroll(code)).secret, fakeConnector(), false, undefined, { version: '9.9.8' });
+    await waitOnline(hostId);
+    ws.send(HELLO);
+    expect(await closed).toBe(4001);
+    expect(app.agents.online(hostId)?.version).toBe('9.9.8');
+  });
+});
+
+describe('agent side: refused by the central', () => {
+  it('knows a refused secret from a network error whose address holds 401', async () => {
+    const ws = new WebSocket(`${base}/api/agents/connect`, { headers: { authorization: 'Bearer bvra_wrong' } });
+    const err = await new Promise<Error>((resolve) => ws.on('error', resolve));
+    expect(isRefusal(err)).toBe(true);
+    expect(isRefusal(new Error('connect ECONNREFUSED 192.0.2.7:4010'))).toBe(false);
+    expect(isRefusal(new Error('Unexpected server response: 502'))).toBe(false);
   });
 });
 
