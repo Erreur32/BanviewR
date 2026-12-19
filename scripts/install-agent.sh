@@ -137,7 +137,7 @@ if [ -n "$CENTRAL" ]; then
   # alone: the central's page adds --insecure when it is made there; https turns it off again
   case "$CENTRAL" in
     http://*)
-      [ -n "$INSECURE" ] || fail "--central is http://: the code, the agent's secret and the bans would cross the network in clear. Use https, or add --insecure to accept it"
+      [ -n "$INSECURE" ] || fail "--central is plain http: the code, the agent's secret and the bans would cross the network in clear. Use https, or add --insecure to accept it"
       RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=true" ;;
     *) RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=false" ;;
   esac
@@ -286,8 +286,9 @@ chmod 600 "$ENV_FILE"
 
 # Is this right on in agent.env? Read as the agent reads it (any spelling of true), last line wins
 is_on() {
-  grep "^$1=" "$ENV_FILE" | tail -n 1 |
-    grep -Eiq "^$1=[\"']?(true|1|yes|on|y|enabled)[\"']?[[:space:]]*\$"
+  key=$1
+  grep "^$key=" "$ENV_FILE" | tail -n 1 |
+    grep -Eiq "^$key=[\"']?(true|1|yes|on|y|enabled)[\"']?[[:space:]]*\$"
 }
 # Only then may the service write its own folder: to put a new binary there
 WRITABLE_BIN=""
