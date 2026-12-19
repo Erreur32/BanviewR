@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   CloudflareEntry,
@@ -11,7 +11,8 @@ import type {
 import type { JailRow } from '../../../shared/fail2ban.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
-import { CodeBlock } from '../../components/CodeBlock.tsx';
+import { CloudflareGuide, type GuideAt } from '../../components/CloudflareGuide.tsx';
+import { NavIcon } from '../../components/NavIcon.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
 import {
   Badge,
@@ -95,7 +96,7 @@ function SourcesField({
   );
 }
 
-function CreateForm({ onDone }: Readonly<{ onDone: () => void }>) {
+function CreateForm({ onDone, onGuide }: Readonly<{ onDone: () => void; onGuide: (at: GuideAt) => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('Cloudflare');
@@ -106,6 +107,7 @@ function CreateForm({ onDone }: Readonly<{ onDone: () => void }>) {
   const [listName, setListName] = useState('banviewr');
   const [sources, setSources] = useState<CloudflareSources>([]);
   const where = method === 'list' ? 'account' : scope;
+  const tokenKind = method === 'list' ? 'list' : where;
   const create = useMutation({
     mutationFn: () => api.post('/cloudflare', { name, method, scope: where, scopeId, token, listName, sources }),
     onSuccess: () => {
@@ -144,7 +146,7 @@ function CreateForm({ onDone }: Readonly<{ onDone: () => void }>) {
       )}
       <TextField
         label={t(`cloudflare.scopeId.${where}`)}
-        hint={t('cloudflare.scopeIdHint')}
+        hint={t(`cloudflare.scopeIdHint.${where}`)}
         value={scopeId}
         onChange={(e) => setScopeId(e.target.value)}
         autoComplete="off"
@@ -152,13 +154,22 @@ function CreateForm({ onDone }: Readonly<{ onDone: () => void }>) {
       />
       <TextField
         label={t('cloudflare.token')}
-        hint={t(`cloudflare.tokenHint.${method === 'list' ? 'list' : where}`)}
+        hint={t(`cloudflare.tokenHint.${tokenKind}`)}
         type="password"
         value={token}
         onChange={(e) => setToken(e.target.value)}
         autoComplete="off"
         required
       />
+      <p className="-mt-2 mb-4">
+        <button
+          type="button"
+          className="text-sm text-accent hover:underline"
+          onClick={() => onGuide({ step: 'token', kind: tokenKind, listName })}
+        >
+          {t('cloudflare.tokenHelp')}
+        </button>
+      </p>
       {method === 'list' && (
         <TextField
           label={t('cloudflare.listName')}
@@ -268,7 +279,16 @@ function Entries({ target }: Readonly<{ target: CloudflareRow }>) {
   );
 }
 
-function TargetCard({ target }: Readonly<{ target: CloudflareRow }>) {
+function Fact({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="rounded-md border border-border bg-bg0 px-4 py-3">
+      <dt className="mb-1 text-xs text-muted">{label}</dt>
+      <dd className="break-words">{children}</dd>
+    </div>
+  );
+}
+
+function TargetCard({ target, onGuide }: Readonly<{ target: CloudflareRow; onGuide: (at: GuideAt) => void }>) {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
   const nameOf = useHostNames();
@@ -308,18 +328,22 @@ function TargetCard({ target }: Readonly<{ target: CloudflareRow }>) {
       }
     >
       <div className="space-y-3 text-sm">
-        <p>
-          {t('cloudflare.summary', { count: target.blocked })}
-          {target.skipped > 0 && ` ${t('cloudflare.skipped', { count: target.skipped })}`}
-          {target.lastSyncAt && (
-            <span className="text-muted"> {t('cloudflare.lastSync', { date: formatDate(target.lastSyncAt) })}</span>
-          )}
-        </p>
-        <p className="text-muted">
-          {target.sources.length === 0
-            ? t('cloudflare.noSource')
-            : target.sources.map((s) => `${nameOf(s.hostId)}: ${s.jails.join(', ')}`).join(' · ')}
-        </p>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Fact label={t('cloudflare.blockedLabel')}>
+            <span className="text-xl font-semibold">{target.blocked}</span>
+          </Fact>
+          <Fact label={t('cloudflare.lastLabel')}>
+            {target.lastSyncAt ? formatDate(target.lastSyncAt) : t('cloudflare.notYet')}
+          </Fact>
+          <Fact label={t('cloudflare.sourcesLabel')}>
+            {target.sources.length === 0
+              ? t('cloudflare.noSource')
+              : target.sources.map((s) => `${nameOf(s.hostId)}: ${s.jails.join(', ')}`).join(' · ')}
+          </Fact>
+        </dl>
+        {target.skipped > 0 && (
+          <p className="text-xs text-muted">{t('cloudflare.skipped', { count: target.skipped })}</p>
+        )}
         <ErrorText>{target.lastError}</ErrorText>
         {target.silentHosts.length > 0 && (
           <Notice>{t('cloudflare.silent', { names: target.silentHosts.map(nameOf).join(', ') })}</Notice>
@@ -338,13 +362,7 @@ function TargetCard({ target }: Readonly<{ target: CloudflareRow }>) {
             </ConfirmButton>
           </Notice>
         )}
-        {target.method === 'list' && (
-          <details open={!target.enabled}>
-            <summary className="cursor-pointer text-muted">{t('cloudflare.ruleTitle')}</summary>
-            <p className="my-1">{t('cloudflare.ruleText')}</p>
-            <CodeBlock label={t('cloudflare.expression')} code={`ip.src in $${target.listName}`} />
-          </details>
-        )}
+        {target.method === 'list' && !target.enabled && <Notice tone="accent">{t('cloudflare.ruleText')}</Notice>}
         {!target.enabled && target.blocked > 0 && <p className="text-muted">{t('cloudflare.pausedText')}</p>}
         <div className="flex flex-wrap gap-2">
           <Button
@@ -369,6 +387,15 @@ function TargetCard({ target }: Readonly<{ target: CloudflareRow }>) {
           <Button size="sm" variant="secondary" onClick={() => setOpen('edit')}>
             {t('cloudflare.edit')}
           </Button>
+          {target.method === 'list' && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => onGuide({ step: 'rule', kind: 'list', listName: target.listName })}
+            >
+              {t('cloudflare.ruleOpen')}
+            </Button>
+          )}
           <ConfirmButton
             size="sm"
             confirmLabel={t('cloudflare.removeConfirm')}
@@ -407,6 +434,8 @@ function TargetCard({ target }: Readonly<{ target: CloudflareRow }>) {
 export function CloudflarePage() {
   const { t } = useTranslation();
   const [creating, setCreating] = useState(false);
+  const [guide, setGuide] = useState<GuideAt | null>(null);
+  const openGuide = () => setGuide({ step: 'before', kind: 'list', listName: 'banviewr' });
   const list = useQuery({
     queryKey: cloudflareKey,
     queryFn: () => api.get<{ targets: CloudflareRow[] }>('/cloudflare'),
@@ -417,21 +446,34 @@ export function CloudflarePage() {
     <div className="page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Cloudflare</h1>
-        <Button onClick={() => setCreating(true)}>{t('cloudflare.add')}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={openGuide}>
+            {t('cloudflare.guide.button')}
+          </Button>
+          <Button onClick={() => setCreating(true)}>{t('cloudflare.add')}</Button>
+        </div>
       </div>
-      <p className="text-sm text-muted">{t('cloudflare.intro')}</p>
+      <p className="max-w-4xl text-sm text-muted">{t('cloudflare.intro')}</p>
       <Notice tone="accent" dismiss="cloudflare.privacy">
         {t('cloudflare.privacy')}
       </Notice>
       <QueryStatus query={list} />
-      {list.data?.targets.length === 0 && <p className="text-sm text-muted">{t('cloudflare.empty')}</p>}
+      {list.data?.targets.length === 0 && (
+        <section className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border bg-bg1 px-6 py-8 text-center">
+          <NavIcon name="cloud" size={32} className="text-accent" />
+          <h2 className="text-base font-semibold">{t('cloudflare.emptyTitle')}</h2>
+          <p className="max-w-xl text-sm text-muted">{t('cloudflare.empty')}</p>
+        </section>
+      )}
       {list.data?.targets.map((target) => (
-        <TargetCard key={target.id} target={target} />
+        <TargetCard key={target.id} target={target} onGuide={setGuide} />
       ))}
       <SiteChecksCard />
       <Modal open={creating} title={t('cloudflare.add')} size="lg" onClose={() => setCreating(false)}>
-        <CreateForm onDone={() => setCreating(false)} />
+        <CreateForm onDone={() => setCreating(false)} onGuide={setGuide} />
       </Modal>
+      {/* Last: opened from the form, it comes on top of it */}
+      <CloudflareGuide at={guide} onClose={() => setGuide(null)} />
     </div>
   );
 }

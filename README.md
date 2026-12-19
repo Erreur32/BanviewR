@@ -424,10 +424,14 @@ The event itself goes to the topic as the same JSON as the generic webhook. Chan
 
 Behind Cloudflare's proxy (orange cloud), connections reach your server from Cloudflare's addresses: the firewall cannot stop an attacker fail2ban has banned. **Configure, Cloudflare** also sends the bans there. It comes on top of the firewall: a site outside the proxy is protected by the firewall, a proxied one by Cloudflare, and both can live on the same machine. Nothing is sent until an admin adds a connection, picks its jails and starts it.
 
-1. In Cloudflare, create an API token limited to your account: **Account, Account Filter Lists, Edit**.
-2. In BanviewR, **Add a connection** with the account id and the token, and tick the jails to send. BanviewR finds the IP list, or creates it. **Test** adds then removes an address no one has (`192.0.2.1`).
-3. In Cloudflare, on each zone to protect, add a custom rule (**Security, WAF, Custom rules**): expression `ip.src in $banviewr`, action **Block**. An address in the list is blocked on every zone that has this rule, and only there.
-4. **Start** the connection.
+The page holds the same guide, step by step, with links to the right Cloudflare pages.
+
+1. **Create the token.** On Cloudflare's [API tokens page](https://dash.cloudflare.com/profile/api-tokens), **Create token**. Under **Policies**, start from scratch with an **Account policy** on your account, and set **Account Filter Lists** to **Edit** (Cloudflare sometimes calls it Account Rule Lists, Write), nothing else. No expiration, or sending stops that day. Copy it right away: it is shown once.
+2. **Add the connection** in BanviewR: the account id (the 32 characters after `dash.cloudflare.com/` in the address of your account home), the token, and one jail to begin with. BanviewR finds the IP list, or creates it. **Test** adds then removes an address no one has (`192.0.2.1`).
+3. **Create the rule** on each domain to protect: **Security, Security rules, Create rule, Custom rules**, then **Edit expression** and paste `ip.src in $banviewr`. Action **Block**, order **First** (a rule before it that lets visits through would get round it), **Deploy**. An address in the list is blocked on every zone that has this rule, and only there.
+4. **Start** the connection. The next day, look for the rule in **Security, Analytics, Events**, then add the other jails with **Edit**.
+
+Someone blocked by mistake: **Blocked addresses**, **Unblock** removes the address from Cloudflare and fail2ban. To let everyone through at once, turn the rule off in Cloudflare.
 
 A free plan has a single list for the whole account. If yours is taken, choose **IP access rules** instead, on the whole account or on one zone; no custom rule is needed, and the token needs the right to edit firewall access rules there.
 
