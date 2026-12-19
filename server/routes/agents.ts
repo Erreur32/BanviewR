@@ -210,7 +210,9 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   // The agent's connection. The secret is checked before the upgrade: a wrong one gets a plain 401.
-  const connecting = new WeakMap<FastifyRequest, number>();
+  const connecting = new WeakMap<FastifyRequest, { hostId: number; secretHash: string }>();
+  const hostOfSecret = (secretHash: string) =>
+    db.select({ hostId: agents.hostId }).from(agents).where(eq(agents.secretHash, secretHash)).get()?.hostId;
   app.get(
     '/agents/connect',
     {
@@ -218,21 +220,16 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
       config: { access: 'public', rateLimit: CONNECT_LIMIT },
       preValidation: async (req, reply) => {
         const secret = bearer(req, SECRET_PREFIX);
-        const row =
-          secret &&
-          db
-            .select()
-            .from(agents)
-            .where(eq(agents.secretHash, sha256(secret)))
-            .get();
-        if (!row) return reply.code(401).send();
-        connecting.set(req, row.hostId);
+        const secretHash = secret && sha256(secret);
+        const hostId = secretHash ? hostOfSecret(secretHash) : undefined;
+        if (!secretHash || hostId === undefined) return reply.code(401).send();
+        connecting.set(req, { hostId, secretHash });
       },
     },
     (socket, req) => {
-      const hostId = connecting.get(req);
-      if (hostId === undefined) return socket.close(4001, 'Unknown agent');
-      app.agents.accept(hostId, socket);
+      const agent = connecting.get(req);
+      if (!agent) return socket.close(4001, 'Unknown agent');
+      app.agents.accept(agent.hostId, socket, () => hostOfSecret(agent.secretHash) === agent.hostId);
     },
   );
 };

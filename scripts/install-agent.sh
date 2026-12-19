@@ -15,6 +15,8 @@
 #   --fingerprint AB:CD:...
 #                     a central reached by IP in https on its AGENT_TLS_PORT: the SHA-256 of its own
 #                     certificate (CENTRAL_FINGERPRINT), the only one the agent then trusts
+#   --insecure        accepts an http:// --central (AGENT_ALLOW_INSECURE), refused otherwise: the code,
+#                     the secret and the bans then cross the network in clear. A LAN or a VPN only
 #   --auto-update | --no-auto-update
 #                     lets the central update this agent to its own version (AGENT_AUTO_UPDATE): the
 #                     agent then downloads and checks that release itself, as this script does
@@ -42,6 +44,7 @@ CODE=""
 FILE=""
 SUMS=""
 FINGERPRINT=""
+INSECURE=""
 ACTION="install"
 # Rights asked on the command line, "KEY=value" lines; empty = leave agent.env as it is
 RIGHTS=""
@@ -57,6 +60,7 @@ while [ $# -gt 0 ]; do
     --central) CENTRAL="${2:-}"; shift 2 ;;
     --code) CODE="${2:-}"; shift 2 ;;
     --fingerprint) FINGERPRINT="${2:-}"; shift 2 ;;
+    --insecure) INSECURE=1; shift ;;
     --file) FILE="${2:-}"; shift 2 ;;
     --sums) SUMS="${2:-}"; shift 2 ;;
     --write) RIGHTS="$RIGHTS AGENT_WRITE=true"; shift ;;
@@ -73,7 +77,7 @@ while [ $# -gt 0 ]; do
     --no-auto-update) RIGHTS="$RIGHTS AGENT_AUTO_UPDATE=false"; shift ;;
     --upgrade) ACTION="upgrade"; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
-    -h | --help) sed -n '2,22p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,26p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option $1" ;;
   esac
 done
@@ -129,14 +133,19 @@ if [ "$ACTION" = "install" ] && [ ! -f "$ENV_FILE" ] && { [ -z "$CENTRAL" ] || [
 fi
 if [ -n "$CENTRAL" ]; then
   echo "$CENTRAL" | grep -Eq '^https?://[][A-Za-z0-9._:/-]+$' || fail "--central is not an http(s) address"
-  # Plain http is a choice made on the central's page (an IP on a LAN, a VPN, a filtered port):
-  # the address says it, the agent is told so; https turns it off again
+  # Plain http is a choice (an IP on a LAN, a VPN, a filtered port), never taken from the address
+  # alone: the central's page adds --insecure when it is made there; https turns it off again
   case "$CENTRAL" in
-    http://*) RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=true" ;;
+    http://*)
+      [ -n "$INSECURE" ] || fail "--central is http://: the code, the agent's secret and the bans would cross the network in clear. Use https, or add --insecure to accept it"
+      RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=true" ;;
     *) RIGHTS="$RIGHTS AGENT_ALLOW_INSECURE=false" ;;
   esac
   # A new address comes with its own pin, or none: an old one would refuse the new central
   RIGHTS="$RIGHTS CENTRAL_FINGERPRINT=$FINGERPRINT"
+fi
+if [ -n "$INSECURE" ]; then
+  case "$CENTRAL" in http://*) ;; *) fail "--insecure goes with an http:// --central" ;; esac
 fi
 if [ -n "$FINGERPRINT" ]; then
   [ -n "$CENTRAL" ] || fail "--fingerprint goes with --central"
@@ -222,7 +231,7 @@ if [ ! -f "$ENV_FILE" ]; then
 # BanviewR agent settings, read by systemd (banviewr-agent.service). Root only: after a change,
 #   systemctl restart banviewr-agent
 #CENTRAL_URL=https://banviewr.example.org
-# One-time code, valid 15 minutes, only needed for the first start
+# One-time code, valid 15 minutes, only needed for the first start: this script takes it out once used
 #ENROLL_CODE=bvre_...
 DATA_DIR=$STATE
 
@@ -231,6 +240,8 @@ DATA_DIR=$STATE
 #AGENT_WRITE=true
 # Lets the central read fail2ban's files here (secrets masked) and, with AGENT_WRITE, change jail
 # settings and the .local files of jail.d and filter.d. "read" shows the files only, never a change.
+# The service may write these folders only when both are on: after changing either one by hand, run
+# install-agent.sh --version X.Y.Z --upgrade again, a restart is not enough.
 #AGENT_CONFIG=true
 # Lets the central load its blocklists into this machine's firewall (ipsets bvr-ag-*), with
 # AGENT_WRITE. Every entry is checked again here: never this machine's LAN, its DNS servers or
@@ -243,7 +254,7 @@ DATA_DIR=$STATE
 # project's GitHub releases and checks it against SHA256SUMS. Set by install-agent.sh --auto-update,
 # which also lets the service write $BIN_DIR (run it again to change this).
 #AGENT_AUTO_UPDATE=true
-# Set by this script when --central is http:// (an IP on a LAN, a VPN, a filtered port): the secret
+# Set by this script with --insecure, for an http:// --central (an IP on a LAN, a VPN, a filtered port): the secret
 # and the bans then cross the network in clear
 #AGENT_ALLOW_INSECURE=true
 # Set by this script with --fingerprint: the central's own certificate (reached by IP in https), the
@@ -272,14 +283,34 @@ for right in $RIGHTS; do
   set_key "${right%%=*}" "${right#*=}"
 done
 chmod 600 "$ENV_FILE"
+
+# Is this right on in agent.env? Read as the agent reads it (any spelling of true), last line wins
+is_on() {
+  grep "^$1=" "$ENV_FILE" | tail -n 1 |
+    grep -Eiq "^$1=[\"']?(true|1|yes|on|y|enabled)[\"']?[[:space:]]*\$"
+}
 # Only then may the service write its own folder: to put a new binary there
 WRITABLE_BIN=""
-if grep -q '^AGENT_AUTO_UPDATE=true$' "$ENV_FILE"; then WRITABLE_BIN="ReadWritePaths=$BIN_DIR"; fi
+if is_on AGENT_AUTO_UPDATE; then WRITABLE_BIN="ReadWritePaths=$BIN_DIR"; fi
+# And fail2ban's files, only when this machine lets the central change them: both rights are needed
+WRITABLE_CONF=""
+if is_on AGENT_CONFIG && is_on AGENT_WRITE; then
+  WRITABLE_CONF="ReadWritePaths=-/etc/fail2ban/jail.d -/etc/fail2ban/filter.d -/etc/fail2ban/fail2ban.d"
+fi
+
+# The one-time code goes once it has served: nothing reads it again
+clear_code() {
+  sed 's/^ENROLL_CODE=.*/#ENROLL_CODE=bvre_.../' "$ENV_FILE" >"$tmp/agent.env"
+  cat "$tmp/agent.env" >"$ENV_FILE"
+}
+SECRET_FILE="$STATE/agent-secret"
+# Left by an earlier version of this script
+if [ -z "$CODE" ] && [ -s "$SECRET_FILE" ]; then clear_code; fi
 
 # Root, because fail2ban's socket and the firewall are root-only, but held in: the whole system is
 # read-only for this service (/home included: fail2ban checks that every jail's log exists, some live
 # there) except its own folder, fail2ban's run folder, the firewall lock and
-# the three folders AGENT_CONFIG may write (which the agent refuses unless agent.env allows it).
+# fail2ban's three config folders when AGENT_CONFIG=true and AGENT_WRITE=true.
 cat >"$UNIT" <<EOF
 [Unit]
 Description=BanviewR agent (serves this machine's fail2ban to a central BanviewR)
@@ -304,7 +335,7 @@ ProtectHome=read-only
 PrivateTmp=yes
 PrivateDevices=yes
 ReadWritePaths=-/run/fail2ban -/run/xtables.lock
-ReadWritePaths=-/etc/fail2ban/jail.d -/etc/fail2ban/filter.d -/etc/fail2ban/fail2ban.d
+$WRITABLE_CONF
 $WRITABLE_BIN
 # NET_ADMIN and NET_RAW read and change the firewall, DAC_READ_SEARCH reads the logs of other
 # services (fail2ban's client checks that every jail's log exists)
@@ -334,8 +365,23 @@ EOF
 
 systemctl daemon-reload
 systemctl enable "$SERVICE" >/dev/null 2>&1
+secret_sum() { sha256sum "$SECRET_FILE" 2>/dev/null || true; }
+before=$(secret_sum)
 systemctl restart "$SERVICE"
 sleep 2
+# A new secret says that the code was used
+if [ -n "$CODE" ]; then
+  tries=0
+  while [ "$(secret_sum)" = "$before" ] && [ "$tries" -lt 15 ]; do
+    sleep 1
+    tries=$((tries + 1))
+  done
+  if [ "$(secret_sum)" != "$before" ]; then
+    clear_code
+  else
+    echo "The enrolment code was not used yet: it stays in $ENV_FILE and expires 15 minutes after it was made" >&2
+  fi
+fi
 if systemctl is-active --quiet "$SERVICE"; then
   echo "BanviewR agent $VERSION is running."
 else
@@ -347,6 +393,11 @@ if [ -n "$WRITABLE_BIN" ]; then
   echo "  Updates:  by the central (AGENT_AUTO_UPDATE=true)"
 else
   echo "  Updates:  by hand (install-agent.sh --version X.Y.Z --upgrade), or run again with --auto-update"
+fi
+if [ -n "$WRITABLE_CONF" ]; then
+  echo "  Config:   fail2ban's files may be changed by the central (AGENT_CONFIG=true, AGENT_WRITE=true)"
+else
+  echo "  Config:   fail2ban's files are read-only for this service"
 fi
 echo "  Settings: $ENV_FILE (then: systemctl restart banviewr-agent)"
 echo "  Log:      journalctl -u banviewr-agent -f"

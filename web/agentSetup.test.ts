@@ -135,8 +135,9 @@ describe('central address', () => {
     expect(plain).toContain('\n      AGENT_ALLOW_INSECURE: "true"');
     expect(agentCompose('https://bvr.example.org', 'bvre_abc')).toContain('# AGENT_ALLOW_INSECURE: "true"');
     expect(agentInstallCommand('http://203.0.113.7:3025', 'bvre_abc', '0.48.2')).toContain(
-      "--central 'http://203.0.113.7:3025'",
+      "--central 'http://203.0.113.7:3025' --code 'bvre_abc' --insecure",
     );
+    expect(agentInstallCommand('https://bvr.example.org', 'bvre_abc', '0.48.2')).not.toContain('--insecure');
   });
 });
 

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.1] - 2026-12-19
+
+### Security
+
+- **An agent cut off while it connects stays out.** An agent revoked, replaced or removed between its connection and its first message (10 seconds at most) was still accepted, with its rights, until its link dropped. Its secret is now checked again at that message.
+- **Agent without Docker: fail2ban's files closed unless needed.** The service may write `jail.d`, `filter.d` and `fail2ban.d` only with both `AGENT_CONFIG=true` and `AGENT_WRITE=true`; they were always writable, and only the agent itself refused. An automatic update does not change the service: run `install-agent.sh --version X.Y.Z --upgrade` once on each machine, and again after changing one of these two rights by hand.
+- **Plain http must be asked for.** `install-agent.sh` refuses an `http://` central without `--insecure`, which the **Add an agent** window puts in its command when you choose HTTP.
+- **Enrolment code erased after use** from `/etc/banviewr-agent/agent.env` by the installer, a code left by an earlier version included.
+
+### Fixed
+
+- **A network error no longer passes for a refusal.** An agent whose central was unreachable at an address or port holding "401" (port 4010 for instance) took the error for a refused secret and removed its blocklists until it reconnected.
+
 ## [0.63.0] - 2026-12-19
 
 ### Added

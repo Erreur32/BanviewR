@@ -26,7 +26,7 @@ import { z } from 'zod';
 import pkg from '../package.json' with { type: 'json' };
 import { enrollResult } from '../shared/agents.ts';
 import { agentBlocklists, dropOwnSets } from './agentBlocklists.ts';
-import { fetchPinnedCert, normalizeFingerprint, pinnedTls, postPinned } from './agentPin.ts';
+import { fetchPinnedCert, isRefusal, normalizeFingerprint, pinnedTls, postPinned } from './agentPin.ts';
 import { answerCall, replyText } from './agentRpc.ts';
 import { canSelfUpdate, selfUpdate } from './agentUpdate.ts';
 import { config } from './config.ts';
@@ -190,7 +190,7 @@ function connect(secret: string) {
     if (reply && ws.readyState === WebSocket.OPEN) ws.send(replyText(reply));
   });
   ws.on('error', (err) => {
-    refused = err.message.includes('401');
+    refused = isRefusal(err);
     log.warn({ err: err.message }, refused ? 'The central refused this agent secret' : 'Connection error');
   });
   ws.on('close', (code, reason) => {
