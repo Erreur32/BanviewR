@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-12-19
+
+### Changed
+
+- **Cloudflare page, how to log the visitors' address:** its own frame, with the complete text to paste (every Cloudflare range) for Nginx Proxy Manager, nginx or Apache, coloured, with a copy button. The expression of the Cloudflare rule gets the same block.
+
 ## [0.62.0] - 2026-12-19
 
 ### Added
