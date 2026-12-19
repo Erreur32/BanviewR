@@ -11,6 +11,7 @@ import type {
 import type { JailRow } from '../../../shared/fail2ban.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
+import { CodeBlock } from '../../components/CodeBlock.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
 import {
   Badge,
@@ -341,7 +342,7 @@ function TargetCard({ target }: Readonly<{ target: CloudflareRow }>) {
           <details open={!target.enabled}>
             <summary className="cursor-pointer text-muted">{t('cloudflare.ruleTitle')}</summary>
             <p className="my-1">{t('cloudflare.ruleText')}</p>
-            <pre className="overflow-x-auto rounded bg-bg2 px-2 py-1 font-mono text-xs">{`ip.src in $${target.listName}`}</pre>
+            <CodeBlock label={t('cloudflare.expression')} code={`ip.src in $${target.listName}`} />
           </details>
         )}
         {!target.enabled && target.blocked > 0 && <p className="text-muted">{t('cloudflare.pausedText')}</p>}

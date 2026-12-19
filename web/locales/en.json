@@ -1920,7 +1920,8 @@
     "from": "Banned by",
     "sentAt": "Sent",
     "unblock": "Unblock",
-    "unblocked": "{{entry}} unbanned and unblocked"
+    "unblocked": "{{entry}} unbanned and unblocked",
+    "expression": "Expression"
   },
   "siteChecks": {
     "title": "Do your sites log their visitors' own address?",
@@ -1943,7 +1944,22 @@
     "banned_other": "Jail {{jail}} is banning {{count}} Cloudflare addresses: proxied visitors may be cut off.",
     "unreadable_one": "{{count}} log file could not be read.",
     "unreadable_other": "{{count}} log files could not be read.",
-    "fix": "To fix it in nginx (or the advanced settings of Nginx Proxy Manager), trust the header Cloudflare sends, from its addresses only:",
-    "fixOthers": "Apache: mod_remoteip with RemoteIPHeader CF-Connecting-IP. Never trust this header from everyone: anyone could pretend to be another address."
+    "fix": {
+      "title": "How to fix it",
+      "text": "Have the web server read the visitor's address from the header Cloudflare sends, and believe that header only when it comes from one of Cloudflare's addresses. Otherwise anyone could pretend to be another address.",
+      "server": "Web server",
+      "servers": {
+        "npm": "Nginx Proxy Manager",
+        "nginx": "nginx",
+        "apache": "Apache"
+      },
+      "where": {
+        "npm": "In Nginx Proxy Manager: edit the site's host, Advanced tab (the gear, depending on the version), paste this text, then save.",
+        "nginx": "Paste it in the site's server block (or in http for every site), then run nginx -t and reload nginx.",
+        "apache": "Turn the module on (a2enmod remoteip), paste this text in the VirtualHost, use %a instead of %h in LogFormat, then reload Apache."
+      },
+      "comment": "Cloudflare's addresses (https://www.cloudflare.com/ips/)",
+      "after": "Wait for a few visits, then click \"Check again\": only the last 200 requests of each site count. If the jail still bans a Cloudflare address, unban it."
+    }
   }
 }

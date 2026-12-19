@@ -1920,7 +1920,8 @@
     "from": "Bannie par",
     "sentAt": "Envoyée",
     "unblock": "Débloquer",
-    "unblocked": "{{entry}} débannie et débloquée"
+    "unblocked": "{{entry}} débannie et débloquée",
+    "expression": "Expression"
   },
   "siteChecks": {
     "title": "Vos sites notent-ils la vraie adresse des visiteurs ?",
@@ -1943,7 +1944,22 @@
     "banned_other": "La jail {{jail}} bannit {{count}} adresses de Cloudflare : des visiteurs passant par le proxy peuvent être coupés.",
     "unreadable_one": "{{count}} fichier de journal n'a pas pu être lu.",
     "unreadable_other": "{{count}} fichiers de journal n'ont pas pu être lus.",
-    "fix": "Pour corriger dans nginx (ou les réglages avancés de Nginx Proxy Manager), faire confiance à l'en-tête envoyé par Cloudflare, depuis ses adresses seulement :",
-    "fixOthers": "Apache : mod_remoteip avec RemoteIPHeader CF-Connecting-IP. Ne jamais accepter cet en-tête de tout le monde : n'importe qui pourrait se faire passer pour une autre adresse."
+    "fix": {
+      "title": "Comment corriger",
+      "text": "Dire au serveur web de lire l'adresse du visiteur dans l'en-tête envoyé par Cloudflare, et de ne croire cet en-tête que s'il vient d'une adresse de Cloudflare. Sinon, n'importe qui pourrait se faire passer pour une autre adresse.",
+      "server": "Serveur web",
+      "servers": {
+        "npm": "Nginx Proxy Manager",
+        "nginx": "nginx",
+        "apache": "Apache"
+      },
+      "where": {
+        "npm": "Dans Nginx Proxy Manager : modifier l'hôte du site, onglet Advanced (la roue dentée selon la version), coller ce texte, puis enregistrer.",
+        "nginx": "À coller dans le bloc server du site (ou dans http pour tous les sites), puis : nginx -t, et recharger nginx.",
+        "apache": "Activer le module (a2enmod remoteip), coller ce texte dans le VirtualHost, mettre %a à la place de %h dans LogFormat, puis recharger Apache."
+      },
+      "comment": "Adresses de Cloudflare (https://www.cloudflare.com/ips/)",
+      "after": "Attendre quelques visites, puis cliquer sur « Vérifier à nouveau » : seules les 200 dernières requêtes de chaque site comptent. Si la jail bannit encore une adresse de Cloudflare, la débannir."
+    }
   }
 }
