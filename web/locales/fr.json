@@ -1840,7 +1840,7 @@
   "cloudflare": {
     "intro": "Derrière le proxy Cloudflare, votre pare-feu ne voit que les adresses de Cloudflare et ne peut pas arrêter un attaquant banni. Ici, les bans des jails choisies sont aussi envoyés à Cloudflare. Le pare-feu continue de bannir comme avant : les sites hors du proxy restent donc protégés.",
     "privacy": "Rien n'est envoyé tant que vous n'avez pas démarré une connexion. Ensuite, api.cloudflare.com reçoit les adresses bannies et le nom de leur jail, rien d'autre.",
-    "empty": "Aucune connexion : rien n'est envoyé à Cloudflare.",
+    "empty": "Rien n'est envoyé à Cloudflare. Le mode d'emploi vous guide en quelques minutes, de la création du jeton au premier blocage.",
     "add": "+ Ajouter une connexion",
     "create": "Ajouter",
     "name": "Nom",
@@ -1862,7 +1862,10 @@
       "account": "ID du compte",
       "zone": "ID de la zone"
     },
-    "scopeIdHint": "32 caractères, sur la page d'aperçu d'un de vos domaines dans Cloudflare, rubrique API.",
+    "scopeIdHint": {
+      "account": "Les 32 caractères qui suivent dash.cloudflare.com/ dans l'adresse de l'accueil du compte.",
+      "zone": "32 caractères, en bas de la page d'aperçu du domaine, rubrique API."
+    },
     "token": "Jeton d'API",
     "tokenHint": {
       "list": "Permission : Account, Account Filter Lists, Edit. Jamais réaffiché.",
@@ -1901,19 +1904,15 @@
       "full": "presque pleine",
       "error": "erreur"
     },
-    "summary_one": "{{count}} adresse bloquée chez Cloudflare.",
-    "summary_other": "{{count}} adresses bloquées chez Cloudflare.",
-    "skipped_one": "{{count}} ban laissé de côté (adresse privée, autorisée, utilisateur connecté ou réseau connu).",
-    "skipped_other": "{{count}} bans laissés de côté (adresse privée, autorisée, utilisateur connecté ou réseau connu).",
-    "lastSync": "Dernier passage : {{date}}.",
+    "skipped_one": "{{count}} ban laissé de côté : adresse privée, autorisée, utilisateur connecté ou réseau connu.",
+    "skipped_other": "{{count}} bans laissés de côté : adresses privées, autorisées, utilisateurs connectés ou réseaux connus.",
     "silent": "Pas de réponse de {{names}} : ses blocages sont gardés tels quels.",
     "fullText": "La limite de Cloudflare est proche : les bans les plus récents passent en premier. Envoyez moins de jails, ou des bans plus courts.",
     "heldText_one": "{{count}} blocage serait retiré avant la fin de son ban. Si fail2ban vient de redémarrer ou a perdu sa base, attendez ; sinon, confirmez.",
     "heldText_other": "{{count}} blocages seraient retirés d'un coup, avant la fin de leur ban. Si fail2ban vient de redémarrer ou a perdu sa base, attendez ; sinon, confirmez.",
     "release_one": "Retirer {{count}} blocage",
     "release_other": "Retirer {{count}} blocages",
-    "ruleTitle": "Règle à ajouter dans Cloudflare",
-    "ruleText": "Sur chaque zone à protéger : Security, WAF, Custom rules, action Block, avec cette expression. Sans elle, la liste ne bloque rien.",
+    "ruleText": "Pensez à la règle de blocage sur chaque domaine à protéger : sans elle, la liste ne bloque rien.",
     "entries": "Adresses bloquées",
     "noEntries": "Aucune adresse bloquée chez Cloudflare.",
     "address": "Adresse",
@@ -1921,7 +1920,78 @@
     "sentAt": "Envoyée",
     "unblock": "Débloquer",
     "unblocked": "{{entry}} débannie et débloquée",
-    "expression": "Expression"
+    "expression": "Expression",
+    "tokenHelp": "Comment créer ce jeton ?",
+    "guide": {
+      "title": "Mode d'emploi Cloudflare",
+      "before": {
+        "short": "Préparer",
+        "title": "Avant de commencer",
+        "logs": "Sur la page Cloudflare de BanviewR, vérifier que vos sites notent <b>l'adresse du visiteur</b>. Corriger d'abord ceux en rouge ou en orange.",
+        "list": "Dans Cloudflare, <a>Gérer le compte, Paramètres</a>, puis <b>Listes</b> : l'offre gratuite permet une seule liste personnalisée. Ne pas la créer, BanviewR s'en charge. Si elle est déjà prise, choisir la méthode <b>Règles d'accès IP</b> dans le formulaire : son jeton est différent et il n'y a pas de règle à créer.",
+        "lead": "Deux vérifications qui évitent les mauvaises surprises."
+      },
+      "token": {
+        "short": "Créer le jeton",
+        "title": "Créer le jeton d'API",
+        "open": "Ouvrir <a>la page des jetons d'API</a>, cliquer sur <b>Créer un jeton</b> et le nommer BanviewR.",
+        "policyAccount": "Sous <b>Politiques</b>, partir de zéro (Start from scratch), puis commencer avec une politique de <b>compte</b> (Account policy). Portée : votre compte.",
+        "policyZone": "Sous <b>Politiques</b>, partir de zéro (Start from scratch), puis commencer avec une politique de <b>zone</b> (Zone policy). Portée : ce domaine seulement.",
+        "permission": {
+          "list": "Chercher « Filter Lists » et mettre <b>Account Filter Lists</b> (Listes de filtrage du compte) sur <b>Modifier</b> (Edit). Cloudflare l'appelle parfois Account Rule Lists, Write. Ne rien cocher d'autre.",
+          "account": "Chercher « Access Rules » et mettre <b>Account Firewall Access Rules</b> sur <b>Modifier</b> (Edit ou Write). Ne rien cocher d'autre.",
+          "zone": "Chercher « Firewall Services » et mettre <b>Firewall Services</b> sur <b>Modifier</b> (Edit ou Write). Ne rien cocher d'autre."
+        },
+        "expiry": "Expiration : <b>aucune</b>, sinon l'envoi s'arrête ce jour-là. Filtrage d'adresses IP : laisser vide, sauf si ce serveur sort toujours avec la même adresse.",
+        "copy": "Continuer vers le résumé : il ne doit montrer que cette permission. Créer le jeton et le copier tout de suite, il n'est <b>affiché qu'une fois</b>.",
+        "lead": "Il autorise BanviewR à gérer vos blocages chez Cloudflare, et rien d'autre."
+      },
+      "connection": {
+        "short": "Ajouter la connexion",
+        "title": "Ajouter la connexion dans BanviewR",
+        "add": "En haut de la page Cloudflare de BanviewR, cliquer sur <b>+ Ajouter une connexion</b> et y coller le jeton.",
+        "account": "ID du compte : les 32 caractères qui suivent dash.cloudflare.com/ dans l'adresse de <a>l'accueil du compte</a>.",
+        "jail": "Cocher <b>une seule jail</b> pour commencer, par exemple celle de votre serveur web.",
+        "test": "Cliquer sur <b>Ajouter</b>, puis sur <b>Tester</b> : une adresse d'exemple est ajoutée à la liste puis retirée, personne n'est bloqué.",
+        "lead": "Rien n'est envoyé à cette étape.",
+        "zone": "ID de la zone : 32 caractères, en bas de la page d'aperçu du domaine, rubrique API."
+      },
+      "rule": {
+        "short": "Créer la règle",
+        "title": "Créer la règle de blocage",
+        "open": "Ouvrir <a>Sécurité, Règles de sécurité</a> et choisir le domaine, puis <b>Créer une règle</b>, <b>Règles personnalisées</b> (Custom rules). Nom : BanviewR.",
+        "expression": "Cliquer sur <b>Modifier l'expression</b> (Edit expression) et coller ce texte :",
+        "action": "Action : <b>Bloquer</b> (Block).",
+        "order": "Ordre : <b>en premier</b> (First). Une règle placée avant et qui laisse passer des visites contournerait le blocage.",
+        "deploy": "Vérifier que l'état est <b>Actif</b>, puis <b>Déployer</b>. Refaire la même règle sur chaque autre domaine : sans elle, la liste n'y bloque rien. L'offre gratuite permet 5 règles par domaine.",
+        "lead": "À faire sur chaque domaine à protéger : c'est elle qui bloque les adresses de la liste."
+      },
+      "start": {
+        "short": "Démarrer et vérifier",
+        "title": "Démarrer et vérifier",
+        "start": "Sur la connexion, cliquer sur <b>Démarrer</b>. Les bans en cours partent en une minute environ, puis les nouveaux tout seuls.",
+        "check": "Le lendemain, ouvrir <a>Sécurité, Analyses</a>, onglet <b>Événements</b>, et chercher la règle BanviewR : les requêtes bloquées y sont (un échantillon seulement avec l'offre gratuite).",
+        "more": "Si tout va bien, ajouter les autres jails avec <b>Modifier</b>. <b>recidive</b>, si vous l'avez, est la plus utile : elle vise ceux qui reviennent.",
+        "lead": "Commencez petit, contrôlez, puis élargissez."
+      },
+      "mistake": {
+        "short": "Débloquer",
+        "title": "Quelqu'un est bloqué par erreur ?",
+        "one": "Une adresse : <b>Adresses bloquées</b>, puis <b>Débloquer</b>. Elle est retirée de Cloudflare et de fail2ban.",
+        "all": "Tout le monde, tout de suite : désactiver la règle dans <a>Sécurité, Règles de sécurité</a>. Mettre la connexion en pause ne débloque pas les adresses déjà envoyées.",
+        "lead": "Comment revenir en arrière."
+      },
+      "button": "Mode d'emploi",
+      "progress": "Étape {{step}} sur {{total}}",
+      "previous": "Précédent",
+      "next": "Suivant"
+    },
+    "emptyTitle": "Aucune connexion",
+    "ruleOpen": "Règle à créer",
+    "blockedLabel": "Adresses bloquées",
+    "lastLabel": "Dernier passage",
+    "sourcesLabel": "Bans envoyés",
+    "notYet": "pas encore"
   },
   "siteChecks": {
     "title": "Vos sites notent-ils la vraie adresse des visiteurs ?",
@@ -1960,6 +2030,11 @@
       },
       "comment": "Adresses de Cloudflare (https://www.cloudflare.com/ips/)",
       "after": "Attendre quelques visites, puis cliquer sur « Vérifier à nouveau » : seules les 200 dernières requêtes de chaque site comptent. Si la jail bannit encore une adresse de Cloudflare, la débannir."
-    }
+    },
+    "toFix_one": "{{count}} site à corriger",
+    "toFix_other": "{{count}} sites à corriger",
+    "allGood": "Tous les sites notent la bonne adresse",
+    "showAll": "Afficher les {{count}} sites",
+    "showLess": "Réduire la liste"
   }
 }

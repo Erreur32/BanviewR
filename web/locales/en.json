@@ -1840,7 +1840,7 @@
   "cloudflare": {
     "intro": "Behind Cloudflare's proxy, your firewall only sees Cloudflare's addresses and cannot stop a banned attacker. Here the bans of the jails you choose are also sent to Cloudflare. The firewall keeps banning as before, so sites outside the proxy stay protected too.",
     "privacy": "Nothing is sent until you start a connection. Then api.cloudflare.com receives the banned addresses and the name of their jail, nothing else.",
-    "empty": "No connection: nothing is sent to Cloudflare.",
+    "empty": "Nothing is sent to Cloudflare. The guide takes you from the token to the first block in a few minutes.",
     "add": "+ Add a connection",
     "create": "Add",
     "name": "Name",
@@ -1862,7 +1862,10 @@
       "account": "Account ID",
       "zone": "Zone ID"
     },
-    "scopeIdHint": "32 characters, on the overview page of any of your domains in Cloudflare, under API.",
+    "scopeIdHint": {
+      "account": "The 32 characters after dash.cloudflare.com/ in the address of the account home.",
+      "zone": "32 characters, near the bottom of the domain's overview page, under API."
+    },
     "token": "API token",
     "tokenHint": {
       "list": "Permission: Account, Account Filter Lists, Edit. Never shown again.",
@@ -1901,19 +1904,15 @@
       "full": "almost full",
       "error": "error"
     },
-    "summary_one": "{{count}} address blocked at Cloudflare.",
-    "summary_other": "{{count}} addresses blocked at Cloudflare.",
-    "skipped_one": "{{count}} ban left out (private, allowed, signed-in user or known network).",
-    "skipped_other": "{{count}} bans left out (private, allowed, signed-in user or known network).",
-    "lastSync": "Last round: {{date}}.",
+    "skipped_one": "{{count}} ban left out: private, allowed, signed-in user or known network.",
+    "skipped_other": "{{count}} bans left out: private, allowed, signed-in users or known networks.",
     "silent": "No answer from {{names}}: its blocks are kept as they are.",
     "fullText": "Cloudflare's limit is close: the latest bans go first. Send fewer jails, or shorter bans.",
     "heldText_one": "{{count}} block would be removed before its ban ended. If fail2ban just restarted or lost its database, wait; otherwise confirm.",
     "heldText_other": "{{count}} blocks would be removed at once, before their ban ended. If fail2ban just restarted or lost its database, wait; otherwise confirm.",
     "release_one": "Remove {{count}} block",
     "release_other": "Remove {{count}} blocks",
-    "ruleTitle": "Rule to add in Cloudflare",
-    "ruleText": "On each zone to protect: Security, WAF, Custom rules, action Block, with this expression. Without it the list blocks nothing.",
+    "ruleText": "Remember the blocking rule on each domain to protect: without it the list blocks nothing.",
     "entries": "Blocked addresses",
     "noEntries": "No address blocked at Cloudflare.",
     "address": "Address",
@@ -1921,7 +1920,78 @@
     "sentAt": "Sent",
     "unblock": "Unblock",
     "unblocked": "{{entry}} unbanned and unblocked",
-    "expression": "Expression"
+    "expression": "Expression",
+    "tokenHelp": "How do I create this token?",
+    "guide": {
+      "title": "Cloudflare set-up guide",
+      "before": {
+        "short": "Prepare",
+        "title": "Before you start",
+        "logs": "On BanviewR's Cloudflare page, check that your sites log <b>the visitor's address</b>. Fix the red and orange ones first.",
+        "list": "In Cloudflare, <a>Manage account, Settings</a>, then <b>Lists</b>: a free plan has a single custom list. Do not create it, BanviewR does. If it is already taken, pick the <b>IP access rules</b> method in the form: its token is different and there is no rule to create.",
+        "lead": "Two checks that avoid bad surprises."
+      },
+      "token": {
+        "short": "Create the token",
+        "title": "Create the API token",
+        "open": "Open <a>the API tokens page</a>, click <b>Create token</b> and name it BanviewR.",
+        "policyAccount": "Under <b>Policies</b>, start from scratch, then start with an <b>Account policy</b>. Scope: your account.",
+        "policyZone": "Under <b>Policies</b>, start from scratch, then start with a <b>Zone policy</b>. Scope: this domain only.",
+        "permission": {
+          "list": "Search for \"Filter Lists\" and set <b>Account Filter Lists</b> to <b>Edit</b>. Cloudflare sometimes calls it Account Rule Lists, Write. Tick nothing else.",
+          "account": "Search for \"Access Rules\" and set <b>Account Firewall Access Rules</b> to <b>Edit</b> (or Write). Tick nothing else.",
+          "zone": "Search for \"Firewall Services\" and set <b>Firewall Services</b> to <b>Edit</b> (or Write). Tick nothing else."
+        },
+        "expiry": "Expiration: <b>none</b>, or sending stops on that day. Client IP filtering: leave it empty, unless this server always goes out with the same address.",
+        "copy": "Continue to the summary: it must show this permission only. Create the token and copy it right away, it is <b>shown once</b>.",
+        "lead": "It lets BanviewR manage your blocks at Cloudflare, and nothing else."
+      },
+      "connection": {
+        "short": "Add the connection",
+        "title": "Add the connection in BanviewR",
+        "add": "At the top of BanviewR's Cloudflare page, click <b>+ Add a connection</b> and paste the token there.",
+        "account": "Account ID: the 32 characters after dash.cloudflare.com/ in the address of <a>the account home</a>.",
+        "jail": "Tick <b>one jail only</b> to begin with, for example your web server's.",
+        "test": "Click <b>Add</b>, then <b>Test</b>: an example address is added to the list and removed, nobody is blocked.",
+        "lead": "Nothing is sent at this step.",
+        "zone": "Zone ID: 32 characters, near the bottom of the domain's overview page, under API."
+      },
+      "rule": {
+        "short": "Create the rule",
+        "title": "Create the blocking rule",
+        "open": "Open <a>Security, Security rules</a> and pick the domain, then <b>Create rule</b>, <b>Custom rules</b>. Name: BanviewR.",
+        "expression": "Click <b>Edit expression</b> and paste this text:",
+        "action": "Action: <b>Block</b>.",
+        "order": "Order: <b>First</b>. A rule placed before it that lets visits through would get round the block.",
+        "deploy": "Check that the status is <b>Active</b>, then <b>Deploy</b>. Add the same rule on each other domain: without it the list blocks nothing there. A free plan has 5 rules per domain.",
+        "lead": "On each domain to protect: this rule is what blocks the addresses of the list."
+      },
+      "start": {
+        "short": "Start and check",
+        "title": "Start and check",
+        "start": "On the connection, click <b>Start</b>. The running bans leave within a minute or so, then new ones by themselves.",
+        "check": "The next day, open <a>Security, Analytics</a>, <b>Events</b> tab, and look for the BanviewR rule: blocked requests are there (only a sample on a free plan).",
+        "more": "If all is well, add the other jails with <b>Edit</b>. <b>recidive</b>, if you have it, helps most: it targets those who keep coming back.",
+        "lead": "Start small, check, then widen."
+      },
+      "mistake": {
+        "short": "Unblock",
+        "title": "Someone blocked by mistake?",
+        "one": "One address: <b>Blocked addresses</b>, then <b>Unblock</b>. It is removed from Cloudflare and from fail2ban.",
+        "all": "Everyone, at once: turn the rule off in <a>Security, Security rules</a>. Pausing the connection does not unblock the addresses already sent.",
+        "lead": "How to undo it."
+      },
+      "button": "Set-up guide",
+      "progress": "Step {{step}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "emptyTitle": "No connection",
+    "ruleOpen": "Rule to create",
+    "blockedLabel": "Blocked addresses",
+    "lastLabel": "Last round",
+    "sourcesLabel": "Bans sent",
+    "notYet": "not yet"
   },
   "siteChecks": {
     "title": "Do your sites log their visitors' own address?",
@@ -1960,6 +2030,11 @@
       },
       "comment": "Cloudflare's addresses (https://www.cloudflare.com/ips/)",
       "after": "Wait for a few visits, then click \"Check again\": only the last 200 requests of each site count. If the jail still bans a Cloudflare address, unban it."
-    }
+    },
+    "toFix_one": "{{count}} site to fix",
+    "toFix_other": "{{count}} sites to fix",
+    "allGood": "Every site logs the right address",
+    "showAll": "Show the {{count}} sites",
+    "showLess": "Shorten the list"
   }
 }

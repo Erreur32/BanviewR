@@ -6,9 +6,10 @@ import type { SiteChecksResult } from '../../shared/siteChecks.ts';
 import { api } from '../api.ts';
 import { CodeBlock } from '../components/CodeBlock.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, Card, Notice, Segmented, SelectField, Table } from '../components/ui.tsx';
+import { Badge, Button, Card, Modal, Notice, Segmented, SelectField, Table } from '../components/ui.tsx';
 import { hostsQuery } from '../hosts.ts';
 
+const SHOWN = 8;
 const TONES = { masked: 'danger', partial: 'warn', ok: 'ok', few: 'neutral' } as const;
 
 // What to paste in each server: the visitor's address taken from Cloudflare's header, believed only
@@ -21,13 +22,12 @@ const nginxFix = (comment: string) =>
 const apacheFix = (comment: string) =>
   ['RemoteIPHeader CF-Connecting-IP', '', `# ${comment}`, ...RANGES.map((r) => `RemoteIPTrustedProxy ${r}`)].join('\n');
 
-function FixCard() {
+function Fix() {
   const { t } = useTranslation();
   const [server, setServer] = useState<Server>('npm');
   const comment = t('siteChecks.fix.comment');
   return (
-    <section className="space-y-3 rounded-md border border-accent/40 bg-accent/5 p-4 text-sm">
-      <h3 className="font-semibold">{t('siteChecks.fix.title')}</h3>
+    <div className="space-y-3 text-sm">
       <p className="text-muted">{t('siteChecks.fix.text')}</p>
       <Segmented
         label={t('siteChecks.fix.server')}
@@ -41,7 +41,7 @@ function FixCard() {
         code={server === 'apache' ? apacheFix(comment) : nginxFix(comment)}
       />
       <p className="text-muted">{t('siteChecks.fix.after')}</p>
-    </section>
+    </div>
   );
 }
 
@@ -58,9 +58,12 @@ export function SiteChecksCard() {
     staleTime: 60_000,
   });
   const data = result.data?.checks;
-  const wrong =
-    data !== undefined &&
-    (data.cloudflareBans.length > 0 || data.sites.some((s) => s.state === 'masked' || s.state === 'partial'));
+  const toFix = data?.sites.filter((s) => s.state === 'masked' || s.state === 'partial').length ?? 0;
+  const wrong = toFix > 0 || (data?.cloudflareBans.length ?? 0) > 0;
+  const [fixing, setFixing] = useState(false);
+  const [all, setAll] = useState(false);
+  // The server puts the faults first: they are never among the rows left out
+  const shown = all ? data?.sites : data?.sites.slice(0, Math.max(SHOWN, toFix));
 
   return (
     <Card title={t('siteChecks.title')}>
@@ -85,6 +88,20 @@ export function SiteChecksCard() {
         {hostId !== null && <QueryStatus query={result} label={t('siteChecks.running')} />}
         {data && (
           <>
+            {(wrong || data.sites.some((s) => s.state === 'ok')) && (
+              <div className="flex flex-wrap items-center gap-3">
+                {toFix > 0 ? (
+                  <Badge tone="warn">{t('siteChecks.toFix', { count: toFix })}</Badge>
+                ) : (
+                  <Badge tone="ok">{t('siteChecks.allGood')}</Badge>
+                )}
+                {wrong && (
+                  <Button size="sm" onClick={() => setFixing(true)}>
+                    {t('siteChecks.fix.title')}
+                  </Button>
+                )}
+              </div>
+            )}
             {data.cloudflareBans.map(({ jail, bans }) => (
               <Notice key={jail}>{t('siteChecks.banned', { jail, count: bans })}</Notice>
             ))}
@@ -93,7 +110,7 @@ export function SiteChecksCard() {
               <p className="text-sm text-muted">{t('siteChecks.none')}</p>
             ) : (
               <Table columns={[t('siteChecks.site'), t('siteChecks.result'), t('siteChecks.requests')]}>
-                {data.sites.map((s) => (
+                {shown?.map((s) => (
                   <tr key={s.site}>
                     <td>
                       {s.site}
@@ -109,10 +126,17 @@ export function SiteChecksCard() {
                 ))}
               </Table>
             )}
-            {wrong && <FixCard />}
+            {data.sites.length > Math.max(SHOWN, toFix) && (
+              <Button size="sm" variant="secondary" onClick={() => setAll(!all)}>
+                {t(all ? 'siteChecks.showLess' : 'siteChecks.showAll', { count: data.sites.length })}
+              </Button>
+            )}
           </>
         )}
       </div>
+      <Modal open={fixing} title={t('siteChecks.fix.title')} size="xl" onClose={() => setFixing(false)}>
+        <Fix />
+      </Modal>
     </Card>
   );
 }

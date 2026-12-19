@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-19
+
+### Added
+
+- **Cloudflare set-up guide**, on the Cloudflare page: creating the token with the one permission it needs, finding the account ID, the rule to add on each domain, starting with one jail, checking what is blocked and undoing a mistake, with links to the right Cloudflare pages. A button opens it, one step at a time; the form opens it at the token, for the method chosen, and each connection at its rule.
+
+### Changed
+
+- **Cloudflare page, tidier:** each connection shows its blocked addresses, last round and jails side by side; the site check says at a glance how many sites need fixing, shows the faulty ones first and the fix in a window.
+
 ## [0.62.1] - 2026-12-19
 
 ### Changed
