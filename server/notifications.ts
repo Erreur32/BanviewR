@@ -37,6 +37,7 @@ export type Notice =
     }
   | { event: 'firewall'; instance: string; state: 'aligned' | 'issues'; issues: string[] }
   | { event: 'jails'; instance: string; state: 'healthy' | 'issues'; issues: string[] }
+  | { event: 'cloudflare'; target: string; state: 'ok' | 'held' | 'full' | 'error'; detail: string }
   | { event: 'test' };
 
 function text(n: Notice) {
@@ -49,6 +50,8 @@ function text(n: Notice) {
     return n.state === 'healthy'
       ? `BanviewR ${n.instance}: every jail sees its log again`
       : `BanviewR ${n.instance}: jails to check (${n.issues.join(', ')}). See Instances, Diagnostics.`;
+  if (n.event === 'cloudflare')
+    return `BanviewR, Cloudflare ${n.target}: ${n.state === 'ok' ? 'bans sent again' : n.detail}. See its Cloudflare page.`;
   if (n.event === 'embedded')
     return `BanviewR: embedded fail2ban stopped, a fail2ban appeared on the machine (${n.found}). Never both at once.`;
   // The model's reason stays out of chat messages: it is text a page could have planted
@@ -280,6 +283,11 @@ export function notifyFirewall(db: Db, hostId: number, state: 'aligned' | 'issue
 export function notifyJails(db: Db, hostId: number, issues: string[]) {
   const state = issues.length > 0 ? 'issues' : 'healthy';
   dispatch(db, 'onActions', { event: 'jails', instance: instanceName(db, hostId), state, issues });
+}
+
+// Sent with the manual actions: sending bans to Cloudflare stopped, needs a decision, or works again
+export function notifyCloudflare(db: Db, target: string, state: 'ok' | 'held' | 'full' | 'error', detail: string) {
+  dispatch(db, 'onActions', { event: 'cloudflare', target, state, detail });
 }
 
 // Sent with the manual actions: it is a change nobody asked for in the UI

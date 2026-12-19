@@ -30,6 +30,7 @@ import {
 import { hostStatus } from './hosts.ts';
 import { jailChecks } from './jailChecks.ts';
 import { attempt, logQuery, logResult } from './logs.ts';
+import { siteChecks } from './siteChecks.ts';
 
 // Wire protocol between an agent and the central, JSON over one WebSocket the agent opens.
 // The agent says hello first, then answers the central's calls. Both sides validate every message.
@@ -130,6 +131,8 @@ export const agentMethods = {
   machineFacts: { params: z.tuple([]), result: machineFacts },
   // Since 0.59.0 (AGENT_JAIL_CHECKS_VERSION): counts only, so AGENT_LOGS is not needed
   jailChecks: { params: z.tuple([]), result: jailChecks },
+  // Since 0.62.0 (AGENT_SITE_CHECKS_VERSION): site names and counts only, no AGENT_LOGS either
+  siteChecks: { params: z.tuple([]), result: siteChecks },
   // Since 0.17.0 (AGENT_CONFIG_VERSION): jail settings, filter test and config editor
   jailSettings: { params: z.tuple([jailName]), result: jailSettings },
   configWritable: { params: z.tuple([]), result: z.boolean() },
@@ -258,6 +261,7 @@ export function olderThan(version: string, wanted: string) {
 
 export const AGENT_DIAGNOSTICS_VERSION = '0.27.0';
 export const AGENT_JAIL_CHECKS_VERSION = '0.59.0';
+export const AGENT_SITE_CHECKS_VERSION = '0.62.0';
 // Served only with AGENT_LOGS=true on the agent's machine: the log names addresses and, in some
 // filters' lines, user names
 export const agentLogMethods: readonly AgentMethod[] = ['logLines', 'attempts'];

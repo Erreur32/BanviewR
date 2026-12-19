@@ -43,7 +43,7 @@ function linesOf(matches: unknown): string[] {
     .filter(Boolean);
 }
 
-function readLine(line: string): Partial<BanTarget> {
+export function readLine(line: string): Partial<BanTarget> {
   const site = NPM.exec(line) ?? VHOST.exec(line) ?? HOST_REQUEST.exec(line);
   if (site) return { domain: isDomain(site[1]) ? site[1] : undefined, path: site[2] };
   const request = REQUEST.exec(line);

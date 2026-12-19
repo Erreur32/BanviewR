@@ -46,7 +46,8 @@
     "log": "Log",
     "library": "Library",
     "allowlist": "Allow lists",
-    "updates": "Updates"
+    "updates": "Updates",
+    "cloudflare": "Cloudflare"
   },
   "roles": {
     "admin": "Admin",
@@ -1835,5 +1836,114 @@
       "other_other": "{{count}} other files left behind by an upgrade, not used by a running jail",
       "otherText": "Actions no jail uses, or jail.conf under your jail.local: nothing to do, unless you want the package's version."
     }
+  },
+  "cloudflare": {
+    "intro": "Behind Cloudflare's proxy, your firewall only sees Cloudflare's addresses and cannot stop a banned attacker. Here the bans of the jails you choose are also sent to Cloudflare. The firewall keeps banning as before, so sites outside the proxy stay protected too.",
+    "privacy": "Nothing is sent until you start a connection. Then api.cloudflare.com receives the banned addresses and the name of their jail, nothing else.",
+    "empty": "No connection: nothing is sent to Cloudflare.",
+    "add": "+ Add a connection",
+    "create": "Add",
+    "name": "Name",
+    "method": "Method",
+    "methods": {
+      "list": "IP list",
+      "rules": "IP access rules"
+    },
+    "methodHint": {
+      "list": "Recommended. One list for the account, one rule to add on each zone to protect.",
+      "rules": "When the only list of a free plan is already taken. No rule to add, but changes go one by one."
+    },
+    "scope": "Where",
+    "scopes": {
+      "account": "The whole account",
+      "zone": "One zone"
+    },
+    "scopeId": {
+      "account": "Account ID",
+      "zone": "Zone ID"
+    },
+    "scopeIdHint": "32 characters, on the overview page of any of your domains in Cloudflare, under API.",
+    "token": "API token",
+    "tokenHint": {
+      "list": "Permission: Account, Account Filter Lists, Edit. Never shown again.",
+      "account": "Permission: Account, Account Firewall Access Rules, Edit. Never shown again.",
+      "zone": "Permission: Zone, Firewall Services, Edit, on this zone only. Never shown again."
+    },
+    "newToken": "New token",
+    "newTokenHint": "Leave empty to keep the current one.",
+    "listName": "List name",
+    "listNameHint": "Created if missing. Keep it for BanviewR: a list one of your rules allows would let banned addresses in. Lowercase letters, digits and _.",
+    "sources": "Bans to send",
+    "sourcesHint": "Start with one jail, then add others.",
+    "noSource": "No jail chosen: pick at least one with Edit.",
+    "created": "{{name}} added. Test it, then start it.",
+    "updated": "{{name}} saved",
+    "edit": "Edit",
+    "editTitle": "Edit {{name}}",
+    "start": "Start",
+    "started": "{{name}} started",
+    "pause": "Pause",
+    "paused": "{{name}} paused",
+    "pausedText": "Paused: the addresses already sent stay blocked at Cloudflare.",
+    "off": "off",
+    "test": "Test",
+    "testing": "Testing...",
+    "tested": "{{name}}: the token can read, add and remove",
+    "syncNow": "Send now",
+    "synced": "{{name}}: round done, see its state",
+    "removed": "{{name}} removed",
+    "removeConfirm": "Unblock all and delete?",
+    "removeKeep": "Delete anyway, leave the blocks",
+    "state": {
+      "never": "not sent yet",
+      "ok": "up to date",
+      "held": "to confirm",
+      "full": "almost full",
+      "error": "error"
+    },
+    "summary_one": "{{count}} address blocked at Cloudflare.",
+    "summary_other": "{{count}} addresses blocked at Cloudflare.",
+    "skipped_one": "{{count}} ban left out (private, allowed, signed-in user or known network).",
+    "skipped_other": "{{count}} bans left out (private, allowed, signed-in user or known network).",
+    "lastSync": "Last round: {{date}}.",
+    "silent": "No answer from {{names}}: its blocks are kept as they are.",
+    "fullText": "Cloudflare's limit is close: the latest bans go first. Send fewer jails, or shorter bans.",
+    "heldText_one": "{{count}} block would be removed before its ban ended. If fail2ban just restarted or lost its database, wait; otherwise confirm.",
+    "heldText_other": "{{count}} blocks would be removed at once, before their ban ended. If fail2ban just restarted or lost its database, wait; otherwise confirm.",
+    "release_one": "Remove {{count}} block",
+    "release_other": "Remove {{count}} blocks",
+    "ruleTitle": "Rule to add in Cloudflare",
+    "ruleText": "On each zone to protect: Security, WAF, Custom rules, action Block, with this expression. Without it the list blocks nothing.",
+    "entries": "Blocked addresses",
+    "noEntries": "No address blocked at Cloudflare.",
+    "address": "Address",
+    "from": "Banned by",
+    "sentAt": "Sent",
+    "unblock": "Unblock",
+    "unblocked": "{{entry}} unbanned and unblocked"
+  },
+  "siteChecks": {
+    "title": "Do your sites log their visitors' own address?",
+    "intro": "If a reverse proxy does not pass it on, the log shows Cloudflare's address and fail2ban bans Cloudflare instead of the attacker. Checked site by site in the logs the jails watch, on the machine: nothing is sent.",
+    "running": "Reading the logs...",
+    "again": "Check again",
+    "none": "No web request in the logs the jails watch.",
+    "site": "Site",
+    "result": "Address logged",
+    "requests": "Latest requests",
+    "file": "(log file, no site name in it)",
+    "state": {
+      "masked": "Cloudflare's, to fix",
+      "partial": "sometimes Cloudflare's",
+      "ok": "the visitor's",
+      "few": "not enough requests"
+    },
+    "counts": "{{cloudflare}} of {{lines}} from Cloudflare",
+    "banned_one": "Jail {{jail}} is banning {{count}} Cloudflare address: proxied visitors may be cut off.",
+    "banned_other": "Jail {{jail}} is banning {{count}} Cloudflare addresses: proxied visitors may be cut off.",
+    "unreadable_one": "{{count}} log file could not be read.",
+    "unreadable_other": "{{count}} log files could not be read.",
+    "fix": "To fix it in nginx (or the advanced settings of Nginx Proxy Manager), trust the header Cloudflare sends, from its addresses only:",
+    "fixOthers": "Apache: mod_remoteip with RemoteIPHeader CF-Connecting-IP. Never trust this header from everyone: anyone could pretend to be another address."
   }
 }

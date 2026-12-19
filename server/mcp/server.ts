@@ -22,6 +22,7 @@ import { type Locate, located } from '../geoip.ts';
 import { changeBan, checkAgentBan, listJailRows, runJailAction } from '../jailOps.ts';
 import { jailChecksOf } from '../jailWatch.ts';
 import { addManualEntries, checkManualTarget, listsHolding, problemText } from '../manualBlocklist.ts';
+import { siteChecksOf } from '../siteChecks.ts';
 
 export type McpContext = {
   db: Db;
@@ -182,6 +183,14 @@ export function buildMcpServer(ctx: McpContext) {
       const row = getHost(db, hostId);
       return jailChecksOf(db, row.id, connect(row), fresh === true);
     },
+  );
+
+  tool(
+    'site_checks',
+    'admin',
+    "Whether the web logs watched by an instance's jails show each site's visitors, or Cloudflare's addresses because the reverse proxy does not pass the real one. state per site: ok, masked (most clients are Cloudflare's: bans hit Cloudflare, not the attacker), partial, few (not enough lines). cloudflareBans: jails banning Cloudflare addresses now. Site names and counts only. Read-only.",
+    { hostId },
+    async ({ hostId }) => siteChecksOf(host(hostId)),
   );
 
   tool(

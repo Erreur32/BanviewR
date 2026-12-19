@@ -30,6 +30,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/instances', label: 'nav.instances', icon: 'instances' },
       { to: '/admin/notifications', label: 'nav.notifications', icon: 'notifications', adminOnly: true },
+      { to: '/admin/cloudflare', label: 'nav.cloudflare', icon: 'cloud', adminOnly: true },
       { to: '/preferences', label: 'nav.preferences', icon: 'preferences' },
     ],
   },

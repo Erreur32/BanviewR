@@ -46,11 +46,11 @@ export const fileList = (status: string) =>
   (status.match(/File list:[ \t]*(.*)/)?.[1] ?? '').split(/\s+/).filter((f) => f.startsWith('/'));
 
 // The end of a file, from its first whole line
-async function tail(file: string): Promise<string> {
+export async function tail(file: string, bytes = TAIL_BYTES): Promise<string> {
   const handle = await open(file, 'r');
   try {
     const { size } = await handle.stat();
-    const start = Math.max(0, size - TAIL_BYTES);
+    const start = Math.max(0, size - bytes);
     const buffer = Buffer.alloc(size - start);
     await handle.read(buffer, 0, buffer.length, start);
     const text = buffer.toString('utf8');

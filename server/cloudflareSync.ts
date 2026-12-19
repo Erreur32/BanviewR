@@ -1,0 +1,264 @@
+import { eq } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import type { CloudflareEntry, CloudflareState } from '../shared/cloudflare.ts';
+import { checkEntry, guardedRanges } from './blocklistGuards.ts';
+import { type CloudflareClient, cloudflareClient, type RemoteItem } from './cloudflareApi.ts';
+import type { Db } from './db/index.ts';
+import { cloudflareEntries, cloudflareTargets, hosts } from './db/schema.ts';
+import { AppError } from './errors.ts';
+import { signedInIps } from './jailOps.ts';
+import { ignoreOverview } from './jailSettings.ts';
+import { notifyCloudflare } from './notifications.ts';
+import { safeRangeOf } from './safeRanges.ts';
+
+// Once a minute, the running bans of the chosen jails compared with what Cloudflare holds from
+// BanviewR, and the difference sent. A restart of fail2ban or of BanviewR sends nothing again.
+
+const SYNC_MS = 60_000;
+// Cloudflare's own content is read again this often, in case someone changed it there
+const RECHECK_MS = 60 * 60 * 1000;
+const IGNORE_KEPT_MS = 10 * 60 * 1000;
+// More blocks than this, and more than half of them, gone before their ban ended: fail2ban lost its
+// database or a jail is down, a person decides
+const HELD_MIN = 20;
+const FULL_SHARE = 0.8;
+// RFC 5737: an address no one has
+const TEST_ENTRY = '192.0.2.1';
+
+type TargetRow = typeof cloudflareTargets.$inferSelect;
+type Wanted = { sources: CloudflareEntry['sources']; endsAt: number | null };
+
+// One at a time, whatever asks: Cloudflare takes a single list change per account
+let queue: Promise<unknown> = Promise.resolve();
+export function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const turn = queue.then(run, run);
+  queue = turn.catch(() => {});
+  return turn;
+}
+
+const ignoreKept = new Map<number, { at: number; entries: string[] }>();
+export const forgetIgnored = () => ignoreKept.clear();
+
+async function ignoredOn(app: FastifyInstance, host: typeof hosts.$inferSelect) {
+  const kept = ignoreKept.get(host.id);
+  if (kept && Date.now() - kept.at < IGNORE_KEPT_MS) return kept.entries;
+  const entries = (await ignoreOverview(app.connect(host), '127.0.0.1')).entries.map((e) => e.entry);
+  ignoreKept.set(host.id, { at: Date.now(), entries });
+  return entries;
+}
+
+const laterEnd = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.max(a, b));
+
+// What should be blocked, newest ban first, and the instances that did not answer
+async function wantedOf(app: FastifyInstance, target: TargetRow, client: CloudflareClient) {
+  const silent: number[] = [];
+  const ignored: string[] = [];
+  const bans: { hostId: number; jail: string; ip: string; at: number; endsAt: number | null }[] = [];
+  for (const { hostId, jails } of target.sources) {
+    const host = app.db.select().from(hosts).where(eq(hosts.id, hostId)).get();
+    // Removed from BanviewR: its blocks go
+    if (!host) continue;
+    try {
+      const connector = app.connect(host);
+      const [running, allowed] = await Promise.all([connector.activeBans(), ignoredOn(app, host)]);
+      ignored.push(...allowed);
+      for (const ban of running) {
+        if (!jails.includes(ban.jail)) continue;
+        const at = Math.floor(Date.parse(ban.bannedAt) / 1000);
+        const endsAt = ban.bantime < 0 ? null : at + ban.bantime;
+        bans.push({ hostId, jail: ban.jail, ip: ban.ip, at, endsAt });
+      }
+    } catch {
+      silent.push(hostId);
+    }
+  }
+  bans.sort((a, b) => b.at - a.at);
+  const guarded = guardedRanges([...ignored, ...signedInIps(app.db)]);
+  const wanted = new Map<string, Wanted>();
+  const skipped = new Set<string>();
+  for (const { hostId, jail, ip, endsAt } of bans) {
+    const checked = checkEntry(ip, guarded);
+    // safeRangeOf: Cloudflare itself, public DNS, search engines
+    if ('problem' in checked || safeRangeOf(ip) || !client.takes(checked.entry)) {
+      skipped.add(ip);
+      continue;
+    }
+    const before = wanted.get(checked.entry);
+    const source = { hostId, jail, ip };
+    wanted.set(
+      checked.entry,
+      before
+        ? { sources: [...before.sources, source], endsAt: laterEnd(before.endsAt, endsAt) }
+        : { sources: [source], endsAt },
+    );
+  }
+  return { wanted, skipped: skipped.size, silent, guarded };
+}
+
+const getTarget = (db: Db, id: number) => db.select().from(cloudflareTargets).where(eq(cloudflareTargets.id, id)).get();
+const entriesOf = (db: Db, id: number) =>
+  db.select().from(cloudflareEntries).where(eq(cloudflareEntries.targetId, id)).all();
+
+function saveEntries(db: Db, targetId: number, held: Map<string, Wanted>) {
+  const before = new Map(entriesOf(db, targetId).map((e) => [e.entry, e]));
+  db.transaction((tx) => {
+    for (const [entry, row] of before) {
+      if (!held.has(entry)) tx.delete(cloudflareEntries).where(eq(cloudflareEntries.id, row.id)).run();
+    }
+    for (const [entry, value] of held) {
+      const row = before.get(entry);
+      const { sources, endsAt } = value;
+      if (!row) tx.insert(cloudflareEntries).values({ targetId, entry, sources, endsAt }).run();
+      else if (row.endsAt !== value.endsAt || JSON.stringify(row.sources) !== JSON.stringify(value.sources))
+        tx.update(cloudflareEntries).set({ sources, endsAt }).where(eq(cloudflareEntries.id, row.id)).run();
+    }
+  });
+}
+
+type Outcome = { state: CloudflareState; detail: string };
+function saveOutcome(db: Db, target: TargetRow, { state, detail }: Outcome, more: Partial<TargetRow> = {}) {
+  db.update(cloudflareTargets)
+    .set({ state, lastSyncAt: new Date(), lastError: state === 'error' ? detail : '', ...more })
+    .where(eq(cloudflareTargets.id, target.id))
+    .run();
+  // Once per change, and nothing for a first round that works
+  if (state === target.state || state === 'never' || (state === 'ok' && target.state === 'never')) return;
+  notifyCloudflare(db, target.name, state, detail);
+}
+
+type Known = Map<string, typeof cloudflareEntries.$inferSelect>;
+
+// An instance that does not answer proves nothing: what it had blocked stays, unless now allowed
+function keepSilent(
+  target: TargetRow,
+  { wanted, silent, guarded }: Awaited<ReturnType<typeof wantedOf>>,
+  known: Known,
+) {
+  const stillSent = (s: CloudflareEntry['sources'][number]) =>
+    silent.includes(s.hostId) && target.sources.some((from) => from.hostId === s.hostId && from.jails.includes(s.jail));
+  for (const [entry, row] of known) {
+    if (wanted.has(entry) || 'problem' in checkEntry(entry, guarded)) continue;
+    const sources = row.sources.filter(stillSent);
+    if (sources.length > 0) wanted.set(entry, { sources, endsAt: row.endsAt });
+  }
+}
+
+// The difference sent: removals first, they make room
+async function exchange(
+  db: Db,
+  target: TargetRow,
+  client: CloudflareClient,
+  { wanted, known, force }: { wanted: Map<string, Wanted>; known: Known; force: boolean },
+): Promise<Outcome & { held: number }> {
+  const remote = await client.items();
+  const ours = remote.filter((i) => i.ours);
+  const stale = ours.filter((i) => !wanted.has(i.entry));
+  const soon = Date.now() / 1000 + 60;
+  // The test address, or a ban whose time has come
+  const ended = ({ entry }: RemoteItem) => {
+    const endsAt = known.get(entry)?.endsAt ?? null;
+    return entry === TEST_ENTRY || (endsAt !== null && endsAt <= soon);
+  };
+  const early = stale.filter((i) => !ended(i)).length;
+  const hold = !force && early > HELD_MIN && early * 2 > ours.length;
+  const removed = new Set(await client.remove(hold ? stale.filter(ended) : stale));
+
+  const capacity = await client.capacity(remote);
+  const left = ours.filter((i) => !removed.has(i.entry));
+  const room = Math.max(0, capacity - left.length);
+  const there = new Set(remote.map((i) => i.entry));
+  const missing = [...wanted].filter(([entry]) => !there.has(entry));
+  const added = await client.add(
+    missing.slice(0, room).map(([entry, { sources }]) => ({ entry, comment: `${target.tag} ${sources[0]?.jail}` })),
+  );
+
+  const blocked = new Map<string, Wanted>();
+  for (const entry of [...left.map((i) => i.entry), ...added]) {
+    blocked.set(entry, wanted.get(entry) ?? known.get(entry) ?? { sources: [], endsAt: null });
+  }
+  saveEntries(db, target.id, blocked);
+  if (hold) {
+    return { state: 'held', held: early, detail: `${early} blocks would be removed at once, confirm it first` };
+  }
+  if (blocked.size >= capacity * FULL_SHARE || missing.length > room) {
+    return { state: 'full', held: 0, detail: `${blocked.size} blocks out of ${capacity}` };
+  }
+  return { state: 'ok', held: 0, detail: '' };
+}
+
+// force: a person asked for the removals (a jail taken off, the held ones confirmed)
+async function syncNow(app: FastifyInstance, id: number, force: boolean) {
+  const { db } = app;
+  const target = getTarget(db, id);
+  if (!target?.enabled) return;
+  const client = cloudflareClient(target);
+  try {
+    const read = await wantedOf(app, target, client);
+    const { wanted, skipped, silent } = read;
+    const known: Known = new Map(entriesOf(db, id).map((e) => [e.entry, e]));
+    keepSilent(target, read, known);
+    const same = wanted.size === known.size && [...wanted.keys()].every((entry) => known.has(entry));
+    const recent = target.checkedAt !== null && Date.now() - target.checkedAt.getTime() < RECHECK_MS;
+    // Nothing to send: Cloudflare is not asked at all
+    if (same && recent && target.state !== 'held') {
+      saveEntries(db, id, wanted);
+      saveOutcome(db, target, { state: target.state, detail: '' }, { skipped, silentHosts: silent });
+      return;
+    }
+    const { held, ...outcome } = await exchange(db, target, client, { wanted, known, force });
+    saveOutcome(db, target, outcome, { skipped, silentHosts: silent, held, checkedAt: new Date() });
+  } catch (err) {
+    if (!(err instanceof AppError)) app.log.error({ err, target: id }, 'Cloudflare sync failed');
+    const detail = err instanceof AppError ? err.message : 'Internal error';
+    // Part of the change may have gone through: read Cloudflare again next time
+    saveOutcome(db, target, { state: 'error', detail }, { checkedAt: null });
+  }
+}
+
+export const syncTarget = (app: FastifyInstance, id: number, force = false) => inTurn(() => syncNow(app, id, force));
+
+// The whole way and back with an address no one has: the token can read, add and remove
+export const testTarget = (target: TargetRow) =>
+  inTurn(async () => {
+    const client = cloudflareClient(target);
+    const find = async () => (await client.items()).filter((i) => i.ours && i.entry === TEST_ENTRY);
+    await client.add([{ entry: TEST_ENTRY, comment: `${target.tag} test` }]);
+    const sent = await find();
+    if (sent.length === 0)
+      throw new AppError('UNAVAILABLE', 'Cloudflare: the test address was not found after sending');
+    await client.remove(sent);
+  });
+
+// Everything BanviewR put there taken back, nothing else
+export const withdrawTarget = (target: TargetRow) =>
+  inTurn(async () => {
+    const client = cloudflareClient(target);
+    // Access rules go by batches
+    for (;;) {
+      const ours = (await client.items()).filter((i) => i.ours);
+      if (ours.length === 0) return;
+      await client.remove(ours);
+      if (target.method === 'list') return;
+    }
+  });
+
+export function startCloudflareSync(app: FastifyInstance) {
+  if (app.readOnly) return;
+  let timer: NodeJS.Timeout | undefined;
+  let stopped = false;
+  async function round() {
+    for (const { id } of app.db.select({ id: cloudflareTargets.id }).from(cloudflareTargets).all()) {
+      if (stopped) return;
+      await syncTarget(app, id).catch((err) => app.log.error({ err }, 'Cloudflare sync failed'));
+    }
+    if (!stopped) timer = setTimeout(round, SYNC_MS);
+  }
+  app.addHook('onReady', async () => {
+    // Agents need a moment to connect
+    timer = setTimeout(round, SYNC_MS);
+  });
+  app.addHook('onClose', async () => {
+    stopped = true;
+    clearTimeout(timer);
+  });
+}

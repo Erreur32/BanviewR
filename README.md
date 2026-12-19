@@ -66,6 +66,7 @@ It runs as one Docker container next to the fail2ban already installed on the ma
 
 **Automation**
 
+- **Cloudflare**: bans also sent to your Cloudflare account, for sites behind its proxy, and a check that each site logs its visitors' own address
 - **Notifications** to a webhook (optionally signed with HMAC), Discord, Telegram or MQTT, filtered per jail and by hours
 - **REST API** with an OpenAPI description at `/api/docs/`, and scoped API tokens
 - **MCP server** for AI agents, with human approval of every change by default
@@ -111,6 +112,7 @@ Next steps: [reach it from your network](#reaching-banviewr), [add other machine
 - [Agent mode](#agent-mode) (several machines)
 - [Embedded mode](#embedded-mode) (machines without fail2ban)
 - [Notifications](#notifications)
+- [Cloudflare](#cloudflare)
 - [API access](#api-access) and [MCP](#mcp)
 - [Privacy](#privacy)
 - [Design principles](#design-principles)
@@ -418,6 +420,21 @@ function fromBanviewR(headers, rawBody, secret) {
 
 The event itself goes to the topic as the same JSON as the generic webhook. Channels made before 0.50 keep QoS 0 until their options are saved.
 
+## Cloudflare
+
+Behind Cloudflare's proxy (orange cloud), connections reach your server from Cloudflare's addresses: the firewall cannot stop an attacker fail2ban has banned. **Configure, Cloudflare** also sends the bans there. It comes on top of the firewall: a site outside the proxy is protected by the firewall, a proxied one by Cloudflare, and both can live on the same machine. Nothing is sent until an admin adds a connection, picks its jails and starts it.
+
+1. In Cloudflare, create an API token limited to your account: **Account, Account Filter Lists, Edit**.
+2. In BanviewR, **Add a connection** with the account id and the token, and tick the jails to send. BanviewR finds the IP list, or creates it. **Test** adds then removes an address no one has (`192.0.2.1`).
+3. In Cloudflare, on each zone to protect, add a custom rule (**Security, WAF, Custom rules**): expression `ip.src in $banviewr`, action **Block**. An address in the list is blocked on every zone that has this rule, and only there.
+4. **Start** the connection.
+
+A free plan has a single list for the whole account. If yours is taken, choose **IP access rules** instead, on the whole account or on one zone; no custom rule is needed, and the token needs the right to edit firewall access rules there.
+
+Every minute BanviewR compares the running bans with what it holds at Cloudflare and sends the difference. If BanviewR stops, what is blocked stays blocked and new bans wait for its return. Pausing a connection leaves its blocks in place; deleting it takes them back first. A list holds 10,000 addresses on plans up to Business: BanviewR warns at 80 %, and past it sends the latest bans first.
+
+**Visitors' own address.** This only works if your web server logs the visitor's address, not Cloudflare's. The same page checks it site by site from the logs your jails watch, on the machine, without asking anyone. When a site is flagged, have the reverse proxy trust the `CF-Connecting-IP` header from [Cloudflare's ranges](https://www.cloudflare.com/ips/) only (`real_ip_header` and `set_real_ip_from` in nginx, `mod_remoteip` in Apache). On an agent it needs 0.62.0 or later.
+
 ## API access
 
 The web UI uses a session cookie. Scripts and AI agents use an API token created by an admin in the UI:
@@ -447,7 +464,7 @@ Write tools (`write` scope): `ban`, `unban`, `jail_action`, `block` (adds to the
 
 ## Privacy
 
-BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand (the larger city database for map points only on its own click), and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Installing an agent without Docker downloads its installer and binary from this project's GitHub releases, on the machine where you run the command: GitHub sees that machine's address, nothing else is sent, and nothing is checked or downloaded again afterwards. On an address's page, **Whois (RDAP)** asks the registry who holds the network, on that click only: the address goes to `rdap.org`, which passes the request to its registry (RIPE, ARIN, APNIC, LACNIC, AFRINIC), and its reverse DNS name is looked up through the server's resolver. Its country, operator and known range come from the local files and need no click. The check for new BanviewR versions (**Admin, Updates**) is off by default too: turned on, the server asks `api.github.com` for the latest release number every 12 hours, sending nothing of BanviewR's; GitHub sees the server's address. A newer version then shows to admins as a banner (closed for that version with its cross) and as a dot on the version link of the side menu. Site icons in **Most attacked domains** (Stats page) are off by default as well: an admin turns them on under that card, then the server fetches each listed site's icon from the site itself (its home page, then `/favicon.ico`), at most once a week per site. Only sites already in the ban history are contacted, never the machine itself, link-local or multicast addresses; the browser never calls them and no third-party icon service is used. The site sees your server's address and a plain GET, nothing else. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
+BanviewR is self-hosted and local only. There is no cloud service behind it, no subscription and no telemetry. Banned addresses, logs, accounts and the audit log never leave your machines unless you enable a feature that sends them: notifications go only to the webhook, Discord, Telegram or MQTT destinations an admin creates, and carry the banned address, its country, the jail and the instance name; a Cloudflare connection, off until an admin adds and starts one, sends `api.cloudflare.com` the banned addresses of the chosen jails and the jail's name, with that account's token. Country and operator of an address come from local GeoIP databases; the DB-IP download is optional, started by hand (the larger city database for map points only on its own click), and can update itself once a month if an admin ticks **Update automatically** (off by default; DB-IP is only asked when a newer database is out, at most once a week, and a MaxMind database put there by hand is never replaced). Blocklists an admin turns on are downloaded from their URL then and every 6 hours (a restart reuses a recent copy kept on disk): the site serving a list sees your server's address, nothing else is sent. Neither carries ban data. Installing an agent without Docker downloads its installer and binary from this project's GitHub releases, on the machine where you run the command: GitHub sees that machine's address, nothing else is sent, and nothing is checked or downloaded again afterwards. On an address's page, **Whois (RDAP)** asks the registry who holds the network, on that click only: the address goes to `rdap.org`, which passes the request to its registry (RIPE, ARIN, APNIC, LACNIC, AFRINIC), and its reverse DNS name is looked up through the server's resolver. Its country, operator and known range come from the local files and need no click. The check for new BanviewR versions (**Admin, Updates**) is off by default too: turned on, the server asks `api.github.com` for the latest release number every 12 hours, sending nothing of BanviewR's; GitHub sees the server's address. A newer version then shows to admins as a banner (closed for that version with its cross) and as a dot on the version link of the side menu. Site icons in **Most attacked domains** (Stats page) are off by default as well: an admin turns them on under that card, then the server fetches each listed site's icon from the site itself (its home page, then `/favicon.ico`), at most once a week per site. Only sites already in the ban history are contacted, never the machine itself, link-local or multicast addresses; the browser never calls them and no third-party icon service is used. The site sees your server's address and a plain GET, nothing else. Ban history (addresses, jails, dates) is copied to BanviewR's local database and kept 365 days by default (`BAN_HISTORY_DAYS`), or until the instance is removed.
 
 ## Design principles
 

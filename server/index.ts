@@ -5,6 +5,7 @@ import { startAgentUpdates } from './agentUpdates.ts';
 import { buildApp } from './app.ts';
 import { startBanSync } from './banEvents.ts';
 import { startBlocklistRefresh } from './blocklists.ts';
+import { startCloudflareSync } from './cloudflareSync.ts';
 import { config } from './config.ts';
 import { detectLocalFail2ban } from './connectors/detect.ts';
 import { localConnector } from './connectors/local.ts';
@@ -65,6 +66,7 @@ startGeoIpUpdates(app);
 startUpdateChecks(app);
 startFirewallWatch(app);
 startJailWatch(app);
+startCloudflareSync(app);
 app.embedded.startWatch();
 void app.embedded.resume();
 

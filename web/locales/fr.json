@@ -46,7 +46,8 @@
     "log": "Journal",
     "library": "Bibliothèque",
     "allowlist": "Listes blanches",
-    "updates": "Mises à jour"
+    "updates": "Mises à jour",
+    "cloudflare": "Cloudflare"
   },
   "roles": {
     "admin": "Admin",
@@ -1835,5 +1836,114 @@
       "other_other": "{{count}} autres fichiers laissés par une mise à jour, qu'aucune jail active n'utilise",
       "otherText": "Des actions qu'aucune jail n'utilise, ou jail.conf sous votre jail.local : rien à faire, sauf si vous voulez la version du paquet."
     }
+  },
+  "cloudflare": {
+    "intro": "Derrière le proxy Cloudflare, votre pare-feu ne voit que les adresses de Cloudflare et ne peut pas arrêter un attaquant banni. Ici, les bans des jails choisies sont aussi envoyés à Cloudflare. Le pare-feu continue de bannir comme avant : les sites hors du proxy restent donc protégés.",
+    "privacy": "Rien n'est envoyé tant que vous n'avez pas démarré une connexion. Ensuite, api.cloudflare.com reçoit les adresses bannies et le nom de leur jail, rien d'autre.",
+    "empty": "Aucune connexion : rien n'est envoyé à Cloudflare.",
+    "add": "+ Ajouter une connexion",
+    "create": "Ajouter",
+    "name": "Nom",
+    "method": "Méthode",
+    "methods": {
+      "list": "Liste d'IP",
+      "rules": "Règles d'accès IP"
+    },
+    "methodHint": {
+      "list": "Recommandé. Une liste pour le compte, une règle à ajouter sur chaque zone à protéger.",
+      "rules": "Si la seule liste de l'offre gratuite est déjà prise. Aucune règle à ajouter, mais les envois se font un par un."
+    },
+    "scope": "Où",
+    "scopes": {
+      "account": "Tout le compte",
+      "zone": "Une seule zone"
+    },
+    "scopeId": {
+      "account": "ID du compte",
+      "zone": "ID de la zone"
+    },
+    "scopeIdHint": "32 caractères, sur la page d'aperçu d'un de vos domaines dans Cloudflare, rubrique API.",
+    "token": "Jeton d'API",
+    "tokenHint": {
+      "list": "Permission : Account, Account Filter Lists, Edit. Jamais réaffiché.",
+      "account": "Permission : Account, Account Firewall Access Rules, Edit. Jamais réaffiché.",
+      "zone": "Permission : Zone, Firewall Services, Edit, sur cette zone seulement. Jamais réaffiché."
+    },
+    "newToken": "Nouveau jeton",
+    "newTokenHint": "Laisser vide pour garder l'actuel.",
+    "listName": "Nom de la liste",
+    "listNameHint": "Créée si elle manque. À réserver à BanviewR : une liste autorisée par une de vos règles laisserait entrer les adresses bannies. Minuscules, chiffres et _.",
+    "sources": "Bans à envoyer",
+    "sourcesHint": "Commencez par une jail, puis ajoutez les autres.",
+    "noSource": "Aucune jail choisie : en cocher au moins une avec Modifier.",
+    "created": "{{name}} ajoutée. Testez-la, puis démarrez-la.",
+    "updated": "{{name}} enregistrée",
+    "edit": "Modifier",
+    "editTitle": "Modifier {{name}}",
+    "start": "Démarrer",
+    "started": "{{name}} démarrée",
+    "pause": "Mettre en pause",
+    "paused": "{{name}} en pause",
+    "pausedText": "En pause : les adresses déjà envoyées restent bloquées chez Cloudflare.",
+    "off": "arrêtée",
+    "test": "Tester",
+    "testing": "Test en cours...",
+    "tested": "{{name}} : le jeton peut lire, ajouter et retirer",
+    "syncNow": "Envoyer maintenant",
+    "synced": "{{name}} : passage terminé, voir son état",
+    "removed": "{{name}} supprimée",
+    "removeConfirm": "Tout débloquer et supprimer ?",
+    "removeKeep": "Supprimer quand même, laisser les blocages",
+    "state": {
+      "never": "pas encore envoyé",
+      "ok": "à jour",
+      "held": "à confirmer",
+      "full": "presque pleine",
+      "error": "erreur"
+    },
+    "summary_one": "{{count}} adresse bloquée chez Cloudflare.",
+    "summary_other": "{{count}} adresses bloquées chez Cloudflare.",
+    "skipped_one": "{{count}} ban laissé de côté (adresse privée, autorisée, utilisateur connecté ou réseau connu).",
+    "skipped_other": "{{count}} bans laissés de côté (adresse privée, autorisée, utilisateur connecté ou réseau connu).",
+    "lastSync": "Dernier passage : {{date}}.",
+    "silent": "Pas de réponse de {{names}} : ses blocages sont gardés tels quels.",
+    "fullText": "La limite de Cloudflare est proche : les bans les plus récents passent en premier. Envoyez moins de jails, ou des bans plus courts.",
+    "heldText_one": "{{count}} blocage serait retiré avant la fin de son ban. Si fail2ban vient de redémarrer ou a perdu sa base, attendez ; sinon, confirmez.",
+    "heldText_other": "{{count}} blocages seraient retirés d'un coup, avant la fin de leur ban. Si fail2ban vient de redémarrer ou a perdu sa base, attendez ; sinon, confirmez.",
+    "release_one": "Retirer {{count}} blocage",
+    "release_other": "Retirer {{count}} blocages",
+    "ruleTitle": "Règle à ajouter dans Cloudflare",
+    "ruleText": "Sur chaque zone à protéger : Security, WAF, Custom rules, action Block, avec cette expression. Sans elle, la liste ne bloque rien.",
+    "entries": "Adresses bloquées",
+    "noEntries": "Aucune adresse bloquée chez Cloudflare.",
+    "address": "Adresse",
+    "from": "Bannie par",
+    "sentAt": "Envoyée",
+    "unblock": "Débloquer",
+    "unblocked": "{{entry}} débannie et débloquée"
+  },
+  "siteChecks": {
+    "title": "Vos sites notent-ils la vraie adresse des visiteurs ?",
+    "intro": "Si le reverse proxy ne la transmet pas, le journal montre l'adresse de Cloudflare et fail2ban bannit Cloudflare au lieu de l'attaquant. Vérifié site par site dans les journaux suivis par les jails, sur la machine : rien n'est envoyé.",
+    "running": "Lecture des journaux...",
+    "again": "Vérifier à nouveau",
+    "none": "Aucune requête web dans les journaux suivis par les jails.",
+    "site": "Site",
+    "result": "Adresse notée",
+    "requests": "Dernières requêtes",
+    "file": "(fichier de journal, sans nom de site)",
+    "state": {
+      "masked": "celle de Cloudflare, à corriger",
+      "partial": "parfois celle de Cloudflare",
+      "ok": "celle du visiteur",
+      "few": "pas assez de requêtes"
+    },
+    "counts": "{{cloudflare}} sur {{lines}} depuis Cloudflare",
+    "banned_one": "La jail {{jail}} bannit {{count}} adresse de Cloudflare : des visiteurs passant par le proxy peuvent être coupés.",
+    "banned_other": "La jail {{jail}} bannit {{count}} adresses de Cloudflare : des visiteurs passant par le proxy peuvent être coupés.",
+    "unreadable_one": "{{count}} fichier de journal n'a pas pu être lu.",
+    "unreadable_other": "{{count}} fichiers de journal n'ont pas pu être lus.",
+    "fix": "Pour corriger dans nginx (ou les réglages avancés de Nginx Proxy Manager), faire confiance à l'en-tête envoyé par Cloudflare, depuis ses adresses seulement :",
+    "fixOthers": "Apache : mod_remoteip avec RemoteIPHeader CF-Connecting-IP. Ne jamais accepter cet en-tête de tout le monde : n'importe qui pourrait se faire passer pour une autre adresse."
   }
 }
