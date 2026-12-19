@@ -8,6 +8,7 @@ import { okResponse } from '../../shared/api.ts';
 import { diagnosticResult } from '../../shared/diagnostics.ts';
 import { type AgentInfo, type HostRow, hostBody, hostPatch, hostRow } from '../../shared/hosts.ts';
 import { jailChecksQuery, jailChecksResult } from '../../shared/jailChecks.ts';
+import { siteChecksResult } from '../../shared/siteChecks.ts';
 import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
 import { removeCopy, setName } from '../blocklists.ts';
@@ -18,6 +19,7 @@ import { runDiagnostics } from '../diagnostics.ts';
 import { AppError } from '../errors.ts';
 import { ADMIN_SESSION, CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { jailChecksOf } from '../jailWatch.ts';
+import { siteChecksOf } from '../siteChecks.ts';
 
 // Two rows on one socket would be the same fail2ban counted twice. Agent rows have no socket.
 export function assertFree(db: Db, { name, socketPath }: { name: string; socketPath: string }, ignoreId = 0) {
@@ -135,6 +137,16 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
       const host = getHost(db, req.params.hostId);
       return ok({ checks: await jailChecksOf(db, host.id, app.connect(host), req.query.fresh === '1') });
     },
+  );
+
+  // Whether each site's log shows its visitors' address or Cloudflare's, read on the machine
+  app.get(
+    '/hosts/:hostId/site-checks',
+    {
+      config: { access: 'admin', rateLimit: { max: 12, timeWindow: '1 minute' } },
+      schema: { params: hostParams, response: { 200: okResponse({ checks: siteChecksResult }) } },
+    },
+    async (req) => ok({ checks: await siteChecksOf(app.connect(getHost(db, req.params.hostId))) }),
   );
 
   // Writes need a signed-in admin: these paths decide which socket and files the server

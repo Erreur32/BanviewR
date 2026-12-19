@@ -9,6 +9,7 @@ import { AllowlistPage } from './pages/AllowlistPage.tsx';
 import { AppLayout } from './pages/AppLayout.tsx';
 import { ApprovalsPage } from './pages/ApprovalsPage.tsx';
 import { AuditPage } from './pages/admin/AuditPage.tsx';
+import { CloudflarePage } from './pages/admin/CloudflarePage.tsx';
 import { GeoIpPage } from './pages/admin/GeoIpPage.tsx';
 import { NotificationsPage } from './pages/admin/NotificationsPage.tsx';
 import { TokensPage } from './pages/admin/TokensPage.tsx';
@@ -151,6 +152,11 @@ const tokensRoute = createRoute({ getParentRoute: () => adminRoute, path: '/toke
 const auditRoute = createRoute({ getParentRoute: () => adminRoute, path: '/audit', component: AuditPage });
 const geoipRoute = createRoute({ getParentRoute: () => adminRoute, path: '/geoip', component: GeoIpPage });
 const updatesRoute = createRoute({ getParentRoute: () => adminRoute, path: '/updates', component: UpdatesPage });
+const cloudflareRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/cloudflare',
+  component: CloudflarePage,
+});
 const notificationsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/notifications',
@@ -178,7 +184,15 @@ const routeTree = rootRoute.addChildren([
     ipRoute,
     jailRoute,
     preferencesRoute,
-    adminRoute.addChildren([usersRoute, tokensRoute, auditRoute, geoipRoute, updatesRoute, notificationsRoute]),
+    adminRoute.addChildren([
+      usersRoute,
+      tokensRoute,
+      auditRoute,
+      geoipRoute,
+      updatesRoute,
+      notificationsRoute,
+      cloudflareRoute,
+    ]),
   ]),
 ]);
 

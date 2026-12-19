@@ -22,7 +22,7 @@ import {
   writeAtomic,
 } from './configFiles.ts';
 import type { Fail2banConnector } from './connector.ts';
-import { runJailChecks } from './jailChecks.ts';
+import { fileList, runJailChecks } from './jailChecks.ts';
 import {
   EXTRA_KEYS,
   jailExtraChanges,
@@ -43,6 +43,7 @@ import {
   shadowConfig,
   toolsRoot,
 } from './machineProfile.ts';
+import { readSiteChecks } from './siteChecks.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
 const run = promisify(execFile);
@@ -552,6 +553,11 @@ export function localConnector(
         },
         parseJailList(await command(['status'])),
       );
+    },
+    async siteChecks() {
+      const jails = parseJailList(await command(['status']));
+      const statuses = await Promise.all(jails.map((name) => command(['status', name])));
+      return readSiteChecks([...new Set(statuses.flatMap(fileList))]);
     },
     machineFacts: async () => readMachineFacts(command, parseJailList(await command(['status'])), host.dbPath),
     async ban(name, target) {

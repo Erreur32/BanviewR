@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-19
+
+### Added
+
+- **Bans sent to Cloudflare** (Configure, Cloudflare; admins, off by default). Behind Cloudflare's proxy a machine's firewall only sees Cloudflare's addresses, so a ban never stopped the attacker there. The running bans of the jails you choose now also go to an IP list of your Cloudflare account, blocked by one custom rule on the zones of your choice, or to IP Access Rules (whole account or one zone) when the only list of a free plan is taken. Several accounts, several instances. The firewall keeps banning as before: sites outside the proxy are covered by it, proxied ones by Cloudflare.
+  - Once a minute, only the difference is sent: a restart of fail2ban sends nothing again
+  - Never sent: private addresses, those of `ignoreip` on the sending instances, signed-in users, Cloudflare's own, public DNS and search engine ranges
+  - An instance that does not answer keeps its blocks; many blocks vanishing at once before their ban ended wait for a confirmation; only blocks made by BanviewR are ever removed
+  - A test button, the blocked addresses with their jail, unblocking in fail2ban and Cloudflare together, a notification when sending stops, needs a decision or works again
+- **Is each visitor's own address logged?** (same page, every instance). Site by site, BanviewR reads the web logs its jails watch and tells those where visitors show up as Cloudflare, because the reverse proxy does not restore their address: fail2ban then bans Cloudflare instead of the attacker. Read on the machine, only site names and counts leave it. API `GET /api/hosts/:hostId/site-checks`, MCP `site_checks`; agents need 0.62.0.
+
 ## [0.61.1] - 2026-12-15
 
 ### Security

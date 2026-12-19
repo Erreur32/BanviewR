@@ -14,6 +14,11 @@ const LOCAL_KINDS = ['loopback', 'private', 'linkLocal', 'cgnat', 'ula'] as cons
 const LOCAL = LOCAL_KINDS.map((kind) => [kind, parse(known[kind])] as const);
 const CLOUDFLARE = parse(known.cloudflare);
 
+export function isCloudflare(ip: string) {
+  const range = ipRange(ip);
+  return range !== null && CLOUDFLARE.some((r) => overlaps(r, range));
+}
+
 // Operators whose networks people allow by mistake, or on purpose (CDN, cloud, monitoring), by AS number
 const PROVIDERS: Record<number, string> = {
   13335: 'Cloudflare',

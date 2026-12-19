@@ -37,7 +37,17 @@ export type Notice =
     }
   | { event: 'firewall'; instance: string; state: 'aligned' | 'issues'; issues: string[] }
   | { event: 'jails'; instance: string; state: 'healthy' | 'issues'; issues: string[] }
+  | { event: 'cloudflare'; target: string; state: 'ok' | 'held' | 'full' | 'error'; detail: string }
   | { event: 'test' };
+
+const cloudflareText = ({ target, state, detail }: Extract<Notice, { event: 'cloudflare' }>) =>
+  `BanviewR, Cloudflare ${target}: ${state === 'ok' ? 'bans sent again' : detail}. See its Cloudflare page.`;
+
+function bansText(n: Extract<Notice, { event: 'bans' }>) {
+  const lines = n.bans.slice(0, MAX_LINES).map((b) => `${b.ip}${b.country ? ` (${b.country})` : ''} in ${b.jail}`);
+  if (n.bans.length > MAX_LINES) lines.push(`and ${n.bans.length - MAX_LINES} more`);
+  return [`BanviewR ${n.instance}: ${n.bans.length} new ban(s)`, ...lines].join('\n');
+}
 
 function text(n: Notice) {
   if (n.event === 'test') return 'BanviewR: test notification';
@@ -49,6 +59,7 @@ function text(n: Notice) {
     return n.state === 'healthy'
       ? `BanviewR ${n.instance}: every jail sees its log again`
       : `BanviewR ${n.instance}: jails to check (${n.issues.join(', ')}). See Instances, Diagnostics.`;
+  if (n.event === 'cloudflare') return cloudflareText(n);
   if (n.event === 'embedded')
     return `BanviewR: embedded fail2ban stopped, a fail2ban appeared on the machine (${n.found}). Never both at once.`;
   // The model's reason stays out of chat messages: it is text a page could have planted
@@ -56,9 +67,7 @@ function text(n: Notice) {
     return `BanviewR ${n.instance}: ${n.actor} asks to ${n.action} ${n.target ?? n.jail}${n.target ? ` in ${n.jail}` : ''}. Approve or refuse it in BanviewR (request #${n.id}).`;
   if (n.event === 'action')
     return `BanviewR ${n.instance}: ${n.actor} ${n.action} ${n.target}${n.jail ? ` in ${n.jail}` : ''}`;
-  const lines = n.bans.slice(0, MAX_LINES).map((b) => `${b.ip}${b.country ? ` (${b.country})` : ''} in ${b.jail}`);
-  if (n.bans.length > MAX_LINES) lines.push(`and ${n.bans.length - MAX_LINES} more`);
-  return [`BanviewR ${n.instance}: ${n.bans.length} new ban(s)`, ...lines].join('\n');
+  return bansText(n);
 }
 
 // The JSON event for generic webhooks and MQTT, bans capped
@@ -280,6 +289,11 @@ export function notifyFirewall(db: Db, hostId: number, state: 'aligned' | 'issue
 export function notifyJails(db: Db, hostId: number, issues: string[]) {
   const state = issues.length > 0 ? 'issues' : 'healthy';
   dispatch(db, 'onActions', { event: 'jails', instance: instanceName(db, hostId), state, issues });
+}
+
+// Sent with the manual actions: sending bans to Cloudflare stopped, needs a decision, or works again
+export function notifyCloudflare(db: Db, target: string, state: 'ok' | 'held' | 'full' | 'error', detail: string) {
+  dispatch(db, 'onActions', { event: 'cloudflare', target, state, detail });
 }
 
 // Sent with the manual actions: it is a change nobody asked for in the UI

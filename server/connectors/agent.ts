@@ -7,6 +7,7 @@ import {
   AGENT_JAIL_EXTRA_VERSION,
   AGENT_LOGS_VERSION,
   AGENT_PROFILE_VERSION,
+  AGENT_SITE_CHECKS_VERSION,
   BLOCKLIST_CHUNK,
   jailExtraKeys,
   olderThan,
@@ -59,6 +60,17 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       'FORBIDDEN',
       `Update this agent to ${AGENT_JAIL_EXTRA_VERSION} or later for incremental bans, usedns and the log level (it runs ${hub.online(id)?.version})`,
     );
+  // An agent too old for a read: says what to do instead of asking it
+  const since = (version: string, what: string) => {
+    const presence = hub.online(id);
+    if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
+    if (olderThan(presence.version, version)) {
+      throw new AppError(
+        'FORBIDDEN',
+        `Update this agent to ${version} or later for ${what} (it runs ${presence.version})`,
+      );
+    }
+  };
   // The machine profile, the library's dry run and the machine file came with 0.47.0
   const knowsProfile = () => {
     const presence = knowsConfig();
@@ -165,26 +177,16 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
       return hub.call(id, 'attempts', [windows]);
     },
     jailChecks: async () => {
-      const presence = hub.online(id);
-      if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
-      if (olderThan(presence.version, AGENT_JAIL_CHECKS_VERSION)) {
-        throw new AppError(
-          'FORBIDDEN',
-          `Update this agent to ${AGENT_JAIL_CHECKS_VERSION} or later for the jail checks (it runs ${presence.version})`,
-        );
-      }
+      since(AGENT_JAIL_CHECKS_VERSION, 'the jail checks');
       // fail2ban-regex on each jail in turn: well past a usual call
       return hub.call(id, 'jailChecks', [], JAIL_CHECKS_TIMEOUT_MS);
     },
+    siteChecks: async () => {
+      since(AGENT_SITE_CHECKS_VERSION, 'the visitor address check');
+      return hub.call(id, 'siteChecks', [], FILTER_TEST_TIMEOUT_MS);
+    },
     machineFacts: async () => {
-      const presence = hub.online(id);
-      if (!presence) throw new AppError('UNAVAILABLE', 'Agent not connected');
-      if (olderThan(presence.version, AGENT_DIAGNOSTICS_VERSION)) {
-        throw new AppError(
-          'FORBIDDEN',
-          `Update this agent to ${AGENT_DIAGNOSTICS_VERSION} or later for the diagnostics (it runs ${presence.version})`,
-        );
-      }
+      since(AGENT_DIAGNOSTICS_VERSION, 'the diagnostics');
       return hub.call(id, 'machineFacts', []);
     },
     assertBlocklists: withBlocklists,

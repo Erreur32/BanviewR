@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { Role, Scope } from '../../shared/auth.ts';
+import type { CloudflareEntry, CloudflareSources } from '../../shared/cloudflare.ts';
 import type { MqttOptions } from '../../shared/notifications.ts';
 
 const createdAt = () => integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`);
@@ -418,3 +419,50 @@ export const jailHealth = sqliteTable('jail_health', {
   issues: text('issues', { mode: 'json' }).$type<string[]>().notNull().default([]),
   checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull(),
 });
+
+// Where bans are also sent at Cloudflare (cloudflareSync.ts): nothing leaves while this is empty or
+// disabled. token is a secret, never returned by the API.
+export const cloudflareTargets = sqliteTable('cloudflare_targets', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  method: text('method', { enum: ['list', 'rules'] }).notNull(),
+  scope: text('scope', { enum: ['account', 'zone'] }).notNull(),
+  scopeId: text('scope_id').notNull(),
+  token: text('token').notNull(),
+  listName: text('list_name').notNull(),
+  // Cloudflare's id of that list, NULL for access rules
+  listId: text('list_id'),
+  // Starts the comment of every block sent: only those are ever removed
+  tag: text('tag').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+  sources: text('sources', { mode: 'json' }).$type<CloudflareSources>().notNull().default([]),
+  state: text('state', { enum: ['never', 'ok', 'held', 'full', 'error'] })
+    .notNull()
+    .default('never'),
+  skipped: integer('skipped').notNull().default(0),
+  held: integer('held').notNull().default(0),
+  silentHosts: text('silent_hosts', { mode: 'json' }).$type<number[]>().notNull().default([]),
+  lastSyncAt: integer('last_sync_at', { mode: 'timestamp' }),
+  // Last time Cloudflare's own content was read, NULL: read it at the next round
+  checkedAt: integer('checked_at', { mode: 'timestamp' }),
+  // NULL: never sent, '': last round worked, otherwise the error
+  lastError: text('last_error'),
+  createdAt: createdAt(),
+});
+
+// What each target holds at Cloudflare from BanviewR, as last read or written
+export const cloudflareEntries = sqliteTable(
+  'cloudflare_entries',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    targetId: integer('target_id')
+      .notNull()
+      .references(() => cloudflareTargets.id, { onDelete: 'cascade' }),
+    entry: text('entry').notNull(),
+    sources: text('sources', { mode: 'json' }).$type<CloudflareEntry['sources']>().notNull(),
+    // Unix seconds when its last ban ends, NULL: permanent or not known
+    endsAt: integer('ends_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('cloudflare_entries_entry').on(t.targetId, t.entry)],
+);

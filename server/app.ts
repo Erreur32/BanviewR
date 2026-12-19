@@ -29,6 +29,7 @@ import { auditRoutes } from './routes/audit.ts';
 import { authRoutes } from './routes/auth.ts';
 import { avatarRoutes } from './routes/avatars.ts';
 import { blocklistRoutes } from './routes/blocklists.ts';
+import { cloudflareRoutes } from './routes/cloudflare.ts';
 import { configRoutes } from './routes/config.ts';
 import { configLibraryRoutes } from './routes/configLibrary.ts';
 import { embeddedRoutes } from './routes/embedded.ts';
@@ -216,6 +217,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(updateRoutes);
       await api.register(webhookRoutes);
       await api.register(blocklistRoutes);
+      await api.register(cloudflareRoutes);
       await api.register(firewallSetRoutes);
       await api.register(logRoutes);
       await api.register(embeddedRoutes);
