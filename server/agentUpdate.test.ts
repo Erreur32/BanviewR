@@ -13,9 +13,9 @@ const fakeBinary = (version: string) => `#!/bin/sh\necho ${version}\n`;
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
 const signer = generateKeyPairSync('ed25519');
-const spare = generateKeyPairSync('ed25519');
+const next = generateKeyPairSync('ed25519');
 const stranger = generateKeyPairSync('ed25519');
-const keys = [signer, spare].map((k) => k.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'));
+const keys = [signer, next].map((k) => k.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'));
 
 let dir: string;
 let binary: string;
@@ -107,8 +107,8 @@ describe('selfUpdate', () => {
     expect(readFileSync(binary, 'utf8')).toBe(fakeBinary('0.41.0'));
   });
 
-  it('accepts the spare key', async () => {
-    release('0.42.0', undefined, undefined, spare);
+  it('accepts any of the keys it carries', async () => {
+    release('0.42.0', undefined, undefined, next);
     expect(await update('0.42.0')).toMatchObject({ to: '0.42.0' });
   });
 

@@ -1,11 +1,11 @@
-// The release's signature: Ed25519 over its version and its SHA256SUMS, made by release.yml with a key
-// kept out of the repository. Agents and install-agent.sh carry the public keys, so files swapped on the
+// The release's signature: Ed25519 over its version and its SHA256SUMS, made by scripts/sign-release.mjs
+// with a key kept out of the repository and of GitHub. Agents and install-agent.sh carry the public keys, so files swapped on the
 // release page (an account or a token taken over) are refused. Node builtins only: scripts/ runs it too.
 import { createPublicKey, verify } from 'node:crypto';
 import keys from './releaseKeys.json' with { type: 'json' };
 
-// Base64 SPKI: the key in use and the spare one, both accepted. Written by scripts/release-keys.mjs,
-// in install-agent.sh as well.
+// Base64 SPKI, written by scripts/release-key.mjs, in install-agent.sh as well. Several are accepted: to
+// change keys, add the new one, let the agents update, then sign with it.
 export const RELEASE_KEYS: readonly string[] = keys;
 
 // The version is signed too: an older release, genuine, cannot be served as a newer one

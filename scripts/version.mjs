@@ -23,7 +23,7 @@ if (!version || version === pkg.version) {
   process.exit(1);
 }
 if (JSON.parse(readFileSync('server/releaseKeys.json', 'utf8')).length === 0) {
-  console.error('No release key yet: agents would refuse this version. Run scripts/release-keys.mjs first');
+  console.error('No release key yet: agents would refuse this version. Run scripts/release-key.mjs first');
   process.exit(1);
 }
 if (!changelog.includes('## [Unreleased]')) {

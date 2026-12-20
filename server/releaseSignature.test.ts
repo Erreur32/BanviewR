@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -26,14 +26,17 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const run = (script: string, args: string[], env = {}) =>
+const PASS = 'four-words-fixture';
+const keyFile = () => join(dir, 'keys', 'banviewr.key');
+const run = (script: string, args: string[], input = '', key = keyFile()) =>
   spawnSync(process.execPath, [join(repo, 'scripts', script), ...args], {
-    env: { ...process.env, ...env },
+    env: { ...process.env, AGENT_SIGNING_KEY: key },
     encoding: 'utf8',
+    input,
   });
-const pem = (name: string) => readFileSync(join(dir, 'keys', name), 'utf8');
-const signWith = (key: string, version = '1.2.3') =>
-  run('sign-release.mjs', [version, join(dir, 'SHA256SUMS')], { RELEASE_SIGNING_KEY: key });
+const makeKey = () => run('release-key.mjs', ['--passphrase-stdin'], `${PASS}\n${PASS}\n`);
+const signSums = (pass = PASS, key = keyFile()) =>
+  run('sign-release.mjs', ['1.2.3', '--only-sign', join(dir, 'SHA256SUMS'), '--passphrase-stdin'], `${pass}\n`, key);
 
 // install-agent.sh's own function, run alone
 function installerAccepts(version: string) {
@@ -52,29 +55,36 @@ describe('release signature', () => {
     expect(keysOf(readFileSync('scripts/install-agent.sh', 'utf8'))).toEqual([...RELEASE_KEYS]);
   });
 
-  it('goes from the keys made once to a signature the installer accepts', () => {
-    expect(run('release-keys.mjs', [join(dir, 'keys')]).status).toBe(0);
-    expect(statSync(join(dir, 'keys', 'release.pem')).mode & 0o777).toBe(0o600);
-    for (const name of ['release.pem', 'release-spare.pem']) {
-      expect(signWith(pem(name)).status).toBe(0);
-      expect(installerAccepts('1.2.3').status).toBe(0);
-      expect(installerAccepts('1.2.4').status).toBe(1);
-    }
+  it('goes from the key made once to a signature the installer accepts', () => {
+    expect(makeKey()).toMatchObject({ status: 0 });
+    expect(statSync(keyFile()).mode & 0o777).toBe(0o600);
+    expect(readFileSync(keyFile(), 'utf8')).toContain('BEGIN ENCRYPTED PRIVATE KEY');
+    expect(signSums()).toMatchObject({ status: 0 });
+    expect(installerAccepts('1.2.3').status).toBe(0);
+    expect(installerAccepts('1.2.4').status).toBe(1);
     writeFileSync(join(dir, 'SHA256SUMS'), SUMS.replace('a', 'b'));
     expect(installerAccepts('1.2.3').status).toBe(1);
     writeFileSync(join(dir, 'SHA256SUMS.sig'), '');
     expect(installerAccepts('1.2.3').status).toBe(1);
-
-    // Not a second time: agents out there only know the first ones
-    expect(run('release-keys.mjs', [join(dir, 'other')]).status).toBe(1);
   });
 
-  it('does not sign with a key agents do not carry, nor write private keys in the repository', () => {
-    expect(run('release-keys.mjs', [join(repo, 'keys')]).stderr).toContain('outside the repository');
-    expect(run('release-keys.mjs', [join(dir, 'keys')]).status).toBe(0);
+  it('never replaces a key, the private file or the public one', () => {
+    expect(makeKey().status).toBe(0);
+    const before = readFileSync(keyFile(), 'utf8');
+    expect(makeKey().stderr).toContain('release key already');
+    writeFileSync(join(repo, 'server', 'releaseKeys.json'), '[]');
+    expect(makeKey().stderr).toContain('exists already');
+    expect(readFileSync(keyFile(), 'utf8')).toBe(before);
+  });
+
+  it('does not sign with a wrong passphrase, nor with a key agents do not carry', () => {
+    expect(makeKey().status).toBe(0);
+    expect(signSums('wrong-fixture').status).toBe(1);
+    const stranger = join(dir, 'stranger.key');
     const { privateKey } = generateKeyPairSync('ed25519');
-    expect(signWith(privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()).stderr).toContain('would refuse');
-    expect(signWith('').status).toBe(1);
+    writeFileSync(stranger, privateKey.export({ type: 'pkcs8', format: 'pem' }));
+    expect(signSums(PASS, stranger).stderr).toContain('would refuse');
+    expect(existsSync(join(dir, 'SHA256SUMS.sig'))).toBe(false);
   });
 
   it('lets nothing through an installer without a key', () => {
