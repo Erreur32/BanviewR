@@ -120,6 +120,5 @@ IDEE.md
 PLAN.md
 CAHIER_DES_CHARGES.md
 
-# Signing key and passphrase: kept outside the repository, never committed
-*.key
+# Passphrase of the signing key: kept outside the repository, never committed
 *.pass
