@@ -2030,6 +2030,7 @@
         "edit": "Modifier (Edit)",
         "write": "Écrire (Write)",
         "or": "ou, sous son autre nom",
+        "orLevel": "ou",
         "same": "<b>Edit</b> et <b>Write</b> sont le même droit : cocher celui que Cloudflare affiche. <b>Read</b> (lecture) ne suffit pas."
       }
     },
