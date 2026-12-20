@@ -15,7 +15,8 @@ import {
   unreachableHost,
 } from '../../shared/fail2ban.ts';
 import { allLogResult, logQuery } from '../../shared/logs.ts';
-import { allowInfo, changeAllowed, compareAllowLists, listAllowNames, setAllowName } from '../allowlist.ts';
+import { allowInfo, compareAllowLists } from '../allowlist.ts';
+import { changeAllowed, listAllowNames, setAllowName } from '../allowlistChanges.ts';
 import { AppError } from '../appError.ts';
 import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';

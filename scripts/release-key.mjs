@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { signingKeyFile, stop } from './signing.mjs';
+import { OPENSSL, signingKeyFile, stop } from './signing.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const KEYS = join(root, 'server', 'releaseKeys.json');
@@ -36,7 +36,7 @@ function readPublicKey() {
   for (let left = fromStdin ? 0 : 2; ; left--) {
     try {
       const args = ['pkey', '-in', made, '-pubout', '-outform', 'DER', ...pass('-passin')];
-      return execFileSync('openssl', args, { stdio: ['inherit', 'pipe', 'pipe'] }).toString('base64');
+      return execFileSync(OPENSSL, args, { stdio: ['inherit', 'pipe', 'pipe'] }).toString('base64');
     } catch {
       if (left === 0) throw new Error('the passphrase typed to check the key does not open it');
       console.error(`Not the passphrase chosen above. Tries left: ${left}`);
@@ -47,7 +47,7 @@ function readPublicKey() {
 let failure;
 try {
   if (!fromStdin) console.log('Choose a long passphrase (four random words), typed twice, then once more to check it.');
-  execFileSync('openssl', ['genpkey', '-algorithm', 'ed25519', '-aes-256-cbc', '-out', made, ...pass('-pass')], {
+  execFileSync(OPENSSL, ['genpkey', '-algorithm', 'ed25519', '-aes-256-cbc', '-out', made, ...pass('-pass')], {
     stdio: 'inherit',
   });
   const publicKey = readPublicKey();

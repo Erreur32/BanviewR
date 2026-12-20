@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isReleaseSigned, releaseMessage } from '../server/releaseSignature.ts';
 import { assertBuiltByRelease } from './attestation.mjs';
-import { signingKeyFile, stop } from './signing.mjs';
+import { GH, OPENSSL, signingKeyFile, stop } from './signing.mjs';
 
 const [version = '', option, only] = process.argv.slice(2);
 if (!/^\d+\.\d+\.\d+$/.test(version) || (option && (option !== '--only-sign' || !only))) {
@@ -26,7 +26,7 @@ function signSums(file) {
   writeFileSync(message, releaseMessage(version, sums));
   const pass = process.argv.includes('--passphrase-stdin') ? ['-passin', 'stdin'] : [];
   const signature = execFileSync(
-    'openssl',
+    OPENSSL,
     ['pkeyutl', '-sign', '-rawin', '-inkey', signingKeyFile(), '-in', message, ...pass],
     { stdio: ['inherit', 'pipe', 'inherit'] },
   ).toString('base64');
@@ -36,7 +36,7 @@ function signSums(file) {
   writeFileSync(`${file}.sig`, `${signature}\n`);
 }
 
-const gh = (...args) => execFileSync('gh', args, { cwd: import.meta.dirname, encoding: 'utf8' });
+const gh = (...args) => execFileSync(GH, args, { cwd: import.meta.dirname, encoding: 'utf8' });
 try {
   if (only) {
     signSums(only);

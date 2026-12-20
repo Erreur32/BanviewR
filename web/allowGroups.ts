@@ -16,7 +16,10 @@ export function groupEntries(entries: AllowEntry[], search: string) {
   const found = entries.filter((e) =>
     [e.entry, e.name, e.info.org, e.info.provider].some((v) => v?.toLowerCase().includes(needle)),
   );
-  const rank = (e: AllowEntry) => (e.mine ? 0 : e.name ? 1 : 2);
+  const rank = (e: AllowEntry) => {
+    if (e.mine) return 0;
+    return e.name ? 1 : 2;
+  };
   return ALLOW_GROUPS.map((group) => ({
     group,
     entries: found.filter((e) => groupOf(e) === group).sort((a, b) => rank(a) - rank(b)),

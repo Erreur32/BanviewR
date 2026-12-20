@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import {
   cpSync,
@@ -113,6 +113,6 @@ describe('release signature', () => {
   });
 
   it('is valid shell', () => {
-    execFileSync('sh', ['-n', 'scripts/install-agent.sh']);
+    expect(spawnSync('sh', ['-n', 'scripts/install-agent.sh']).status).toBe(0);
   });
 });

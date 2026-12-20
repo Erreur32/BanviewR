@@ -1,15 +1,8 @@
-import { eq } from 'drizzle-orm';
 import type { AllowAlert, AllowCompare, AllowInfo, AllowYou } from '../shared/allowlist.ts';
 import type { IgnoreOverview } from '../shared/fail2ban.ts';
-import type { Caller } from './audit.ts';
-import type { Fail2banConnector } from './connectors/connector.ts';
-import type { Db } from './db/index.ts';
-import { allowNames } from './db/schema.ts';
 import type { Locate } from './geoip.ts';
 import { formatRange, type IpRange, ipRange, MAX_BITS, overlaps } from './ipRange.ts';
-import { changeJailSettings, ignoreOverview } from './jailSettings.ts';
 import known from './knownRanges.json' with { type: 'json' };
-import { notifyAction } from './notifications.ts';
 
 const parse = (list: string[]) => list.map((text) => ipRange(text) as IpRange);
 const within = (inner: IpRange, outer: IpRange) =>
@@ -182,7 +175,8 @@ function localNetworkOf(address: string, entries: Entry[]) {
     const r = ipRange(entry);
     return r && info.kind !== 'public' && within(range, r) ? [{ entry, bits: r.bits }] : [];
   });
-  return around.sort((a, b) => b.bits - a.bits)[0]?.entry ?? null;
+  around.sort((a, b) => b.bits - a.bits);
+  return around[0]?.entry ?? null;
 }
 
 // Cloudflare's ranges are its proxies: banning one would cut off every visitor behind it, so they
@@ -192,51 +186,4 @@ function entryAlerts({ entry, info, on }: Entry): AllowAlert[] {
   if (info.version === null || info.bits === null || info.provider === 'Cloudflare') return [];
   if (info.provider && info.bits < (info.version === 4 ? 32 : 64)) return [{ kind: 'provider', entry, hostIds }];
   return info.wide ? [{ kind: 'wide', entry, hostIds }] : [];
-}
-
-export const listAllowNames = (db: Db): AllowName[] =>
-  db.select({ entry: allowNames.entry, name: allowNames.name, mine: allowNames.mine }).from(allowNames).all();
-
-// Nothing to remember: no row
-export function setAllowName(db: Db, { entry, name, mine }: AllowName) {
-  const key = allowKey(entry);
-  if (!name && !mine) {
-    db.delete(allowNames).where(eq(allowNames.entry, key)).run();
-    return;
-  }
-  db.insert(allowNames)
-    .values({ entry: key, name, mine })
-    .onConflictDoUpdate({ target: allowNames.entry, set: { name, mine } })
-    .run();
-}
-
-// Puts an entry in every running jail of an instance, or takes it out of them, one jail after the
-// other: each is audited, jails already as asked are left alone. Returns the jails changed.
-export async function changeAllowed(
-  db: Db,
-  caller: Caller,
-  host: Fail2banConnector,
-  { hostId, entry, action }: { hostId: number; entry: string; action: 'add' | 'remove' },
-) {
-  const key = allowKey(entry);
-  const { jails, entries } = await ignoreOverview(host, '127.0.0.1');
-  // As fail2ban writes it: what it must be given to take it out
-  const held = entries.filter((e) => allowKey(e.entry) === key);
-  const has = (jail: string) => held.filter((e) => e.jails.includes(jail)).map((e) => e.entry);
-  const todo = jails.filter((jail) => has(jail).length > 0 === (action === 'remove'));
-  let persisted = true;
-  for (const jail of todo) {
-    const change = action === 'add' ? { ignoreipAdd: [key] } : { ignoreipRemove: has(jail) };
-    const done = await changeJailSettings(db, caller, host, hostId, jail, change, false);
-    persisted &&= done.persisted;
-  }
-  if (todo.length > 0) {
-    notifyAction(db, caller, {
-      hostId,
-      action: action === 'add' ? 'allowed' : 'stopped allowing',
-      target: key,
-      jail: null,
-    });
-  }
-  return { jails: todo.length, persisted };
 }
