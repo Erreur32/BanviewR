@@ -2030,6 +2030,7 @@
         "edit": "Edit",
         "write": "Write",
         "or": "or, under its other name",
+        "orLevel": "or",
         "same": "<b>Edit</b> and <b>Write</b> are the same right: tick the one Cloudflare shows you. <b>Read</b> is not enough."
       }
     },

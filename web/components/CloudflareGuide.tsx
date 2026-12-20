@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { CodeBlock } from './CodeBlock.tsx';
 import { Button, Modal } from './ui.tsx';
@@ -89,23 +89,30 @@ function ActionText({ path, link }: Readonly<{ path: string; link?: keyof typeof
   );
 }
 
-// The one box to tick, shown as in Cloudflare: lost in a sentence, its level was easy to miss
+// The one box to tick, shown as in Cloudflare: lost in a sentence, its level was easy to miss.
+// One line per name: a right that keeps the same name shows its two levels side by side
 function ToTick({ kind }: Readonly<{ kind: TokenKind }>) {
   const { t } = useTranslation();
+  const names = [...new Set(LEVELS.map((level) => PERMISSIONS[kind][level]))];
   return (
     <div className="space-y-2 rounded-md border border-accent/40 bg-accent/10 p-3">
-      {LEVELS.map((level, i) => (
-        <div key={level}>
+      {names.map((name, i) => (
+        <div key={name}>
           {i > 0 && <p className="mb-2 text-xs">{t('cloudflare.guide.tick.or')}</p>}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span aria-hidden="true" className="text-accent">
               ☑
             </span>
-            <strong className="font-semibold text-text">{PERMISSIONS[kind][level]}</strong>
+            <strong className="font-semibold text-text">{name}</strong>
             <span>{t('cloudflare.guide.tick.level')}</span>
-            <strong className="whitespace-nowrap rounded bg-accent-strong px-2 py-0.5 font-semibold text-on-accent">
-              {t(`cloudflare.guide.tick.${level}`)}
-            </strong>
+            {LEVELS.filter((level) => PERMISSIONS[kind][level] === name).map((level, n) => (
+              <Fragment key={level}>
+                {n > 0 && <span>{t('cloudflare.guide.tick.orLevel')}</span>}
+                <strong className="whitespace-nowrap rounded bg-accent-strong px-2 py-0.5 font-semibold text-on-accent">
+                  {t(`cloudflare.guide.tick.${level}`)}
+                </strong>
+              </Fragment>
+            ))}
           </p>
         </div>
       ))}
