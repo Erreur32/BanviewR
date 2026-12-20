@@ -469,7 +469,7 @@
           "autoUpdate": "automatic updates"
         },
         "autoUpdate": "Automatic updates",
-        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks it (SHA256SUMS). The central only picks the version number, never the code. The switch on its line, Instances page, turns on by itself once the agent connects; you can turn it off there.",
+        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks its signature. The central only picks the version number, never the code. The switch on its line, Instances page, turns on by itself once the agent connects; you can turn it off there.",
         "configReadHint": "Jail files and settings, secrets masked before they leave the machine. Used by the Config page and the Library (machine profile, template states). Without it, those pages do not see this machine.",
         "configWriteHint": "Config editor, new jail, jail settings kept across reloads, Library templates sent. Needs the first right.",
         "preset": {

@@ -22,6 +22,10 @@ if (!version || version === pkg.version) {
   console.error('Usage: npm run release -- <x.y.z|patch|minor|major>, different from the current version');
   process.exit(1);
 }
+if (JSON.parse(readFileSync('server/releaseKeys.json', 'utf8')).length === 0) {
+  console.error('No release key yet: agents would refuse this version. Run scripts/release-keys.mjs first');
+  process.exit(1);
+}
 if (!changelog.includes('## [Unreleased]')) {
   console.error('CHANGELOG.md has no "## [Unreleased]" section');
   process.exit(1);

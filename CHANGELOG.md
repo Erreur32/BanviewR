@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **Two-factor secrets encrypted in the database** (AES-256-GCM), with a key kept apart in `data/secret.key` (mode 600), made on the first start. Secrets already there are encrypted at that start. **Back up `data/secret.key` with the database:** without it the app's codes no longer work, the sign-in page says so, and only a recovery code (or the command-line reset) gets in. Copies of the database made before still hold them in clear. Going back to 0.63.1 or earlier: its sign-in only takes recovery codes for these accounts.
+- **Signed releases.** Each release comes with `SHA256SUMS.sig`, an Ed25519 signature of its version and checksums. The agent's automatic update and `install-agent.sh` carry the public keys and refuse a release that is not signed, signed by another key, or older and served under a newer number. The installer now needs OpenSSL 3, and refuses a version older than the one installed. An agent checks signatures from this version on: the update that brings it is still checked the old way.
 - **Failed sign-ins counted before the password or code is checked**, so requests sent together cannot go past the limit. Typing the right password again in a session no longer clears the wrong codes counted for that address.
 - **Wrong agent secrets and codes no longer hold back right ones** sent from the same address: only wrong ones count by address, and each agent has its own limit.
 
