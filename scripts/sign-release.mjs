@@ -3,6 +3,7 @@
 //   node scripts/sign-release.mjs <x.y.z>
 // The key never goes to GitHub: someone who takes over the account cannot sign. So what gets signed is
 // checked first: SHA256SUMS must come from release.yml, run on the commit this tag has HERE.
+// AGENT_SIGNING_PASS_FILE=<file>: openssl reads the passphrase from that file instead of asking for it
 // --only-sign <SHA256SUMS> [--passphrase-stdin]: signs that file and stops there (tests, repairs)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,15 +20,22 @@ if (!/^\d+\.\d+\.\d+$/.test(version) || (option && (option !== '--only-sign' || 
 const tag = `v${version}`;
 const work = mkdtempSync(join(tmpdir(), 'bvr-release-'));
 
-// Writes <file>.sig; openssl asks for the passphrase
+// Where openssl gets the passphrase: asked for in the terminal by default. Only a path is passed on, never
+// the passphrase, which would show in the process list
+function passphraseSource() {
+  if (process.argv.includes('--passphrase-stdin')) return ['-passin', 'stdin'];
+  const file = process.env.AGENT_SIGNING_PASS_FILE;
+  return file ? ['-passin', `file:${file}`] : [];
+}
+
+// Writes <file>.sig
 function signSums(file) {
   const sums = readFileSync(file, 'utf8');
   const message = join(work, 'message');
   writeFileSync(message, releaseMessage(version, sums));
-  const pass = process.argv.includes('--passphrase-stdin') ? ['-passin', 'stdin'] : [];
   const signature = execFileSync(
     OPENSSL,
-    ['pkeyutl', '-sign', '-rawin', '-inkey', signingKeyFile(), '-in', message, ...pass],
+    ['pkeyutl', '-sign', '-rawin', '-inkey', signingKeyFile(), '-in', message, ...passphraseSource()],
     { stdio: ['inherit', 'pipe', 'inherit'] },
   ).toString('base64');
   if (!isReleaseSigned(version, sums, signature)) {

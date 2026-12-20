@@ -119,3 +119,7 @@ Thumbs.db
 IDEE.md
 PLAN.md
 CAHIER_DES_CHARGES.md
+
+# Signing key and passphrase: kept outside the repository, never committed
+*.key
+*.pass
