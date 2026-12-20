@@ -23,6 +23,7 @@ export const blocklistRow = z.object({
   name: z.string(),
   // url: downloaded every 6 hours; manual: the instance's own list, filled by hand (url is '')
   kind: blocklistKind,
+  // To show only: a key it may hold is hidden, the whole address never leaves the server
   url: z.string(),
   enabled: z.boolean(),
   direction: blocklistDirection,

@@ -1027,7 +1027,7 @@
     "custom": "Autre (saisir l'URL)",
     "name": "Nom",
     "url": "URL",
-    "urlHint": "Texte brut, une adresse ou un réseau IPv4 ou IPv6 par ligne. Les commentaires sont ignorés.",
+    "urlHint": "Texte brut, une adresse ou un réseau IPv4 ou IPv6 par ligne. Les commentaires sont ignorés. Une clé dans l'adresse n'est plus jamais affichée une fois la liste ajoutée.",
     "add": "Ajouter (désactivée)",
     "added": "{{name}} ajoutée, activez-la pour la charger",
     "turnedOn": "{{name}} activée.",
