@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-20
+
 ### Security
 
 - **Two-factor secrets encrypted in the database** (AES-256-GCM), with a key kept apart in `data/secret.key` (mode 600), made on the first start. Secrets already there are encrypted at that start. **Back up `data/secret.key` with the database:** without it the app's codes no longer work, the sign-in page says so, and only a recovery code (or the command-line reset) gets in. Copies of the database made before still hold them in clear. Going back to 0.63.1 or earlier: its sign-in only takes recovery codes for these accounts.
