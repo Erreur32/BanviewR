@@ -1,5 +1,6 @@
 import { X509Certificate } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import { eq } from 'drizzle-orm';
+import type { FastifyInstance, FastifyServerOptions } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import pkg from '../../package.json' with { type: 'json' };
@@ -31,14 +32,15 @@ let cookie: string;
 let base: string;
 const sockets: WebSocket[] = [];
 
-beforeEach(async () => {
-  app = await buildTestApp();
+async function start(opts: FastifyServerOptions = {}) {
+  app = await buildTestApp({}, opts);
   const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: TEST_ORIGIN, payload: ADMIN });
   cookie = `bvr_session=${res.cookies.find((c) => c.name === 'bvr_session')?.value}`;
   await app.listen({ port: 0, host: '127.0.0.1' });
   const address = app.server.address();
   base = `ws://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
-});
+}
+beforeEach(() => start());
 afterEach(async () => {
   for (const ws of sockets.splice(0)) ws.terminate();
   await app.close();
@@ -142,6 +144,16 @@ describe('agent enrolment', () => {
     expect(await enroll('bvr_not-a-code')).toMatchObject({ ok: false, code: 'UNAUTHORIZED' });
   });
 
+  it('takes a right code from an address that sends wrong ones', async () => {
+    const created = await asAdmin('POST', '/api/agents', { name: 'myoueb' });
+    const codes = [];
+    for (let i = 0; i < 8; i++) codes.push((await enroll(`bvre_wrong-${i}`)).code);
+    expect(codes).toEqual([...Array(5).fill('UNAUTHORIZED'), ...Array(3).fill('RATE_LIMITED')]);
+    expect((await enroll(created.code)).secret).toMatch(/^bvra_/);
+    // One use only
+    expect((await enroll(created.code)).secret).toBeUndefined();
+  });
+
   it('needs a signed-in admin', async () => {
     const res = await app.inject({ method: 'POST', url: '/api/agents', headers: TEST_ORIGIN, payload: { name: 'x' } });
     expect(res.json().result).toMatchObject({ ok: false, code: 'UNAUTHORIZED' });
@@ -161,6 +173,31 @@ describe('agent connection', () => {
     sockets.push(ws);
     const error = await new Promise<Error>((resolve) => ws.on('error', resolve));
     expect(error.message).toContain('401');
+  });
+
+  const connectStatus = (secret: string) =>
+    app
+      .inject({ url: '/api/agents/connect', headers: { authorization: `Bearer ${secret}` } })
+      .then((res) => res.statusCode);
+
+  it('connects a right secret from an address that floods wrong ones', async () => {
+    const { hostId, secret } = await addAgent();
+    const statuses = [];
+    // Past the app-wide limit (300 a minute) too
+    for (let i = 0; i < 320; i++) statuses.push(await connectStatus(`bvra_wrong-${i}`));
+    expect(statuses.filter((s) => s === 401)).toHaveLength(20);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(300);
+    runAgent(secret, fakeConnector());
+    await waitOnline(hostId);
+  });
+
+  it('limits an agent that connects in a loop, not the other agents', async () => {
+    const looping = await addAgent('looping');
+    const other = await addAgent('other');
+    for (let i = 0; i < 20; i++) expect(await connectStatus(looping.secret)).not.toBe(429);
+    expect(await connectStatus(looping.secret)).toBe(429);
+    runAgent(other.secret, fakeConnector());
+    await waitOnline(other.hostId);
   });
 
   it('serves the remote fail2ban through the agent, read-only', async () => {
@@ -626,6 +663,9 @@ describe('agent side', () => {
 
 describe('agent HTTPS port (AGENT_TLS_PORT)', () => {
   it('enrols and connects an agent that pins the certificate, and serves nothing else', async () => {
+    // Loopback trusted, as by default: the main port would believe these headers
+    await app.close();
+    await start({ trustProxy: 'loopback' });
     expect((await asAdmin('GET', '/api/agents/tls')).tls).toBeNull();
     const made = makeCertificate();
     const fingerprint = new X509Certificate(made.cert).fingerprint256;
@@ -653,6 +693,16 @@ describe('agent HTTPS port (AGENT_TLS_PORT)', () => {
     sockets.push(ws);
     ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', version: '9.9.9', write: false, config: false })));
     await waitOnline(created.host.id);
+
+    // Nothing stands in front of this port: the address is the connection's, whatever the headers say
+    const forged = {
+      authorization: 'Bearer bvre_wrong',
+      'x-forwarded-for': '203.0.113.50',
+      forwarded: 'for=203.0.113.50',
+    };
+    await postPinned(`${url}/api/agents/enroll`, forged, tls, 2000);
+    const refused = app.db.select().from(auditLog).where(eq(auditLog.action, 'agent.enroll')).all();
+    expect(refused.at(-1)).toMatchObject({ ok: false, ip: '127.0.0.1' });
 
     // The UI, the API and the login page stay on the main port
     const other = await postPinned(`${url}/api/auth/login`, {}, tls, 2000).catch((err: Error) => err);

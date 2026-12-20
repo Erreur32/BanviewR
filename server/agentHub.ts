@@ -12,6 +12,8 @@ const MAX_PENDING = 64;
 
 type Pending = { resolve: (value: unknown) => void; reject: (err: Error) => void; timer: NodeJS.Timeout };
 export type AgentPresence = {
+  // Where it connects from
+  ip: string;
   version: string;
   write: boolean;
   config: boolean;
@@ -80,7 +82,7 @@ export function createAgentHub(
     // A socket whose secret was checked: it counts once its hello arrives, and replaces an older one.
     // stillValid: that secret checked again then, as it may be revoked or replaced in between, when
     // disconnect() does not know this socket yet
-    accept(hostId: number, socket: WebSocket, stillValid: () => boolean) {
+    accept(hostId: number, ip: string, socket: WebSocket, stillValid: () => boolean) {
       const timer = setTimeout(() => socket.close(1008, 'Hello expected'), HELLO_TIMEOUT_MS);
       socket.once('close', () => clearTimeout(timer));
       socket.once('message', (data, isBinary) => {
@@ -99,6 +101,7 @@ export function createAgentHub(
           socket,
           pending: new Map(),
           presence: {
+            ip,
             version: hello.data.version,
             write: hello.data.write,
             config: hello.data.config,

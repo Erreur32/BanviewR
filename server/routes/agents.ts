@@ -22,9 +22,12 @@ const SECRET_PREFIX = 'bvra_';
 
 // Adding an agent lets a machine feed this server: a signed-in admin who just typed their password
 const SENSITIVE = { ...ADMIN_SESSION, recentAuth: true, rateLimit: { max: 10, timeWindow: '1 minute' } } as const;
-// Public routes an attacker can hit: codes and secrets are 256-bit random, the limit keeps logs quiet
-const ENROLL_LIMIT = { max: 5, timeWindow: '1 minute' };
-const CONNECT_LIMIT = { max: 20, timeWindow: '1 minute' };
+// Public routes an attacker can hit: codes and secrets are 256-bit random, the limits keep logs quiet.
+// Only wrong ones count by address: they must never hold back a right one sent from the same address.
+const WRONG_CODE_LIMIT = { max: 5, timeWindow: '1 minute' };
+const WRONG_SECRET_LIMIT = { max: 20, timeWindow: '1 minute' };
+// A known agent that connects in a loop, counted on its own
+const AGENT_LIMIT = { max: 20, timeWindow: '1 minute' };
 
 const codeResponse = { code: z.string(), expiresAt: z.string() };
 const AGENT_ACTOR = { type: 'system', id: null, name: 'agent' } as const;
@@ -37,6 +40,17 @@ const bearer = (req: FastifyRequest, prefix: string) => {
 
 export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
+  const wrongCode = app.createRateLimit(WRONG_CODE_LIMIT);
+  const wrongSecret = app.createRateLimit(WRONG_SECRET_LIMIT);
+  const connecting = new WeakMap<FastifyRequest, { hostId: number; secretHash: string }>();
+  const ownLimit = app.createRateLimit({
+    ...AGENT_LIMIT,
+    keyGenerator: (req) => `agent:${connecting.get(req)?.hostId}`,
+  });
+  const exceeded = async (limit: typeof wrongCode, req: FastifyRequest) => {
+    const state = await limit(req);
+    return !state.isAllowed && state.isExceeded;
+  };
 
   // A new code replaces the pending one, the enrolled secret stays valid until the code is used
   function newCode(hostId: number) {
@@ -174,7 +188,7 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/agents/enroll',
     {
-      config: { access: 'public', rateLimit: ENROLL_LIMIT },
+      config: { access: 'public', rateLimit: false },
       schema: { response: { 200: okResponse(enrollResult.shape) } },
     },
     async (req) => {
@@ -187,6 +201,7 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
           .where(and(eq(agents.enrollHash, sha256(code)), gt(agents.enrollExpiresAt, new Date())))
           .get();
       if (!row) {
+        if (await exceeded(wrongCode, req)) throw new AppError('RATE_LIMITED', 'Too many requests, retry later');
         audit(req, { action: 'agent.enroll', ok: false, actor: AGENT_ACTOR, detail: 'Unknown or expired code' });
         throw new AppError('UNAUTHORIZED', 'Unknown or expired enrolment code');
       }
@@ -210,26 +225,28 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   // The agent's connection. The secret is checked before the upgrade: a wrong one gets a plain 401.
-  const connecting = new WeakMap<FastifyRequest, { hostId: number; secretHash: string }>();
   const hostOfSecret = (secretHash: string) =>
     db.select({ hostId: agents.hostId }).from(agents).where(eq(agents.secretHash, secretHash)).get()?.hostId;
   app.get(
     '/agents/connect',
     {
       websocket: true,
-      config: { access: 'public', rateLimit: CONNECT_LIMIT },
+      config: { access: 'public', rateLimit: false },
       preValidation: async (req, reply) => {
         const secret = bearer(req, SECRET_PREFIX);
         const secretHash = secret && sha256(secret);
         const hostId = secretHash ? hostOfSecret(secretHash) : undefined;
-        if (!secretHash || hostId === undefined) return reply.code(401).send();
+        if (!secretHash || hostId === undefined) {
+          return reply.code((await exceeded(wrongSecret, req)) ? 429 : 401).send();
+        }
         connecting.set(req, { hostId, secretHash });
+        if (await exceeded(ownLimit, req)) return reply.code(429).send();
       },
     },
     (socket, req) => {
       const agent = connecting.get(req);
       if (!agent) return socket.close(4001, 'Unknown agent');
-      app.agents.accept(agent.hostId, socket, () => hostOfSecret(agent.secretHash) === agent.hostId);
+      app.agents.accept(agent.hostId, req.ip, socket, () => hostOfSecret(agent.secretHash) === agent.hostId);
     },
   );
 };

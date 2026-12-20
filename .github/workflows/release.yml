@@ -178,8 +178,9 @@ jobs:
           retention-days: 1
 
   # Once the image is published, the GitHub release is created from the CHANGELOG section of
-  # that version, with the agent binaries, their checksums and the installer attached. If the
-  # release already exists (made by hand or a rerun of this job), only the files are sent again.
+  # that version, with the agent binaries, their checksums and the installer attached. A draft:
+  # scripts/sign-release.mjs, run where the signing key is, adds SHA256SUMS.sig and publishes it.
+  # The key is never on GitHub, or whoever takes the account over could sign too.
   release:
     needs: [merge, agent]
     if: github.event_name == 'push'
@@ -224,4 +225,5 @@ jobs:
             echo "::error::No CHANGELOG section for $version"
             exit 1
           fi
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md --latest assets/*
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md assets/*
+          echo "::notice::Draft made. Sign and publish it: node scripts/sign-release.mjs $version"

@@ -158,7 +158,7 @@ function CreateForm({ onDone, onGuide }: Readonly<{ onDone: () => void; onGuide:
         type="password"
         value={token}
         onChange={(e) => setToken(e.target.value)}
-        autoComplete="off"
+        autoComplete="new-password"
         required
       />
       <p className="-mt-2 mb-4">
@@ -197,9 +197,10 @@ function EditForm({ target, onDone }: Readonly<{ target: CloudflareRow; onDone: 
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [sources, setSources] = useState(target.sources);
-  const [token, setToken] = useState('');
+  // null: the token stays. Its field only shows when asked for, or browsers fill in a saved password
+  const [token, setToken] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: () => api.patch(`/cloudflare/${target.id}`, { sources, ...(token ? { token } : {}) }),
+    mutationFn: () => api.patch(`/cloudflare/${target.id}`, { sources, ...(token === null ? {} : { token }) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: cloudflareKey });
       notify('success', t('cloudflare.updated', { name: target.name }));
@@ -215,14 +216,30 @@ function EditForm({ target, onDone }: Readonly<{ target: CloudflareRow; onDone: 
     >
       <ErrorText>{save.error && errorText(t, save.error)}</ErrorText>
       <SourcesField value={sources} onChange={setSources} />
-      <TextField
-        label={t('cloudflare.newToken')}
-        hint={t('cloudflare.newTokenHint')}
-        type="password"
-        value={token}
-        onChange={(e) => setToken(e.target.value)}
-        autoComplete="off"
-      />
+      {token === null ? (
+        <p className="mb-4">
+          <button type="button" className="text-sm text-accent hover:underline" onClick={() => setToken('')}>
+            {t('cloudflare.changeToken')}
+          </button>
+        </p>
+      ) : (
+        <>
+          <TextField
+            label={t('cloudflare.newToken')}
+            hint={t('cloudflare.newTokenHint')}
+            type="password"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <p className="-mt-2 mb-4">
+            <button type="button" className="text-sm text-accent hover:underline" onClick={() => setToken(null)}>
+              {t('cloudflare.keepToken')}
+            </button>
+          </p>
+        </>
+      )}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>
           {t('common.cancel')}

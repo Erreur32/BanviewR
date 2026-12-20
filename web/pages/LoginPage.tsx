@@ -33,7 +33,7 @@ export function LoginPage() {
     onError: (err) => {
       setCode('');
       // Expired or too many wrong codes: back to the password
-      if (err instanceof ApiError && err.code !== 'INVALID_CODE') setChallenge(null);
+      if (err instanceof ApiError && !['INVALID_CODE', 'TOTP_KEY_LOST'].includes(err.code)) setChallenge(null);
     },
   });
 

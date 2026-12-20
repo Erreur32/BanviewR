@@ -111,6 +111,48 @@ describe('two-factor sign-in', () => {
     expect((await secondStep(next, code)).json().result.code).toBe('INVALID_CODE');
   });
 
+  it('keeps the secret encrypted in the database', async () => {
+    const { secret } = await enable();
+    const stored = app.db.select().from(users).get()?.totpSecret;
+    expect(stored).toMatch(/^v1:/);
+    expect(stored).not.toContain(secret);
+  });
+
+  it('still reads a secret written in clear by an older version', async () => {
+    const { secret } = await enable();
+    app.db.update(users).set({ totpSecret: secret }).run();
+    const challenge = (await login()).json().result.challenge;
+    expect(cookieOf(await secondStep(challenge, codeAt(secret, 0)))).not.toBeNull();
+  });
+
+  it('says the key is lost, locks nobody out for it, and lets a recovery code in to set it up again', async () => {
+    const { secret, recoveryCodes } = await enable();
+    app.secretKey = Buffer.alloc(32, 9);
+    const challenge = (await login()).json().result.challenge;
+    for (let i = 0; i < 6; i++) {
+      expect((await secondStep(challenge, codeAt(secret, 0))).json().result.code).toBe('TOTP_KEY_LOST');
+    }
+    // A wrong recovery code still counts
+    expect((await secondStep(challenge, 'aaaa-aaaa-aa')).json().result.code).toBe('INVALID_CODE');
+    const back = cookieOf(await secondStep(challenge, recoveryCodes[0] as string)) as string;
+    expect(back).not.toBeNull();
+
+    // An hour apart from the sign-in limit, the password typed again as the page asks
+    await result('POST', '/api/auth/confirm', { password: ADMIN.password }, back);
+    const off = await result('POST', '/api/auth/totp/disable', { code: recoveryCodes[1] }, back);
+    expect(off).toMatchObject({ ok: true });
+    expect(await result('POST', '/api/auth/totp/setup', undefined, back)).toMatchObject({ ok: true });
+  });
+
+  it('does not clear wrong codes when a signed-in session confirms its password', async () => {
+    await enable();
+    const first = (await login()).json().result.challenge;
+    for (let i = 0; i < 4; i++) await secondStep(first, '000000');
+    expect((await result('POST', '/api/auth/confirm', { password: ADMIN.password })).ok).toBe(true);
+    await secondStep(first, '000000');
+    expect((await login()).json().result.code).toBe('LOCKED');
+  });
+
   it('drops the challenge after five wrong codes and locks the account like wrong passwords', async () => {
     const { secret } = await enable();
     const challenge = (await login()).json().result.challenge;

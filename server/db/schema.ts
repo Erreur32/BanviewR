@@ -40,7 +40,8 @@ export const users = sqliteTable(
     // A disabled account cannot sign in; its sessions and tokens are gone
     disabledAt: integer('disabled_at', { mode: 'timestamp' }),
     // Two-factor sign-in (TOTP, RFC 6238). The secret is set when the user starts the setup and only
-    // counts once totpEnabledAt is set, after they typed a first code. Base32, as authenticator apps take it.
+    // counts once totpEnabledAt is set, after they typed a first code. Base32, as authenticator apps take it,
+    // sealed with DATA_DIR/secret.key (auth/secretBox.ts).
     totpSecret: text('totp_secret'),
     totpEnabledAt: integer('totp_enabled_at', { mode: 'timestamp' }),
     // Last 30 s step accepted: a code read over a shoulder cannot be used a second time
@@ -94,7 +95,7 @@ export const loginChallenges = sqliteTable('login_challenges', {
   attempts: integer('attempts').notNull().default(0),
 });
 
-// Failed login tracking, keyed by 'user:<name>' or 'ip:<address>'
+// Failed login tracking, keyed by auth/bruteForce.ts
 export const loginAttempts = sqliteTable('login_attempts', {
   key: text('key').primaryKey(),
   count: integer('count').notNull(),
@@ -119,6 +120,8 @@ export const agents = sqliteTable('agents', {
   enrollExpiresAt: integer('enroll_expires_at', { mode: 'timestamp' }),
   enrolledAt: integer('enrolled_at', { mode: 'timestamp' }),
   lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }),
+  // Where it last connected from: a public address means a machine outside the local network
+  lastIp: text('last_ip'),
   // Last version and write switch the agent announced
   version: text('version'),
   writeEnabled: integer('write_enabled', { mode: 'boolean' }).notNull().default(false),
@@ -466,3 +469,12 @@ export const cloudflareEntries = sqliteTable(
   },
   (t) => [uniqueIndex('cloudflare_entries_entry').on(t.targetId, t.entry)],
 );
+
+// Names given to allow list entries (ignoreip), which fail2ban cannot hold. entry: as formatRange writes it.
+export const allowNames = sqliteTable('allow_names', {
+  entry: text('entry').primaryKey(),
+  name: text('name').notNull().default(''),
+  // A public address of the people using this BanviewR: what a remote machine sees them with
+  mine: integer('mine', { mode: 'boolean' }).notNull().default(false),
+  createdAt: createdAt(),
+});

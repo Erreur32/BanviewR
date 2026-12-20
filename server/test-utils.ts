@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyServerOptions } from 'fastify';
 import type { Role } from '../shared/auth.ts';
 import { type AppDeps, buildApp } from './app.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
@@ -74,11 +74,12 @@ const testDeps: AppDeps = {
   },
   mcpWrite: false,
   readOnly: false,
+  secretKey: Buffer.alloc(32, 7),
   geo: openGeoIp(null),
 };
 
-export function buildTestApp(deps: Partial<AppDeps> = {}) {
-  return buildApp(openTestDb(), { ...testDeps, ...deps });
+export function buildTestApp(deps: Partial<AppDeps> = {}, opts: FastifyServerOptions = {}) {
+  return buildApp(openTestDb(), { ...testDeps, ...deps }, opts);
 }
 
 // Test password fixtures, built at runtime so they never look like stored credentials

@@ -1,208 +1,215 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { AllowAlert, AllowCompare, AllowInfo } from '../../shared/allowlist.ts';
-import { QueryStatus } from '../components/QueryStatus.tsx';
-
-type AlertKind = AllowAlert['kind'];
-// Alerts about one entry of the table, shown on its row; the reader's own address stays on top
-const ROW_KINDS: AlertKind[] = ['localPartial', 'provider', 'wide'];
-
+import type { AllowCompare, AllowYou } from '../../shared/allowlist.ts';
+import { type AllowEntry, type AllowGroup, groupEntries } from '../allowGroups.ts';
 import { api } from '../api.ts';
-import { Badge, Button, CheckboxField, Notice, Table } from '../components/ui.tsx';
+import { useCanChangeFail2ban } from '../auth.ts';
+import { Flag } from '../components/IpOrigin.tsx';
+import { ProviderIcon } from '../components/ProviderIcon.tsx';
+import { QueryStatus } from '../components/QueryStatus.tsx';
+import { Badge, Button, Card, Modal } from '../components/ui.tsx';
+import { type AllowDraft, AllowlistForm } from './AllowlistForm.tsx';
 
-// How many addresses a prefix covers: 256, 65 536, or 2^64 when it gets silly
-function sizeOf(info: AllowInfo, locale: string) {
-  if (info.version === null || info.bits === null) return null;
-  const free = (info.version === 4 ? 32 : 128) - info.bits;
-  if (free === 0) return null;
-  return free <= 32 ? (2 ** free).toLocaleString(locale) : `2^${free}`;
+const YOU_TONES = { safe: 'ok', exposed: 'warn', unknown: 'neutral' } as const;
+const NEW: AllowDraft = { entry: '', known: null, hostIds: [] };
+
+function youText(you: AllowYou) {
+  if (you.state !== 'exposed') return `allowlist.you.${you.state}`;
+  return you.remote ? 'allowlist.you.exposedRemote' : 'allowlist.you.exposedLocal';
 }
 
-// What the entry is: kind, known operator, owner and country from the local GeoIP files
-function Identity({ info }: Readonly<{ info: AllowInfo }>) {
-  const { t, i18n } = useTranslation();
-  const size = sizeOf(info, i18n.language);
-  return (
-    <div className="flex flex-wrap items-center gap-1 text-xs">
-      <Badge tone={info.kind === 'public' ? 'neutral' : 'ok'}>{t(`allowlist.kind.${info.kind}`)}</Badge>
-      {info.provider && <Badge tone="warn">{info.provider}</Badge>}
-      {info.wide && !info.provider && <Badge tone="warn">{t('allowlist.wideBadge')}</Badge>}
-      {info.org && <span className="text-muted">{info.org}</span>}
-      {info.asn && <span className="font-mono text-muted">AS{info.asn}</span>}
-      {info.country && <span className="text-muted">{info.country}</span>}
-      {size && <span className="text-muted">{t('allowlist.size', { size })}</span>}
-    </div>
-  );
+function addressText({ allowed, needed }: AllowYou['addresses'][number]) {
+  if (allowed) return 'allowlist.you.allowed';
+  return needed ? 'allowlist.you.missing' : 'allowlist.you.optional';
 }
 
-// The reader's own address: the one alert worth a full line
-function YouAlert({ alert, nameOf }: Readonly<{ alert: AllowAlert; nameOf: (id: number) => string }>) {
+// One machine: would it ban the reader, with which address it sees them, and the button that fixes it
+function YouRow({
+  you,
+  name,
+  onFix,
+}: Readonly<{ you: AllowYou; name: string; onFix: ((draft: AllowDraft) => void) | null }>) {
   const { t } = useTranslation();
+  const { state, suggest, hostId } = you;
+  const draft = { ...NEW, entry: suggest ?? '', mine: state === 'unknown', hostIds: [hostId] };
   return (
-    <Notice tone="warn">
-      <span className="font-mono font-medium">{alert.entry}</span>
-      {t('library.sep')}
-      {t(`allowlist.alert.${alert.kind}`, { hosts: alert.hostIds.map(nameOf).join(', ') })}
-    </Notice>
-  );
-}
-
-// An entry's alerts, short on its row, the whole sentence in the tooltip
-function RowAlerts({ alerts, nameOf }: Readonly<{ alerts: AllowAlert[]; nameOf: (id: number) => string }>) {
-  const { t } = useTranslation();
-  return alerts.map((a) => (
-    <span key={a.kind} title={t(`allowlist.alert.${a.kind}`, { hosts: a.hostIds.map(nameOf).join(', ') })}>
-      <Badge tone={a.kind === 'localPartial' ? 'neutral' : 'warn'}>
-        {t(`allowlist.alertShort.${a.kind}`, { hosts: a.hostIds.map(nameOf).join(', ') })}
-      </Badge>
-    </span>
-  ));
-}
-
-// One line of counters, one per kind of alert: a click shows only those entries
-function AlertFilter({
-  counts,
-  value,
-  onChange,
-}: Readonly<{ counts: Map<AlertKind, number>; value: AlertKind | null; onChange: (kind: AlertKind | null) => void }>) {
-  const { t } = useTranslation();
-  const total = [...counts.values()].reduce((a, b) => a + b, 0);
-  if (total === 0) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="font-semibold">{t('allowlist.alertsTitle', { count: total })}</span>
-      {ROW_KINDS.filter((k) => counts.get(k)).map((k) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={value === k}
-          onClick={() => onChange(value === k ? null : k)}
-          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs ${value === k ? 'border-accent bg-accent/15' : 'border-border hover:bg-bg2'}`}
-        >
-          {t(`allowlist.alertFilter.${k}`)} ({counts.get(k)})
-        </button>
-      ))}
-      {value && (
-        <button type="button" className="cursor-pointer text-xs text-muted underline" onClick={() => onChange(null)}>
-          {t('allowlist.alertFilter.all')}
-        </button>
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex w-full items-center gap-2 sm:w-56">
+        <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+        <Badge tone={YOU_TONES[state]}>{t(`allowlist.you.state.${state}`)}</Badge>
+      </div>
+      <div className="min-w-0 flex-1 basis-64 text-sm">
+        <p>{t(youText(you))}</p>
+        {you.addresses.map((a) => (
+          <p key={a.address} className="break-all text-xs text-muted">
+            <span className="font-mono">{a.address}</span> ({t(addressText(a))})
+          </p>
+        ))}
+      </div>
+      {onFix && state !== 'safe' && (
+        <Button size="sm" onClick={() => onFix(draft)}>
+          {suggest ? t('allowlist.you.fix', { entry: suggest }) : t('allowlist.you.mark')}
+        </Button>
       )}
-    </div>
+    </li>
+  );
+}
+
+function EntryRow({
+  entry: e,
+  data,
+  onEdit,
+}: Readonly<{ entry: AllowEntry; data: AllowCompare; onEdit: ((draft: AllowDraft) => void) | null }>) {
+  const { t } = useTranslation();
+  const about = [t(`allowlist.kind.${e.info.kind}`), e.info.org ?? e.info.provider].filter(Boolean);
+  const hostOf = (id: number) => data.hosts.find((h) => h.hostId === id);
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+      <ProviderIcon info={e.info} />
+      <div className="min-w-0 flex-1 basis-56">
+        <div className="flex flex-wrap items-center gap-2">
+          {e.name && <span className="font-medium">{e.name}</span>}
+          <span className={`break-all font-mono text-sm ${e.name ? 'text-muted' : ''}`}>{e.entry}</span>
+          {e.mine && <Badge tone="accent">{t('allowlist.mine')}</Badge>}
+        </div>
+        <p className="text-xs text-muted">
+          {about.join(', ')} {e.info.country && <Flag code={e.info.country} />}
+        </p>
+        {data.alerts
+          .filter((a) => a.entry === e.entry)
+          .map((a) => (
+            <p key={a.kind} className="text-xs text-warn">
+              {t(`allowlist.alert.${a.kind}`, { provider: e.info.provider })}
+            </p>
+          ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {e.on.map((o) => {
+          const name = hostOf(o.hostId)?.name ?? `#${o.hostId}`;
+          const partial = { name, count: o.jails.length, total: hostOf(o.hostId)?.jails ?? 0 };
+          return (
+            <span key={o.hostId} title={o.jails.join(', ')}>
+              <Badge tone={o.all ? 'ok' : 'neutral'}>{o.all ? name : t('allowlist.partial', partial)}</Badge>
+            </span>
+          );
+        })}
+        {onEdit && (
+          <Button size="sm" variant="secondary" onClick={() => onEdit({ entry: e.entry, known: e, hostIds: [] })}>
+            {t('allowlist.edit')}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Group({
+  group,
+  entries,
+  data,
+  open,
+  onEdit,
+}: Readonly<{
+  group: AllowGroup;
+  entries: AllowEntry[];
+  data: AllowCompare;
+  open: boolean;
+  onEdit: ((draft: AllowDraft) => void) | null;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <details open={open} className="rounded-md border border-border bg-bg1">
+      <summary className="cursor-pointer px-4 py-3">
+        <span className="font-semibold">{t(`allowlist.group.${group}`)}</span>{' '}
+        <span className="text-sm text-muted">({t('allowlist.count', { count: entries.length })})</span>
+        <span className="mt-0.5 block text-xs text-muted">{t(`allowlist.groupHint.${group}`)}</span>
+      </summary>
+      <ul className="divide-y divide-border border-t border-border">
+        {entries.map((e) => (
+          <EntryRow key={e.entry} entry={e} data={data} onEdit={onEdit} />
+        ))}
+      </ul>
+    </details>
   );
 }
 
 export function AllowlistPage() {
   const { t } = useTranslation();
+  const canEdit = useCanChangeFail2ban('admin');
   const compare = useQuery({
     queryKey: ['all', 'ignoreip'],
     queryFn: () => api.get<{ compare: AllowCompare }>('/all/ignoreip'),
   });
   const [search, setSearch] = useState('');
-  const [onlyDiff, setOnlyDiff] = useState(false);
-  const [alertKind, setAlertKind] = useState<AlertKind | null>(null);
+  const [draft, setDraft] = useState<AllowDraft | null>(null);
   const data = compare.data?.compare;
-  const rowAlerts = (data?.alerts ?? []).filter((a) => ROW_KINDS.includes(a.kind));
-  const alertsOf = (entry: string) => rowAlerts.filter((a) => a.entry === entry);
-  const counts = new Map<AlertKind, number>();
-  for (const a of rowAlerts) counts.set(a.kind, (counts.get(a.kind) ?? 0) + 1);
-  const readable = data?.hosts.filter((h) => !h.error) ?? [];
-  const nameOf = (id: number) => data?.hosts.find((h) => h.hostId === id)?.name ?? `#${id}`;
-  const needle = search.trim().toLowerCase();
-  const shown = (data?.entries ?? []).filter(
-    (e) =>
-      (!onlyDiff || e.on.length < readable.length) &&
-      (!alertKind || rowAlerts.some((a) => a.entry === e.entry && a.kind === alertKind)) &&
-      (!needle ||
-        e.entry.toLowerCase().includes(needle) ||
-        [e.info.org, e.info.provider].some((v) => v?.toLowerCase().includes(needle))),
-  );
+  const groups = data ? groupEntries(data.entries, search) : [];
+  const flagged = new Set(data?.alerts.map((a) => a.entry));
+  const searching = search.trim() !== '';
 
   return (
     <div className="page space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t('allowlist.title')}</h1>
-        <Button variant="secondary" size="sm" disabled={compare.isFetching} onClick={() => compare.refetch()}>
-          {t('common.refresh')}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" disabled={compare.isFetching} onClick={() => compare.refetch()}>
+            {t('common.refresh')}
+          </Button>
+          {canEdit && data && (
+            <Button size="sm" onClick={() => setDraft(NEW)}>
+              {t('allowlist.add')}
+            </Button>
+          )}
+        </div>
       </div>
-      <p className="max-w-4xl text-sm text-muted">{t('allowlist.intro')}</p>
+      <p className="text-sm text-muted">{t('allowlist.intro')}</p>
       <QueryStatus query={compare} />
       {data && (
         <>
-          {data.you.coveredOn.length > 0 && data.you.notCoveredOn.length === 0 && (
-            <Notice tone="ok" dismiss="allowlist.youEverywhere">
-              {t('allowlist.youEverywhere', { ip: data.you.ip })}
-            </Notice>
+          <Card title={t('allowlist.you.title')}>
+            <ul className="divide-y divide-border">
+              {data.hosts.map((h) => {
+                const you = data.you.find((y) => y.hostId === h.hostId);
+                if (you) return <YouRow key={h.hostId} you={you} name={h.name} onFix={canEdit ? setDraft : null} />;
+                return (
+                  <li key={h.hostId} className="py-3 text-sm first:pt-0 last:pb-0">
+                    <span className="font-medium">{h.name}</span>{' '}
+                    <span className="text-danger">{t('allowlist.unread', { error: h.error })}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('allowlist.search')}
+            aria-label={t('allowlist.search')}
+            className="w-full max-w-sm rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+          />
+          {groups.length === 0 && (
+            <p className="text-sm text-muted">{t(searching ? 'allowlist.empty' : 'allowlist.none')}</p>
           )}
-          {data.alerts
-            .filter((a) => !ROW_KINDS.includes(a.kind))
-            .map((a) => (
-              <YouAlert key={a.kind} alert={a} nameOf={nameOf} />
-            ))}
-          {data.hosts
-            .filter((h) => h.error)
-            .map((h) => (
-              <p key={h.hostId} className="text-xs">
-                <span className="font-medium text-danger">{h.name}</span>
-                {t('library.sep')}
-                {t('allowlist.unread', { error: h.error })}
-              </p>
-            ))}
-          <AlertFilter counts={counts} value={alertKind} onChange={setAlertKind} />
-          <div className="flex flex-wrap items-center gap-4">
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('allowlist.search')}
-              aria-label={t('allowlist.search')}
-              className="w-full max-w-sm rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+          {groups.map(({ group, entries }) => (
+            <Group
+              // Opened again when a search starts: what it found must show
+              key={`${group}-${searching}`}
+              group={group}
+              entries={entries}
+              data={data}
+              open={searching || group === 'public' || entries.some((e) => flagged.has(e.entry))}
+              onEdit={canEdit ? setDraft : null}
             />
-            <CheckboxField
-              label={t('allowlist.onlyDiff')}
-              checked={onlyDiff}
-              onChange={(e) => setOnlyDiff(e.target.checked)}
-            />
-          </div>
-          {shown.length === 0 ? (
-            <p className="text-sm text-muted">{t('allowlist.empty')}</p>
-          ) : (
-            <Table columns={[t('ignore.entry'), t('allowlist.identity'), ...readable.map((h) => h.name)]}>
-              {shown.map((e) => (
-                <tr key={e.entry}>
-                  <td className="font-mono text-sm">{e.entry}</td>
-                  <td>
-                    <Identity info={e.info} />
-                    {alertsOf(e.entry).length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-1 text-xs">
-                        <RowAlerts alerts={alertsOf(e.entry)} nameOf={nameOf} />
-                      </div>
-                    )}
-                  </td>
-                  {readable.map((h) => {
-                    const on = e.on.find((o) => o.hostId === h.hostId);
-                    if (!on) {
-                      return (
-                        <td key={h.hostId} className="text-muted" title={t('allowlist.absent')}>
-                          -
-                        </td>
-                      );
-                    }
-                    return (
-                      <td key={h.hostId} title={on.jails.join(', ')}>
-                        {on.all ? (
-                          <Badge tone="ok">{t('ignore.allJails', { count: on.jails.length })}</Badge>
-                        ) : (
-                          <Badge>{t('allowlist.someJails', { count: on.jails.length })}</Badge>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </Table>
-          )}
+          ))}
+          <Modal
+            open={draft !== null}
+            title={draft?.known ? t('allowlist.form.editTitle', { entry: draft.entry }) : t('allowlist.form.addTitle')}
+            onClose={() => setDraft(null)}
+          >
+            {draft && <AllowlistForm draft={draft} hosts={data.hosts} onDone={() => setDraft(null)} />}
+          </Modal>
         </>
       )}
     </div>

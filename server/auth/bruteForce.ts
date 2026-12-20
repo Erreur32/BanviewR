@@ -1,7 +1,7 @@
 import { eq, or, sql } from 'drizzle-orm';
+import { AppError } from '../appError.ts';
 import type { Db } from '../db/index.ts';
 import { loginAttempts } from '../db/schema.ts';
-import { AppError } from '../errors.ts';
 import { clientKey } from '../ipRange.ts';
 
 const WINDOW_MS = 30 * 60 * 1000;
@@ -12,6 +12,8 @@ const LOCKOUT_MS = 15 * 60 * 1000;
 export const MAX_FAILURES = { pair: 5, ip: 20, user: 100 } as const;
 
 export type AttemptKey = `user:${string}` | `pair:${string}` | `ip:${string}`;
+// What an attempt counts on, each with the failures that lock it
+export type Counter = [key: AttemptKey, max: number];
 
 // ip is counted by clientKey: an IPv6 /64 is one client
 export const pairKey = (username: string, ip: string): AttemptKey =>
@@ -24,17 +26,12 @@ export const userKey = (username: string): AttemptKey => `user:${username.toLowe
 export const codeKey = (username: string, ip: string): AttemptKey =>
   `pair:${username.toLowerCase()}#code@${ip && clientKey(ip)}`;
 
-export function lockedUntil(db: Db, key: AttemptKey): Date | null {
+function lockedUntil(db: Db, key: AttemptKey): Date | null {
   const row = db.select().from(loginAttempts).where(eq(loginAttempts.key, key)).get();
   return row?.lockedUntil && row.lockedUntil.getTime() > Date.now() ? row.lockedUntil : null;
 }
 
-// For someone signed in already, who proves who they are again
-export function assertUnlocked(db: Db, key: AttemptKey) {
-  if (lockedUntil(db, key)) throw new AppError('LOCKED', 'Too many failed attempts, retry later');
-}
-
-export function recordFailure(db: Db, key: AttemptKey, max: number) {
+function countFailure(db: Db, [key, max]: Counter) {
   const now = new Date();
   const row = db.select().from(loginAttempts).where(eq(loginAttempts.key, key)).get();
   // A new window starts when the previous one is over or its lockout has expired
@@ -49,6 +46,35 @@ export function recordFailure(db: Db, key: AttemptKey, max: number) {
     .values({ key, ...values })
     .onConflictDoUpdate({ target: loginAttempts.key, set: values })
     .run();
+}
+
+// Counts the attempt as failed BEFORE the password or code is checked: requests sent together cannot all
+// pass while the first one is still being hashed. Locked already: nothing counted, returns until when.
+export function beginAttempt(db: Db, counters: Counter[]): Date | null {
+  return db.transaction(() => {
+    const locked = counters.map(([key]) => lockedUntil(db, key)).find(Boolean);
+    if (locked) return locked;
+    for (const counter of counters) countFailure(db, counter);
+    return null;
+  });
+}
+
+// For someone signed in already, who proves who they are again
+export function beginProof(db: Db, counters: Counter[]) {
+  if (beginAttempt(db, counters)) throw new AppError('LOCKED', 'Too many failed attempts, retry later');
+}
+
+// The attempt was right after all: only its own count is given back, with the lock it may have set
+export function refundAttempt(db: Db, counters: Counter[]) {
+  for (const [key, max] of counters) {
+    db.update(loginAttempts)
+      .set({
+        count: sql`max(0, ${loginAttempts.count} - 1)`,
+        lockedUntil: sql`CASE WHEN ${loginAttempts.count} - 1 < ${max} THEN NULL ELSE ${loginAttempts.lockedUntil} END`,
+      })
+      .where(eq(loginAttempts.key, key))
+      .run();
+  }
 }
 
 export function clearFailures(db: Db, key: AttemptKey) {

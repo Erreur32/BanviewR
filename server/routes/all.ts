@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { allowCompare } from '../../shared/allowlist.ts';
+import { allowChange, allowChangeResult, allowCompare } from '../../shared/allowlist.ts';
 import { okResponse } from '../../shared/api.ts';
 import {
   banEverywhereBody,
@@ -15,8 +15,10 @@ import {
   unreachableHost,
 } from '../../shared/fail2ban.ts';
 import { allLogResult, logQuery } from '../../shared/logs.ts';
-import { compareAllowLists } from '../allowlist.ts';
+import { allowInfo, compareAllowLists } from '../allowlist.ts';
+import { changeAllowed, listAllowNames, setAllowName } from '../allowlistChanges.ts';
 import { AppError } from '../appError.ts';
+import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
 import {
   readBanHistory,
@@ -26,8 +28,9 @@ import {
   withBanTargets,
   withLineTargets,
 } from '../banEvents.ts';
+import { forgetIgnored } from '../cloudflareSync.ts';
 import { getHost, listHosts } from '../db/queries.ts';
-import type { hosts } from '../db/schema.ts';
+import { agents, type hosts } from '../db/schema.ts';
 import { geoOfLines, located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, ok } from '../http.ts';
 import { changeBan, listJailRows } from '../jailOps.ts';
@@ -73,12 +76,20 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
     '/all/ignoreip',
     { config: READ, schema: { response: { 200: okResponse({ compare: allowCompare }) } } },
     async (req) => {
+      const agentIps = new Map(
+        app.db
+          .select({ hostId: agents.hostId, ip: agents.lastIp })
+          .from(agents)
+          .all()
+          .map((a) => [a.hostId, a.ip]),
+      );
       const lists = await Promise.all(
         visible(req).map(async (host) => {
           try {
             return {
               hostId: host.id,
               name: host.name,
+              agentIp: agentIps.get(host.id) ?? null,
               overview: await ignoreOverview(app.connect(host), req.ip),
               error: null,
             };
@@ -89,7 +100,50 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
           }
         }),
       );
-      return ok({ compare: compareAllowLists(lists, req.ip, app.geo.locate) });
+      // A token kept to some instances is not told of addresses that may belong to the others
+      const names = req.principal?.hostIds ? [] : listAllowNames(app.db);
+      return ok({ compare: compareAllowLists(lists, req.ip, app.geo.locate, names) });
+    },
+  );
+
+  // An entry named, allowed on some instances and no longer on others: every running jail of each.
+  // An instance that fails does not stop the others, its reason comes back.
+  app.post(
+    '/all/ignoreip',
+    {
+      config: { access: 'admin', rateLimit: { max: 20, timeWindow: '1 minute' }, changesFail2ban: true },
+      schema: { body: allowChange, response: { 200: okResponse(allowChangeResult.shape) } },
+    },
+    async (req) => {
+      const { entry, name, mine, addTo, removeFrom } = req.body;
+      const targets = visible(req).filter((h) => addTo.includes(h.id) || removeFrom.includes(h.id));
+      if (targets.length < new Set([...addTo, ...removeFrom]).size) throw new AppError('NOT_FOUND', 'Unknown instance');
+      const info = allowInfo(entry, app.geo.locate);
+      if (addTo.length > 0 && info.kind === 'dns') {
+        throw new AppError('VALIDATION', 'An address or a network, not a host name');
+      }
+      if (addTo.length > 0 && info.wide) {
+        throw new AppError('VALIDATION', 'Too wide: a large part of the Internet would never be banned');
+      }
+      setAllowName(app.db, { entry, name, mine });
+      audit(req, { action: 'allowlist.name', ok: true, target: entry, detail: mine ? `${name} (own address)` : name });
+      const results = await Promise.all(
+        targets.map(async (host) => {
+          const base = { hostId: host.id, name: host.name };
+          const action = addTo.includes(host.id) ? ('add' as const) : ('remove' as const);
+          try {
+            const done = await changeAllowed(app.db, req, app.connect(host), { hostId: host.id, entry, action });
+            return { ...base, ...done, error: null };
+          } catch (err) {
+            app.log.warn({ hostId: host.id, err }, 'Allow list not changed');
+            const error = err instanceof AppError ? err.message : 'Instance unavailable';
+            return { ...base, jails: 0, persisted: false, error };
+          }
+        }),
+      );
+      // The next round sends Cloudflare nothing that was just allowed
+      forgetIgnored();
+      return ok({ results });
     },
   );
 

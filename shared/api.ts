@@ -22,6 +22,8 @@ export const apiErrorCode = z.enum([
   'INVALID_CREDENTIALS',
   // Two-factor: the code from the app (or the recovery code) is wrong or already used
   'INVALID_CODE',
+  // The key that reads two-factor secrets is gone: only a recovery code works
+  'TOTP_KEY_LOST',
   'LOCKED',
   // The password must be typed again before this action (sensitive admin changes)
   'REAUTH_REQUIRED',

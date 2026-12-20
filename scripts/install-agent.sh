@@ -6,9 +6,9 @@
 #   install-agent.sh --version X.Y.Z --upgrade      new binary, settings and secret kept
 #   install-agent.sh --uninstall                    service and binary removed, settings set aside
 #   --file <binary>   installs a binary already on this machine (no Internet access here): copy
-#                     the one of this machine's platform and SHA256SUMS from the same release page
-#                     into one folder, nothing is downloaded; the binary is checked against them
-#   --sums <file>     the SHA256SUMS of that release, when it is not next to the binary
+#                     the one of this machine's platform, SHA256SUMS and SHA256SUMS.sig from the same
+#                     release page into one folder, nothing is downloaded; the same checks are made
+#   --sums <file>     the SHA256SUMS of that release (and its .sig), when not next to the binary
 #   --write --config read|write --blocklists --logs
 #                     turn these rights on in agent.env (AGENT_WRITE, AGENT_CONFIG, AGENT_BLOCKLISTS,
 #                     AGENT_LOGS). Left out, a right keeps its current value: off on a first install
@@ -23,7 +23,8 @@
 #
 # The central's Instances page ("Add an agent", Binary) writes the first line for you, rights included.
 # Without --file, it downloads the binary of that exact version from the project's GitHub releases and checks it
-# against the SHA256SUMS file of the same release. It updates by itself only with --auto-update.
+# against the SHA256SUMS file of the same release, whose signature must come from one of the keys below
+# (OpenSSL 3 needed). Never an older version than the one installed. It updates by itself only with --auto-update.
 set -eu
 
 REPO="https://github.com/Erreur32/BanviewR"
@@ -37,6 +38,8 @@ ENV_FILE="$ETC/agent.env"
 STATE="/var/lib/banviewr-agent"
 UNIT="/etc/systemd/system/banviewr-agent.service"
 SERVICE="banviewr-agent.service"
+# Public keys that sign releases (Ed25519), the same as server/releaseKeys.json
+RELEASE_KEYS="MCowBQYDK2VwAyEAhIJ+PnO3dFlFtzDLuPo0E64udJlX71iWqNlZV7rqekY="
 
 VERSION=""
 CENTRAL=""
@@ -52,6 +55,23 @@ RIGHTS=""
 fail() {
   echo "Error: $*" >&2
   exit 1
+}
+
+# The signature covers the version and SHA256SUMS ($1 version, $2 folder holding both files)
+check_signature() {
+  [ -n "$RELEASE_KEYS" ] || fail "this installer carries no release key: take the one of a published release"
+  command -v openssl >/dev/null 2>&1 || fail "openssl is needed to check the release's signature"
+  openssl pkeyutl -help 2>&1 | grep -q -e '-rawin' ||
+    fail "$(openssl version) cannot check this release's signature (OpenSSL 3 needed): use the Docker agent"
+  { printf 'BanviewR release %s\n' "$1" && cat "$2/SHA256SUMS"; } >"$2/signed"
+  openssl base64 -d -A -in "$2/SHA256SUMS.sig" -out "$2/signature" 2>/dev/null || return 1
+  for key in $RELEASE_KEYS; do
+    printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$key" >"$2/key.pem"
+    if openssl pkeyutl -verify -pubin -inkey "$2/key.pem" -rawin -in "$2/signed" -sigfile "$2/signature" >/dev/null 2>&1; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 while [ $# -gt 0 ]; do
@@ -77,7 +97,7 @@ while [ $# -gt 0 ]; do
     --no-auto-update) RIGHTS="$RIGHTS AGENT_AUTO_UPDATE=false"; shift ;;
     --upgrade) ACTION="upgrade"; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
-    -h | --help) sed -n '2,26p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,27p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option $1" ;;
   esac
 done
@@ -171,6 +191,15 @@ fi
 
 command -v fail2ban-client >/dev/null 2>&1 || fail "fail2ban-client not found: the agent serves an installed fail2ban"
 
+# A genuine older release holds holes fixed since: going back is done by hand, from the .bak kept in $BIN_DIR
+if [ -x "$BIN" ]; then
+  installed=$("$BIN" --version 2>/dev/null) || installed=""
+  if echo "$installed" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && [ "$installed" != "$VERSION" ] &&
+    [ "$(printf '%s\n%s\n' "$installed" "$VERSION" | sort -V | tail -n 1)" = "$installed" ]; then
+    fail "version $installed is installed here, newer than $VERSION"
+  fi
+fi
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 file="banviewr-agent-linux-$ARCH"
@@ -180,7 +209,10 @@ if [ -n "$FILE" ]; then
   [ -n "$SUMS" ] || SUMS="$(dirname "$FILE")/SHA256SUMS"
   [ -f "$SUMS" ] || fail "no SHA256SUMS next to $FILE: copy it from the same release page (or pass --sums)"
   cp "$FILE" "$tmp/$file"
+  [ -f "$SUMS.sig" ] || fail "no $SUMS.sig: copy SHA256SUMS.sig from the same release page"
   cp "$SUMS" "$tmp/SHA256SUMS"
+  cp "$SUMS.sig" "$tmp/SHA256SUMS.sig"
+  check_signature "$VERSION" "$tmp" || fail "$SUMS is not signed for version $VERSION"
   (cd "$tmp" && grep " $file\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1) ||
     fail "$FILE is not the $file of that SHA256SUMS (another version or platform, or altered)"
 elif [ -n "$SUMS" ]; then
@@ -202,9 +234,11 @@ else
     fail "curl or wget is needed to download the binary (or copy it here and pass --file)"
   fi
   base="$REPO/releases/download/v$VERSION"
+  fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "download failed: $base/SHA256SUMS"
+  fetch "$base/SHA256SUMS.sig" "$tmp/SHA256SUMS.sig" || fail "download failed: $base/SHA256SUMS.sig (a release before signatures?)"
+  check_signature "$VERSION" "$tmp" || fail "the signature of release $VERSION is not valid: nothing installed"
   echo "Downloading $file $VERSION"
   fetch "$base/$file" "$tmp/$file" || fail "download failed: $base/$file"
-  fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "download failed: $base/SHA256SUMS"
   (cd "$tmp" && grep " $file\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1) || fail "checksum mismatch for $file"
 fi
 chmod 755 "$tmp/$file"

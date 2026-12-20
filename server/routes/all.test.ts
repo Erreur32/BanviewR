@@ -12,6 +12,8 @@ let app: FastifyInstance;
 let cookie: string;
 // Bans asked through the fake connectors, as "hostId/jail/target"
 const banned: string[] = [];
+// Each instance's allow list, as its fake fail2ban holds it
+let allowed: Record<number, string[]> = {};
 afterEach(() => app.close());
 
 const jail = (name: string, banned: string[]) => ({
@@ -33,14 +35,20 @@ const ban = (ip: string, jailName: string) => ({
 
 // Instance 1 « local » and 2 « Remote », both reachable, plus 3 « Away », an agent that never connected
 async function start() {
+  allowed = { 1: ['127.0.0.1/8'], 2: ['127.0.0.1/8', '104.16.0.0/13'] };
   app = await buildTestApp({
     connect: (host) =>
       fakeConnector({
         listJails: async () => [jail('sshd', host.id === 1 ? [] : ['203.0.113.5'])],
+        jail: async (name) => jail(name, []),
         jailConfigs: async () => [],
         // Only the allow list matters to the global allow list view
-        jailSettings: async () =>
-          ({ ignoreip: host.id === 1 ? ['127.0.0.1/8'] : ['127.0.0.1/8', '104.16.0.0/13'] }) as never,
+        jailSettings: async () => ({ ignoreip: allowed[host.id] ?? [] }) as never,
+        setJailSettings: async (_jail, { ignoreipAdd = [], ignoreipRemove = [] }) => {
+          const kept = (allowed[host.id] ?? []).filter((ip) => !ignoreipRemove.includes(ip));
+          allowed[host.id] = [...kept, ...ignoreipAdd];
+          return { persisted: host.id === 1 };
+        },
         activeBans: async () => (host.id === 1 ? [] : [ban('203.0.113.5', 'sshd')]),
         logLines: async () => ({
           path: '/var/log/fail2ban.log',
@@ -223,7 +231,67 @@ describe('global view', () => {
       ['127.0.0.1/8', 2],
       ['104.16.0.0/13', 1],
     ]);
-    expect(compare.alerts).toContainEqual({ kind: 'provider', entry: '104.16.0.0/13', hostIds: [2] });
+    expect(compare.alerts).toEqual([]);
+  });
+
+  describe('changes to the allow lists', () => {
+    const change = (payload: object, headers: Record<string, string> = { ...ORIGIN, cookie }) =>
+      app.inject({ method: 'POST', url: '/api/all/ignoreip', headers, payload }).then((r) => r.json().result);
+
+    it('allows and names an address, each instance answering on its own', async () => {
+      await start();
+      const { results } = await change({ entry: '203.0.113.7/32', name: ' Home ', mine: true, addTo: [1, 2, 3] });
+      expect(results).toEqual([
+        { hostId: 1, name: 'local', jails: 1, persisted: true, error: null },
+        { hostId: 2, name: 'Remote', jails: 1, persisted: false, error: null },
+        { hostId: 3, name: 'Away', jails: 0, persisted: false, error: 'Agent not connected' },
+      ]);
+      const { compare } = await get('/api/all/ignoreip');
+      const home = compare.entries.find((e: { entry: string }) => e.entry === '203.0.113.7');
+      expect(home).toMatchObject({ name: 'Home', mine: true });
+      const logged = app.db.select().from(auditLog).all();
+      expect(logged.map((l) => l.action)).toEqual(
+        expect.arrayContaining(['allowlist.name', 'jail.settings', 'jail.settings']),
+      );
+      // Asked again: nothing to do
+      const again = await change({ entry: '203.0.113.7', name: 'Home', mine: true, addTo: [1] });
+      expect(again.results[0]).toMatchObject({ jails: 0, error: null });
+      expect(allowed[1]).toEqual(['127.0.0.1/8', '203.0.113.7']);
+    });
+
+    it('takes an entry out as fail2ban wrote it, and forgets an empty name', async () => {
+      await start();
+      await change({ entry: '127.0.0.0/8', name: 'Itself' });
+      const { results } = await change({ entry: '127.0.0.0/8', removeFrom: [2] });
+      expect(results).toMatchObject([{ hostId: 2, jails: 1, error: null }]);
+      expect(allowed).toEqual({ 1: ['127.0.0.1/8'], 2: ['104.16.0.0/13'] });
+      const { compare } = await get('/api/all/ignoreip');
+      expect(compare.entries.map((e: { name: string }) => e.name)).toEqual(['', '']);
+    });
+
+    it('refuses host names, very wide ranges, unknown instances and tokens that only read', async () => {
+      await start();
+      const before = structuredClone(allowed);
+      expect((await change({ entry: 'home.example.org', addTo: [1] })).code).toBe('VALIDATION');
+      expect((await change({ entry: '0.0.0.0/0', addTo: [1] })).code).toBe('VALIDATION');
+      expect((await change({ entry: '203.0.113.7', addTo: [1], removeFrom: [1] })).code).toBe('VALIDATION');
+      expect((await change({ entry: '203.0.113.7', addTo: [1, 99] })).code).toBe('NOT_FOUND');
+      const token = await app
+        .inject({
+          method: 'POST',
+          url: '/api/tokens',
+          headers: { ...ORIGIN, cookie },
+          payload: { name: 'write', scopes: ['write'], hostIds: [1] },
+        })
+        .then((r) => r.json().result);
+      const asToken = { authorization: `Bearer ${token.secret}` };
+      expect((await change({ entry: '203.0.113.7', addTo: [1] }, asToken)).ok).toBe(false);
+      expect(allowed).toEqual(before);
+      // A token kept to one instance is not told the names
+      await change({ entry: '127.0.0.0/8', name: 'Itself' });
+      const { compare } = await get('/api/all/ignoreip', asToken);
+      expect(compare.entries[0]).toMatchObject({ entry: '127.0.0.1/8', name: '' });
+    });
   });
 
   it('bans one address on several instances, each in its jail, each answering on its own', async () => {

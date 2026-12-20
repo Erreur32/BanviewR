@@ -5,15 +5,18 @@ import { z } from 'zod';
 import { okResponse } from '../../shared/api.ts';
 import { secondFactor, totpSetup, totpStatus } from '../../shared/auth.ts';
 import { audit } from '../audit.ts';
-import { assertUnlocked, clearFailures, codeKey, MAX_FAILURES, recordFailure } from '../auth/bruteForce.ts';
+import { beginProof, type Counter, clearFailures, codeKey, MAX_FAILURES, refundAttempt } from '../auth/bruteForce.ts';
 import { deleteUserSessions } from '../auth/sessions.ts';
 import { newTotpSecret, otpauthUri, qrSvg, verifyTotp } from '../auth/totp.ts';
 import {
   checkSecondFactor,
   hasTwoFactor,
+  openTotpSecret,
   recoveryCodesLeft,
   removeTwoFactor,
   replaceRecoveryCodes,
+  sealTotpSecret,
+  totpKeyLost,
 } from '../auth/twoFactor.ts';
 import { users } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
@@ -41,9 +44,14 @@ export const twoFactorRoutes: FastifyPluginAsyncZod = async (app) => {
   function proveSecondFactor(req: FastifyRequest, user: typeof users.$inferSelect, code: string, action: string) {
     if (!hasTwoFactor(user)) throw new AppError('CONFLICT', 'Two-factor sign-in is off');
     const key = codeKey(user.username, req.ip);
-    assertUnlocked(db, key);
-    if (!checkSecondFactor(db, user, code)) {
-      recordFailure(db, key, MAX_FAILURES.pair);
+    const counters: Counter[] = [[key, MAX_FAILURES.pair]];
+    beginProof(db, counters);
+    const proof = checkSecondFactor(db, app.secretKey, user, code);
+    if (proof === 'unreadable') {
+      refundAttempt(db, counters);
+      throw totpKeyLost();
+    }
+    if (!proof) {
       audit(req, { action, ok: false, detail: 'wrong code' });
       throw new AppError('INVALID_CODE', 'Wrong or expired code');
     }
@@ -63,7 +71,10 @@ export const twoFactorRoutes: FastifyPluginAsyncZod = async (app) => {
       const { user } = me(req);
       if (hasTwoFactor(user)) throw new AppError('CONFLICT', 'Two-factor sign-in is already on');
       const secret = newTotpSecret();
-      db.update(users).set({ totpSecret: secret, totpLastStep: null }).where(eq(users.id, user.id)).run();
+      db.update(users)
+        .set({ totpSecret: sealTotpSecret(app.secretKey, user.id, secret), totpLastStep: null })
+        .where(eq(users.id, user.id))
+        .run();
       const uri = otpauthUri(user.username, secret);
       return ok({ secret, uri, qrSvg: qrSvg(uri) });
     },
@@ -78,7 +89,9 @@ export const twoFactorRoutes: FastifyPluginAsyncZod = async (app) => {
       const { user, sessionId } = me(req);
       if (hasTwoFactor(user)) throw new AppError('CONFLICT', 'Two-factor sign-in is already on');
       if (!user.totpSecret) throw new AppError('CONFLICT', 'Start the setup first');
-      const step = verifyTotp(user.totpSecret, req.body.code, null);
+      const secret = openTotpSecret(app.secretKey, user.id, user.totpSecret);
+      if (secret === null) throw new AppError('CONFLICT', 'Start the setup again');
+      const step = verifyTotp(secret, req.body.code, null);
       if (step === null) {
         audit(req, { action: 'auth.totp.enable', ok: false, detail: 'wrong code' });
         throw new AppError('INVALID_CODE', 'Wrong or expired code');

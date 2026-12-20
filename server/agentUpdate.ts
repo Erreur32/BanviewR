@@ -1,7 +1,8 @@
 // Agent side: replaces this binary by another release of the project, when the central asks it and
 // AGENT_AUTO_UPDATE=true here. The central only names a version: the binary and its checksum come
 // from the project's GitHub releases, as with install-agent.sh, so a central taken over cannot send
-// code of its own. Never back to an older version. The previous binary is kept next to it (.bak).
+// code of its own; and their signature is checked, so a release page taken over cannot either. Never
+// back to an older version. The previous binary is kept next to it (.bak).
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -10,11 +11,13 @@ import { dirname } from 'node:path';
 import { promisify } from 'node:util';
 import { agentVersion, olderThan } from '../shared/agents.ts';
 import { AppError } from './appError.ts';
+import { isReleaseSigned, RELEASE_KEYS } from './releaseSignature.ts';
 
 export const RELEASES = 'https://github.com/Erreur32/BanviewR/releases/download';
 // The binary is about 120 MB: well above, a broken or hostile answer stops early
 const MAX_BINARY = 400 * 1024 * 1024;
 const SUMS_MAX = 64 * 1024;
+const SIGNATURE_MAX = 1024;
 
 const assetName = (arch: string) => {
   if (arch === 'x64') return 'banviewr-agent-linux-amd64';
@@ -95,13 +98,14 @@ type Options = {
   // This binary (process.execPath), replaced in its folder
   binary: string;
   arch?: string;
-  // Tests only: another release server
+  // Tests only: another release server and its keys
   releases?: string;
+  keys?: readonly string[];
 };
 
 export async function selfUpdate(
   wanted: string,
-  { current, binary, arch = process.arch, releases = RELEASES }: Options,
+  { current, binary, arch = process.arch, releases = RELEASES, keys = RELEASE_KEYS }: Options,
 ) {
   const version = agentVersion.parse(wanted);
   if (!olderThan(current, version)) {
@@ -113,7 +117,12 @@ export async function selfUpdate(
     throw new AppError('FORBIDDEN', `${dirname(binary)} is read-only: run install-agent.sh again with --auto-update`);
   }
   const base = `${releases}/v${version}`;
-  const sum = expectedSum(await downloadText(`${base}/SHA256SUMS`, SUMS_MAX), file);
+  const sums = await downloadText(`${base}/SHA256SUMS`, SUMS_MAX);
+  // Before the binary is even downloaded. A release without a signature has no such file: refused.
+  if (!isReleaseSigned(version, sums, await downloadText(`${base}/SHA256SUMS.sig`, SIGNATURE_MAX), keys)) {
+    throw new AppError('UNAVAILABLE', `The signature of release ${version} is not valid: update refused`);
+  }
+  const sum = expectedSum(sums, file);
   const next = `${binary}.new`;
   try {
     if ((await downloadFile(`${base}/${file}`, MAX_BINARY, next)) !== sum) {

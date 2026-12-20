@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-20
+
+### Security
+
+- **Two-factor secrets encrypted in the database** (AES-256-GCM), with a key kept apart in `data/secret.key` (mode 600), made on the first start. Secrets already there are encrypted at that start. **Back up `data/secret.key` with the database:** without it the app's codes no longer work, the sign-in page says so, and only a recovery code (or the command-line reset) gets in. Copies of the database made before still hold them in clear. Going back to 0.63.1 or earlier: its sign-in only takes recovery codes for these accounts.
+- **Signed releases.** Each release comes with `SHA256SUMS.sig`, an Ed25519 signature of its version and checksums. The agent's automatic update and `install-agent.sh` carry the public keys and refuse a release that is not signed, signed by another key, or older and served under a newer number. The installer now needs OpenSSL 3, and refuses a version older than the one installed. An agent checks signatures from this version on: the update that brings it is still checked the old way.
+- **Failed sign-ins counted before the password or code is checked**, so requests sent together cannot go past the limit. Typing the right password again in a session no longer clears the wrong codes counted for that address.
+- **Wrong agent secrets and codes no longer hold back right ones** sent from the same address: only wrong ones count by address, and each agent has its own limit.
+
+### Changed
+
+- **Allow lists page, made again.** It opens on one question, machine by machine: would fail2ban ban you? A machine outside your network is judged on your public address (tick **This is my public address** on it once), no longer on your local one, and a button allows what is missing. Below, addresses are grouped (public, local, Cloudflare, host names), with cards that fit a phone, the operator's logo or colour and the country's flag (bundled, nothing is fetched). Cloudflare's ranges and local networks missing somewhere no longer raise alerts.
+- **Allow, name or remove an address on several machines at once**, from that page (admins): it goes into every running jail of the machines ticked, or out of them. Names stay in BanviewR. Very large public ranges are refused. API `POST /api/all/ignoreip`; in `GET /api/all/ignoreip`, `you` and `alerts` have a new shape.
+
+### Fixed
+
+- **Cloudflare: changing the jails no longer replaces the token by accident.** Browsers could fill in a saved password in the **New token** field, and saving then stopped the sending. The field now only shows after **Change the token**, and a new token is tried with Cloudflare before it replaces the one in place.
+
 ## [0.63.1] - 2026-12-19
 
 ### Security

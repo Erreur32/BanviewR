@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { auditLog, sessions } from '../db/schema.ts';
+import { auditLog, loginAttempts, sessions } from '../db/schema.ts';
 import { addUser, buildTestApp, pw } from '../test-utils.ts';
 
 const ORIGIN = { host: 'bvr.test', origin: 'http://bvr.test' };
@@ -116,6 +116,40 @@ describe('login', () => {
       Array.from({ length: 12 }, (_, i) => from(`2001:db8:9:9::${i + 1}`, { ...ADMIN, password: pw('wrong') })),
     );
     expect(many.filter((r) => r.json().result.code === 'RATE_LIMITED')).toHaveLength(2);
+  });
+
+  it('counts attempts sent together before checking them: no more than 5 are looked at', async () => {
+    await setupAdmin();
+    const wrong = { ...ADMIN, password: pw('wrong-password') };
+    const codes = await Promise.all(
+      Array.from({ length: 9 }, async () => result(await call('POST', '/api/auth/login', { body: wrong })).code),
+    );
+    expect(codes.filter((c) => c === 'INVALID_CREDENTIALS')).toHaveLength(5);
+    expect(codes.filter((c) => c === 'LOCKED')).toHaveLength(4);
+  });
+
+  it('a sign-in clears the account, never the count of the address, and does not add to it', async () => {
+    await setupAdmin();
+    for (const username of ['admin', 'ghost', 'ghost']) {
+      await call('POST', '/api/auth/login', { body: { username, password: pw('wrong-password') } });
+    }
+    expect(result(await call('POST', '/api/auth/login', { body: ADMIN }))).toMatchObject({ ok: true });
+    const counts = Object.fromEntries(
+      app.db
+        .select()
+        .from(loginAttempts)
+        .all()
+        .map((r) => [r.key, r.count]),
+    );
+    expect(counts).toEqual({ 'ip:127.0.0.1': 3, 'pair:ghost@127.0.0.1': 2, 'user:ghost': 2 });
+  });
+
+  it('gives the fifth attempt back when it is the right one', async () => {
+    await setupAdmin();
+    for (let i = 0; i < 4; i++)
+      await call('POST', '/api/auth/login', { body: { ...ADMIN, password: pw('wrong-password') } });
+    expect(result(await call('POST', '/api/auth/login', { body: ADMIN }))).toMatchObject({ ok: true });
+    expect(result(await call('POST', '/api/auth/login', { body: ADMIN }))).toMatchObject({ ok: true });
   });
 
   it('signing in again replaces the presented session', async () => {

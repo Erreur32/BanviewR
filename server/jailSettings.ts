@@ -37,6 +37,7 @@ export async function changeJailSettings(
   hostId: number,
   jail: string,
   change: JailSettingsChange,
+  notify = true,
 ) {
   // An unknown jail answers NOT_FOUND here, before anything changes
   await host.jail(jail);
@@ -44,7 +45,7 @@ export async function changeJailSettings(
   const { persisted } = await audited(db, caller, { action: 'jail.settings', hostId, target: jail, detail: what }, () =>
     host.setJailSettings(jail, change, callerLabel(caller)),
   );
-  notifyAction(db, caller, { hostId, action: 'changed settings of', target: jail, jail: null });
+  if (notify) notifyAction(db, caller, { hostId, action: 'changed settings of', target: jail, jail: null });
   return { settings: await host.jailSettings(jail), persisted };
 }
 
