@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Failed sign-ins counted before the password or code is checked**, so requests sent together cannot go past the limit. Typing the right password again in a session no longer clears the wrong codes counted for that address.
 - **Wrong agent secrets and codes no longer hold back right ones** sent from the same address: only wrong ones count by address, and each agent has its own limit.
 
+### Fixed
+
+- **Cloudflare: changing the jails no longer replaces the token by accident.** Browsers could fill in a saved password in the **New token** field, and saving then stopped the sending. The field now only shows after **Change the token**, and a new token is tried with Cloudflare before it replaces the one in place.
+
 ## [0.63.1] - 2026-12-19
 
 ### Security

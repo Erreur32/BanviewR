@@ -1874,7 +1874,9 @@
       "zone": "Permission: Zone, Firewall Services, Edit, on this zone only. Never shown again."
     },
     "newToken": "New token",
-    "newTokenHint": "Leave empty to keep the current one.",
+    "newTokenHint": "Tried with Cloudflare first: the current one stays if it is refused.",
+    "changeToken": "Change the token",
+    "keepToken": "Keep the current token",
     "listName": "List name",
     "listNameHint": "Created if missing. Keep it for BanviewR: a list one of your rules allows would let banned addresses in. Lowercase letters, digits and _.",
     "sources": "Bans to send",

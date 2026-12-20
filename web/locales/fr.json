@@ -1874,7 +1874,9 @@
       "zone": "Permission : Zone, Firewall Services, Edit, sur cette zone seulement. Jamais réaffiché."
     },
     "newToken": "Nouveau jeton",
-    "newTokenHint": "Laisser vide pour garder l'actuel.",
+    "newTokenHint": "Essayé d'abord auprès de Cloudflare : l'actuel reste s'il est refusé.",
+    "changeToken": "Changer le jeton",
+    "keepToken": "Garder le jeton actuel",
     "listName": "Nom de la liste",
     "listNameHint": "Créée si elle manque. À réserver à BanviewR : une liste autorisée par une de vos règles laisserait entrer les adresses bannies. Minuscules, chiffres et _.",
     "sources": "Bans à envoyer",

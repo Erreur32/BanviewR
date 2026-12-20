@@ -74,23 +74,26 @@ export const cloudflareRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/cloudflare/:id',
     { config: CHANGE, schema: { params: idParams, body: cloudflarePatch, response: { 200: rowResponse } } },
-    (req) => {
+    async (req) => {
       writable();
-      const { id } = getTarget(req.params.id);
-      const target = db
-        .update(cloudflareTargets)
-        .set({ ...req.body, checkedAt: null })
-        .where(eq(cloudflareTargets.id, id))
-        .returning()
-        .get();
+      const current = getTarget(req.params.id);
+      const { id } = current;
+      const { token } = req.body;
       // The names of what changed, never the token
-      audit(req, {
-        action: 'cloudflare.update',
-        ok: true,
-        target: target.name,
-        detail: Object.entries(req.body)
-          .map(([key, value]) => (key === 'enabled' ? `enabled=${value}` : key))
-          .join(','),
+      const detail = Object.entries(req.body)
+        .map(([key, value]) => (key === 'enabled' ? `enabled=${value}` : key))
+        .join(',');
+      const entry = { action: 'cloudflare.update', target: req.body.name ?? current.name, detail };
+      const target = await audited(db, req, entry, async () => {
+        // Tried first: a wrong one (a password the browser filled in) would replace the one that works
+        if (token) await testTarget({ ...current, token });
+        getTarget(id); // may have been removed meanwhile
+        return db
+          .update(cloudflareTargets)
+          .set({ ...req.body, checkedAt: null })
+          .where(eq(cloudflareTargets.id, id))
+          .returning()
+          .get();
       });
       // A jail taken off: its blocks go without another question
       if (target.enabled) void syncTarget(app, id, req.body.sources !== undefined).catch(() => {});

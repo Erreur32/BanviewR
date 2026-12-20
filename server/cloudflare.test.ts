@@ -15,6 +15,7 @@ let items: Item[];
 let rules: Item[];
 let calls: string[];
 let failing: number | null;
+let validToken: string;
 let nextId = 0;
 
 const answer = (result: unknown, info?: object) =>
@@ -25,9 +26,10 @@ async function fakeCloudflare(url: string | URL | Request, init?: RequestInit) {
   const method = init?.method ?? 'GET';
   const body = init?.body ? JSON.parse(String(init.body)) : undefined;
   calls.push(`${method} ${path}`);
-  if (failing) {
+  const wrong = !new Headers(init?.headers).get('authorization')?.endsWith(` ${validToken}`);
+  if (failing || wrong) {
     const errors = [{ code: 10000, message: 'Authentication error' }];
-    return Response.json({ success: false, errors, result: null }, { status: failing });
+    return Response.json({ success: false, errors, result: null }, { status: failing ?? 400 });
   }
   const base = `/accounts/${ACCOUNT}/rules/lists`;
   if (path === base && method === 'GET') return answer(lists);
@@ -124,6 +126,7 @@ beforeEach(async () => {
   rules = [];
   calls = [];
   failing = null;
+  validToken = TOKEN;
   bans = [];
   offline = false;
   unbanned.length = 0;
@@ -173,6 +176,28 @@ describe('Cloudflare connection', () => {
     expect(await send('POST', `/cloudflare/${id}/test`)).toEqual({ ok: true });
     expect(calls.some((c) => c.startsWith('POST') && c.endsWith('/items'))).toBe(true);
     expect(items).toEqual([]);
+  });
+
+  it('keeps the token that works when the new one is refused', async () => {
+    const id = await connection();
+    const sources = [{ hostId: 1, jails: ['npm-4xx', 'recidive'] }];
+    // What a browser's saved password looks like, filled in on its own
+    const res = await send('PATCH', `/cloudflare/${id}`, { sources, token: 'a-saved-password-fixture' });
+    expect(res).toMatchObject({ ok: false, code: 'UNAVAILABLE' });
+    expect((await rowOf(id)).sources).toEqual([{ hostId: 1, jails: ['npm-4xx'] }]);
+    bans = [ban('198.51.100.1')];
+    await syncTarget(app, id);
+    expect((await rowOf(id)).state).toBe('ok');
+    expect(values()).toEqual(['198.51.100.1']);
+  });
+
+  it('takes a new token once Cloudflare accepts it', async () => {
+    const id = await connection();
+    validToken = 'another_fixture_for_tests';
+    expect(await send('PATCH', `/cloudflare/${id}`, { token: validToken })).toMatchObject({ target: { id } });
+    bans = [ban('198.51.100.1')];
+    await syncTarget(app, id);
+    expect(values()).toEqual(['198.51.100.1']);
   });
 
   it('takes its own blocks back when removed, not the others', async () => {
