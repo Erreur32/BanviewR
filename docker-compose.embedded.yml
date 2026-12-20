@@ -20,7 +20,8 @@ services:
       # The lock: without it the embedded fail2ban never starts
       EMBEDDED_ALLOWED: "true"
     volumes:
-      # BanviewR's database, and the embedded fail2ban in data/fail2ban/ (your jails go in etc/jail.d/)
+      # BanviewR's database, secret.key (opens the two-factor secrets) and the embedded fail2ban in
+      # data/fail2ban/ (your jails go in etc/jail.d/): back up the whole folder
       - ./data:/data
       # Logs the jails read, read-only. /var/log/journal is in there for jails with backend = systemd.
       - /var/log:/var/log:ro

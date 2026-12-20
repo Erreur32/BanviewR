@@ -17,6 +17,9 @@ services:
     environment:
       HOST: 127.0.0.1
       PORT: 3025
+      # Reverse proxy on another machine: HOST above becomes this machine's LAN address, and this the
+      # proxy's, so BanviewR sees the real client addresses
+      # TRUST_PROXY: 192.168.1.10
       # BAN_HISTORY_DAYS: 365
       # MCP_WRITE: "false"
       # Look only, to try BanviewR first: no ban, unban, jail action or blocklist (see README)
@@ -26,6 +29,7 @@ services:
       # Serves the agents' two routes only. Open it to your agents' addresses only.
       # AGENT_TLS_PORT: 3026
     volumes:
+      # The database and secret.key, which opens the two-factor secrets: back up the whole folder
       - ./data:/data
       # fail2ban's socket is root-only: the container runs as root to reach it
       - /var/run/fail2ban:/var/run/fail2ban

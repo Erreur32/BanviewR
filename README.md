@@ -131,7 +131,7 @@ docker compose up -d          # pulls ghcr.io/erreur32/banviewr:latest
 
 Each release `vX.Y.Z` publishes the image for amd64 and arm64, tagged `X.Y.Z`, `X.Y` and `latest`. Pin a version in `docker-compose.yml` to upgrade only when you choose.
 
-Data (database, GeoIP files, blocklist copies) lives in `./data`. Back up that folder to keep accounts, settings and history.
+Data lives in `./data`: the database, GeoIP files, blocklist copies, `secret.key` (opens the two-factor secrets) and `agent-tls` (the certificate pinned agents trust). **Back up the whole folder**, not only `banviewr.db`: without `secret.key`, two-factor codes no longer work. Keep that copy private: it holds the key next to what it opens.
 
 The container runs as root, because fail2ban's socket is root-only. Without `EMBEDDED_ALLOWED=true` it never starts a fail2ban server of its own.
 
@@ -430,7 +430,7 @@ The page holds the same guide, step by step, with links to the right Cloudflare 
 1. **Create the token.** On Cloudflare's [API tokens page](https://dash.cloudflare.com/profile/api-tokens), **Create token**. Under **Policies**, start from scratch with an **Account policy** on your account, and set **Account Filter Lists** to **Edit** (Cloudflare sometimes calls it Account Rule Lists, Write), nothing else. No expiration, or sending stops that day. Copy it right away: it is shown once.
 2. **Add the connection** in BanviewR: the account id (the 32 characters after `dash.cloudflare.com/` in the address of your account home), the token, and one jail to begin with. BanviewR finds the IP list, or creates it. **Test** adds then removes an address no one has (`192.0.2.1`).
 3. **Create the rule** on each domain to protect: **Security, Security rules, Create rule, Custom rules**, then **Edit expression** and paste `ip.src in $banviewr`. Action **Block**, order **First** (a rule before it that lets visits through would get round it), **Deploy**. An address in the list is blocked on every zone that has this rule, and only there.
-4. **Start** the connection. The next day, look for the rule in **Security, Analytics, Events**, then add the other jails with **Edit**.
+4. **Start** the connection. The next day, look for the rule in **Security, Analytics, Events**, then add the other jails with **Edit**. The token stays as it is unless you click **Change the token**; a new one is tried with Cloudflare before it replaces it.
 
 Someone blocked by mistake: **Blocked addresses**, **Unblock** removes the address from Cloudflare and fail2ban. To let everyone through at once, turn the rule off in Cloudflare.
 
@@ -518,7 +518,7 @@ The web dev server proxies `/api` to the server, so only port 5185 needs to be r
 | `HOST`             | `127.0.0.1`                          | Server bind address                                            |
 | `VITE_PORT`        | `5185`                               | Web dev server port                                            |
 | `TRUST_PROXY`      | `loopback`                           | Proxies trusted for `X-Forwarded-*` headers (client IP, HTTPS) |
-| `DATA_DIR`         | `./data`                             | SQLite database (`banviewr.db`)                                |
+| `DATA_DIR`         | `./data`                             | Database (`banviewr.db`), `secret.key` and other app data      |
 | `F2B_SOCKET`       | `/var/run/fail2ban/fail2ban.sock`    | Local fail2ban socket, seeds the first host                    |
 | `F2B_DB`           | `/var/lib/fail2ban/fail2ban.sqlite3` | Local fail2ban database, seeds the first host                  |
 | `F2B_CONF`         | `/etc/fail2ban`                      | Local fail2ban configuration folder, seeds the first host      |
@@ -527,6 +527,7 @@ The web dev server proxies `/api` to the server, so only port 5185 needs to be r
 | `MCP_WRITE`        | `false`                              | Shows the MCP write tools (ban, unban, jail actions)           |
 | `READ_ONLY`        | `false`                              | Look only: nothing changes fail2ban or the firewall            |
 | `BAN_HISTORY_DAYS` | `365`                                | Days of ban history kept, `0` keeps it forever                 |
+| `AGENT_TLS_PORT`   | none                                 | HTTPS port for agents that reach this server by IP             |
 
 ### Embedded mode in development
 
