@@ -52,7 +52,7 @@ try {
   });
   const publicKey = readPublicKey();
   renameSync(made, file);
-  writeFileSync(KEYS, `${JSON.stringify([publicKey], null, 2)}\n`);
+  writeFileSync(KEYS, `${JSON.stringify([publicKey])}\n`);
   writeFileSync(INSTALLER, installer.replace('\nRELEASE_KEYS=""\n', `\nRELEASE_KEYS="${publicKey}"\n`));
 } catch (err) {
   failure = err;

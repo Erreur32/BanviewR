@@ -39,7 +39,7 @@ STATE="/var/lib/banviewr-agent"
 UNIT="/etc/systemd/system/banviewr-agent.service"
 SERVICE="banviewr-agent.service"
 # Public keys that sign releases (Ed25519), the same as server/releaseKeys.json
-RELEASE_KEYS=""
+RELEASE_KEYS="MCowBQYDK2VwAyEAhIJ+PnO3dFlFtzDLuPo0E64udJlX71iWqNlZV7rqekY="
 
 VERSION=""
 CENTRAL=""
