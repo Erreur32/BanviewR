@@ -1,6 +1,16 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -75,6 +85,14 @@ describe('release signature', () => {
     writeFileSync(join(repo, 'server', 'releaseKeys.json'), '[]');
     expect(makeKey().stderr).toContain('exists already');
     expect(readFileSync(keyFile(), 'utf8')).toBe(before);
+  });
+
+  it('leaves nothing behind when the passphrase typed again is another one', () => {
+    const result = run('release-key.mjs', ['--passphrase-stdin'], `${PASS}\nanother-fixture\n`);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('No key made');
+    expect(readdirSync(join(dir, 'keys'))).toEqual([]);
+    expect(readFileSync(join(repo, 'server', 'releaseKeys.json'), 'utf8').trim()).toBe('[]');
   });
 
   it('does not sign with a wrong passphrase, nor with a key agents do not carry', () => {

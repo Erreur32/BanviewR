@@ -28,22 +28,36 @@ mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
 process.umask(0o077);
 const made = `${file}.new`;
 const pass = (option) => (fromStdin ? [option, 'stdin'] : []);
-const stdio = ['inherit', 'pipe', 'inherit'];
+// Ctrl+C stops openssl; this script stays up to remove the unfinished key
+process.on('SIGINT', () => {});
+
+// Read back with the passphrase typed again: a typo shows now, not at the first release
+function readPublicKey() {
+  for (let left = fromStdin ? 0 : 2; ; left--) {
+    try {
+      const args = ['pkey', '-in', made, '-pubout', '-outform', 'DER', ...pass('-passin')];
+      return execFileSync('openssl', args, { stdio: ['inherit', 'pipe', 'pipe'] }).toString('base64');
+    } catch {
+      if (left === 0) throw new Error('the passphrase typed to check the key does not open it');
+      console.error(`Not the passphrase chosen above. Tries left: ${left}`);
+    }
+  }
+}
+
+let failure;
 try {
   if (!fromStdin) console.log('Choose a long passphrase (four random words), typed twice, then once more to check it.');
   execFileSync('openssl', ['genpkey', '-algorithm', 'ed25519', '-aes-256-cbc', '-out', made, ...pass('-pass')], {
-    stdio,
+    stdio: 'inherit',
   });
-  // Read back with the passphrase typed again: a typo shows now, not at the first release
-  const publicKey = execFileSync('openssl', ['pkey', '-in', made, '-pubout', '-outform', 'DER', ...pass('-passin')], {
-    stdio,
-  }).toString('base64');
+  const publicKey = readPublicKey();
   renameSync(made, file);
   writeFileSync(KEYS, `${JSON.stringify([publicKey], null, 2)}\n`);
   writeFileSync(INSTALLER, installer.replace('\nRELEASE_KEYS=""\n', `\nRELEASE_KEYS="${publicKey}"\n`));
-} catch {
-  stop('openssl refused: nothing created');
+} catch (err) {
+  failure = err;
 } finally {
   rmSync(made, { force: true });
 }
+if (failure) stop(`No key made: ${failure.message}`);
 console.log(`Private key: ${file}\nPublic key written in server/releaseKeys.json and scripts/install-agent.sh`);
