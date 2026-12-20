@@ -1963,64 +1963,75 @@
       "before": {
         "short": "Préparer",
         "title": "Avant de commencer",
-        "logs": "Sur la page Cloudflare de BanviewR, vérifier que vos sites notent <b>l'adresse du visiteur</b>. Corriger d'abord ceux en rouge ou en orange.",
-        "list": "Dans Cloudflare, <a>Gérer le compte, Paramètres</a>, puis <b>Listes</b> : l'offre gratuite permet une seule liste personnalisée. Ne pas la créer, BanviewR s'en charge. Si elle est déjà prise, choisir la méthode <b>Règles d'accès IP</b> dans le formulaire : son jeton est différent et il n'y a pas de règle à créer.",
-        "lead": "Deux vérifications qui évitent les mauvaises surprises."
+        "logs": "Sur la page <b>Cloudflare</b> de BanviewR, vérifier que vos sites notent <b>l'adresse du visiteur</b>. Corriger d'abord ceux en <b>rouge</b> ou en <b>orange</b>.",
+        "list": "Dans Cloudflare, ouvrir <a>Gérer le compte, Paramètres</a>, puis <b>Listes</b>. <b>Ne pas créer de liste</b> : BanviewR s'en charge.",
+        "lead": "À vérifier d'abord, pour éviter les mauvaises surprises.",
+        "taken": "L'offre gratuite permet <b>une seule liste</b>. Elle est déjà prise ? Choisir la méthode <b>Règles d'accès IP</b> dans le formulaire de BanviewR : son jeton est différent et il n'y a pas de règle à créer."
       },
       "token": {
         "short": "Créer le jeton",
         "title": "Créer le jeton d'API",
-        "open": "Ouvrir <a>la page des jetons d'API</a>, cliquer sur <b>Créer un jeton</b> et le nommer BanviewR.",
-        "policyAccount": "Sous <b>Politiques</b>, partir de zéro (Start from scratch), puis commencer avec une politique de <b>compte</b> (Account policy). Portée : votre compte.",
-        "policyZone": "Sous <b>Politiques</b>, partir de zéro (Start from scratch), puis commencer avec une politique de <b>zone</b> (Zone policy). Portée : ce domaine seulement.",
+        "open": "Ouvrir <a>la page des jetons d'API</a> et cliquer sur <b>Créer un jeton</b> (Create token). Nom : <b>BanviewR</b>.",
+        "policyAccount": "Sous <b>Politiques</b> (Policies), cliquer sur <b>Partir de zéro</b> (Start from scratch), puis sur la politique de <b>compte</b> (Account policy). Portée : <b>votre compte</b>.",
+        "policyZone": "Sous <b>Politiques</b> (Policies), cliquer sur <b>Partir de zéro</b> (Start from scratch), puis sur la politique de <b>zone</b> (Zone policy). Portée : <b>ce domaine seulement</b>.",
         "permission": {
-          "list": "Chercher « Filter Lists » et mettre <b>Account Filter Lists</b> (Listes de filtrage du compte) sur <b>Modifier</b> (Edit). Cloudflare l'appelle parfois Account Rule Lists, Write. Ne rien cocher d'autre.",
-          "account": "Chercher « Access Rules » et mettre <b>Account Firewall Access Rules</b> sur <b>Modifier</b> (Edit ou Write). Ne rien cocher d'autre.",
-          "zone": "Chercher « Firewall Services » et mettre <b>Firewall Services</b> sur <b>Modifier</b> (Edit ou Write). Ne rien cocher d'autre."
+          "list": "Chercher <b>Filter Lists</b> (ou <b>Rule Lists</b> si rien ne s'affiche) et cocher <b>une seule case</b> :",
+          "account": "Chercher <b>Access Rules</b> et cocher <b>une seule case</b> :",
+          "zone": "Chercher <b>Firewall Services</b> et cocher <b>une seule case</b> :"
         },
-        "expiry": "Expiration : <b>aucune</b>, sinon l'envoi s'arrête ce jour-là. Filtrage d'adresses IP : laisser vide, sauf si ce serveur sort toujours avec la même adresse.",
-        "copy": "Continuer vers le résumé : il ne doit montrer que cette permission. Créer le jeton et le copier tout de suite, il n'est <b>affiché qu'une fois</b>.",
-        "lead": "Il autorise BanviewR à gérer vos blocages chez Cloudflare, et rien d'autre."
+        "expiry": "Expiration : <b>aucune</b> (No expiration). Avec une date, l'envoi s'arrête ce jour-là.",
+        "copy": "Cliquer sur <b>Continuer vers le résumé</b> (Continue to summary) : il ne doit montrer que <b>cette permission</b>. Cliquer ensuite sur <b>Créer un jeton</b>.",
+        "lead": "Il autorise BanviewR à gérer vos blocages chez Cloudflare, et rien d'autre.",
+        "filter": "Filtrage d'adresses IP : <b>laisser vide</b>, sauf si ce serveur sort toujours avec la même adresse.",
+        "once": "<b>Copier le jeton tout de suite</b> : il n'est <b>affiché qu'une fois</b>."
       },
       "connection": {
         "short": "Ajouter la connexion",
         "title": "Ajouter la connexion dans BanviewR",
-        "add": "En haut de la page Cloudflare de BanviewR, cliquer sur <b>+ Ajouter une connexion</b> et y coller le jeton.",
-        "account": "ID du compte : les 32 caractères qui suivent dash.cloudflare.com/ dans l'adresse de <a>l'accueil du compte</a>.",
+        "add": "En haut de la page <b>Cloudflare</b> de BanviewR, cliquer sur <b>+ Ajouter une connexion</b> et <b>coller le jeton</b>.",
+        "account": "<b>ID du compte</b> : les <b>32 caractères</b> qui suivent dash.cloudflare.com/ dans l'adresse de <a>l'accueil du compte</a>.",
         "jail": "Cocher <b>une seule jail</b> pour commencer, par exemple celle de votre serveur web.",
-        "test": "Cliquer sur <b>Ajouter</b>, puis sur <b>Tester</b> : une adresse d'exemple est ajoutée à la liste puis retirée, personne n'est bloqué.",
+        "test": "Cliquer sur <b>Ajouter</b>, puis sur <b>Tester</b>. Une adresse d'exemple est ajoutée puis retirée : <b>personne n'est bloqué</b>.",
         "lead": "Rien n'est envoyé à cette étape.",
-        "zone": "ID de la zone : 32 caractères, en bas de la page d'aperçu du domaine, rubrique API."
+        "zone": "<b>ID de la zone</b> : les <b>32 caractères</b> en bas de la page d'aperçu du domaine, rubrique <b>API</b>."
       },
       "rule": {
         "short": "Créer la règle",
         "title": "Créer la règle de blocage",
-        "open": "Ouvrir <a>Sécurité, Règles de sécurité</a> et choisir le domaine, puis <b>Créer une règle</b>, <b>Règles personnalisées</b> (Custom rules). Nom : BanviewR.",
+        "open": "Ouvrir <a>Sécurité, Règles de sécurité</a> et choisir le domaine. Cliquer sur <b>Créer une règle</b>, puis sur <b>Règles personnalisées</b> (Custom rules). Nom : <b>BanviewR</b>.",
         "expression": "Cliquer sur <b>Modifier l'expression</b> (Edit expression) et coller ce texte :",
         "action": "Action : <b>Bloquer</b> (Block).",
-        "order": "Ordre : <b>en premier</b> (First). Une règle placée avant et qui laisse passer des visites contournerait le blocage.",
-        "deploy": "Vérifier que l'état est <b>Actif</b>, puis <b>Déployer</b>. Refaire la même règle sur chaque autre domaine : sans elle, la liste n'y bloque rien. L'offre gratuite permet 5 règles par domaine.",
-        "lead": "À faire sur chaque domaine à protéger : c'est elle qui bloque les adresses de la liste."
+        "order": "Ordre : <b>en premier</b> (First). Sinon, une règle placée avant pourrait laisser passer le visiteur.",
+        "deploy": "Vérifier que l'état est <b>Actif</b>, puis cliquer sur <b>Déployer</b> (Deploy).",
+        "lead": "À faire sur chaque domaine à protéger : c'est elle qui bloque les adresses de la liste.",
+        "others": "Recommencer sur <b>chaque autre domaine</b> : sans cette règle, la liste n'y <b>bloque rien</b>. L'offre gratuite permet 5 règles par domaine."
       },
       "start": {
         "short": "Démarrer et vérifier",
         "title": "Démarrer et vérifier",
-        "start": "Sur la connexion, cliquer sur <b>Démarrer</b>. Les bans en cours partent en une minute environ, puis les nouveaux tout seuls.",
-        "check": "Le lendemain, ouvrir <a>Sécurité, Analyses</a>, onglet <b>Événements</b>, et chercher la règle BanviewR : les requêtes bloquées y sont (un échantillon seulement avec l'offre gratuite).",
-        "more": "Si tout va bien, ajouter les autres jails avec <b>Modifier</b>. <b>recidive</b>, si vous l'avez, est la plus utile : elle vise ceux qui reviennent.",
+        "start": "Sur la connexion, cliquer sur <b>Démarrer</b>. Les bans en cours partent <b>en une minute environ</b>, puis les nouveaux tout seuls.",
+        "check": "<b>Le lendemain</b>, ouvrir <a>Sécurité, Analyses</a>, onglet <b>Événements</b>, et chercher la règle <b>BanviewR</b> : les requêtes bloquées y sont (un échantillon seulement avec l'offre gratuite).",
+        "more": "Tout va bien ? Ajouter les autres jails avec <b>Modifier</b>. Commencer par <b>recidive</b>, si vous l'avez : elle vise ceux qui reviennent.",
         "lead": "Commencez petit, contrôlez, puis élargissez."
       },
       "mistake": {
         "short": "Débloquer",
         "title": "Quelqu'un est bloqué par erreur ?",
-        "one": "Une adresse : <b>Adresses bloquées</b>, puis <b>Débloquer</b>. Elle est retirée de Cloudflare et de fail2ban.",
-        "all": "Tout le monde, tout de suite : désactiver la règle dans <a>Sécurité, Règles de sécurité</a>. Mettre la connexion en pause ne débloque pas les adresses déjà envoyées.",
+        "one": "<b>Une adresse :</b> ouvrir <b>Adresses bloquées</b> et cliquer sur <b>Débloquer</b>. Elle est retirée de Cloudflare et de fail2ban.",
+        "all": "<b>Tout le monde, tout de suite :</b> désactiver la règle dans <a>Sécurité, Règles de sécurité</a>. <b>Mettre la connexion en pause ne suffit pas</b> : les adresses déjà envoyées restent bloquées.",
         "lead": "Comment revenir en arrière."
       },
       "button": "Mode d'emploi",
       "progress": "Étape {{step}} sur {{total}}",
       "previous": "Précédent",
-      "next": "Suivant"
+      "next": "Suivant",
+      "tick": {
+        "level": "Niveau",
+        "edit": "Modifier (Edit)",
+        "write": "Écrire (Write)",
+        "or": "ou, sous son autre nom",
+        "same": "<b>Edit</b> et <b>Write</b> sont le même droit : cocher celui que Cloudflare affiche. <b>Read</b> (lecture) ne suffit pas."
+      }
     },
     "emptyTitle": "Aucune connexion",
     "ruleOpen": "Règle à créer",

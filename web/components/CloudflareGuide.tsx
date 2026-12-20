@@ -18,6 +18,14 @@ const LINKS = {
 };
 type Action = { id: string; link?: keyof typeof LINKS; extra?: ReactNode };
 
+// What to tick for the token, as Cloudflare writes it: the same right goes by two names, depending on the account
+const LEVELS = ['edit', 'write'] as const;
+const PERMISSIONS: Record<TokenKind, Record<(typeof LEVELS)[number], string>> = {
+  list: { edit: 'Account Filter Lists', write: 'Account Rule Lists' },
+  account: { edit: 'Account Firewall Access Rules', write: 'Account Firewall Access Rules' },
+  zone: { edit: 'Firewall Services', write: 'Firewall Services' },
+};
+
 // Access rules block by themselves: no custom rule to create, nor to turn off
 const stepsOf = (kind: TokenKind): StepId[] =>
   kind === 'list'
@@ -27,14 +35,16 @@ const stepsOf = (kind: TokenKind): StepId[] =>
 function actionsOf(step: StepId, kind: TokenKind, expression: ReactNode): Action[] {
   switch (step) {
     case 'before':
-      return [{ id: 'logs' }, { id: 'list', link: 'lists' }];
+      return kind === 'list' ? [{ id: 'logs' }, { id: 'list', link: 'lists' }, { id: 'taken' }] : [{ id: 'logs' }];
     case 'token':
       return [
         { id: 'open', link: 'tokens' },
         { id: kind === 'zone' ? 'policyZone' : 'policyAccount' },
-        { id: `permission.${kind}` },
+        { id: `permission.${kind}`, extra: <ToTick kind={kind} /> },
         { id: 'expiry' },
+        { id: 'filter' },
         { id: 'copy' },
+        { id: 'once' },
       ];
     case 'connection':
       return [
@@ -50,6 +60,7 @@ function actionsOf(step: StepId, kind: TokenKind, expression: ReactNode): Action
         { id: 'action' },
         { id: 'order' },
         { id: 'deploy' },
+        { id: 'others' },
       ];
     case 'start':
       return [{ id: 'start' }, { id: 'check', link: 'events' }, { id: 'more' }];
@@ -75,6 +86,33 @@ function ActionText({ path, link }: Readonly<{ path: string; link?: keyof typeof
         ),
       }}
     />
+  );
+}
+
+// The one box to tick, shown as in Cloudflare: lost in a sentence, its level was easy to miss
+function ToTick({ kind }: Readonly<{ kind: TokenKind }>) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2 rounded-md border border-accent/40 bg-accent/10 p-3">
+      {LEVELS.map((level, i) => (
+        <div key={level}>
+          {i > 0 && <p className="mb-2 text-xs">{t('cloudflare.guide.tick.or')}</p>}
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span aria-hidden="true" className="text-accent">
+              ☑
+            </span>
+            <strong className="font-semibold text-text">{PERMISSIONS[kind][level]}</strong>
+            <span>{t('cloudflare.guide.tick.level')}</span>
+            <strong className="whitespace-nowrap rounded bg-accent-strong px-2 py-0.5 font-semibold text-on-accent">
+              {t(`cloudflare.guide.tick.${level}`)}
+            </strong>
+          </p>
+        </div>
+      ))}
+      <p className="border-t border-border pt-2">
+        <ActionText path="tick.same" />
+      </p>
+    </div>
   );
 }
 
