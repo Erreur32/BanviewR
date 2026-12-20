@@ -1697,47 +1697,80 @@
   },
   "allowlist": {
     "title": "Allow lists",
-    "intro": "Addresses and networks fail2ban never bans (ignoreip), on every instance side by side. Their identity comes from the local GeoIP files and Cloudflare's published list, bundled: no address is sent anywhere. To add or remove an entry, open its jail.",
-    "youEverywhere": "Your address ({{ip}}) is allowed on every instance.",
-    "alertsTitle_one": "To look at ({{count}})",
-    "alertsTitle_other": "To look at ({{count}})",
-    "alert": {
-      "youNowhere": "your address is allowed nowhere ({{hosts}}): a typo could ban you.",
-      "youPartial": "your address is not allowed on {{hosts}}: you can ban yourself there.",
-      "localPartial": "local network missing from the allow list of {{hosts}}.",
-      "provider": "known provider allowed on {{hosts}}: nothing coming through it is ever banned.",
-      "wide": "large public range allowed on {{hosts}}: a big part of the Internet is never banned."
-    },
+    "intro": "The addresses fail2ban never bans, on all your machines.",
+    "add": "+ Add an address",
+    "search": "Search an address, a name",
+    "empty": "No address matches.",
+    "none": "No address is allowed.",
     "unread": "allow list not read ({{error}})",
-    "search": "Search an address, a provider",
-    "onlyDiff": "Only differences between instances",
-    "empty": "No entry.",
-    "identity": "Identity",
-    "absent": "Not on this instance",
-    "someJails_one": "{{count}} jail",
-    "someJails_other": "{{count}} jails",
-    "wideBadge": "very wide",
+    "you": {
+      "title": "Are you safe?",
+      "state": {
+        "safe": "Safe",
+        "exposed": "Not safe",
+        "unknown": "To be told"
+      },
+      "safe": "This machine will not ban you.",
+      "exposedLocal": "A mistyped password could ban you there.",
+      "exposedRemote": "A mistyped password could ban your public address there.",
+      "unknown": "This machine is outside your network: it sees you with your public address. Open that address in the list and tick \"This is my public address\", or add it.",
+      "allowed": "allowed",
+      "missing": "not allowed",
+      "optional": "not allowed, only matters if you reach this machine through the Internet",
+      "fix": "Allow {{entry}}",
+      "mark": "Give my address"
+    },
+    "group": {
+      "public": "Public addresses",
+      "local": "Local networks",
+      "cloudflare": "Cloudflare",
+      "dns": "Host names"
+    },
+    "groupHint": {
+      "public": "Home, office, servers: worth a look now and then.",
+      "local": "Never seen on the Internet.",
+      "cloudflare": "Expected: these are its proxies. Banning them would cut off all your visitors.",
+      "dns": "fail2ban looks up the address behind this name."
+    },
+    "count_one": "{{count}} address",
+    "count_other": "{{count}} addresses",
+    "mine": "my address",
+    "partial": "{{name}}: {{count}} of {{total}} jails",
+    "alert": {
+      "provider": "Whole network of {{provider}}: nothing coming from it is banned.",
+      "wide": "Very large range: a big part of the Internet is never banned."
+    },
     "kind": {
-      "loopback": "loopback",
+      "loopback": "the machine itself",
       "private": "private network",
       "linkLocal": "link-local",
-      "cgnat": "CGNAT (Tailscale)",
-      "ula": "IPv6 local",
+      "cgnat": "Tailscale or carrier (CGNAT)",
+      "ula": "IPv6 private network",
       "public": "public",
-      "dns": "DNS name"
+      "dns": "host name"
     },
-    "size": "{{size}} addresses",
-    "alertShort": {
-      "localPartial": "missing on {{hosts}}",
-      "provider": "whole provider",
-      "wide": "range too wide"
+    "edit": "Edit",
+    "form": {
+      "addTitle": "Allow an address",
+      "editTitle": "Edit {{entry}}",
+      "entry": "Address or network",
+      "entryHint": "For example 203.0.113.7, or 192.168.1.0/24 for a whole network.",
+      "name": "Name",
+      "nameHint": "To find your way: Home, Office... Kept in BanviewR only.",
+      "mine": "This is my public address (my router's)",
+      "hosts": "Machines",
+      "hostsHint": "In every running jail of each machine ticked.",
+      "partialHint": "today {{count}} of {{total}} jails",
+      "cannot": "cannot be changed from here",
+      "removeWarn": "Taken out of {{hosts}}: fail2ban will be able to ban it again.",
+      "perJail": "Each jail changed then keeps its own list: a change to [DEFAULT] in jail.local no longer applies to it.",
+      "refused": "Address refused: check how it is written. A very large range (a big part of the Internet) or a host name cannot be added."
     },
-    "alertFilter": {
-      "localPartial": "Local networks missing",
-      "provider": "Whole providers",
-      "wide": "Ranges too wide",
-      "all": "Show all"
-    }
+    "done_one": "{{name}}: {{count}} jail changed",
+    "done_other": "{{name}}: {{count}} jails changed",
+    "notKept": "{{name}}: applied, but lost at fail2ban's next reload",
+    "failed": "{{name}}: {{error}}",
+    "saved": "Saved"
   },
   "updates": {
     "title": "Updates",

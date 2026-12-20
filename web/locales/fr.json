@@ -1697,47 +1697,80 @@
   },
   "allowlist": {
     "title": "Listes blanches",
-    "intro": "Les adresses et réseaux que fail2ban ne bannit jamais (ignoreip), sur toutes les instances côte à côte. L'identité vient des bases GeoIP locales et de la liste publiée par Cloudflare, embarquée : aucune adresse n'est envoyée ailleurs. Pour ajouter ou retirer une entrée, ouvre la jail concernée.",
-    "youEverywhere": "Ton adresse ({{ip}}) est en liste blanche sur toutes les instances.",
-    "alertsTitle_one": "À regarder ({{count}})",
-    "alertsTitle_other": "À regarder ({{count}})",
-    "alert": {
-      "youNowhere": "ton adresse n'est en liste blanche nulle part ({{hosts}}) : une erreur de saisie pourrait te bannir toi-même.",
-      "youPartial": "ton adresse n'est pas en liste blanche sur {{hosts}} : tu peux t'y bannir toi-même.",
-      "localPartial": "réseau local absent de la liste blanche de {{hosts}}.",
-      "provider": "fournisseur connu en liste blanche sur {{hosts}} : tout ce qui passe par lui n'est jamais banni.",
-      "wide": "grande plage publique en liste blanche sur {{hosts}} : une large part d'Internet n'est jamais bannie."
-    },
+    "intro": "Les adresses que fail2ban ne bannit jamais, sur toutes tes machines.",
+    "add": "+ Ajouter une adresse",
+    "search": "Chercher une adresse, un nom",
+    "empty": "Aucune adresse ne correspond.",
+    "none": "Aucune adresse en liste blanche.",
     "unread": "liste blanche non lue ({{error}})",
-    "search": "Chercher une adresse, un fournisseur",
-    "onlyDiff": "Seulement les différences entre instances",
-    "empty": "Aucune entrée.",
-    "identity": "Identité",
-    "absent": "Absente de cette instance",
-    "someJails_one": "{{count}} jail",
-    "someJails_other": "{{count}} jails",
-    "wideBadge": "très large",
+    "you": {
+      "title": "Es-tu protégé ?",
+      "state": {
+        "safe": "Protégé",
+        "exposed": "Pas protégé",
+        "unknown": "À préciser"
+      },
+      "safe": "Cette machine ne te bannira pas.",
+      "exposedLocal": "Une erreur de mot de passe pourrait t'y bannir.",
+      "exposedRemote": "Une erreur de mot de passe pourrait y bannir ton adresse publique.",
+      "unknown": "Cette machine est hors de ton réseau : elle te voit avec ton adresse publique. Ouvre-la dans la liste et coche « C'est mon adresse publique », ou ajoute-la.",
+      "allowed": "autorisée",
+      "missing": "non autorisée",
+      "optional": "non autorisée, utile seulement si tu passes par Internet pour joindre cette machine",
+      "fix": "Autoriser {{entry}}",
+      "mark": "Indiquer mon adresse"
+    },
+    "group": {
+      "public": "Adresses publiques",
+      "local": "Réseaux locaux",
+      "cloudflare": "Cloudflare",
+      "dns": "Noms de domaine"
+    },
+    "groupHint": {
+      "public": "Maison, bureau, serveurs : à vérifier de temps en temps.",
+      "local": "Jamais visibles sur Internet.",
+      "cloudflare": "Normal : ce sont ses serveurs relais. Les bannir couperait tous tes visiteurs.",
+      "dns": "fail2ban cherche l'adresse derrière ce nom."
+    },
+    "count_one": "{{count}} adresse",
+    "count_other": "{{count}} adresses",
+    "mine": "mon adresse",
+    "partial": "{{name}} : {{count}} jail sur {{total}}",
+    "alert": {
+      "provider": "Réseau entier de {{provider}} : rien de ce qui en vient n'est banni.",
+      "wide": "Très grande plage : une large part d'Internet n'est jamais bannie."
+    },
     "kind": {
-      "loopback": "boucle locale",
+      "loopback": "la machine elle-même",
       "private": "réseau privé",
       "linkLocal": "lien local",
-      "cgnat": "CGNAT (Tailscale)",
-      "ula": "IPv6 locale",
+      "cgnat": "Tailscale ou opérateur (CGNAT)",
+      "ula": "réseau privé IPv6",
       "public": "publique",
-      "dns": "nom DNS"
+      "dns": "nom de domaine"
     },
-    "size": "{{size}} adresses",
-    "alertShort": {
-      "localPartial": "absent de {{hosts}}",
-      "provider": "fournisseur entier",
-      "wide": "plage trop large"
+    "edit": "Modifier",
+    "form": {
+      "addTitle": "Autoriser une adresse",
+      "editTitle": "Modifier {{entry}}",
+      "entry": "Adresse ou réseau",
+      "entryHint": "Par exemple 203.0.113.7, ou 192.168.1.0/24 pour tout un réseau.",
+      "name": "Nom",
+      "nameHint": "Pour t'y retrouver : Maison, Bureau... Gardé dans BanviewR seulement.",
+      "mine": "C'est mon adresse publique (celle de ma box)",
+      "hosts": "Machines",
+      "hostsHint": "Dans toutes les jails actives de chaque machine cochée.",
+      "partialHint": "aujourd'hui {{count}} jail sur {{total}}",
+      "cannot": "pas modifiable d'ici",
+      "removeWarn": "Retirée de {{hosts}} : fail2ban pourra de nouveau la bannir.",
+      "perJail": "Chaque jail modifiée garde ensuite sa propre liste : un changement dans [DEFAULT] de jail.local ne s'y applique plus.",
+      "refused": "Adresse refusée : vérifie l'écriture. Une très grande plage (une large part d'Internet) ou un nom de domaine ne peut pas être ajouté."
     },
-    "alertFilter": {
-      "localPartial": "Réseaux locaux manquants",
-      "provider": "Fournisseurs entiers",
-      "wide": "Plages trop larges",
-      "all": "Tout afficher"
-    }
+    "done_one": "{{name}} : {{count}} jail modifiée",
+    "done_other": "{{name}} : {{count}} jails modifiées",
+    "notKept": "{{name}} : appliqué, mais perdu au prochain rechargement de fail2ban",
+    "failed": "{{name}} : {{error}}",
+    "saved": "Enregistré"
   },
   "updates": {
     "title": "Mises à jour",

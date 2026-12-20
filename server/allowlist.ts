@@ -1,8 +1,15 @@
-import type { AllowAlert, AllowCompare, AllowInfo } from '../shared/allowlist.ts';
+import { eq } from 'drizzle-orm';
+import type { AllowAlert, AllowCompare, AllowInfo, AllowYou } from '../shared/allowlist.ts';
 import type { IgnoreOverview } from '../shared/fail2ban.ts';
+import type { Caller } from './audit.ts';
+import type { Fail2banConnector } from './connectors/connector.ts';
+import type { Db } from './db/index.ts';
+import { allowNames } from './db/schema.ts';
 import type { Locate } from './geoip.ts';
 import { formatRange, type IpRange, ipRange, MAX_BITS, overlaps } from './ipRange.ts';
+import { changeJailSettings, ignoreOverview } from './jailSettings.ts';
 import known from './knownRanges.json' with { type: 'json' };
+import { notifyAction } from './notifications.ts';
 
 const parse = (list: string[]) => list.map((text) => ipRange(text) as IpRange);
 const within = (inner: IpRange, outer: IpRange) =>
@@ -13,6 +20,7 @@ const within = (inner: IpRange, outer: IpRange) =>
 const LOCAL_KINDS = ['loopback', 'private', 'linkLocal', 'cgnat', 'ula'] as const;
 const LOCAL = LOCAL_KINDS.map((kind) => [kind, parse(known[kind])] as const);
 const CLOUDFLARE = parse(known.cloudflare);
+const localKind = (range: IpRange) => LOCAL.find(([, ranges]) => ranges.some((r) => within(range, r)))?.[0];
 
 export function isCloudflare(ip: string) {
   const range = ipRange(ip);
@@ -47,8 +55,8 @@ export function allowInfo(entry: string, locate: Locate): AllowInfo {
     return { kind: 'dns', version: null, bits: null, provider: null, asn: null, org: null, country: null, wide: false };
   }
   const base = { version: range.version, bits: range.bits };
-  const local = LOCAL.find(([, ranges]) => ranges.some((r) => within(range, r)));
-  if (local) return { ...base, kind: local[0], provider: null, asn: null, org: null, country: null, wide: false };
+  const local = localKind(range);
+  if (local) return { ...base, kind: local, provider: null, asn: null, org: null, country: null, wide: false };
   // The owner of its first address: a network's owner is that of its addresses
   const geo = locate(formatRange({ ...range, bits: MAX_BITS[range.version] }));
   const asn = geo?.asn ?? null;
@@ -70,12 +78,34 @@ export type HostAllowList = {
   name: string;
   overview: IgnoreOverview | null;
   error: string | null;
+  // Where its agent connects from, null for an instance on this machine
+  agentIp?: string | null;
 };
 
-// Every instance's allow list side by side, and what to look at
-export function compareAllowLists(lists: HostAllowList[], callerIp: string, locate: Locate): AllowCompare {
+export type AllowName = { entry: string; name: string; mine: boolean };
+type Entry = AllowCompare['entries'][number];
+
+// One form per address or network, whoever wrote it: fail2ban, a person, the names table
+export const allowKey = (entry: string) => {
+  const range = ipRange(entry);
+  return range ? formatRange(range) : entry.toLowerCase();
+};
+
+const isPublic = (ip: string | null | undefined) => {
+  const range = ip ? ipRange(ip) : null;
+  return range !== null && !localKind(range);
+};
+
+// Every instance's allow list side by side, whether the reader is safe on each, and what to look at
+export function compareAllowLists(
+  lists: HostAllowList[],
+  callerIp: string,
+  locate: Locate,
+  names: AllowName[] = [],
+): AllowCompare {
   const read = lists.filter((l): l is HostAllowList & { overview: IgnoreOverview } => l.overview !== null);
-  const byEntry = new Map<string, AllowCompare['entries'][number]['on']>();
+  const named = new Map(names.map((n) => [n.entry, n]));
+  const byEntry = new Map<string, Entry['on']>();
   for (const { hostId, overview } of read) {
     for (const { entry, jails } of overview.entries) {
       const on = byEntry.get(entry) ?? [];
@@ -84,22 +114,13 @@ export function compareAllowLists(lists: HostAllowList[], callerIp: string, loca
     }
   }
   const entries = [...byEntry]
-    .map(([entry, on]) => ({ entry, info: allowInfo(entry, locate), on }))
+    .map(([entry, on]) => {
+      const known = named.get(allowKey(entry));
+      return { entry, info: allowInfo(entry, locate), name: known?.name ?? '', mine: known?.mine ?? false, on };
+    })
     .sort((a, b) => b.on.length - a.on.length || (a.entry < b.entry ? -1 : 1));
 
-  // Whether an instance never bans this range: one of its entries holds it whole
-  const ranges = new Map(read.map(({ hostId, overview }) => [hostId, overview.entries.map((e) => ipRange(e.entry))]));
-  const holds = (hostId: number, range: IpRange) =>
-    (ranges.get(hostId) ?? []).some((r) => r !== null && within(range, r));
-
-  const readIds = read.map((l) => l.hostId);
-  const caller = ipRange(callerIp);
-  const coveredOn = caller ? readIds.filter((id) => holds(id, caller)) : [];
-  const notCoveredOn = readIds.filter((id) => !coveredOn.includes(id));
-  const alerts = [
-    ...youAlerts(callerIp, caller !== null && readIds.length > 0, coveredOn, notCoveredOn),
-    ...entries.flatMap((e) => entryAlerts(e, readIds, holds)),
-  ];
+  const mine = names.filter((n) => n.mine).map((n) => n.entry);
   return {
     hosts: lists.map(({ hostId, name, overview, error }) => ({
       hostId,
@@ -108,32 +129,114 @@ export function compareAllowLists(lists: HostAllowList[], callerIp: string, loca
       error,
     })),
     entries,
-    you: { ip: callerIp, coveredOn, notCoveredOn },
-    alerts,
+    ip: callerIp,
+    you: read.map((l) => youOn(l, callerIp, mine, entries)),
+    alerts: entries.flatMap(entryAlerts),
   };
 }
 
-// The reader's own address: allowed nowhere, or on some instances only
-function youAlerts(ip: string, known: boolean, coveredOn: number[], notCoveredOn: number[]): AllowAlert[] {
-  if (!known) return [];
-  if (coveredOn.length === 0) return [{ kind: 'youNowhere', entry: ip, hostIds: notCoveredOn }];
-  return notCoveredOn.length > 0 ? [{ kind: 'youPartial', entry: ip, hostIds: notCoveredOn }] : [];
+// A machine outside the local network sees the reader's public address, one inside sees the address
+// BanviewR sees. The public one is shown there too: it matters for sites reached through the Internet.
+function youOn(
+  { hostId, overview, agentIp }: HostAllowList & { overview: IgnoreOverview },
+  callerIp: string,
+  mine: string[],
+  entries: Entry[],
+): AllowYou {
+  const remote = !isPublic(callerIp) && isPublic(agentIp);
+  // Every jail leaves it alone, through one entry or several
+  const allowed = (address: string) => {
+    const range = ipRange(address);
+    if (!range || overview.jails.length === 0) return false;
+    const holding = overview.entries.filter((e) => {
+      const r = ipRange(e.entry);
+      return r !== null && within(range, r);
+    });
+    const covered = new Set(holding.flatMap((e) => e.jails));
+    return overview.jails.every((jail) => covered.has(jail));
+  };
+  const addresses = [
+    ...(remote ? [] : [{ address: callerIp, allowed: allowed(callerIp), needed: true }]),
+    ...mine
+      .filter((address) => address !== callerIp)
+      .map((address) => ({ address, allowed: allowed(address), needed: remote })),
+  ];
+  const missing = addresses.find((a) => a.needed && !a.allowed);
+  let state: AllowYou['state'] = missing ? 'exposed' : 'safe';
+  if (!addresses.some((a) => a.needed)) state = 'unknown';
+  return {
+    hostId,
+    remote,
+    state,
+    addresses,
+    suggest: missing ? (localNetworkOf(missing.address, entries) ?? missing.address) : null,
+  };
 }
 
-// One entry: a local network missing on some instances, a whole provider, a large public range
-function entryAlerts(
-  { entry, info, on }: AllowCompare['entries'][number],
-  readIds: number[],
-  holds: (hostId: number, range: IpRange) => boolean,
-): AllowAlert[] {
-  const alerts: AllowAlert[] = [];
-  const range = ipRange(entry);
-  if (range && ['private', 'cgnat', 'ula'].includes(info.kind)) {
-    const missing = readIds.filter((id) => !holds(id, range));
-    if (missing.length > 0) alerts.push({ kind: 'localPartial', entry, hostIds: missing });
+// The smallest local network another instance already allows around this address: the same choice
+// made again, rather than one address that DHCP may change
+function localNetworkOf(address: string, entries: Entry[]) {
+  const range = ipRange(address);
+  if (!range) return null;
+  const around = entries.flatMap(({ entry, info }) => {
+    const r = ipRange(entry);
+    return r && info.kind !== 'public' && within(range, r) ? [{ entry, bits: r.bits }] : [];
+  });
+  return around.sort((a, b) => b.bits - a.bits)[0]?.entry ?? null;
+}
+
+// Cloudflare's ranges are its proxies: banning one would cut off every visitor behind it, so they
+// belong in an allow list. One address at an operator is a server somebody rents, not the operator.
+function entryAlerts({ entry, info, on }: Entry): AllowAlert[] {
+  const hostIds = on.map((o) => o.hostId);
+  if (info.version === null || info.bits === null || info.provider === 'Cloudflare') return [];
+  if (info.provider && info.bits < (info.version === 4 ? 32 : 64)) return [{ kind: 'provider', entry, hostIds }];
+  return info.wide ? [{ kind: 'wide', entry, hostIds }] : [];
+}
+
+export const listAllowNames = (db: Db): AllowName[] =>
+  db.select({ entry: allowNames.entry, name: allowNames.name, mine: allowNames.mine }).from(allowNames).all();
+
+// Nothing to remember: no row
+export function setAllowName(db: Db, { entry, name, mine }: AllowName) {
+  const key = allowKey(entry);
+  if (!name && !mine) {
+    db.delete(allowNames).where(eq(allowNames.entry, key)).run();
+    return;
   }
-  const where = on.map((o) => o.hostId);
-  if (info.provider) alerts.push({ kind: 'provider', entry, hostIds: where });
-  else if (info.wide) alerts.push({ kind: 'wide', entry, hostIds: where });
-  return alerts;
+  db.insert(allowNames)
+    .values({ entry: key, name, mine })
+    .onConflictDoUpdate({ target: allowNames.entry, set: { name, mine } })
+    .run();
+}
+
+// Puts an entry in every running jail of an instance, or takes it out of them, one jail after the
+// other: each is audited, jails already as asked are left alone. Returns the jails changed.
+export async function changeAllowed(
+  db: Db,
+  caller: Caller,
+  host: Fail2banConnector,
+  { hostId, entry, action }: { hostId: number; entry: string; action: 'add' | 'remove' },
+) {
+  const key = allowKey(entry);
+  const { jails, entries } = await ignoreOverview(host, '127.0.0.1');
+  // As fail2ban writes it: what it must be given to take it out
+  const held = entries.filter((e) => allowKey(e.entry) === key);
+  const has = (jail: string) => held.filter((e) => e.jails.includes(jail)).map((e) => e.entry);
+  const todo = jails.filter((jail) => has(jail).length > 0 === (action === 'remove'));
+  let persisted = true;
+  for (const jail of todo) {
+    const change = action === 'add' ? { ignoreipAdd: [key] } : { ignoreipRemove: has(jail) };
+    const done = await changeJailSettings(db, caller, host, hostId, jail, change, false);
+    persisted &&= done.persisted;
+  }
+  if (todo.length > 0) {
+    notifyAction(db, caller, {
+      hostId,
+      action: action === 'add' ? 'allowed' : 'stopped allowing',
+      target: key,
+      jail: null,
+    });
+  }
+  return { jails: todo.length, persisted };
 }

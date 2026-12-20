@@ -10,6 +10,7 @@
     "predev": "lsof -ti:3025 2>/dev/null | xargs -r kill -9; lsof -ti:5185 2>/dev/null | xargs -r kill -9; true",
     "dev": "concurrently --kill-others -n server,web -c blue,green \"npm run dev:server\" \"npm run dev:web\"",
     "dev:web": "vite",
+    "dev:demo": "concurrently --kill-others -n demo,web -c magenta,green \"tsx scripts/dev-demo.ts\" \"npm run dev:web\"",
     "dev:embedded": "bash scripts/dev-embedded.sh",
     "dev:server": "cross-env NODE_ENV=development tsx watch --clear-screen=false server/index.ts",
     "build": "vite build",

@@ -214,7 +214,14 @@ Only counts leave the machine: no log line, address or user name. Through an age
 
 Each jail has its page (click its name on the Jails page): bans now and **Unban all**, `bantime`, `findtime` and `maxretry`, incremental bans (`bantime.increment`, `bantime.factor`, `bantime.maxtime`, shown when fail2ban knows them) and `usedns`, the allow list (`ignoreip`), and a filter test that runs pasted log lines through the jail's filter, or a failregex of your own, with `fail2ban-regex`. Settings and the allow list are for admins, the rest for operators too; every change goes to the audit log.
 
-**Allow lists across instances.** **Allow lists** in the menu puts the `ignoreip` entries of every instance you may see side by side: one row per address or network, one column per instance (all its jails, or how many), with what the entry is: loopback, private network, CGNAT (Tailscale), IPv6 local, DNS name, or a public address with its owner (organisation, AS number, country) from the local GeoIP files. Cloudflare is recognised from its published ranges, bundled in BanviewR, and other operators (Google, AWS, Microsoft, OVHcloud, Hetzner, DigitalOcean, Akamai, Fastly, Oracle, Scaleway, Meta) from their AS number: no address is sent anywhere. Alerts, on the entry's row and counted above the table (a click on a counter shows only those entries): your own address allowed on some instances only (you could ban yourself on the others) or nowhere, a local network missing from some instances, a whole provider allowed (anything coming through Cloudflare is never banned), a public range larger than a /16 (IPv4) or a /32 (IPv6). **Only differences** hides the entries set everywhere. Read only: entries are added and removed on each jail's page. `GET /api/all/ignoreip` (`read`, filtered to the instances a token may see).
+**Allow lists across instances.** **Allow lists** in the menu answers one question first, machine by machine: would fail2ban ban you there?
+
+- A machine on your network sees your local address. One whose agent connects from the Internet sees your **public** address: tick **This is my public address** on it once, and BanviewR checks that one there.
+- A button allows what is missing: the local network another instance already allows, or else your address.
+
+Below, every `ignoreip` entry of the instances you may see, grouped: public addresses, local networks, Cloudflare (its proxies, expected there), host names. Each shows its owner (organisation, country) from the local GeoIP files, and the machines holding it; no address is sent anywhere. Only a whole network of a known operator, or a public range larger than a /16 (IPv4) or a /32 (IPv6), raises an alert.
+
+Admins can name an entry (Home, Office: kept in BanviewR only), allow it on several machines at once, or take it out. It goes into every running jail of each machine, and each of those jails then keeps its own list: a later change to `[DEFAULT]` in `jail.local` no longer applies to it. Very large public ranges are refused. API: `GET /api/all/ignoreip` (`read`, filtered to the instances a token may see) and `POST /api/all/ignoreip` (`admin`).
 
 Changes apply at once through fail2ban's socket. To keep them when fail2ban reloads or restarts, BanviewR also writes them to its own drop-in, `jail.d/zz-banviewr.local`, read last by fail2ban; it never touches `jail.conf`, `jail.local` or your other files. Remove a line from the file, or the file, to go back to your own settings. Through an agent, see [Agent mode](#agent-mode) (`AGENT_CONFIG`).
 
@@ -534,6 +541,7 @@ The web dev server proxies `/api` to the server, so only port 5185 needs to be r
 The embedded fail2ban only starts inside a container (`/.dockerenv`) with `EMBEDDED_ALLOWED=true`, and never next to a host fail2ban. Never run fail2ban on the development machine itself: use the dev container, which has its own network namespace (`NET_ADMIN` and `NET_RAW`, no host network), so its bans and firewall rules stay inside it.
 
 ```bash
+npm run dev:demo                # real server and pages, made-up machines: no fail2ban needed, login from TEST_LOGIN_* in .env
 npm run dev:embedded -- start   # BanviewR from this checkout, embedded mode allowed, on 127.0.0.1:3027
 npm run dev:embedded -- logs
 npm run dev:embedded -- stop    # removes the container, data-dev/ is kept

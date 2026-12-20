@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Failed sign-ins counted before the password or code is checked**, so requests sent together cannot go past the limit. Typing the right password again in a session no longer clears the wrong codes counted for that address.
 - **Wrong agent secrets and codes no longer hold back right ones** sent from the same address: only wrong ones count by address, and each agent has its own limit.
 
+### Changed
+
+- **Allow lists page, made again.** It opens on one question, machine by machine: would fail2ban ban you? A machine outside your network is judged on your public address (tick **This is my public address** on it once), no longer on your local one, and a button allows what is missing. Below, addresses are grouped (public, local, Cloudflare, host names), with cards that fit a phone, the operator's logo or colour and the country's flag (bundled, nothing is fetched). Cloudflare's ranges and local networks missing somewhere no longer raise alerts.
+- **Allow, name or remove an address on several machines at once**, from that page (admins): it goes into every running jail of the machines ticked, or out of them. Names stay in BanviewR. Very large public ranges are refused. API `POST /api/all/ignoreip`; in `GET /api/all/ignoreip`, `you` and `alerts` have a new shape.
+
 ### Fixed
 
 - **Cloudflare: changing the jails no longer replaces the token by accident.** Browsers could fill in a saved password in the **New token** field, and saving then stopped the sending. The field now only shows after **Change the token**, and a new token is tried with Cloudflare before it replaces the one in place.

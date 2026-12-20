@@ -92,6 +92,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       const values = presence
         ? {
             ...seen,
+            lastIp: presence.ip,
             version: presence.version,
             writeEnabled: presence.write,
             runtime: presence.runtime,

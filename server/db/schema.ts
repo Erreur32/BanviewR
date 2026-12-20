@@ -120,6 +120,8 @@ export const agents = sqliteTable('agents', {
   enrollExpiresAt: integer('enroll_expires_at', { mode: 'timestamp' }),
   enrolledAt: integer('enrolled_at', { mode: 'timestamp' }),
   lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }),
+  // Where it last connected from: a public address means a machine outside the local network
+  lastIp: text('last_ip'),
   // Last version and write switch the agent announced
   version: text('version'),
   writeEnabled: integer('write_enabled', { mode: 'boolean' }).notNull().default(false),
@@ -467,3 +469,12 @@ export const cloudflareEntries = sqliteTable(
   },
   (t) => [uniqueIndex('cloudflare_entries_entry').on(t.targetId, t.entry)],
 );
+
+// Names given to allow list entries (ignoreip), which fail2ban cannot hold. entry: as formatRange writes it.
+export const allowNames = sqliteTable('allow_names', {
+  entry: text('entry').primaryKey(),
+  name: text('name').notNull().default(''),
+  // A public address of the people using this BanviewR: what a remote machine sees them with
+  mine: integer('mine', { mode: 'boolean' }).notNull().default(false),
+  createdAt: createdAt(),
+});

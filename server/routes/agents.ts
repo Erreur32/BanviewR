@@ -246,7 +246,7 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
     (socket, req) => {
       const agent = connecting.get(req);
       if (!agent) return socket.close(4001, 'Unknown agent');
-      app.agents.accept(agent.hostId, socket, () => hostOfSecret(agent.secretHash) === agent.hostId);
+      app.agents.accept(agent.hostId, req.ip, socket, () => hostOfSecret(agent.secretHash) === agent.hostId);
     },
   );
 };
