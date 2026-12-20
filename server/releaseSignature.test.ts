@@ -38,9 +38,9 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const PASS = 'four-words-fixture';
 const keyFile = () => join(dir, 'keys', 'banviewr.key');
-const run = (script: string, args: string[], input = '', key = keyFile()) =>
+const run = (script: string, args: string[], input = '', key = keyFile(), passFile = '') =>
   spawnSync(process.execPath, [join(repo, 'scripts', script), ...args], {
-    env: { ...process.env, AGENT_SIGNING_KEY: key },
+    env: { ...process.env, AGENT_SIGNING_KEY: key, AGENT_SIGNING_PASS_FILE: passFile },
     encoding: 'utf8',
     input,
   });
@@ -103,6 +103,19 @@ describe('release signature', () => {
     writeFileSync(stranger, privateKey.export({ type: 'pkcs8', format: 'pem' }));
     expect(signSums(PASS, stranger).stderr).toContain('would refuse');
     expect(existsSync(join(dir, 'SHA256SUMS.sig'))).toBe(false);
+  });
+
+  it('signs with the passphrase kept in a file, and not with a wrong one', () => {
+    expect(makeKey().status).toBe(0);
+    const passFile = join(dir, 'banviewr.pass');
+    const sign = () =>
+      run('sign-release.mjs', ['1.2.3', '--only-sign', join(dir, 'SHA256SUMS')], '', keyFile(), passFile);
+    writeFileSync(passFile, 'wrong-fixture\n');
+    expect(sign().status).toBe(1);
+    expect(existsSync(join(dir, 'SHA256SUMS.sig'))).toBe(false);
+    writeFileSync(passFile, `${PASS}\n`);
+    expect(sign()).toMatchObject({ status: 0 });
+    expect(installerAccepts('1.2.3').status).toBe(0);
   });
 
   it('lets nothing through an installer without a key', () => {

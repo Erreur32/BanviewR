@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Signing script:** `scripts/sign-release.mjs` can read the key's passphrase from a file named by `AGENT_SIGNING_PASS_FILE`. Without it, openssl asks for it as before. Nothing changes for installed servers and agents.
+
 ## [0.64.1] - 2026-12-20
 
 ### Security
