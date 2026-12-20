@@ -3,7 +3,7 @@ import { resolve, sep } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { BlocklistRow } from '../shared/blocklists.ts';
+import { BLOCKLIST_PRESETS, type BlocklistRow } from '../shared/blocklists.ts';
 import { checkEntry, guardedRanges } from './blocklistGuards.ts';
 import { config } from './config.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
@@ -24,12 +24,37 @@ const MAX_BYTES = 50 * 1024 * 1024;
 export const MAX_ENTRIES = 500_000;
 export const setName = (id: number) => `bvr-bl-${id}`;
 
+const HIDDEN = '***';
+// A long run of letters and digits, dashes left out (UUID): a key put in the path
+const looksLikeKey = (segment: string) => /\d/.test(segment) && /[a-z0-9]{16}/i.test(segment.replace(/[-_]/g, ''));
+
+// A list's address may hold the key of a paid feed. It leaves the server without its login, its
+// parameters' values and what looks like a key in its path: too much hidden rather than too little.
+export function maskListUrl(raw: string) {
+  if (!raw || BLOCKLIST_PRESETS.some((p) => p.url === raw)) return raw;
+  if (!URL.canParse(raw)) return HIDDEN;
+  const url = new URL(raw);
+  const login = url.username || url.password ? `${HIDDEN}@` : '';
+  const path = url.pathname
+    .split('/')
+    .map((s) => (looksLikeKey(s) ? HIDDEN : s))
+    .join('/');
+  // "?key" alone: the name may be the key itself
+  const params = url.search
+    .slice(1)
+    .split('&')
+    .filter(Boolean)
+    .map((p) => (p.includes('=') ? `${p.slice(0, p.indexOf('='))}=${HIDDEN}` : HIDDEN));
+  const query = params.length ? `?${params.join('&')}` : '';
+  return `${url.protocol}//${login}${url.host}${path}${query}${url.hash ? `#${HIDDEN}` : ''}`;
+}
+
 // The set as the instance's firewall names it: an agent keeps its lists as bvr-ag-<id>
 export const toBlocklistRow = (b: Blocklist, onAgent = false): BlocklistRow => ({
   id: b.id,
   name: b.name,
   kind: b.kind,
-  url: b.url,
+  url: maskListUrl(b.url),
   enabled: b.enabled,
   direction: b.direction,
   set: onAgent ? `bvr-ag-${b.id}` : setName(b.id),

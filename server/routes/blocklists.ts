@@ -12,7 +12,7 @@ import {
   manualListResult,
 } from '../../shared/blocklists.ts';
 import { audit, audited } from '../audit.ts';
-import { isLoading, loadBlocklist, removeCopy, setName, toBlocklistRow } from '../blocklists.ts';
+import { isLoading, loadBlocklist, maskListUrl, removeCopy, setName, toBlocklistRow } from '../blocklists.ts';
 import { getHost } from '../db/queries.ts';
 import { blocklists } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
@@ -81,7 +81,7 @@ export const blocklistRoutes: FastifyPluginAsyncZod = async (app) => {
         .values({ ...req.body, hostId })
         .returning()
         .get();
-      audit(req, { action: 'blocklist.create', ok: true, hostId, target: list.name, detail: list.url });
+      audit(req, { action: 'blocklist.create', ok: true, hostId, target: list.name, detail: maskListUrl(list.url) });
       return ok({ blocklist: toRow(list) });
     },
   );

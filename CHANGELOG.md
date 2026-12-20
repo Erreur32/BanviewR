@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.1] - 2026-12-20
+
+### Security
+
+- **A key in a blocklist's address stays on the server.** The address of a list could hold the key of a paid feed, and any API token with the `read` scope could read it. Answers and the audit log now hide its login, the values of its parameters and what looks like a key in its path. The public lists offered in the form are shown as before, and downloads still use the whole address. Audit log lines written before this version are not changed.
+
 ## [0.64.0] - 2026-12-20
 
 ### Security

@@ -1027,7 +1027,7 @@
     "custom": "Other (enter the URL)",
     "name": "Name",
     "url": "URL",
-    "urlHint": "Plain text, one IPv4 or IPv6 address or network per line. Comments are ignored.",
+    "urlHint": "Plain text, one IPv4 or IPv6 address or network per line. Comments are ignored. A key in the address is never shown again once the list is added.",
     "add": "Add (off)",
     "added": "{{name}} added, turn it on to load it",
     "turnedOn": "{{name}} turned on.",

@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BLOCKLIST_PRESETS } from '../shared/blocklists.ts';
 import { readResolvers } from './blocklistGuards.ts';
-import { copyAt, loadBlocklist as loadBlocklist_, parseBlocklist } from './blocklists.ts';
+import { copyAt, loadBlocklist as loadBlocklist_, maskListUrl, parseBlocklist } from './blocklists.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { auditLog, blocklistEntries, blocklists, sessions } from './db/schema.ts';
 import { expireManualEntries } from './manualBlocklist.ts';
@@ -13,6 +14,29 @@ import { buildTestApp, fakeConnector, pw } from './test-utils.ts';
 
 const ORIGIN = { host: 'bvr.test', origin: 'http://bvr.test' };
 const LIST_URL = 'https://lists.example.test/drop.txt';
+
+describe('maskListUrl', () => {
+  it.each([
+    ['https://lists.example.test/drop.txt', 'https://lists.example.test/drop.txt'],
+    ['https://lists.example.test:8443/a/ipv4.txt', 'https://lists.example.test:8443/a/ipv4.txt'],
+    ['https://lists.example.test/get?key=fixture1&list=all', 'https://lists.example.test/get?key=***&list=***'],
+    ['https://lists.example.test/get?fixture1', 'https://lists.example.test/get?***'],
+    ['https://lists.example.test/get#fixture1', 'https://lists.example.test/get#***'],
+    ['https://user:fixture1@lists.example.test/drop.txt', 'https://***@lists.example.test/drop.txt'],
+    ['https://fixture1@lists.example.test/drop.txt', 'https://***@lists.example.test/drop.txt'],
+    ['https://lists.example.test/feed/0123456789abcdef0123/ip.txt', 'https://lists.example.test/feed/***/ip.txt'],
+    ['https://lists.example.test/0123456789abcdef0123.txt', 'https://lists.example.test/***'],
+    ['https://lists.example.test/0123-4567-89ab-cdef-0123/ip', 'https://lists.example.test/***/ip'],
+    ['not a url', '***'],
+    ['', ''],
+  ])('%s', (url, shown) => {
+    expect(maskListUrl(url)).toBe(shown);
+  });
+
+  it('shows the public lists offered in the form as they are', () => {
+    for (const { url } of BLOCKLIST_PRESETS) expect(maskListUrl(url)).toBe(url);
+  });
+});
 
 describe('parseBlocklist', () => {
   it('reads addresses and networks in the usual formats', () => {
@@ -138,6 +162,21 @@ describe('blocklist routes', () => {
         .map((a) => a.action)
         .filter((a) => a.startsWith('blocklist.')),
     ).toEqual(['blocklist.create', 'blocklist.enable', 'blocklist.refresh', 'blocklist.disable', 'blocklist.delete']);
+  });
+
+  it("never gives back a key in a list's address, nor writes it to the audit log, but downloads with it", async () => {
+    const key = 'fixture-list-key';
+    const url = `${LIST_URL}?key=${key}`;
+    await start({ loadBlocklist: vi.fn(async () => ({ ipv6Error: null as string | null })) });
+    const fetchMock = vi.fn(async () => new Response('203.0.113.7\n'));
+    vi.stubGlobal('fetch', fetchMock);
+    const made = await call('POST', '', { name: 'Keyed', url });
+    expect(made.blocklist.url).toBe(`${LIST_URL}?key=***`);
+    const on = await call('PATCH', `/${made.blocklist.id}`, { enabled: true });
+    const refreshed = await call('POST', `/${made.blocklist.id}/refresh`);
+    const listed = await call('GET', '');
+    expect(fetchMock).toHaveBeenCalledWith(url, expect.anything());
+    expect(JSON.stringify([made, on, refreshed, listed, app.db.select().from(auditLog).all()])).not.toContain(key);
   });
 
   it('moves the rules of a loaded list to another direction, and says when IPv6 could not load', async () => {
