@@ -1963,64 +1963,75 @@
       "before": {
         "short": "Prepare",
         "title": "Before you start",
-        "logs": "On BanviewR's Cloudflare page, check that your sites log <b>the visitor's address</b>. Fix the red and orange ones first.",
-        "list": "In Cloudflare, <a>Manage account, Settings</a>, then <b>Lists</b>: a free plan has a single custom list. Do not create it, BanviewR does. If it is already taken, pick the <b>IP access rules</b> method in the form: its token is different and there is no rule to create.",
-        "lead": "Two checks that avoid bad surprises."
+        "logs": "On BanviewR's <b>Cloudflare</b> page, check that your sites log <b>the visitor's address</b>. Fix the <b>red</b> and <b>orange</b> ones first.",
+        "list": "In Cloudflare, open <a>Manage account, Settings</a>, then <b>Lists</b>. <b>Do not create a list</b>: BanviewR does it.",
+        "lead": "To check first, to avoid bad surprises.",
+        "taken": "A free plan has <b>one list only</b>. Already taken? Pick the <b>IP access rules</b> method in BanviewR's form: its token is different and there is no rule to create."
       },
       "token": {
         "short": "Create the token",
         "title": "Create the API token",
-        "open": "Open <a>the API tokens page</a>, click <b>Create token</b> and name it BanviewR.",
-        "policyAccount": "Under <b>Policies</b>, start from scratch, then start with an <b>Account policy</b>. Scope: your account.",
-        "policyZone": "Under <b>Policies</b>, start from scratch, then start with a <b>Zone policy</b>. Scope: this domain only.",
+        "open": "Open <a>the API tokens page</a> and click <b>Create token</b>. Name: <b>BanviewR</b>.",
+        "policyAccount": "Under <b>Policies</b>, click <b>Start from scratch</b>, then <b>Start with an Account policy</b>. Scope: <b>your account</b>.",
+        "policyZone": "Under <b>Policies</b>, click <b>Start from scratch</b>, then <b>Start with a Zone policy</b>. Scope: <b>this domain only</b>.",
         "permission": {
-          "list": "Search for \"Filter Lists\" and set <b>Account Filter Lists</b> to <b>Edit</b>. Cloudflare sometimes calls it Account Rule Lists, Write. Tick nothing else.",
-          "account": "Search for \"Access Rules\" and set <b>Account Firewall Access Rules</b> to <b>Edit</b> (or Write). Tick nothing else.",
-          "zone": "Search for \"Firewall Services\" and set <b>Firewall Services</b> to <b>Edit</b> (or Write). Tick nothing else."
+          "list": "Search for <b>Filter Lists</b> (or <b>Rule Lists</b> if nothing shows) and tick <b>one box only</b>:",
+          "account": "Search for <b>Access Rules</b> and tick <b>one box only</b>:",
+          "zone": "Search for <b>Firewall Services</b> and tick <b>one box only</b>:"
         },
-        "expiry": "Expiration: <b>none</b>, or sending stops on that day. Client IP filtering: leave it empty, unless this server always goes out with the same address.",
-        "copy": "Continue to the summary: it must show this permission only. Create the token and copy it right away, it is <b>shown once</b>.",
-        "lead": "It lets BanviewR manage your blocks at Cloudflare, and nothing else."
+        "expiry": "Expiration: <b>No expiration</b>. With a date, sending stops on that day.",
+        "copy": "Click <b>Continue to summary</b>: it must show <b>this permission only</b>. Then click <b>Create token</b>.",
+        "lead": "It lets BanviewR manage your blocks at Cloudflare, and nothing else.",
+        "filter": "Client IP address filtering: <b>leave it empty</b>, unless this server always goes out with the same address.",
+        "once": "<b>Copy the token right away</b>: it is <b>shown once</b>."
       },
       "connection": {
         "short": "Add the connection",
         "title": "Add the connection in BanviewR",
-        "add": "At the top of BanviewR's Cloudflare page, click <b>+ Add a connection</b> and paste the token there.",
-        "account": "Account ID: the 32 characters after dash.cloudflare.com/ in the address of <a>the account home</a>.",
+        "add": "At the top of BanviewR's <b>Cloudflare</b> page, click <b>+ Add a connection</b> and <b>paste the token</b>.",
+        "account": "<b>Account ID</b>: the <b>32 characters</b> after dash.cloudflare.com/ in the address of <a>the account home</a>.",
         "jail": "Tick <b>one jail only</b> to begin with, for example your web server's.",
-        "test": "Click <b>Add</b>, then <b>Test</b>: an example address is added to the list and removed, nobody is blocked.",
+        "test": "Click <b>Add</b>, then <b>Test</b>. An example address is added and removed: <b>nobody is blocked</b>.",
         "lead": "Nothing is sent at this step.",
-        "zone": "Zone ID: 32 characters, near the bottom of the domain's overview page, under API."
+        "zone": "<b>Zone ID</b>: the <b>32 characters</b> near the bottom of the domain's overview page, under <b>API</b>."
       },
       "rule": {
         "short": "Create the rule",
         "title": "Create the blocking rule",
-        "open": "Open <a>Security, Security rules</a> and pick the domain, then <b>Create rule</b>, <b>Custom rules</b>. Name: BanviewR.",
+        "open": "Open <a>Security, Security rules</a> and pick the domain. Click <b>Create rule</b>, then <b>Custom rules</b>. Name: <b>BanviewR</b>.",
         "expression": "Click <b>Edit expression</b> and paste this text:",
         "action": "Action: <b>Block</b>.",
-        "order": "Order: <b>First</b>. A rule placed before it that lets visits through would get round the block.",
-        "deploy": "Check that the status is <b>Active</b>, then <b>Deploy</b>. Add the same rule on each other domain: without it the list blocks nothing there. A free plan has 5 rules per domain.",
-        "lead": "On each domain to protect: this rule is what blocks the addresses of the list."
+        "order": "Order: <b>First</b>. Otherwise a rule placed before it could let the visitor through.",
+        "deploy": "Check that the status is <b>Active</b>, then click <b>Deploy</b>.",
+        "lead": "On each domain to protect: this rule is what blocks the addresses of the list.",
+        "others": "Do it again on <b>each other domain</b>: without this rule, the list <b>blocks nothing</b> there. A free plan has 5 rules per domain."
       },
       "start": {
         "short": "Start and check",
         "title": "Start and check",
-        "start": "On the connection, click <b>Start</b>. The running bans leave within a minute or so, then new ones by themselves.",
-        "check": "The next day, open <a>Security, Analytics</a>, <b>Events</b> tab, and look for the BanviewR rule: blocked requests are there (only a sample on a free plan).",
-        "more": "If all is well, add the other jails with <b>Edit</b>. <b>recidive</b>, if you have it, helps most: it targets those who keep coming back.",
+        "start": "On the connection, click <b>Start</b>. The running bans leave <b>within a minute or so</b>, then new ones by themselves.",
+        "check": "<b>The next day</b>, open <a>Security, Analytics</a>, <b>Events</b> tab, and look for the <b>BanviewR</b> rule: blocked requests are there (only a sample on a free plan).",
+        "more": "All is well? Add the other jails with <b>Edit</b>. Start with <b>recidive</b> if you have it: it targets those who keep coming back.",
         "lead": "Start small, check, then widen."
       },
       "mistake": {
         "short": "Unblock",
         "title": "Someone blocked by mistake?",
-        "one": "One address: <b>Blocked addresses</b>, then <b>Unblock</b>. It is removed from Cloudflare and from fail2ban.",
-        "all": "Everyone, at once: turn the rule off in <a>Security, Security rules</a>. Pausing the connection does not unblock the addresses already sent.",
+        "one": "<b>One address:</b> open <b>Blocked addresses</b> and click <b>Unblock</b>. It is removed from Cloudflare and from fail2ban.",
+        "all": "<b>Everyone, at once:</b> turn the rule off in <a>Security, Security rules</a>. <b>Pausing the connection is not enough</b>: the addresses already sent stay blocked.",
         "lead": "How to undo it."
       },
       "button": "Set-up guide",
       "progress": "Step {{step}} of {{total}}",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "tick": {
+        "level": "Level",
+        "edit": "Edit",
+        "write": "Write",
+        "or": "or, under its other name",
+        "same": "<b>Edit</b> and <b>Write</b> are the same right: tick the one Cloudflare shows you. <b>Read</b> is not enough."
+      }
     },
     "emptyTitle": "No connection",
     "ruleOpen": "Rule to create",
