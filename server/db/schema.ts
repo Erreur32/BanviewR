@@ -40,7 +40,8 @@ export const users = sqliteTable(
     // A disabled account cannot sign in; its sessions and tokens are gone
     disabledAt: integer('disabled_at', { mode: 'timestamp' }),
     // Two-factor sign-in (TOTP, RFC 6238). The secret is set when the user starts the setup and only
-    // counts once totpEnabledAt is set, after they typed a first code. Base32, as authenticator apps take it.
+    // counts once totpEnabledAt is set, after they typed a first code. Base32, as authenticator apps take it,
+    // sealed with DATA_DIR/secret.key (auth/secretBox.ts).
     totpSecret: text('totp_secret'),
     totpEnabledAt: integer('totp_enabled_at', { mode: 'timestamp' }),
     // Last 30 s step accepted: a code read over a shoulder cannot be used a second time
@@ -94,7 +95,7 @@ export const loginChallenges = sqliteTable('login_challenges', {
   attempts: integer('attempts').notNull().default(0),
 });
 
-// Failed login tracking, keyed by 'user:<name>' or 'ip:<address>'
+// Failed login tracking, keyed by auth/bruteForce.ts
 export const loginAttempts = sqliteTable('login_attempts', {
   key: text('key').primaryKey(),
   count: integer('count').notNull(),

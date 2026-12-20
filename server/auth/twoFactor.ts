@@ -1,8 +1,10 @@
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, isNotNull, lt } from 'drizzle-orm';
+import { AppError } from '../appError.ts';
 import type { Db } from '../db/index.ts';
 import { loginChallenges, recoveryCodes, users } from '../db/schema.ts';
 import { newSecret, sha256 } from './crypto.ts';
-import { newRecoveryCodes, normalizeRecoveryCode, verifyTotp } from './totp.ts';
+import { isSealed, openSecret, sealSecret } from './secretBox.ts';
+import { isTotpCode, newRecoveryCodes, normalizeRecoveryCode, verifyTotp } from './totp.ts';
 
 type User = typeof users.$inferSelect;
 
@@ -12,11 +14,61 @@ export const CHALLENGE_MAX_ATTEMPTS = 5;
 
 export const hasTwoFactor = (user: User) => user.totpEnabledAt !== null && user.totpSecret !== null;
 
+// Sealed for this account: the same text copied to another row does not open
+const sealedFor = (userId: number) => `users.totp_secret:${userId}`;
+export const sealTotpSecret = (key: Buffer, userId: number, secret: string) =>
+  sealSecret(key, secret, sealedFor(userId));
+// null: sealed with a key that is gone (data/secret.key lost or replaced)
+export const openTotpSecret = (key: Buffer, userId: number, stored: string) =>
+  openSecret(key, stored, sealedFor(userId));
+
+export const totpKeyLost = () =>
+  new AppError(
+    'TOTP_KEY_LOST',
+    'The key that reads two-factor secrets (secret.key) was lost or replaced: use a recovery code',
+  );
+
+// At start: secrets written in clear by versions up to 0.63.1 are sealed. Says which accounts have
+// one that no longer opens.
+export function sealStoredSecrets(db: Db, key: Buffer) {
+  const rows = db
+    .select({ id: users.id, username: users.username, secret: users.totpSecret })
+    .from(users)
+    .where(isNotNull(users.totpSecret))
+    .all();
+  const clear = rows.filter((r) => r.secret && !isSealed(r.secret));
+  if (clear.length > 0) {
+    // Overwritten with zeros, then the journal emptied: the old text does not stay in the files
+    db.$client.pragma('secure_delete = ON');
+    db.transaction((tx) => {
+      for (const { id, secret } of clear) {
+        tx.update(users)
+          .set({ totpSecret: sealTotpSecret(key, id, secret as string) })
+          .where(eq(users.id, id))
+          .run();
+      }
+    });
+    db.$client.pragma('wal_checkpoint(TRUNCATE)');
+  }
+  const unreadable = rows
+    .filter((r) => r.secret && isSealed(r.secret) && openTotpSecret(key, r.id, r.secret) === null)
+    .map((r) => r.username);
+  return { sealed: clear.length, unreadable };
+}
+
 // The second factor of an account: a code from the app, or one of the recovery codes (used up).
-// Returns how it was proven, null when it was not.
-export function checkSecondFactor(db: Db, user: User, typed: string): 'totp' | 'recovery' | null {
+// Returns how it was proven, null when it was not, 'unreadable' for an app's code nobody can check
+// any more (key lost): recovery codes do not need the key.
+export function checkSecondFactor(
+  db: Db,
+  key: Buffer,
+  user: User,
+  typed: string,
+): 'totp' | 'recovery' | 'unreadable' | null {
   if (!user.totpSecret) return null;
-  const step = verifyTotp(user.totpSecret, typed, user.totpLastStep);
+  const secret = openTotpSecret(key, user.id, user.totpSecret);
+  if (secret === null && isTotpCode(typed)) return 'unreadable';
+  const step = secret === null ? null : verifyTotp(secret, typed, user.totpLastStep);
   if (step !== null) {
     db.update(users).set({ totpLastStep: step }).where(eq(users.id, user.id)).run();
     return 'totp';

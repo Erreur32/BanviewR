@@ -56,6 +56,8 @@ export type AppDeps = {
   mcpWrite: boolean;
   // READ_ONLY=true: every change to fail2ban or the firewall is refused
   readOnly: boolean;
+  // Seals the two-factor secrets in the database (DATA_DIR/secret.key)
+  secretKey: Buffer;
   geo: GeoIp;
   // Built web app folder, served when set
   webRoot?: string;
@@ -82,6 +84,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.decorate('db', db);
+  app.decorate('secretKey', deps.secretKey);
   app.decorate(
     'agents',
     createAgentHub(app.log, (hostId, presence) => {

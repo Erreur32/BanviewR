@@ -3,6 +3,8 @@ import { join, resolve } from 'node:path';
 import { loadAgentTls, startAgentTlsServer } from './agentTls.ts';
 import { startAgentUpdates } from './agentUpdates.ts';
 import { buildApp } from './app.ts';
+import { loadSecretKey } from './auth/secretBox.ts';
+import { sealStoredSecrets } from './auth/twoFactor.ts';
 import { startBanSync } from './banEvents.ts';
 import { startBlocklistRefresh } from './blocklists.ts';
 import { startCloudflareSync } from './cloudflareSync.ts';
@@ -25,6 +27,9 @@ const db = openDb(join(config.dataDir, 'banviewr.db'), {
   confPath: config.f2bConf,
 });
 
+const secretKey = loadSecretKey(config.dataDir);
+const totpSecrets = sealStoredSecrets(db, secretKey);
+
 const detection = await detectLocalFail2ban(config.f2bSocket);
 const agentTls = config.agentTlsPort ? loadAgentTls(config.dataDir) : null;
 // Vite serves the web app in development
@@ -45,6 +50,7 @@ const app = await buildApp(
     },
     mcpWrite: config.mcpWrite,
     readOnly: config.readOnly,
+    secretKey,
     geo: openGeoIp(join(config.dataDir, 'geoip')),
     webRoot: !config.isDev && existsSync(webRoot) ? webRoot : undefined,
     agentTls: agentTls && config.agentTlsPort ? { port: config.agentTlsPort, fingerprint: agentTls.fingerprint } : null,
@@ -57,6 +63,13 @@ const app = await buildApp(
   },
 );
 app.log.info(detection, 'Local fail2ban detection');
+if (totpSecrets.sealed > 0) app.log.info({ accounts: totpSecrets.sealed }, 'Two-factor secrets encrypted');
+if (totpSecrets.unreadable.length > 0) {
+  app.log.error(
+    { accounts: totpSecrets.unreadable },
+    'Two-factor secrets unreadable: secret.key was lost or replaced. Put the old file back, or sign in with a recovery code and set two-factor up again',
+  );
+}
 startBanSync(app, config.banHistoryDays);
 startBlocklistRefresh(app);
 startManualExpiry(app);

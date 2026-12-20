@@ -61,10 +61,13 @@ export function totpCode(secret: string, step: number) {
 
 const sameCode = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+const digitsOf = (code: string) => code.replace(/\s/g, '');
+export const isTotpCode = (code: string) => /^\d{6}$/.test(digitsOf(code));
+
 // The step the code belongs to, or null. A step at or before lastStep is refused: each code works once.
 export function verifyTotp(secret: string, code: string, lastStep: number | null, now = Date.now()) {
-  const typed = code.replace(/\s/g, '');
-  if (!/^\d{6}$/.test(typed)) return null;
+  if (!isTotpCode(code)) return null;
+  const typed = digitsOf(code);
   const current = stepAt(now);
   for (let step = current - DRIFT_STEPS; step <= current + DRIFT_STEPS; step++) {
     if (lastStep !== null && step <= lastStep) continue;

@@ -17,14 +17,14 @@ import {
 import { audit } from '../audit.ts';
 import { clearSessionCookie, setSessionCookie } from '../auth/access.ts';
 import {
-  type AttemptKey,
-  assertUnlocked,
+  beginAttempt,
+  beginProof,
+  type Counter,
   clearFailures,
   ipKey,
-  lockedUntil,
   MAX_FAILURES,
   pairKey,
-  recordFailure,
+  refundAttempt,
   userKey,
 } from '../auth/bruteForce.ts';
 import { hashPassword, verifyPassword } from '../auth/password.ts';
@@ -42,6 +42,7 @@ import {
   failChallenge,
   findChallenge,
   hasTwoFactor,
+  totpKeyLost,
 } from '../auth/twoFactor.ts';
 import { toUserInfo } from '../auth/userInfo.ts';
 import { usernameIs } from '../db/queries.ts';
@@ -66,15 +67,16 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     audit(req, { action: 'auth.login', ok: true, detail, actor: { type: 'user', id: user.id, name: user.username } });
   }
 
-  // Locked by too many wrong passwords or codes, on the account or from this address
-  function assertNotLocked(req: FastifyRequest, keys: [AttemptKey, number][], name: string, id: number | null) {
-    const locked = keys.map(([key]) => lockedUntil(db, key)).find(Boolean);
+  // Counted as failed before anything is checked (refunded when right), or refused: locked by too many
+  // wrong passwords or codes, on the account or from this address
+  function startAttempt(req: FastifyRequest, keys: Counter[], name: string, id: number | null) {
+    const locked = beginAttempt(db, keys);
     if (!locked) return;
     audit(req, { action: 'auth.login', ok: false, detail: 'locked', actor: { type: 'user', id, name } });
     const minutes = Math.ceil((locked.getTime() - Date.now()) / 60000);
     throw new AppError('LOCKED', `Too many failed attempts, retry in ${minutes} min`);
   }
-  const loginKeys = (req: FastifyRequest, username: string): [AttemptKey, number][] => [
+  const loginKeys = (req: FastifyRequest, username: string): Counter[] => [
     [pairKey(username, req.ip), MAX_FAILURES.pair],
     [ipKey(req.ip), MAX_FAILURES.ip],
     [userKey(username), MAX_FAILURES.user],
@@ -82,6 +84,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   // Only once fully signed in: with two-factor, the right password alone must not reset the count of wrong
   // codes. The address keeps its own count, or any account would let it guess the others without end.
   const signInDone = (req: FastifyRequest, username: string) => {
+    refundAttempt(db, [[ipKey(req.ip), MAX_FAILURES.ip]]);
     clearFailures(db, pairKey(username, req.ip));
     clearFailures(db, userKey(username));
   };
@@ -92,15 +95,15 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     typed: string,
     action: 'auth.password' | 'auth.confirm',
   ) {
-    const key = pairKey(who.name, req.ip);
-    assertUnlocked(db, key);
+    const counters: Counter[] = [[pairKey(who.name, req.ip), MAX_FAILURES.pair]];
+    beginProof(db, counters);
     const hash = db.select().from(users).where(eq(users.id, who.id)).get()?.passwordHash;
     if (!(await verifyPassword(hash, typed))) {
-      recordFailure(db, key, MAX_FAILURES.pair);
       audit(req, { action, ok: false, detail: 'wrong password' });
       throw new AppError('INVALID_CREDENTIALS', 'Wrong password');
     }
-    clearFailures(db, key);
+    // Given back, not cleared: this count also holds the wrong codes typed at sign-in
+    refundAttempt(db, counters);
     return hash;
   }
   const userCount = () => db.select({ n: count() }).from(users).get()?.n ?? 0;
@@ -149,23 +152,24 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       const { username } = req.body;
       const keys = loginKeys(req, username);
       const actor = { type: 'user' as const, id: null, name: username };
-      assertNotLocked(req, keys, username, null);
+      startAttempt(req, keys, username, null);
 
       const user = db.select().from(users).where(usernameIs(username)).get();
       const valid = await verifyPassword(user?.passwordHash, req.body.password);
       if (!user || !valid) {
-        for (const [key, max] of keys) recordFailure(db, key, max);
         audit(req, { action: 'auth.login', ok: false, detail: 'invalid credentials', actor });
         throw new AppError('INVALID_CREDENTIALS', 'Invalid username or password');
       }
 
       // Told only to someone who knows the password
       if (user.disabledAt) {
+        refundAttempt(db, keys);
         audit(req, { action: 'auth.login', ok: false, detail: 'disabled', actor: { ...actor, id: user.id } });
         throw new AppError('ACCOUNT_DISABLED', 'This account is disabled');
       }
       // Two-factor: the password alone opens nothing, the code comes next with this challenge
       if (hasTwoFactor(user)) {
+        refundAttempt(db, keys);
         audit(req, {
           action: 'auth.login',
           ok: true,
@@ -192,17 +196,21 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       const user = challenge && db.select().from(users).where(eq(users.id, challenge.userId)).get();
       if (!challenge || !user) throw new AppError('INVALID_CREDENTIALS', 'Sign-in expired, type your password again');
       const keys = loginKeys(req, user.username);
-      assertNotLocked(req, keys, user.username, user.id);
       if (user.disabledAt) {
         endChallenge(db, challenge.id);
         throw new AppError('ACCOUNT_DISABLED', 'This account is disabled');
       }
+      startAttempt(req, keys, user.username, user.id);
 
-      const proof = checkSecondFactor(db, user, req.body.code);
+      const actor = { type: 'user' as const, id: user.id, name: user.username };
+      const proof = checkSecondFactor(db, app.secretKey, user, req.body.code);
+      if (proof === 'unreadable') {
+        refundAttempt(db, keys);
+        audit(req, { action: 'auth.login', ok: false, detail: 'two-factor secret unreadable', actor });
+        throw totpKeyLost();
+      }
       if (!proof) {
         failChallenge(db, challenge);
-        for (const [key, max] of keys) recordFailure(db, key, max);
-        const actor = { type: 'user' as const, id: user.id, name: user.username };
         audit(req, { action: 'auth.login', ok: false, detail: 'wrong code', actor });
         throw new AppError('INVALID_CODE', 'Wrong or expired code');
       }

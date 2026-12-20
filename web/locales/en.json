@@ -660,6 +660,7 @@
     "REAUTH_REQUIRED": "Confirm your password for this action.",
     "PASSWORD_CHANGE_REQUIRED": "Choose a new password first.",
     "ACCOUNT_DISABLED": "This account is disabled. Ask an admin to enable it.",
+    "TOTP_KEY_LOST": "The server lost the key that reads two-factor secrets: type one of your recovery codes, then set two-factor up again in Preferences.",
     "INVALID_CODE": "Wrong or already used code."
   },
   "stats": {
