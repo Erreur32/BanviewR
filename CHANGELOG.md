@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Cloudflare, blocks of an instance that does not answer:** they were kept for good, even once their ban had ended. They now go when their ban ends, as if the instance had answered; a ban with no end stays, and one that is still running comes back at the next round if the instance answers again.
 
 - **Blocklists, rules lost when the firewall is reloaded:** a reload of the firewall (Docker restarted, `ufw`, `iptables-restore`) removes the rules of the lists, which then blocked nothing for up to 6 hours while the page still said loaded. BanviewR now looks every 5 minutes, on the machine and on its agents: missing rules are put back, a set that is gone is loaded again from the local copy of the list, and a list that cannot be put back says so on its line (**Not in force in the firewall**). Agents need this version to take part.
+- **Manual list, entries past 65 536 refused by the firewall:** the list accepts up to 100 000 entries, but its firewall set was made for 65 536, so adding past that failed. Every list's set now has room for 100 000 entries at least; sets made before take it at the next start or refresh.
 
 ## [0.64.2] - 2026-12-21
 
