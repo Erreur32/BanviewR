@@ -53,17 +53,14 @@ export function allowInfo(entry: string, locate: Locate): AllowInfo {
   // The owner of its first address: a network's owner is that of its addresses
   const geo = locate(formatRange({ ...range, bits: MAX_BITS[range.version] }));
   const asn = geo?.asn ?? null;
+  const wide = range.bits < (range.version === 4 ? 16 : 32);
   let provider = asn ? (PROVIDERS[asn] ?? null) : null;
-  if (CLOUDFLARE.some((r) => overlaps(range, r))) provider = 'Cloudflare';
-  return {
-    ...base,
-    kind: 'public',
-    provider,
-    asn,
-    org: geo?.org ?? null,
-    country: geo?.country ?? null,
-    wide: range.bits < (range.version === 4 ? 16 : 32),
-  };
+  // Cloudflare's only when it lies inside one of its ranges. A range that merely holds one (0.0.0.0/0,
+  // 104.0.0.0/8) allows far more than its proxies, and a very large one starting at an address of
+  // Cloudflare's is not its own either: both keep the alert of a very large range
+  if (CLOUDFLARE.some((r) => within(range, r))) provider = 'Cloudflare';
+  else if (wide && provider === 'Cloudflare') provider = null;
+  return { ...base, kind: 'public', provider, asn, org: geo?.org ?? null, country: geo?.country ?? null, wide };
 }
 
 export type HostAllowList = {
