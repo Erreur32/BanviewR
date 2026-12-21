@@ -350,6 +350,32 @@ describe.each([
     expect(bansSince(path, NOW - 3600, 10, 0)).toHaveLength(1);
   });
 
+  // fail2ban 0.11 and later: the bans still running, one row per address and jail. Its hourly purge
+  // empties `bans` by age whatever the ban's length, and only drops ended bans from `bips`
+  function withCurrentBans(path: string, rows: [jail: string, ip: string, timeofban: number, bantime: number][]) {
+    const db = new Database(path);
+    db.exec(`CREATE TABLE bips (ip TEXT NOT NULL, jail TEXT NOT NULL, timeofban INTEGER NOT NULL,
+      bantime INTEGER NOT NULL, bancount INTEGER NOT NULL default 1, data JSON, PRIMARY KEY(ip, jail))`);
+    const insert = db.prepare('INSERT INTO bips (jail, ip, timeofban, bantime) VALUES (?, ?, ?, ?)');
+    for (const row of rows) insert.run(...row);
+    db.close();
+    return path;
+  }
+
+  it('lists a long ban that fail2ban purged from its history', () => {
+    const yearLong = 86400 * 365;
+    const path = withCurrentBans(fail2banDb(), [['recidive', '198.51.100.9', NOW - 86400 * 45, yearLong]]);
+    expect(activeBans(path).map((b) => [b.jail, b.ip])).toEqual([['recidive', '198.51.100.9']]);
+  });
+
+  it('leaves out a ban that ended and fail2ban has not purged yet', () => {
+    const path = withCurrentBans(fail2banDb(), [
+      ['sshd', '198.51.100.7', NOW - 7200, 3600],
+      ['sshd', '198.51.100.8', NOW - 7200, -1],
+    ]);
+    expect(activeBans(path).map((b) => b.ip)).toEqual(['198.51.100.8']);
+  });
+
   it('reports an unreadable database instead of an empty list', () => {
     expect(() => activeBans(join(dir, 'none.sqlite3'))).toThrowError(expect.objectContaining({ code: 'UNAVAILABLE' }));
   });
