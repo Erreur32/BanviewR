@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   type FilterTestResult,
@@ -67,11 +67,14 @@ export function readIniSections(files: string[]) {
   return sections;
 }
 
-// jail.conf, jail.d/*.conf, jail.local, jail.d/*.local: fail2ban's override order
-export function readJailSections(confDir: string) {
+// jail.conf, jail.d/*.conf, jail.local, jail.d/*.local: fail2ban's override order. `skip`: a jail.d
+// file left out
+export function readJailSections(confDir: string, skip?: string) {
   let dropIns: string[] = [];
   try {
-    dropIns = readdirSync(join(confDir, 'jail.d')).sort();
+    dropIns = readdirSync(join(confDir, 'jail.d'))
+      .filter((f) => f !== skip)
+      .sort();
   } catch {
     // no jail.d
   }
@@ -128,11 +131,11 @@ const OVERRIDES_HEADER = {
 };
 
 // Values are numbers, levels or checked addresses, and section names are checked: nothing here can break the file
-// jail.d holds one section per jail, fail2ban.d the [Definition] of fail2ban itself
+// jail.d holds one section per jail, fail2ban.d the [Definition] of fail2ban itself. null takes a key out.
 export function writeJailOverrides(
   confDir: string,
   jail: string,
-  values: Record<string, string>,
+  values: Record<string, string | null>,
   folder: keyof typeof OVERRIDES_HEADER = 'jail.d',
 ) {
   const dir = join(confDir, folder);
@@ -140,7 +143,13 @@ export function writeJailOverrides(
   const file = join(dir, OVERRIDES_FILE);
   const sections = new Map<string, Section>();
   readIni(file, sections);
-  sections.set(jail, { ...(sections.get(jail) ?? {}), ...values });
+  const section = { ...(sections.get(jail) ?? {}) };
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) delete section[key];
+    else section[key] = value;
+  }
+  if (Object.keys(section).length) sections.set(jail, section);
+  else sections.delete(jail);
   const body = [...sections]
     .map(([name, section]) => [`[${name}]`, ...Object.entries(section).map(([k, v]) => `${k} = ${v}`), ''].join('\n'))
     .join('\n');
@@ -148,6 +157,38 @@ export function writeJailOverrides(
   const temp = `${file}.tmp`;
   writeFileSync(temp, OVERRIDES_HEADER[folder] + body, { mode: 0o644 });
   renameSync(temp, file);
+}
+
+// The ignore list a jail gets without BanviewR's drop-in: what %(known/ignoreip)s stands for there,
+// its own ignoreip from the other files, else [DEFAULT]'s
+export function inheritedIgnoreip(confDir: string, jail: string) {
+  const sections = readJailSections(confDir, OVERRIDES_FILE);
+  const value = sections.get(jail)?.ignoreip ?? sections.get('DEFAULT')?.ignoreip ?? '';
+  return value.split(/[\s,]+/).filter(Boolean);
+}
+
+// The ignoreip BanviewR writes for a jail: what it added after the list the config gives, so a change
+// of jail.local still reaches the jail. Never in [DEFAULT]: known/ there makes fail2ban loop.
+export const followingIgnoreip = (added: string[]) => (added.length ? `%(known/ignoreip)s ${added.join(' ')}` : null);
+
+// %(known/ignoreip)s with no ignoreip anywhere before it breaks fail2ban's whole config: an empty one,
+// read first, is there in case jail.local has none or loses its line. jail.conf's own would be
+// replaced by it, so none is written then.
+const IGNORE_FALLBACK_FILE = '00-banviewr.conf';
+export function writeIgnoreFallback(confDir: string) {
+  const file = join(confDir, 'jail.d', IGNORE_FALLBACK_FILE);
+  if (existsSync(file)) return;
+  if (readIniSections([join(confDir, 'jail.conf')]).get('DEFAULT')?.ignoreip !== undefined) return;
+  mkdirSync(join(confDir, 'jail.d'), { recursive: true });
+  const text = [
+    '# Written by BanviewR: an empty ignore list, read first, so its %(known/ignoreip)s lines',
+    '# always find one. jail.local and the other files still win over it.',
+    '',
+    '[DEFAULT]',
+    'ignoreip =',
+    '',
+  ].join('\n');
+  writeFileSync(file, text, { mode: 0o644 });
 }
 
 // The text of BanviewR's jail.d drop-in with some keys of one jail set: the other lines stay as they are

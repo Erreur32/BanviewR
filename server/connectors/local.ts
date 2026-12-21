@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { type BlocklistDirection, MANUAL_MAX } from '../../shared/blocklists.ts';
 import { type ConfigDir, HOST_FILE, hostActionsBody, type MachineProfile, missingTools } from '../../shared/config.ts';
 import { type JailStatus, jailName } from '../../shared/fail2ban.ts';
+import { allowKey } from '../allowlist.ts';
 import { AppError } from '../appError.ts';
 import { logReader } from '../fail2banLog.ts';
 import { formatRange, ipRange } from '../ipRange.ts';
@@ -25,12 +26,15 @@ import type { Fail2banConnector } from './connector.ts';
 import { fileList, runJailChecks } from './jailChecks.ts';
 import {
   EXTRA_KEYS,
+  followingIgnoreip,
+  inheritedIgnoreip,
   jailExtraChanges,
   parseFilterTest,
   parseIgnoreList,
   parseJailExtras,
   parseLoglevel,
   readJailConfigs,
+  writeIgnoreFallback,
   writeJailOverrides,
 } from './jailConfig.ts';
 import { JOURNAL_READER, journalFolder } from './journalReader.ts';
@@ -665,7 +669,17 @@ export function localConnector(
     },
     async setJailSettings(name, change) {
       settable(name);
-      const changed: Record<string, string> = {};
+      const writable = await configWritable();
+      // What the config gives the jail: %(known/ignoreip)s keeps it, BanviewR cannot take any of it out
+      const inherited = new Set(writable ? inheritedIgnoreip(host.confPath, name).map(allowKey) : []);
+      const fromConfig = (change.ignoreipRemove ?? []).filter((ip) => inherited.has(allowKey(ip)));
+      if (fromConfig.length) {
+        throw new AppError(
+          'FROM_CONFIG',
+          `${fromConfig.join(', ')} comes from fail2ban's config (jail.local, jail.conf or jail.d), not from BanviewR: take it out there`,
+        );
+      }
+      const changed: Record<string, string | null> = {};
       for (const key of ['bantime', 'findtime', 'maxretry'] as const) {
         const value = change[key];
         if (value === undefined) continue;
@@ -684,10 +698,13 @@ export function localConnector(
           await command(['set', name, 'delignoreip', ip]);
         }
       }
+      if (!writable) return { persisted: false };
       if (change.ignoreipAdd?.length || change.ignoreipRemove?.length) {
-        changed.ignoreip = (await jailSettings(name)).ignoreip.join(' ');
+        // Only what BanviewR added: a jail written whole by an older version follows jail.local again
+        const added = (await jailSettings(name)).ignoreip.filter((ip) => !inherited.has(allowKey(ip)));
+        changed.ignoreip = followingIgnoreip(added);
+        if (added.length) writeIgnoreFallback(host.confPath);
       }
-      if (!(await configWritable())) return { persisted: false };
       writeJailOverrides(host.confPath, name, changed);
       return { persisted: true };
     },
