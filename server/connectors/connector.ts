@@ -1,3 +1,4 @@
+import type { BlocklistRules } from '../../shared/agents.ts';
 import type { BlocklistDirection } from '../../shared/blocklists.ts';
 import type { ConfigDir, ConfigFile, HostActions, MachineProfile } from '../../shared/config.ts';
 import type { MachineFacts } from '../../shared/diagnostics.ts';
@@ -93,8 +94,10 @@ export interface Fail2banConnector {
   // missing; entries already there, or already gone, are fine.
   addToBlocklist(set: string, entries: string[], direction: BlocklistDirection): Promise<void>;
   removeFromBlocklist(set: string, entries: string[]): Promise<void>;
-  // The rules of a loaded list moved to another direction
-  setBlocklistDirection(set: string, direction: BlocklistDirection): Promise<void>;
+  // The rules of a loaded list moved to another direction, or put back when the firewall lost them.
+  // Says how many families (IPv4, IPv6) have a set and how many rules were missing; null when an
+  // older agent cannot tell.
+  setBlocklistDirection(set: string, direction: BlocklistDirection): Promise<BlocklistRules>;
   // The sets among `sets` holding ip, as the firewall has them now
   blocklistsHolding(sets: string[], ip: string): Promise<string[]>;
   // Throws, saying why, when lists cannot be loaded on this instance (an agent without AGENT_BLOCKLISTS)

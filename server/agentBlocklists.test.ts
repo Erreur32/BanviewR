@@ -29,7 +29,7 @@ function firewall() {
     dropBlocklist: vi.fn(async (set: string) => {
       sets.delete(set);
     }),
-    setBlocklistDirection: vi.fn(async () => {}),
+    setBlocklistDirection: vi.fn(async () => ({ families: 1, restored: 0 })),
     blocklistsHolding: vi.fn(async (names: string[]) => names.filter((n) => sets.has(n))),
   });
   return { sets, connector };
