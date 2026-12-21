@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **fastify 5.12.10:** four high severity flaws of the web server BanviewR is built on (a request that crashes it or holds its resources), found by the new Snyk check and fixed by the upgrade from 5.12.8.
+
 ### Fixed
 
 - **Cloudflare, more than 5,000 running bans:** an instance gave its 5,000 newest bans, all jails together, before the chosen jails were picked out, so a busy jail could push the bans of the others out of Cloudflare without a word. The chosen jails are now picked out first, and when an instance still reaches 5,000 the page says which one. Agents need this version to pick out the jails; an older agent still works as before, with the warning.
@@ -19,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Snyk added to the security checks:** dependencies and the Docker image are also scanned by Snyk, next to `npm audit`, Trivy, CodeQL and SonarCloud: on `main`, every week, and on a pull request that changes the dependencies or the `Dockerfile`. It fails on a high or critical vulnerability that has a fix. Snyk runs from its images pinned by digest and receives the dependency tree and the image's package list only.
 - **README made short, documentation moved to `docs/`:** the README now says in plain words what BanviewR does and how it works, with a table of links. Everything it held is kept, split by subject in [`docs/`](docs/README.md): installation and settings, embedded mode, agents, jails and configuration, firewall and blocklists, notifications, Cloudflare, accounts, API and MCP, security, privacy (now a table of what can reach outside), development. New page: [How BanviewR works](docs/how-it-works.md), without jargon.
 
 ## [0.64.2] - 2026-12-21
