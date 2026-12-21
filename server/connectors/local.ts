@@ -154,23 +154,44 @@ async function readFirewall() {
 }
 
 // Firewall changes: the error text of ipset and iptables says what went wrong, without paths
-async function change(cmd: string, args: string[], input?: string) {
+function firewall(cmd: string, args: string[], input?: string) {
   const task = run(cmd, args, { timeout: 60_000, maxBuffer: MAX_OUTPUT });
   if (input !== undefined) task.child.stdin?.end(input);
+  return task;
+}
+const stderrOf = (err: unknown) => String((err as { stderr?: string }).stderr ?? '');
+function failed(cmd: string, args: string[], err: unknown) {
+  const detail = stderrOf(err).trim().split('\n')[0]?.slice(0, 200);
+  return new AppError('UNAVAILABLE', `${cmd} ${args[0]} failed${detail ? `: ${detail}` : ''}`);
+}
+async function change(cmd: string, args: string[], input?: string) {
   try {
-    await task;
+    await firewall(cmd, args, input);
   } catch (err) {
-    const detail = String((err as { stderr?: string }).stderr ?? '')
-      .trim()
-      .split('\n')[0]
-      ?.slice(0, 200);
-    throw new AppError('UNAVAILABLE', `${cmd} ${args[0]} failed${detail ? `: ${detail}` : ''}`);
+    throw failed(cmd, args, err);
   }
 }
 const attempt = (cmd: string, args: string[]) =>
   change(cmd, args).then(
     () => true,
     () => false,
+  );
+
+// What ipset and iptables say when the set, rule or chain to remove is not there (an IPv6 table
+// missing from the kernel says "does not exist" too)
+const GONE = /does not exist|doesn't exist|Bad rule|No chain\/target\/match/;
+export const alreadyGone = (stderr: string) => GONE.test(stderr);
+
+// A removal: false when there was nothing to remove, a real failure throws. Swallowing those
+// left a list off in the database still blocking in the firewall.
+const remove = (cmd: string, args: string[]) =>
+  firewall(cmd, args).then(
+    () => true,
+    (err) => {
+      // Tool not installed: nothing of it can be in force
+      if ((err as { code?: string }).code === 'ENOENT' || alreadyGone(stderrOf(err))) return false;
+      throw failed(cmd, args, err);
+    },
   );
 // One ipset per family: set for IPv4, set-6 for IPv6, each with its own rules
 const FAMILIES = [
@@ -216,7 +237,7 @@ async function applyRules(f: Family, set: string, direction: BlocklistDirection 
         added++;
       }
     } else {
-      while (await attempt(f.tables, ['-D', ...args])) {
+      while (await remove(f.tables, ['-D', ...args])) {
         // a rule added twice goes too
       }
     }
@@ -243,7 +264,7 @@ const restoreLines = (verb: 'add' | 'del', set: string, entries: string[]) =>
 async function dropFamily(f: Family, set: string) {
   const name = `${set}${f.suffix}`;
   await applyRules(f, name, null);
-  for (const n of [name, `${name}-new`]) await attempt('ipset', ['destroy', n]);
+  for (const n of [name, `${name}-new`]) await remove('ipset', ['destroy', n]);
 }
 
 // Swapped in whole: the old content stays in force until the new one is ready. IPv4 first; an IPv6
