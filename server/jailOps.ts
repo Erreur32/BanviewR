@@ -89,7 +89,6 @@ export async function changeBan(
   if (verb === 'ban' && covers(target, caller.ip)) throw new AppError('CONFLICT', 'This would ban your own address');
   // fail2ban deletes the bans of an address from its database when it is unbanned: copy them first, or a ban
   // younger than one sync round never reaches the history. A failed copy must not block the unban.
-  // shortcut: no new-ban notification for the bans copied here; pass notifyBans if people miss them
   if (verb === 'unban') await syncBans(db, host, hostId).catch(() => 0);
   await audited(db, caller, { action: `jail.${verb}`, hostId, target, detail: jail }, () =>
     host[verb](jail, target, callerLabel(caller)),

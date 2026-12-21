@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LogLine } from '../shared/logs.ts';
 import {
+  onNewBans,
   purgeBans,
   readBanHistory,
   readBanStats,
@@ -55,6 +56,23 @@ describe('ban sync', () => {
     await syncBans(db, source([ban('203.0.113.1', NOW)]), 1);
     await syncBans(db, fakeConnector({ bansSince }), 1);
     expect(bansSince).toHaveBeenCalledWith(NOW - 300, 2000, 0);
+  });
+
+  it('brings in a ban written late and dated long before the newest one, at a whole read', async () => {
+    const rows = [ban('203.0.113.1', NOW)];
+    await syncBans(db, source(rows), 1);
+    // A jail catching up on its log: the ban carries the time of the log line, an hour old
+    rows.push(ban('203.0.113.2', NOW - 3600, 'nginx'));
+    expect(await syncBans(db, source(rows), 1)).toBe(0);
+    expect(await syncBans(db, source(rows), 1, 0, true)).toBe(1);
+  });
+
+  it('tells about new bans whoever asked for the read, an unban included', async () => {
+    const told: string[] = [];
+    onNewBans(db, (hostId, rows) => told.push(...rows.map((r) => `${hostId} ${r.ip}`)));
+    // The copy made before an unban passes no callback of its own
+    await syncBans(db, source([ban('203.0.113.1', NOW)]), 1);
+    expect(told).toEqual(['1 203.0.113.1']);
   });
 
   it('keeps history after fail2ban purged it', async () => {
