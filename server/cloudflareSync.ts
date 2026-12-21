@@ -188,13 +188,27 @@ async function exchange(
   return { state: 'ok', held: 0, detail: '' };
 }
 
+// Paused: nothing new goes, but a ban that ended still leaves Cloudflare
+async function releaseEnded(db: Db, target: TargetRow, client: CloudflareClient) {
+  const known = entriesOf(db, target.id);
+  const ended = new Set(known.filter((e) => hasEnded(e.endsAt)).map((e) => e.entry));
+  if (ended.size === 0) return;
+  const due = (await client.items()).filter((i) => i.ours && ended.has(i.entry));
+  const removed = new Set(await client.remove(due));
+  // What failed to go is tried again next round, what was no longer there is forgotten
+  const left = new Set(due.map((i) => i.entry).filter((entry) => !removed.has(entry)));
+  const kept = known.filter((e) => !ended.has(e.entry) || left.has(e.entry));
+  saveEntries(db, target.id, new Map(kept.map((e) => [e.entry, e])));
+}
+
 // force: a person asked for the removals (a jail taken off, the held ones confirmed)
 async function syncNow(app: FastifyInstance, id: number, force: boolean) {
   const { db } = app;
   const target = getTarget(db, id);
-  if (!target?.enabled) return;
+  if (!target) return;
   const client = cloudflareClient(target);
   try {
+    if (!target.enabled) return await releaseEnded(db, target, client);
     const read = await wantedOf(app, target, client);
     const { wanted, skipped, silent } = read;
     const known: Known = new Map(entriesOf(db, id).map((e) => [e.entry, e]));
