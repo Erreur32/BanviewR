@@ -364,7 +364,10 @@ describe.each([
     db.exec(`CREATE TABLE bips (ip TEXT NOT NULL, jail TEXT NOT NULL, timeofban INTEGER NOT NULL,
       bantime INTEGER NOT NULL, bancount INTEGER NOT NULL default 1, data JSON, PRIMARY KEY(ip, jail))`);
     const insert = db.prepare('INSERT INTO bips (jail, ip, timeofban, bantime) VALUES (?, ?, ?, ?)');
-    for (const row of rows) insert.run(...row);
+    // One transaction: thousands of rows written one by one take seconds
+    db.transaction(() => {
+      for (const row of rows) insert.run(...row);
+    })();
     db.close();
     return path;
   }
