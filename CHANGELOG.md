@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.2] - 2026-12-21
+
 ### Changed
 
 - **Cloudflare set-up guide, clearer:** the permission of the token is shown in a frame, with the box and the level to tick (**Edit** or **Write**, the same right under two names). A permission that keeps the same name is shown on one line, with its two levels. One action per line, and every word to click or choose is in bold.
