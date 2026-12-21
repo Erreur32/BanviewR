@@ -247,6 +247,16 @@ describe('Cloudflare sync', () => {
     expect((await rowOf(id)).silentHosts).toEqual([1]);
   });
 
+  it('lets the ended bans of an instance that does not answer go, keeps the running ones', async () => {
+    bans = [ban('198.51.100.1', 'npm-4xx', 30), ban('198.51.100.2'), ban('198.51.100.3', 'npm-4xx', -1)];
+    const id = await connection();
+    await syncTarget(app, id);
+    offline = true;
+    await syncTarget(app, id);
+    expect(values()).toEqual(['198.51.100.2', '198.51.100.3']);
+    expect(await rowOf(id)).toMatchObject({ state: 'ok', blocked: 2, silentHosts: [1] });
+  });
+
   it('holds a sudden mass removal until someone confirms it', async () => {
     bans = many(30);
     const id = await connection();
