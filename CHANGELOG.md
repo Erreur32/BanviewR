@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Snyk added to the security checks:** dependencies and the Docker image are also scanned by Snyk, next to `npm audit`, Trivy, CodeQL and SonarCloud: on `main`, every week, and on a pull request that changes the dependencies or the `Dockerfile`. It fails on a high or critical vulnerability that has a fix. Snyk runs from its images pinned by digest and receives the dependency tree and the image's package list only.
 - **README made short, documentation moved to `docs/`:** the README now says in plain words what BanviewR does and how it works, with a table of links. Everything it held is kept, split by subject in [`docs/`](docs/README.md): installation and settings, embedded mode, agents, jails and configuration, firewall and blocklists, notifications, Cloudflare, accounts, API and MCP, security, privacy (now a table of what can reach outside), development. New page: [How BanviewR works](docs/how-it-works.md), without jargon.
 
 ## [0.64.2] - 2026-12-21
