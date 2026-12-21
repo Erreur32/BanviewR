@@ -99,6 +99,29 @@ describe('compareAllowLists', () => {
   });
 });
 
+describe('a range larger than Cloudflare', () => {
+  // 172.64.0.0 is Cloudflare's, the /10 around it holds much more than its 172.64.0.0/13
+  const cloudflareFirst: Locate = (ip) =>
+    ip === '172.64.0.0' ? { country: 'US', asn: 13335, org: 'Cloudflare' } : null;
+
+  it('is not taken for Cloudflare, and raises the alert of a very large range', () => {
+    const held = {
+      '0.0.0.0/0': ['sshd'],
+      '104.0.0.0/8': ['sshd'],
+      '172.64.0.0/10': ['sshd'],
+      '172.64.0.0/13': ['sshd'],
+    };
+    const lists = [{ hostId: 1, name: 'a', overview: overview(['sshd'], held), error: null }];
+    expect(allowInfo('0.0.0.0/0', cloudflareFirst).provider).toBeNull();
+    expect(allowInfo('172.64.0.0/13', cloudflareFirst).provider).toBe('Cloudflare');
+    expect(compareAllowLists(lists, '192.168.1.5', cloudflareFirst).alerts).toEqual([
+      { kind: 'wide', entry: '0.0.0.0/0', hostIds: [1] },
+      { kind: 'wide', entry: '104.0.0.0/8', hostIds: [1] },
+      { kind: 'wide', entry: '172.64.0.0/10', hostIds: [1] },
+    ]);
+  });
+});
+
 describe('is the reader safe', () => {
   const HOME = '203.0.113.7';
   const lists = (remote: Record<string, string[]>) => [
