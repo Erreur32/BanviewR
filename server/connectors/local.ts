@@ -205,18 +205,23 @@ const ruleArgs = (set: string, r: (typeof RULES)[number]) => [
 // Rules of the other direction go, so a change of direction leaves nothing behind.
 async function applyRules(f: Family, set: string, direction: BlocklistDirection | null) {
   const docker = await attempt(f.tables, ['-n', '-L', 'DOCKER-USER']);
+  let added = 0;
   for (const r of RULES) {
     if (r.chain === 'DOCKER-USER' && !docker) continue;
     const args = ruleArgs(set, r);
     const wanted = direction !== null && (direction === 'both' || direction === r.direction);
     if (wanted) {
-      if (!(await attempt(f.tables, ['-C', ...args]))) await change(f.tables, ['-I', ...args]);
+      if (!(await attempt(f.tables, ['-C', ...args]))) {
+        await change(f.tables, ['-I', ...args]);
+        added++;
+      }
     } else {
       while (await attempt(f.tables, ['-D', ...args])) {
         // a rule added twice goes too
       }
     }
   }
+  return added;
 }
 
 const createSet = (f: Family, name: string, size: number) => [
@@ -289,10 +294,15 @@ async function removeFromBlocklist(set: string, entries: string[]) {
 
 // Only the families the list has a set for
 async function setBlocklistDirection(set: string, direction: BlocklistDirection) {
+  let families = 0;
+  let restored = 0;
   for (const f of FAMILIES) {
     const name = `${set}${f.suffix}`;
-    if (await attempt('ipset', ['list', '-n', name])) await applyRules(f, name, direction);
+    if (!(await attempt('ipset', ['list', '-n', name]))) continue;
+    families++;
+    restored += await applyRules(f, name, direction);
   }
+  return { families, restored };
 }
 
 async function blocklistsHolding(sets: string[], ip: string) {

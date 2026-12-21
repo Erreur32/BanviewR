@@ -70,6 +70,13 @@ export const AGENT_MESSAGE_MAX = 16 * 1024 * 1024;
 const by = z.string().max(AGENT_BY_MAX);
 // A change answers nothing
 const done = z.unknown();
+// The families a list has a set for, and the rules put back. An agent from before this
+// check answers nothing: null, the central cannot tell
+const blocklistRules = z
+  .object({ families: z.number().int().min(0).max(2), restored: z.number().int().min(0).max(100) })
+  .nullable()
+  .catch(null);
+export type BlocklistRules = z.output<typeof blocklistRules>;
 
 // Blocklists on the agent's machine: its own ipsets only, named by the central's list id. Nothing
 // else on that firewall can be named, so nothing else can be touched.
@@ -175,7 +182,7 @@ export const agentMethods = {
   },
   blocklistAdd: { params: z.tuple([blocklistSet, chunk, blocklistDirection]), result: done },
   blocklistRemove: { params: z.tuple([blocklistSet, chunk]), result: done },
-  blocklistDirection: { params: z.tuple([blocklistSet, blocklistDirection]), result: done },
+  blocklistDirection: { params: z.tuple([blocklistSet, blocklistDirection]), result: blocklistRules },
   blocklistDrop: { params: z.tuple([blocklistSet]), result: done },
   // The lists the central still has for this machine: any other is dropped here
   blocklistKeep: {

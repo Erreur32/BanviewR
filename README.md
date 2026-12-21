@@ -180,7 +180,7 @@ BanviewR writes to fail2ban only when someone asks it to. It never puts back its
 
 1. **A setting changed in BanviewR wins over the same setting in `jail.local`.** BanviewR saves jail settings in `jail.d/zz-banviewr.local`, which fail2ban reads last. To use your own value again, change it in BanviewR, or delete that line from `zz-banviewr.local`.
 2. **Do not move the socket or the database.** If you change `socket` or `dbfile` in `fail2ban.conf`, the instance shows as unreachable until BanviewR (or its agent) uses the new path.
-3. **Leave BanviewR's own firewall sets alone.** Blocklists and manual lists are managed by BanviewR, which loads them into the firewall again (blocklists at start and every 6 hours). Unbanning by hand an address that has a timed unban is fine.
+3. **Leave BanviewR's own firewall sets alone.** Blocklists and manual lists are managed by BanviewR, which loads them into the firewall again (blocklists at start and every 6 hours) and checks every 5 minutes that their rules are still there: a firewall reloaded by Docker, `ufw` or `iptables-restore` gets them back within that time. Unbanning by hand an address that has a timed unban is fine.
 4. **History stays in BanviewR.** When fail2ban cleans its database (`dbpurgeage`), BanviewR keeps its own copy, for as long as its retention setting says.
 5. **Do not edit a file while BanviewR is saving it.** The last save wins.
 

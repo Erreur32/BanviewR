@@ -6,9 +6,17 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BLOCKLIST_PRESETS } from '../shared/blocklists.ts';
 import { readResolvers } from './blocklistGuards.ts';
-import { copyAt, loadBlocklist as loadBlocklist_, maskListUrl, parseBlocklist } from './blocklists.ts';
+import {
+  copyAt,
+  loadBlocklist as loadBlocklist_,
+  maskListUrl,
+  parseBlocklist,
+  recheckBlocklist,
+  recheckBlocklists,
+} from './blocklists.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import { auditLog, blocklistEntries, blocklists, sessions } from './db/schema.ts';
+import { AppError } from './errors.ts';
 import { expireManualEntries } from './manualBlocklist.ts';
 import { buildTestApp, fakeConnector, pw } from './test-utils.ts';
 
@@ -204,7 +212,7 @@ describe('blocklist routes', () => {
     const loadBlocklist = vi.fn(async () => ({
       ipv6Error: 'IPv6 part not loaded: ip6tables -I failed' as string | null,
     }));
-    const setBlocklistDirection = vi.fn(async () => {});
+    const setBlocklistDirection = vi.fn(async () => ({ families: 1, restored: 0 }));
     await start({ loadBlocklist, setBlocklistDirection });
     vi.stubGlobal('fetch', async () => new Response('203.0.113.7\n2001:db8::7\n'));
     const { blocklist } = await call('POST', '', { name: 'Both', url: LIST_URL, direction: 'out' });
@@ -256,6 +264,94 @@ describe('blocklist routes', () => {
     // Deleted with its list
     await call('DELETE', `/${blocklist.id}`);
     expect(copyAt(blocklist.id)).toBeNull();
+  });
+
+  it('puts back the rules of a loaded list the firewall lost, and says nothing when they are there', async () => {
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
+    const setBlocklistDirection = vi.fn(async () => ({ families: 1, restored: 0 }));
+    await start({ loadBlocklist, setBlocklistDirection });
+    vi.stubGlobal('fetch', async () => new Response('203.0.113.7\n'));
+    const { blocklist } = await call('POST', '', { name: 'Rules', url: LIST_URL });
+    await call('PATCH', `/${blocklist.id}`, { enabled: true });
+    const row = () =>
+      app.db.select().from(blocklists).where(eq(blocklists.id, blocklist.id)).get() as typeof blocklists.$inferSelect;
+    const host = app.connect({ id: 1 } as never);
+
+    expect(await recheckBlocklist(app.db, host, row(), [])).toBe('ok');
+    expect(setBlocklistDirection).toHaveBeenLastCalledWith(`bvr-bl-${blocklist.id}`, 'in');
+
+    // The firewall was reloaded: the set is there, its two rules are gone
+    setBlocklistDirection.mockResolvedValueOnce({ families: 1, restored: 2 });
+    expect(await recheckBlocklist(app.db, host, row(), [])).toBe('restored');
+    expect(loadBlocklist).toHaveBeenCalledTimes(1);
+    expect(row().lastError).toBe('');
+  });
+
+  it('loads a list again from its local copy when its set is gone from the firewall', async () => {
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
+    const setBlocklistDirection = vi.fn(async () => ({ families: 2, restored: 0 }));
+    await start({ loadBlocklist, setBlocklistDirection });
+    vi.stubGlobal('fetch', async () => new Response('203.0.113.7\n2001:db8::7\n'));
+    const { blocklist } = await call('POST', '', { name: 'Gone', url: LIST_URL });
+    await call('PATCH', `/${blocklist.id}`, { enabled: true });
+    const row = () =>
+      app.db.select().from(blocklists).where(eq(blocklists.id, blocklist.id)).get() as typeof blocklists.$inferSelect;
+    const host = app.connect({ id: 1 } as never);
+    const offline = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    vi.stubGlobal('fetch', offline);
+
+    // Both sets gone (ipset flushed, machine's firewall rebuilt)
+    setBlocklistDirection.mockResolvedValueOnce({ families: 0, restored: 0 });
+    expect(await recheckBlocklist(app.db, host, row(), [])).toBe('reloaded');
+    expect(loadBlocklist).toHaveBeenCalledTimes(2);
+    expect(loadBlocklist).toHaveBeenLastCalledWith(`bvr-bl-${blocklist.id}`, ['203.0.113.7', '2001:db8::7'], 'in');
+    expect(offline).not.toHaveBeenCalled();
+
+    // The IPv6 set alone is gone
+    setBlocklistDirection.mockResolvedValueOnce({ families: 1, restored: 0 });
+    expect(await recheckBlocklist(app.db, host, row(), [])).toBe('reloaded');
+    expect(loadBlocklist).toHaveBeenCalledTimes(3);
+
+    // An agent from before this check cannot tell: nothing is loaded again
+    setBlocklistDirection.mockResolvedValueOnce(null as never);
+    expect(await recheckBlocklist(app.db, host, row(), [])).toBe('ok');
+    expect(loadBlocklist).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the error on the list when its rules cannot be put back, and clears it once they are', async () => {
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
+    const setBlocklistDirection = vi.fn(async () => ({ families: 1, restored: 0 }));
+    await start({ loadBlocklist, setBlocklistDirection });
+    vi.stubGlobal('fetch', async () => new Response('203.0.113.7\n'));
+    const { blocklist } = await call('POST', '', { name: 'Broken', url: LIST_URL });
+    await call('PATCH', `/${blocklist.id}`, { enabled: true });
+    const row = () =>
+      app.db.select().from(blocklists).where(eq(blocklists.id, blocklist.id)).get() as typeof blocklists.$inferSelect;
+    const host = app.connect({ id: 1 } as never);
+
+    setBlocklistDirection.mockRejectedValueOnce(new AppError('UNAVAILABLE', 'iptables -I failed: permission denied'));
+    expect(await recheckBlocklist(app.db, host, row(), [])).toBe('failed');
+    expect(row().lastError).toBe('Not in force in the firewall: iptables -I failed: permission denied');
+    expect((await call('GET', '')).blocklists[0].lastError).toBe(row().lastError);
+
+    expect(await recheckBlocklist(app.db, host, row(), [])).toBe('ok');
+    expect(row().lastError).toBe('');
+  });
+
+  it('looks at every list turned on in one round, and leaves the others alone', async () => {
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
+    const setBlocklistDirection = vi.fn(async () => ({ families: 1, restored: 1 }));
+    await start({ loadBlocklist, setBlocklistDirection, dropBlocklist: async () => {} });
+    vi.stubGlobal('fetch', async () => new Response('203.0.113.7\n'));
+    const on = (await call('POST', '', { name: 'On', url: LIST_URL })).blocklist;
+    await call('PATCH', `/${on.id}`, { enabled: true });
+    await call('POST', '', { name: 'Off', url: 'https://lists.example.test/other.txt' });
+
+    expect(await recheckBlocklists(app)).toEqual({ ok: 0, restored: 1, reloaded: 0, failed: 0 });
+    expect(setBlocklistDirection).toHaveBeenCalledTimes(1);
+    expect(setBlocklistDirection).toHaveBeenCalledWith(`bvr-bl-${on.id}`, 'in');
   });
 
   it('stays off and keeps the error when the download fails', async () => {

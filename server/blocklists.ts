@@ -20,6 +20,7 @@ import { ignoreOverview } from './jailSettings.ts';
 type Blocklist = typeof blocklists.$inferSelect;
 
 const REFRESH_MS = 6 * 3600_000;
+const RECHECK_MS = 5 * 60_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 const MAX_BYTES = 50 * 1024 * 1024;
 // Past this a set is slow to load, and the list is likely not what was meant
@@ -259,6 +260,56 @@ export async function loadBlocklist(
   }
 }
 
+const NOT_IN_FORCE = 'Not in force in the firewall: ';
+export type Recheck = 'ok' | 'restored' | 'reloaded' | 'failed';
+// A firewall reloaded behind us (Docker, iptables-restore, ufw) loses the rules of a loaded list,
+// which then blocks nothing while the page still says loaded: looked at often, put back at once
+export async function recheckBlocklist(
+  db: Db,
+  connector: Fail2banConnector,
+  list: Blocklist,
+  protectedIps: string[],
+): Promise<Recheck> {
+  // A load in progress writes the rules itself
+  if (loading.has(list.id)) return 'ok';
+  const save = (lastError: string) => db.update(blocklists).set({ lastError }).where(eq(blocklists.id, list.id)).run();
+  try {
+    const rules = await connector.setBlocklistDirection(setName(list.id), list.direction);
+    // One set per family the list holds addresses of: one missing means its content is gone too
+    const expected = Number(list.entries > list.entries6) + Number(list.entries6 > 0);
+    if (rules && rules.families < expected) {
+      // Turned off or deleted meanwhile: its set is gone on purpose
+      if (!db.select().from(blocklists).where(eq(blocklists.id, list.id)).get()?.enabled) return 'ok';
+      await loadBlocklist(db, connector, list, protectedIps, 'start');
+      return 'reloaded';
+    }
+    // What a load noted (IPv6 left out, local copy used) stays: only our own alert goes
+    if (list.lastError?.startsWith(NOT_IN_FORCE)) save('');
+    return rules?.restored ? 'restored' : 'ok';
+  } catch (err) {
+    save(`${NOT_IN_FORCE}${err instanceof AppError ? err.message : 'internal error'}`.slice(0, 500));
+    return 'failed';
+  }
+}
+
+// One round over the lists in force: cheap (a few iptables -C each), so it runs every 5 minutes
+export async function recheckBlocklists(app: FastifyInstance) {
+  const seen: Record<Recheck, number> = { ok: 0, restored: 0, reloaded: 0, failed: 0 };
+  for (const { id } of app.db.select().from(blocklists).where(eq(blocklists.enabled, true)).all()) {
+    // Read again: a list turned off while the previous one was checked must stay off
+    const list = app.db.select().from(blocklists).where(eq(blocklists.id, id)).get();
+    // Never loaded: the 6 hours round tries its download again
+    if (!list?.enabled || !list.loadedAt) continue;
+    const row = getHost(app.db, list.hostId);
+    // An agent away gets its lists when it comes back (resumeAgent)
+    if (row.mode === 'agent' && !app.agents.online(row.id)) continue;
+    const outcome = await recheckBlocklist(app.db, app.connect(row), list, signedInIps(app.db));
+    seen[outcome]++;
+    if (outcome !== 'ok') app.log.warn({ blocklist: list.id, hostId: list.hostId, outcome }, 'Blocklist rules checked');
+  }
+  return seen;
+}
+
 // Enabled lists come back at start (the kernel loses them on reboot): from the local copy when it
 // is recent, so a start without network still restores them, then every 6 hours from their site
 // An agent back (restarted, machine rebooted, network cut): its firewall may have lost the lists,
@@ -316,11 +367,24 @@ export function startBlocklistRefresh(app: FastifyInstance) {
         app.log.warn({ hostId, err }, 'Agent lists not resumed');
     });
   });
+  let checking = false;
+  const recheck = setInterval(() => {
+    // A slow agent must not let rounds pile up
+    if (checking) return;
+    checking = true;
+    recheckBlocklists(app)
+      .catch((err) => app.log.warn({ err }, 'Blocklist rules not checked'))
+      .finally(() => {
+        checking = false;
+      });
+  }, RECHECK_MS);
+  recheck.unref();
   app.addHook('onReady', async () => {
     void round('start');
   });
   app.addHook('onClose', async () => {
     stopped = true;
     clearTimeout(timer);
+    clearInterval(recheck);
   });
 }

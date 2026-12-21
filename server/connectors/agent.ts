@@ -241,7 +241,7 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     },
     setBlocklistDirection: async (set, direction) => {
       withBlocklists();
-      await hub.call(id, 'blocklistDirection', [set, direction]);
+      return hub.call(id, 'blocklistDirection', [set, direction]);
     },
     // An agent away drops it when it comes back (blocklistKeep): the list can go here now
     dropBlocklist: async (set) => {
