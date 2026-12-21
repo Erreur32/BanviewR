@@ -1942,7 +1942,7 @@
     },
     "skipped_one": "{{count}} ban left out: private, allowed, signed-in user or known network.",
     "skipped_other": "{{count}} bans left out: private, allowed, signed-in users or known networks.",
-    "silent": "No answer from {{names}}: its blocks are kept as they are.",
+    "silent": "No answer from {{names}}: its blocks are kept until their ban ends.",
     "fullText": "Cloudflare's limit is close: the latest bans go first. Send fewer jails, or shorter bans.",
     "heldText_one": "{{count}} block would be removed before its ban ended. If fail2ban just restarted or lost its database, wait; otherwise confirm.",
     "heldText_other": "{{count}} blocks would be removed at once, before their ban ended. If fail2ban just restarted or lost its database, wait; otherwise confirm.",

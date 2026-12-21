@@ -47,6 +47,9 @@ async function ignoredOn(app: FastifyInstance, host: typeof hosts.$inferSelect) 
   return entries;
 }
 
+// A ban ending within a minute counts as ended: the next round would come too late
+const hasEnded = (endsAt: number | null) => endsAt !== null && endsAt <= Date.now() / 1000 + 60;
+
 const laterEnd = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.max(a, b));
 
 type Ban = { hostId: number; jail: string; ip: string; at: number; endsAt: number | null };
@@ -130,7 +133,8 @@ function saveOutcome(db: Db, target: TargetRow, { state, detail }: Outcome, more
 
 type Known = Map<string, typeof cloudflareEntries.$inferSelect>;
 
-// An instance that does not answer proves nothing: what it had blocked stays, unless now allowed
+// An instance that does not answer proves nothing: what it had blocked stays until its ban ends,
+// unless now allowed
 function keepSilent(
   target: TargetRow,
   { wanted, silent, guarded }: Awaited<ReturnType<typeof wantedOf>>,
@@ -139,7 +143,7 @@ function keepSilent(
   const stillSent = (s: CloudflareEntry['sources'][number]) =>
     silent.includes(s.hostId) && target.sources.some((from) => from.hostId === s.hostId && from.jails.includes(s.jail));
   for (const [entry, row] of known) {
-    if (wanted.has(entry) || 'problem' in checkEntry(entry, guarded)) continue;
+    if (wanted.has(entry) || hasEnded(row.endsAt) || 'problem' in checkEntry(entry, guarded)) continue;
     const sources = row.sources.filter(stillSent);
     if (sources.length > 0) wanted.set(entry, { sources, endsAt: row.endsAt });
   }
@@ -155,12 +159,8 @@ async function exchange(
   const remote = await client.items();
   const ours = remote.filter((i) => i.ours);
   const stale = ours.filter((i) => !wanted.has(i.entry));
-  const soon = Date.now() / 1000 + 60;
   // The test address, or a ban whose time has come
-  const ended = ({ entry }: RemoteItem) => {
-    const endsAt = known.get(entry)?.endsAt ?? null;
-    return entry === TEST_ENTRY || (endsAt !== null && endsAt <= soon);
-  };
+  const ended = ({ entry }: RemoteItem) => entry === TEST_ENTRY || hasEnded(known.get(entry)?.endsAt ?? null);
   const early = stale.filter((i) => !ended(i)).length;
   const hold = !force && early > HELD_MIN && early * 2 > ours.length;
   const removed = new Set(await client.remove(hold ? stale.filter(ended) : stale));
