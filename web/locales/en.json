@@ -755,7 +755,8 @@
       "liveHint": "The last 24 hours, updated every minute. Pick \"All instances\" at the top to compare machines.",
       "trendsHint": "How things change over the chosen period: when, how many, which jails.",
       "attackersHint": "Who attacks and from where over the chosen period: attack types, targeted domains, countries, addresses and networks."
-    }
+    },
+    "allAddresses": "See all addresses →"
   },
   "geoip": {
     "title": "Geolocation",

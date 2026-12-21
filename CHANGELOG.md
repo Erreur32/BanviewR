@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Statistics, Attackers tab:** a link under the busiest addresses leads to the Addresses page, the full list with its filters and actions.
+
 ## [0.65.0] - 2026-12-21
 
 ### Changed
