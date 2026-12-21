@@ -40,11 +40,17 @@ const toBanRow = ({ timeofban, ...ban }: RawBan): BanRow => ({
   bannedAt: new Date(timeofban * 1000).toISOString(),
 });
 
+// fail2ban 0.11 and later keeps the bans still running in `bips`, one row per address and jail. Its
+// purge empties `bans` by age (dbpurgeage) whatever the ban's length: a year-long ban leaves `bans`
+// long before it ends, so `bips` is the one to read when it is there
+const hasCurrentBans = (db: SqliteDb) =>
+  db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'bips'").all().length > 0;
+
 export const activeBans = (dbPath: string) =>
   withDb(dbPath, (db) => {
     const now = Math.floor(Date.now() / 1000);
     const rows = db
-      .prepare(`SELECT ${BAN_COLUMNS} FROM bans
+      .prepare(`SELECT ${BAN_COLUMNS} FROM ${hasCurrentBans(db) ? 'bips' : 'bans'}
         WHERE bantime = -1 OR timeofban + bantime > ? ORDER BY timeofban DESC LIMIT ?`)
       .all(now, MAX_ACTIVE) as RawBan[];
     return rows.map(toBanRow);

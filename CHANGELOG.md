@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Cloudflare set-up guide, clearer:** the permission of the token is shown in a frame, with the box and the level to tick (**Edit** or **Write**, the same right under two names). A permission that keeps the same name is shown on one line, with its two levels. One action per line, and every word to click or choose is in bold.
 - **Signing script:** `scripts/sign-release.mjs` can read the key's passphrase from a file named by `AGENT_SIGNING_PASS_FILE`. Without it, openssl asks for it as before. Nothing changes for installed servers and agents.
 
+### Fixed
+
+- **Active bans, long bans no longer missing:** fail2ban empties its ban history after `dbpurgeage` (one day by default) whatever the length of a ban, so a ban of a week, a year or a permanent one left BanviewR's active bans while the firewall still held it, and its block was withdrawn from Cloudflare. Active bans are now read from the table where fail2ban 0.11 and later keeps the bans still running. After the update, the lists show every running ban and the missing addresses are sent to Cloudflare again. An agent needs the update too.
+
 ## [0.64.1] - 2026-12-20
 
 ### Security
