@@ -164,6 +164,27 @@ describe('blocklist routes', () => {
     ).toEqual(['blocklist.create', 'blocklist.enable', 'blocklist.refresh', 'blocklist.disable', 'blocklist.delete']);
   });
 
+  it('leaves out of a downloaded list what the jails never ban, Cloudflare and the public DNS servers', async () => {
+    const loadBlocklist = vi.fn(async () => ({ ipv6Error: null as string | null }));
+    await start({
+      loadBlocklist,
+      listJails: async () => [{ name: 'sshd' }] as Awaited<ReturnType<Fail2banConnector['listJails']>>,
+      jailSettings: async () =>
+        ({ ignoreip: ['192.0.2.0/24', 'office.example.org'] }) as Awaited<
+          ReturnType<Fail2banConnector['jailSettings']>
+        >,
+    });
+    // An allowed address, one of Cloudflare's proxies, Google's resolver, and one to block
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('192.0.2.44\n104.16.1.1\n8.8.8.8\n203.0.113.7\n')),
+    );
+    const { blocklist } = await call('POST', '', { name: 'Drop', url: LIST_URL });
+    const on = await call('PATCH', `/${blocklist.id}`, { enabled: true });
+    expect(on.blocklist).toMatchObject({ entries: 1, skipped: 3 });
+    expect(loadBlocklist).toHaveBeenCalledWith(`bvr-bl-${blocklist.id}`, ['203.0.113.7'], 'in');
+  });
+
   it("never gives back a key in a list's address, nor writes it to the audit log, but downloads with it", async () => {
     const key = 'fixture-list-key';
     const url = `${LIST_URL}?key=${key}`;
