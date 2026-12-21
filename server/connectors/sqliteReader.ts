@@ -20,8 +20,8 @@ function withDb<T>(dbPath: string, read: (db: SqliteDb) => T) {
 
 const FAILURES = `COALESCE(json_extract(data, '$.failures'), bancount)`;
 const BAN_COLUMNS = `ip, jail, timeofban, bantime, ${FAILURES} AS failures`;
-// A busy host can hold many active bans, the list stays bounded
-const MAX_ACTIVE = 5000;
+// A busy host can hold many active bans, the list stays bounded: reaching it means some were left out
+export const ACTIVE_BANS_MAX = 5000;
 
 // domain and path: the site the ban was about, from its matched lines ('' none); absent from an
 // agent before 0.54.0
@@ -46,13 +46,15 @@ const toBanRow = ({ timeofban, ...ban }: RawBan): BanRow => ({
 const hasCurrentBans = (db: SqliteDb) =>
   db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'bips'").all().length > 0;
 
-export const activeBans = (dbPath: string) =>
+// jails: only those, kept before the cap so a busy jail hides no other
+export const activeBans = (dbPath: string, jails?: readonly string[]) =>
   withDb(dbPath, (db) => {
     const now = Math.floor(Date.now() / 1000);
+    const only = jails ? `AND jail IN (${jails.map(() => '?').join(', ')})` : '';
     const rows = db
       .prepare(`SELECT ${BAN_COLUMNS} FROM ${hasCurrentBans(db) ? 'bips' : 'bans'}
-        WHERE bantime = -1 OR timeofban + bantime > ? ORDER BY timeofban DESC LIMIT ?`)
-      .all(now, MAX_ACTIVE) as RawBan[];
+        WHERE (bantime = -1 OR timeofban + bantime > ?) ${only} ORDER BY timeofban DESC LIMIT ?`)
+      .all(now, ...(jails ?? []), ACTIVE_BANS_MAX) as RawBan[];
     return rows.map(toBanRow);
   });
 

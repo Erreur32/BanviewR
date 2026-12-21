@@ -15,7 +15,7 @@ import {
 } from './jailConfig.ts';
 import { localConnector, parseJailList, parseJailStatus } from './local.ts';
 import { nodeSqlite, type OpenReadOnly, setSqliteDriver } from './sqliteDriver.ts';
-import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
+import { ACTIVE_BANS_MAX, activeBans, bansSince, recentBans } from './sqliteReader.ts';
 
 let dir: string;
 let server: Server | undefined;
@@ -364,7 +364,10 @@ describe.each([
     db.exec(`CREATE TABLE bips (ip TEXT NOT NULL, jail TEXT NOT NULL, timeofban INTEGER NOT NULL,
       bantime INTEGER NOT NULL, bancount INTEGER NOT NULL default 1, data JSON, PRIMARY KEY(ip, jail))`);
     const insert = db.prepare('INSERT INTO bips (jail, ip, timeofban, bantime) VALUES (?, ?, ?, ?)');
-    for (const row of rows) insert.run(...row);
+    // One transaction: thousands of rows written one by one take seconds
+    db.transaction(() => {
+      for (const row of rows) insert.run(...row);
+    })();
     db.close();
     return path;
   }
@@ -373,6 +376,18 @@ describe.each([
     const yearLong = 86400 * 365;
     const path = withCurrentBans(fail2banDb(), [['recidive', '198.51.100.9', NOW - 86400 * 45, yearLong]]);
     expect(activeBans(path).map((b) => [b.jail, b.ip])).toEqual([['recidive', '198.51.100.9']]);
+  });
+
+  it('keeps the jails asked for before the cap, so a busy jail hides no other', () => {
+    const crowd = Array.from({ length: ACTIVE_BANS_MAX }, (_, i): [string, string, number, number] => [
+      'nginx',
+      `10.0.${i >> 8}.${i & 255}`,
+      NOW - 10,
+      3600,
+    ]);
+    const path = withCurrentBans(fail2banDb(), [['sshd', '203.0.113.9', NOW - 600, 3600], ...crowd]);
+    expect(activeBans(path)).toHaveLength(ACTIVE_BANS_MAX);
+    expect(activeBans(path, ['sshd']).map((b) => b.ip)).toEqual(['203.0.113.9']);
   });
 
   it('leaves out a ban that ended and fail2ban has not purged yet', () => {

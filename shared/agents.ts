@@ -104,7 +104,7 @@ export const agentMethods = {
   listJails: { params: z.tuple([]), result: z.array(jailStatus) },
   jail: { params: z.tuple([jailName]), result: jailStatus },
   jailConfigs: { params: z.tuple([]), result: z.array(jailConfig) },
-  activeBans: { params: z.tuple([]), result: z.array(remoteBan) },
+  activeBans: { params: z.tuple([z.array(jailName).max(200).optional()]), result: z.array(remoteBan) },
   recentBans: { params: z.tuple([z.number().int().min(1).max(5000)]), result: z.array(remoteBan) },
   bansSince: {
     params: z.tuple([z.number().int().min(0), z.number().int().min(1).max(5000), z.number().int().min(0)]),
@@ -269,6 +269,8 @@ export function olderThan(version: string, wanted: string) {
 export const AGENT_DIAGNOSTICS_VERSION = '0.27.0';
 export const AGENT_JAIL_CHECKS_VERSION = '0.59.0';
 export const AGENT_SITE_CHECKS_VERSION = '0.62.0';
+// activeBans keeps the jails asked for before its cap; older agents refuse the parameter
+export const AGENT_JAIL_FILTER_VERSION = '0.64.3';
 // Served only with AGENT_LOGS=true on the agent's machine: the log names addresses and, in some
 // filters' lines, user names
 export const agentLogMethods: readonly AgentMethod[] = ['logLines', 'attempts'];

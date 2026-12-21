@@ -5,6 +5,7 @@ import {
   AGENT_DIAGNOSTICS_VERSION,
   AGENT_JAIL_CHECKS_VERSION,
   AGENT_JAIL_EXTRA_VERSION,
+  AGENT_JAIL_FILTER_VERSION,
   AGENT_LOGS_VERSION,
   AGENT_PROFILE_VERSION,
   AGENT_SITE_CHECKS_VERSION,
@@ -162,7 +163,11 @@ export function agentConnector(hub: AgentHub, host: typeof hosts.$inferSelect): 
     },
     jail: (name) => hub.call(id, 'jail', [name]),
     jailConfigs: () => hub.call(id, 'jailConfigs', []),
-    activeBans: () => hub.call(id, 'activeBans', []),
+    activeBans: (jails) => {
+      const version = hub.online(id)?.version;
+      const filters = jails && version && !olderThan(version, AGENT_JAIL_FILTER_VERSION);
+      return hub.call(id, 'activeBans', filters ? [jails] : []);
+    },
     recentBans: (limit) => hub.call(id, 'recentBans', [limit]),
     bansSince: (since, limit, offset) => hub.call(id, 'bansSince', [since, limit, offset]),
     jailActions: (jail) => hub.call(id, 'jailActions', [jail]),

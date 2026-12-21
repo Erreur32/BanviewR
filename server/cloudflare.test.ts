@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BanRow } from '../shared/fail2ban.ts';
 import { forgetIgnored, syncTarget } from './cloudflareSync.ts';
+import { ACTIVE_BANS_MAX } from './connectors/sqliteReader.ts';
 import { cloudflareTargets } from './db/schema.ts';
 import { addUser, buildTestApp, fakeConnector, pw, TEST_ORIGIN } from './test-utils.ts';
 
@@ -270,6 +271,16 @@ describe('Cloudflare sync', () => {
     calls.length = 0;
     await syncTarget(app, id);
     expect(calls).toEqual([]);
+  });
+
+  it('says which instance has more running bans than it reads', async () => {
+    bans = Array.from({ length: ACTIVE_BANS_MAX }, (_, i) => ban(`198.51.${100 + (i >> 8)}.${i & 255}`));
+    const id = await connection();
+    await syncTarget(app, id);
+    expect((await rowOf(id)).cappedHosts).toEqual([1]);
+    bans = many(3);
+    await syncTarget(app, id);
+    expect((await rowOf(id)).cappedHosts).toEqual([]);
   });
 
   it('holds a sudden mass removal until someone confirms it', async () => {

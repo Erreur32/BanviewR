@@ -1,0 +1,1 @@
+ALTER TABLE `cloudflare_targets` ADD `capped_hosts` text DEFAULT '[]' NOT NULL;

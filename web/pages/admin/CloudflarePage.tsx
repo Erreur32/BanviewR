@@ -365,6 +365,9 @@ function TargetCard({ target, onGuide }: Readonly<{ target: CloudflareRow; onGui
         {target.silentHosts.length > 0 && (
           <Notice>{t('cloudflare.silent', { names: target.silentHosts.map(nameOf).join(', ') })}</Notice>
         )}
+        {target.cappedHosts.length > 0 && (
+          <Notice>{t('cloudflare.capped', { names: target.cappedHosts.map(nameOf).join(', ') })}</Notice>
+        )}
         {target.state === 'full' && <Notice>{t('cloudflare.fullText')}</Notice>}
         {target.enabled && target.state === 'held' && (
           <Notice>

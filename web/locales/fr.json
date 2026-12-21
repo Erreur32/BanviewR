@@ -1943,6 +1943,7 @@
     "skipped_one": "{{count}} ban laissé de côté : adresse privée, autorisée, utilisateur connecté ou réseau connu.",
     "skipped_other": "{{count}} bans laissés de côté : adresses privées, autorisées, utilisateurs connectés ou réseaux connus.",
     "silent": "Pas de réponse de {{names}} : ses blocages sont gardés jusqu'à la fin de leur ban.",
+    "capped": "{{names}} : plus de 5 000 bans en cours dans les jails choisies, les plus anciens ne sont pas envoyés. Mettez son agent à jour si c'en est un, ou choisissez moins de jails.",
     "fullText": "La limite de Cloudflare est proche : les bans les plus récents passent en premier. Envoyez moins de jails, ou des bans plus courts.",
     "heldText_one": "{{count}} blocage serait retiré avant la fin de son ban. Si fail2ban vient de redémarrer ou a perdu sa base, attendez ; sinon, confirmez.",
     "heldText_other": "{{count}} blocages seraient retirés d'un coup, avant la fin de leur ban. Si fail2ban vient de redémarrer ou a perdu sa base, attendez ; sinon, confirmez.",

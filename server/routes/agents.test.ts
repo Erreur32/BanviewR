@@ -13,7 +13,7 @@ import { updateAgent } from '../agentUpdates.ts';
 import { AppError } from '../appError.ts';
 import { resumeAgentBlocklists } from '../blocklists.ts';
 import type { Fail2banConnector } from '../connectors/connector.ts';
-import { agents, auditLog } from '../db/schema.ts';
+import { agents, auditLog, hosts } from '../db/schema.ts';
 import { buildTestApp, fakeConnector, pw, TEST_ORIGIN } from '../test-utils.ts';
 
 const ADMIN = { username: 'admin', password: pw('agents-admin') };
@@ -400,6 +400,26 @@ describe('agent connection', () => {
     runAgent(secret, fakeConnector({ activeBans: async () => [ban], recentBans: async () => [ban] }));
     await waitOnline(hostId);
     expect(await asAdmin('GET', `/api/hosts/${hostId}/bans`)).toMatchObject({ ok: false, code: 'UNAVAILABLE' });
+  });
+
+  it('asks a recent agent for the chosen jails only, an older one for all its bans', async () => {
+    const asked: unknown[] = [];
+    const connector = fakeConnector({
+      activeBans: async (...args) => {
+        asked.push(args);
+        return [];
+      },
+    });
+    const recent = await addAgent('recent');
+    runAgent(recent.secret, connector);
+    const older = await addAgent('older');
+    runAgent(older.secret, connector, false, undefined, { version: '0.64.2' });
+    for (const { hostId } of [recent, older]) {
+      await waitOnline(hostId);
+      const host = app.db.select().from(hosts).where(eq(hosts.id, hostId)).get();
+      if (host) await app.connect(host).activeBans(['sshd']);
+    }
+    expect(asked).toEqual([[['sshd']], []]);
   });
 
   it('cuts off the old connection when the agent enrols again', async () => {
