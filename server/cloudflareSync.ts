@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { CloudflareEntry, CloudflareState } from '../shared/cloudflare.ts';
 import { checkEntry, guardedRanges } from './blocklistGuards.ts';
 import { type CloudflareClient, cloudflareClient, type RemoteItem } from './cloudflareApi.ts';
+import { ACTIVE_BANS_MAX } from './connectors/sqliteReader.ts';
 import type { Db } from './db/index.ts';
 import { cloudflareEntries, cloudflareTargets, hosts } from './db/schema.ts';
 import { AppError } from './errors.ts';
@@ -54,10 +55,11 @@ const laterEnd = (a: number | null, b: number | null) => (a === null || b === nu
 
 type Ban = { hostId: number; jail: string; ip: string; at: number; endsAt: number | null };
 
-// The running bans of the chosen jails, newest first, what those instances never ban, and the ones
-// that did not answer
+// The running bans of the chosen jails, newest first, what those instances never ban, the ones
+// that did not answer and the ones with more bans than were read
 async function readSources(app: FastifyInstance, target: TargetRow) {
   const silent: number[] = [];
+  const capped: number[] = [];
   const ignored: string[] = [];
   const bans: Ban[] = [];
   for (const { hostId, jails } of target.sources) {
@@ -65,7 +67,8 @@ async function readSources(app: FastifyInstance, target: TargetRow) {
     // Removed from BanviewR: its blocks go
     if (!host) continue;
     try {
-      const [running, allowed] = await Promise.all([app.connect(host).activeBans(), ignoredOn(app, host)]);
+      const [running, allowed] = await Promise.all([app.connect(host).activeBans(jails), ignoredOn(app, host)]);
+      if (running.length >= ACTIVE_BANS_MAX) capped.push(hostId);
       ignored.push(...allowed);
       for (const { ip, jail, bannedAt, bantime } of running.filter((b) => jails.includes(b.jail))) {
         const at = Math.floor(Date.parse(bannedAt) / 1000);
@@ -75,12 +78,12 @@ async function readSources(app: FastifyInstance, target: TargetRow) {
       silent.push(hostId);
     }
   }
-  return { bans: bans.sort((a, b) => b.at - a.at), ignored, silent };
+  return { bans: bans.sort((a, b) => b.at - a.at), ignored, silent, capped };
 }
 
 // What should be blocked, newest ban first: one entry per address, with every jail banning it
 async function wantedOf(app: FastifyInstance, target: TargetRow, client: CloudflareClient) {
-  const { bans, ignored, silent } = await readSources(app, target);
+  const { bans, ignored, silent, capped } = await readSources(app, target);
   const guarded = guardedRanges([...ignored, ...signedInIps(app.db)]);
   const wanted = new Map<string, Wanted>();
   const skipped = new Set<string>();
@@ -97,7 +100,7 @@ async function wantedOf(app: FastifyInstance, target: TargetRow, client: Cloudfl
       endsAt: before ? laterEnd(before.endsAt, endsAt) : endsAt,
     });
   }
-  return { wanted, skipped: skipped.size, silent, guarded };
+  return { wanted, skipped: skipped.size, silent, capped, guarded };
 }
 
 const getTarget = (db: Db, id: number) => db.select().from(cloudflareTargets).where(eq(cloudflareTargets.id, id)).get();
@@ -210,7 +213,8 @@ async function syncNow(app: FastifyInstance, id: number, force: boolean) {
   try {
     if (!target.enabled) return await releaseEnded(db, target, client);
     const read = await wantedOf(app, target, client);
-    const { wanted, skipped, silent } = read;
+    const { wanted, skipped, silent, capped } = read;
+    const seen = { skipped, silentHosts: silent, cappedHosts: capped };
     const known: Known = new Map(entriesOf(db, id).map((e) => [e.entry, e]));
     keepSilent(target, read, known);
     const same = wanted.size === known.size && [...wanted.keys()].every((entry) => known.has(entry));
@@ -218,11 +222,11 @@ async function syncNow(app: FastifyInstance, id: number, force: boolean) {
     // Nothing to send: Cloudflare is not asked at all
     if (same && recent && target.state !== 'held') {
       saveEntries(db, id, wanted);
-      saveOutcome(db, target, { state: target.state, detail: '' }, { skipped, silentHosts: silent });
+      saveOutcome(db, target, { state: target.state, detail: '' }, seen);
       return;
     }
     const { held, ...outcome } = await exchange(db, target, client, { wanted, known, force });
-    saveOutcome(db, target, outcome, { skipped, silentHosts: silent, held, checkedAt: new Date() });
+    saveOutcome(db, target, outcome, { ...seen, held, checkedAt: new Date() });
   } catch (err) {
     if (!(err instanceof AppError)) app.log.error({ err, target: id }, 'Cloudflare sync failed');
     const detail = err instanceof AppError ? err.message : 'Internal error';

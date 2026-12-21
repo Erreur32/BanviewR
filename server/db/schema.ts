@@ -445,6 +445,7 @@ export const cloudflareTargets = sqliteTable('cloudflare_targets', {
   skipped: integer('skipped').notNull().default(0),
   held: integer('held').notNull().default(0),
   silentHosts: text('silent_hosts', { mode: 'json' }).$type<number[]>().notNull().default([]),
+  cappedHosts: text('capped_hosts', { mode: 'json' }).$type<number[]>().notNull().default([]),
   lastSyncAt: integer('last_sync_at', { mode: 'timestamp' }),
   // Last time Cloudflare's own content was read, NULL: read it at the next round
   checkedAt: integer('checked_at', { mode: 'timestamp' }),

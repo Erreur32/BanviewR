@@ -62,7 +62,8 @@ export interface Fail2banConnector {
   // fail2ban's log level (null: not understood), and setting it at once, then in fail2ban.d when it can be
   loglevel(): Promise<Loglevel | null>;
   setLoglevel(level: Loglevel, by?: string): Promise<{ persisted: boolean }>;
-  activeBans(): Promise<BanRow[]>;
+  // jails: only those (an agent older than AGENT_JAIL_FILTER_VERSION gives them all)
+  activeBans(jails?: string[]): Promise<BanRow[]>;
   recentBans(limit: number): Promise<BanRow[]>;
   // Oldest first, read page by page: a first import can hold years of bans
   bansSince(since: number, limit: number, offset: number): Promise<RawBan[]>;

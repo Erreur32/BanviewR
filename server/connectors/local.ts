@@ -703,7 +703,7 @@ export function localConnector(
       await configCommand(['reload']);
       await jail(name);
     },
-    activeBans: async () => activeBans(host.dbPath),
+    activeBans: async (jails) => activeBans(host.dbPath, jails),
     recentBans: async (limit) => recentBans(host.dbPath, limit),
     bansSince: async (since, limit, offset) => bansSince(host.dbPath, since, limit, offset),
     jailActions,

@@ -73,8 +73,10 @@ export const cloudflareRow = z.object({
   skipped: z.number().int(),
   // Blocks waiting for a confirmation to be removed
   held: z.number().int(),
-  // Instances that did not answer: their blocks are kept as they are
+  // Instances that did not answer: their blocks are kept until their ban ends
   silentHosts: z.array(z.number().int()),
+  // Instances with more running bans than BanviewR reads at once: the oldest were left out
+  cappedHosts: z.array(z.number().int()),
   lastSyncAt: z.string().nullable(),
   lastError: z.string().nullable(),
 });
