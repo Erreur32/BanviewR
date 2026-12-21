@@ -33,6 +33,8 @@ export const apiErrorCode = z.enum([
   'RATE_LIMITED',
   // READ_ONLY=true: this BanviewR does not change fail2ban or the firewall
   'READ_ONLY',
+  // An allowed address the config gives (jail.local and the like): BanviewR cannot take it out
+  'FROM_CONFIG',
   'UNAVAILABLE',
   'INTERNAL',
 ]);

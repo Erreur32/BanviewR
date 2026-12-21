@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -237,12 +237,99 @@ describe('localConnector commands', () => {
       '-s /run/x.sock set sshd addignoreip 203.0.113.0/24',
     ]);
     expect(readFileSync(join(dir, 'jail.d', 'zz-banviewr.local'), 'utf8')).toContain(
-      '[sshd]\nbantime = 3600\nignoreip = 127.0.0.0/8 203.0.113.0/24\n',
+      // No ignoreip in the config: everything fail2ban holds was added
+      '[sshd]\nbantime = 3600\nignoreip = %(known/ignoreip)s 127.0.0.0/8 203.0.113.0/24\n',
     );
     await host.unbanMany('sshd', ['203.0.113.7', '198.51.100.9']);
     expect(readFileSync(log, 'utf8').trim().split('\n').at(-1)).toBe(
       '-s /run/x.sock set sshd unbanip 203.0.113.7 198.51.100.9',
     );
+  });
+
+  describe('allowlist written so the jail keeps following jail.local', () => {
+    // A fail2ban whose ignore list lives in a file: addignoreip and delignoreip change it
+    const ignoring = (initial: string[]) => {
+      const list = join(dir, 'ignored');
+      const log = join(dir, 'ignore-calls');
+      writeFileSync(list, initial.map((ip) => `${ip}\n`).join(''));
+      writeFileSync(log, '');
+      const host = connector(
+        [
+          `echo "$*" >> ${log}`,
+          `case "$5" in`,
+          `  addignoreip) echo "$6" >> ${list};;`,
+          `  delignoreip) grep -vxF "$6" ${list} > ${list}.new; mv ${list}.new ${list};;`,
+          `  ignoreip) echo 'These IP addresses/networks are ignored:'; sed 's/^/|- /' ${list};;`,
+          `  *) echo 600;;`,
+          `esac`,
+        ].join('\n'),
+      );
+      return { host, calls: () => readFileSync(log, 'utf8') };
+    };
+    const conf = (name: string, text: string) => {
+      mkdirSync(join(dir, 'jail.d'), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    };
+    const overrides = () => readFileSync(join(dir, 'jail.d', 'zz-banviewr.local'), 'utf8');
+    const fallback = () => join(dir, 'jail.d', '00-banviewr.conf');
+
+    it('writes only what BanviewR added, after the list jail.local gives', async () => {
+      conf('jail.local', '[DEFAULT]\nignoreip = 127.0.0.1/8 ::1\n');
+      const { host } = ignoring(['127.0.0.0/8', '::1']);
+      expect(await host.setJailSettings('sshd', { ignoreipAdd: ['203.0.113.0/24'] })).toEqual({ persisted: true });
+      expect(overrides()).toContain('[sshd]\nignoreip = %(known/ignoreip)s 203.0.113.0/24\n');
+      // known/ needs some ignoreip before it, or fail2ban refuses the whole config
+      expect(readFileSync(fallback(), 'utf8')).toContain('[DEFAULT]\nignoreip =\n');
+    });
+
+    it('leaves out the fallback when jail.conf sets an ignoreip itself: the fallback would replace it', async () => {
+      conf('jail.conf', '[DEFAULT]\nignoreip = 127.0.0.1/8\n');
+      const { host } = ignoring(['127.0.0.0/8']);
+      await host.setJailSettings('sshd', { ignoreipAdd: ['203.0.113.0/24'] });
+      expect(overrides()).toContain('ignoreip = %(known/ignoreip)s 203.0.113.0/24\n');
+      expect(existsSync(fallback())).toBe(false);
+    });
+
+    it('takes the line out when the last address BanviewR added goes', async () => {
+      conf('jail.local', '[DEFAULT]\nignoreip = 127.0.0.1/8\n');
+      conf('jail.d/zz-banviewr.local', '[sshd]\nbantime = 600\nignoreip = %(known/ignoreip)s 203.0.113.0/24\n');
+      const { host, calls } = ignoring(['127.0.0.0/8', '203.0.113.0/24']);
+      await host.setJailSettings('sshd', { ignoreipRemove: ['203.0.113.0/24'] });
+      expect(calls()).toContain('set sshd delignoreip 203.0.113.0/24');
+      expect(overrides()).toContain('[sshd]\nbantime = 600\n');
+      expect(overrides()).not.toContain('ignoreip');
+    });
+
+    it('refuses to take out an address jail.local gives, before asking fail2ban anything', async () => {
+      conf('jail.local', '[DEFAULT]\nignoreip = 127.0.0.1/8 198.51.100.7\n');
+      const { host, calls } = ignoring(['127.0.0.0/8', '198.51.100.7']);
+      await expect(host.setJailSettings('sshd', { ignoreipRemove: ['198.51.100.7'] })).rejects.toMatchObject({
+        code: 'FROM_CONFIG',
+      });
+      expect(calls()).not.toContain('delignoreip');
+    });
+
+    it('turns a jail frozen by an older version back into one that follows jail.local', async () => {
+      conf('jail.local', '[DEFAULT]\nignoreip = 127.0.0.1/8\n');
+      // The whole list, as BanviewR wrote it before
+      conf('jail.d/zz-banviewr.local', '[sshd]\nignoreip = 127.0.0.0/8 198.51.100.0/24\n');
+      const { host } = ignoring(['127.0.0.0/8', '198.51.100.0/24']);
+      await host.setJailSettings('sshd', { ignoreipAdd: ['203.0.113.0/24'] });
+      expect(overrides()).toContain('ignoreip = %(known/ignoreip)s 198.51.100.0/24 203.0.113.0/24\n');
+      // Added by BanviewR back then: it may go
+      await host.setJailSettings('sshd', { ignoreipRemove: ['198.51.100.0/24'] });
+      expect(overrides()).toContain('ignoreip = %(known/ignoreip)s 203.0.113.0/24\n');
+    });
+
+    it("follows the jail's own ignoreip from another file rather than [DEFAULT]", async () => {
+      conf('jail.local', '[DEFAULT]\nignoreip = 127.0.0.1/8\n\n[sshd]\nignoreip = 127.0.0.1/8 192.0.2.1\n');
+      const { host } = ignoring(['127.0.0.0/8', '192.0.2.1']);
+      await host.setJailSettings('sshd', { ignoreipAdd: ['203.0.113.0/24'] });
+      expect(overrides()).toContain('ignoreip = %(known/ignoreip)s 203.0.113.0/24\n');
+      await expect(host.setJailSettings('sshd', { ignoreipRemove: ['192.0.2.1'] })).rejects.toMatchObject({
+        code: 'FROM_CONFIG',
+      });
+    });
   });
 
   it('reports a jail that a reload does not bring back', async () => {
