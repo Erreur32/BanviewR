@@ -189,10 +189,14 @@ export function auditFirewall(dump: FirewallDump, jails: AuditedJail[]): Firewal
     for (const { kind, target } of actions) {
       if (!target) continue;
       let found: { exists: boolean; hooked: boolean; entries: Set<string> };
+      // A home-made action may write in INPUT or DOCKER-USER, next to the administrator's own rules:
+      // nothing jumps to such a chain, and a rule there with a source is not a ban left behind
+      let shared = false;
       if (kind === 'iptables' && ipt) {
+        shared = !target.startsWith('f2b-');
         found = {
           exists: ipt.chains.has(target),
-          hooked: ipt.rules.some((r) => r.chain !== target && r.jump === target),
+          hooked: shared || ipt.rules.some((r) => r.chain !== target && r.jump === target),
           entries: new Set(ipt.rules.filter((r) => r.chain === target && r.source).map((r) => r.source as string)),
         };
       } else if (kind === 'ipset' && ipsets) {
@@ -222,6 +226,7 @@ export function auditFirewall(dump: FirewallDump, jails: AuditedJail[]): Firewal
       }
       if (!found.hooked) add('critical', 'not-hooked', { jail, target }, kind);
       for (const ip of banned) if (!found.entries.has(ip)) add('critical', 'ip-missing', { jail, target, ip }, kind);
+      if (shared) continue;
       for (const ip of found.entries) if (!banned.has(ip)) add('warning', 'ip-orphan', { jail, target, ip }, kind);
     }
   }

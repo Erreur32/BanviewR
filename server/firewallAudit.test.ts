@@ -112,6 +112,27 @@ describe('auditFirewall', () => {
   });
 });
 
+describe('a ban action writing in a chain it shares', () => {
+  // A home-made action: iptables -I INPUT -s <ip> -j DROP, next to the administrator's own rules
+  const shared = `*filter
+:INPUT ACCEPT [0:0]
+-A INPUT -s 198.51.100.20/32 -j DROP
+-A INPUT -s 203.0.113.77/32 -p tcp -m tcp --dport 22 -j ACCEPT
+COMMIT`;
+  const audited = (bannedIps: string[]): AuditedJail[] => [
+    { jail: 'custom', bannedIps, actions: [{ action: 'a', kind: 'iptables', target: 'INPUT' }] },
+  ];
+
+  it("leaves the administrator's rules alone: no unhooked chain, no leftover to remove", () => {
+    expect(auditFirewall({ iptables: shared, ipset: null, nft: null }, audited(['198.51.100.20'])).issues).toEqual([]);
+  });
+
+  it('still reports a banned address the chain does not hold', () => {
+    const { issues } = auditFirewall({ iptables: shared, ipset: null, nft: null }, audited(['192.0.2.9']));
+    expect(issues.map((i) => [i.kind, i.ip])).toEqual([['ip-missing', '192.0.2.9']]);
+  });
+});
+
 describe('fix commands', () => {
   const orphan = { severity: 'warning', kind: 'ip-orphan', jail: 'sshd', ip: '203.0.113.5' } as const;
   it('removes an orphan the way its set or chain holds it', () => {
