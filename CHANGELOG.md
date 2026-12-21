@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Allow lists, the whole Internet no longer passes for Cloudflare:** an entry that merely held one of Cloudflare's ranges, such as `0.0.0.0/0` or `104.0.0.0/8`, was labelled Cloudflare and raised no alert. Only an entry inside one of Cloudflare's published ranges is now labelled so; the others raise the alert of a very large range.
 - **Firewall audit, home-made ban actions:** a ban action writing straight in `INPUT` or `DOCKER-USER` raised a false critical alert (chain not hooked), and each rule of the administrator with a source address was shown as a ban left behind, with a command to copy that would have removed that rule. Such a chain is now only checked for the banned addresses it should hold.
 - **Ban history, bans no longer missed:** a jail catching up on its log writes bans dated long before the newest ban of the machine, and those never reached the history. Everything fail2ban still holds is now read again at start and once an hour. And an unban, by hand or scheduled, no longer swallows the notification of the bans it copies to the history.
+- **Blocklists, allowed addresses protected:** a downloaded list could block an address of the allow list (`ignoreip`), one of Cloudflare's proxies in front of the sites, a public DNS server or a search engine. Those entries are now left out and counted as skipped. A manual list keeps what you put in it.
 
 ## [0.64.1] - 2026-12-20
 

@@ -4,6 +4,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { BLOCKLIST_PRESETS, type BlocklistRow } from '../shared/blocklists.ts';
+import { SAFE_RANGES } from '../shared/safeRanges.ts';
 import { checkEntry, guardedRanges } from './blocklistGuards.ts';
 import { config } from './config.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
@@ -14,6 +15,7 @@ import { blocklistEntries, blocklists } from './db/schema.ts';
 import { AppError } from './errors.ts';
 import { ipRange } from './ipRange.ts';
 import { signedInIps } from './jailOps.ts';
+import { ignoreOverview } from './jailSettings.ts';
 
 type Blocklist = typeof blocklists.$inferSelect;
 
@@ -177,6 +179,19 @@ export const isLoading = (id: number) => loading.has(id);
 // start: the local copy when it is recent, otherwise the site, falling back to the copy.
 export type LoadSource = 'download' | 'start';
 
+// What a list someone else writes must not block: the addresses the jails never ban (a name among
+// them is left out, as fail2ban resolves it itself), and the published ranges that break the site or
+// the machine when blocked (Cloudflare in front of it, public DNS, search engines)
+const SAFE = Object.values(SAFE_RANGES).flatMap((s) => s.ranges);
+async function neverBlocked(connector: Fail2banConnector) {
+  // fail2ban not answering must not stop a list from loading: the published ranges still apply
+  const allowed = await ignoreOverview(connector, '127.0.0.1').then(
+    (o) => o.entries.map((e) => e.entry),
+    () => [],
+  );
+  return [...SAFE, ...allowed];
+}
+
 // Fetches the list and swaps it into the firewall. The outcome is kept on the row either way.
 export async function loadBlocklist(
   db: Db,
@@ -216,7 +231,9 @@ export async function loadBlocklist(
         }
       }
     }
-    const { entries, entries6, skipped } = parseBlocklist(source, protectedIps);
+    // A manual list holds what a person chose, one address at a time: only downloaded ones are filtered
+    const kept = list.kind === 'url' ? await neverBlocked(connector) : [];
+    const { entries, entries6, skipped } = parseBlocklist(source, [...protectedIps, ...kept]);
     if (!entries.length && list.kind === 'url') {
       throw new AppError('UNAVAILABLE', 'No IPv4 or IPv6 address or network found in the list');
     }
