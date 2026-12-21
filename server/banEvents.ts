@@ -10,6 +10,8 @@ import { type NewBan, notifyBans } from './notifications.ts';
 
 const SYNC_MS = 60_000;
 const PAGE = 2000;
+// Rounds between two whole reads of what fail2ban holds
+const WHOLE_EVERY = 60;
 // fail2ban writes a ban shortly after it happens, so jails can land slightly out of order.
 // Rows read twice are dropped by the unique index.
 const OVERLAP_S = 300;
@@ -45,14 +47,17 @@ function fillTargets(db: Db, hostId: number, rows: Read) {
 
 const backfillKey = (hostId: number) => `domains.backfilled.${hostId}`;
 
+// Who to tell about new bans, per database: the copy made before an unban imports bans too, and the
+// people who asked for notifications must hear of those like of any other
+type OnNewBans = (hostId: number, rows: NewBan[]) => void;
+const listeners = new WeakMap<Db, OnNewBans>();
+export const onNewBans = (db: Db, listener: OnNewBans) => listeners.set(db, listener);
+
 // notBefore: bans older than the retention are not imported, or each round would bring back what the purge removed
-export async function syncBans(
-  db: Db,
-  connector: Fail2banConnector,
-  hostId: number,
-  notBefore = 0,
-  onAdded?: (rows: NewBan[]) => void,
-) {
+// whole: everything fail2ban still holds is read again. A ban carries the time of its log line: a jail
+// catching up on a log writes bans dated long before the newest one, which a read from the latest ban misses
+export async function syncBans(db: Db, connector: Fail2banConnector, hostId: number, notBefore = 0, whole = false) {
+  const onAdded = listeners.get(db);
   const latest = db
     .select({ at: max(banEvents.bannedAt) })
     .from(banEvents)
@@ -68,13 +73,13 @@ export async function syncBans(
         const values = rows.map(({ timeofban, ...ban }) => ({ ...ban, hostId, bannedAt: timeofban }));
         const inserted = db.insert(banEvents).values(values).onConflictDoNothing().returning().all();
         added += inserted.length;
-        if (notify && inserted.length > 0) onAdded?.(inserted);
+        if (notify && inserted.length > 0) onAdded?.(hostId, inserted);
         fillTargets(db, hostId, rows);
       }
       if (rows.length < PAGE) return;
     }
   };
-  await readFrom(Math.max(latest ? latest - OVERLAP_S : 0, notBefore), true);
+  await readFrom(Math.max(latest && !whole ? latest - OVERLAP_S : 0, notBefore), true);
   // Once per instance, when it first sends sites: read again what fail2ban still holds, so the
   // bans from before 0.54.0 get theirs. Silent: none of them is new.
   const done = db
@@ -102,8 +107,11 @@ export const purgeBans = (db: Db, hostId: number, before: number) =>
 export function startBanSync(app: FastifyInstance, historyDays: number) {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
+  let rounds = 0;
   async function round() {
     const cutoff = daysAgo(historyDays);
+    // The first round and one an hour
+    const whole = rounds++ % WHOLE_EVERY === 0;
     for (const host of app.db.select().from(hosts).all()) {
       if (cutoff > 0) {
         const purged = purgeBans(app.db, host.id, cutoff);
@@ -112,9 +120,7 @@ export function startBanSync(app: FastifyInstance, historyDays: number) {
       // Catches up on its own once the agent is back
       if (host.mode === 'agent' && !app.agents.online(host.id)) continue;
       try {
-        const added = await syncBans(app.db, app.connect(host), host.id, cutoff, (rows) =>
-          notifyBans(app.db, app.geo.locate, host.id, rows),
-        );
+        const added = await syncBans(app.db, app.connect(host), host.id, cutoff, whole);
         if (added > 0) app.log.info({ hostId: host.id, added }, 'Bans synced');
       } catch (err) {
         if (!stopped) app.log.warn({ hostId: host.id, err }, 'Ban sync failed');
@@ -122,6 +128,7 @@ export function startBanSync(app: FastifyInstance, historyDays: number) {
     }
     if (!stopped) timer = setTimeout(round, SYNC_MS);
   }
+  onNewBans(app.db, (hostId, rows) => notifyBans(app.db, app.geo.locate, hostId, rows));
   app.addHook('onReady', async () => {
     void round();
   });
