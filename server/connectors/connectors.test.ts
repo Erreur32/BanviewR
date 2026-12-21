@@ -5,7 +5,14 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { detectLocalFail2ban } from './detect.ts';
-import { jailExtraChanges, parseDuration, parseJailExtras, readJailConfigs, setIniKeys } from './jailConfig.ts';
+import {
+  jailExtraChanges,
+  parseDuration,
+  parseJailExtras,
+  readJailConfigs,
+  setIniKeys,
+  writeJailOverrides,
+} from './jailConfig.ts';
 import { localConnector, parseJailList, parseJailStatus } from './local.ts';
 import { nodeSqlite, type OpenReadOnly, setSqliteDriver } from './sqliteDriver.ts';
 import { activeBans, bansSince, recentBans } from './sqliteReader.ts';
@@ -387,6 +394,14 @@ describe('jail config', () => {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
     return readJailConfigs(dir);
   }
+
+  it('keeps the dotted settings of a jail when another jail changes', () => {
+    writeJailOverrides(dir, 'sshd', { bantime: '3600', 'bantime.increment': 'true', 'bantime.maxtime': '604800' });
+    writeJailOverrides(dir, 'nginx', { maxretry: '5' });
+    const written = readFileSync(join(dir, 'jail.d', 'zz-banviewr.local'), 'utf8');
+    expect(written).toContain('bantime.increment = true');
+    expect(written).toContain('bantime.maxtime = 604800');
+  });
 
   it('inherits defaults, in fail2ban override order', () => {
     const jails = conf({
