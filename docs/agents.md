@@ -8,6 +8,21 @@ Shows the fail2ban of another machine in this BanviewR, next to the local one. A
 
 **Same machine again** (reinstall, move from Docker to the binary): in the add-agent window, pick **Replace the agent of** that instance rather than a new machine, or click **Reinstall the agent** (**Move to the binary** for a Docker agent) on its line. The code is made on that instance, which keeps its history and blocklists; a new instance would start empty. A name close to an existing agent's gets a warning. **Cut the agent off** on its line stops its secret without deleting the instance: the agent removes its blocklists on its machine and is refused until a new code.
 
+**Settings of the agent** ([`docker-compose.agent.yml`](../docker-compose.agent.yml), or `/etc/banviewr-agent/agent.env` for the binary). The add-agent window fills them in for you.
+
+| Setting                | Use                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `CENTRAL_URL`          | Address of your BanviewR, as the agent reaches it                                   |
+| `ENROLL_CODE`          | The one-time code from the add-agent window, used once                              |
+| `CENTRAL_FINGERPRINT`  | Only with **IP and port (pinned HTTPS)**: the certificate the agent trusts          |
+| `AGENT_ALLOW_INSECURE` | Only with **IP and port (HTTP)**, on a trusted path                                 |
+| `AGENT_WRITE`          | Lets your BanviewR ban, unban and drive jails there                                 |
+| `AGENT_CONFIG`         | Lets it read fail2ban's files (`read`), and change them with `AGENT_WRITE` (`true`) |
+| `AGENT_BLOCKLISTS`     | Lets it load blocklists there, with `AGENT_WRITE`                                   |
+| `AGENT_LOGS`           | Lets it read fail2ban's log there                                                   |
+
+All are off by default: what each one allows is explained under "How it is kept safe" below.
+
 ## Agent without Docker
 
 For a machine that has fail2ban but no Docker, the agent also comes as a single binary run by systemd. Same agent, same switches, same checks: only the packaging differs. **It is the recommended way, Docker or not**, and the one the add-agent window picks first: it uses the machine's own `fail2ban-client` and sees every jail's log file without any mount. With the Docker agent, every folder holding a jail's log must be mounted read-only at the same path: a single jail whose log the container cannot see makes fail2ban refuse every config change and reload (bans, blocklists and reading still work).
