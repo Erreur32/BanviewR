@@ -1914,7 +1914,7 @@
     "listName": "List name",
     "listNameHint": "Created if missing. Keep it for BanviewR: a list one of your rules allows would let banned addresses in. Lowercase letters, digits and _.",
     "sources": "Bans to send",
-    "sourcesHint": "Start with one jail, then add others.",
+    "sourcesHint": "Web jails and recidive are usually enough: Cloudflare only guards your sites.",
     "noSource": "No jail chosen: pick at least one with Edit.",
     "created": "{{name}} added. Test it, then start it.",
     "updated": "{{name}} saved",
@@ -2041,7 +2041,16 @@
     "blockedLabel": "Blocked addresses",
     "lastLabel": "Last round",
     "sourcesLabel": "Bans sent",
-    "notYet": "not yet"
+    "notYet": "not yet",
+    "pickAdvised": "Tick the advised ones",
+    "kinds": {
+      "web": "Websites (seen by Cloudflare)",
+      "repeat": "Repeat offenders",
+      "advised": "advised",
+      "other_one": "{{count}} other jail (SSH, mail...)",
+      "other_other": "{{count}} other jails (SSH, mail...)",
+      "otherHint": "Cloudflare does not see these services: your firewall already guards them. Ticking them only shuts these addresses out of your sites, and fills the 10,000 entry limit."
+    }
   },
   "siteChecks": {
     "title": "Do your sites log their visitors' own address?",

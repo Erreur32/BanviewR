@@ -91,20 +91,20 @@ export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof BADG
   );
 }
 
-// Sub pages of one page, as tabs over a bottom line
-export function Tabs<T extends string>({
+// Sub pages of one page, or the instances of a page, as tabs over a bottom line
+export function Tabs<T extends string | number>({
   label,
   tabs,
   value,
   onChange,
 }: {
   label: string;
-  tabs: { id: T; label: string }[];
-  value: T;
+  tabs: { id: T; label: string; extra?: ReactNode }[];
+  value: T | undefined;
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1">
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 border-border border-b">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -123,6 +123,7 @@ export function Tabs<T extends string>({
             </span>
             <span className={`col-start-1 row-start-1 ${tab.id === value ? 'font-semibold' : ''}`}>{tab.label}</span>
           </span>
+          {tab.extra}
         </button>
       ))}
     </div>

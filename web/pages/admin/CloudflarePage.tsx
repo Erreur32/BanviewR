@@ -11,6 +11,7 @@ import type {
 import type { JailRow } from '../../../shared/fail2ban.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
+import { type JailKind, jailKind } from '../../cloudflareJails.ts';
 import { CloudflareGuide, type GuideAt } from '../../components/CloudflareGuide.tsx';
 import { NavIcon } from '../../components/NavIcon.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
@@ -18,7 +19,6 @@ import {
   Badge,
   Button,
   Card,
-  CheckboxField,
   ConfirmButton,
   ErrorText,
   Modal,
@@ -46,7 +46,29 @@ function useHostNames() {
   return (id: number) => hosts.find((h) => h.id === id)?.name ?? `#${id}`;
 }
 
-// The jails of every instance, none ticked at first
+// One jail to tick: a pill with its running bans, ticked = accent
+function JailPill({
+  jail,
+  banned,
+  checked,
+  onChange,
+}: Readonly<{ jail: string; banned: number | undefined; checked: boolean; onChange: (on: boolean) => void }>) {
+  return (
+    <label
+      className={`flex cursor-pointer select-none items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors ${
+        checked ? 'border-accent bg-accent/15 text-text' : 'border-border bg-bg0 text-muted hover:border-accent/60'
+      }`}
+    >
+      <input type="checkbox" className="accent-accent" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="font-mono">{jail}</span>
+      {banned !== undefined && <span className="text-xs tabular-nums text-muted">{banned}</span>}
+    </label>
+  );
+}
+
+const KIND_ORDER: JailKind[] = ['web', 'repeat', 'other'];
+
+// The jails of every instance, none ticked at first, sorted by what Cloudflare can do with them
 function SourcesField({
   value,
   onChange,
@@ -60,36 +82,88 @@ function SourcesField({
     })),
   });
   const jailsOf = (hostId: number) => value.find((s) => s.hostId === hostId)?.jails ?? [];
+  const setJails = (current: CloudflareSources, hostId: number, jails: string[]) => {
+    const others = current.filter((s) => s.hostId !== hostId);
+    return jails.length > 0 ? [...others, { hostId, jails }] : others;
+  };
   const toggle = (hostId: number, jail: string, on: boolean) => {
     const jails = jailsOf(hostId).filter((j) => j !== jail);
     if (on) jails.push(jail);
-    const others = value.filter((s) => s.hostId !== hostId);
-    onChange(jails.length > 0 ? [...others, { hostId, jails }] : others);
+    onChange(setJails(value, hostId, jails));
   };
+  // Every instance, its jails in groups; a jail chosen before and stopped since stays listed, or it
+  // could not be unticked
+  const groups = hosts.map((h, i) => {
+    const rows = lists[i]?.data?.jails ?? [];
+    const known = new Map(rows.map((j) => [j.name, j]));
+    const names = [...new Set([...rows.map((j) => j.name), ...jailsOf(h.id)])].sort();
+    const byKind = Object.fromEntries(
+      KIND_ORDER.map((kind) => [
+        kind,
+        names.filter((name) => jailKind(known.get(name) ?? { name, config: null }) === kind),
+      ]),
+    ) as Record<JailKind, string[]>;
+    return { host: h, error: lists[i]?.error, known, byKind };
+  });
+  const advised = () =>
+    groups.reduce(
+      (acc, g) => setJails(acc, g.host.id, [...new Set([...jailsOf(g.host.id), ...g.byKind.web, ...g.byKind.repeat])]),
+      value,
+    );
+
   return (
     <fieldset className="mb-4">
-      <legend className="mb-1 text-sm text-muted">{t('cloudflare.sources')}</legend>
-      <div className="max-h-64 space-y-3 overflow-y-auto rounded-md border border-border p-3">
-        {hosts.map((h, i) => {
-          // A jail chosen before and stopped since stays listed, or it could not be unticked
-          const names = new Set([...(lists[i]?.data?.jails.map((j) => j.name) ?? []), ...jailsOf(h.id)]);
-          return (
-            <div key={h.id}>
-              <p className="mb-1 text-sm font-medium">{h.name}</p>
-              {lists[i]?.error && <p className="text-xs text-danger">{errorText(t, lists[i].error)}</p>}
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {[...names].map((jail) => (
-                  <CheckboxField
-                    key={jail}
-                    label={jail}
-                    checked={jailsOf(h.id).includes(jail)}
-                    onChange={(e) => toggle(h.id, jail, e.target.checked)}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <legend className="text-sm text-muted">{t('cloudflare.sources')}</legend>
+        <Button size="sm" variant="secondary" onClick={() => onChange(advised())}>
+          {t('cloudflare.pickAdvised')}
+        </Button>
+      </div>
+      <div className="max-h-96 space-y-4 overflow-y-auto rounded-md border border-border bg-bg1 p-3">
+        {groups.map(({ host, error, known, byKind }) => (
+          <div key={host.id} className="space-y-2">
+            {groups.length > 1 && <p className="text-sm font-semibold">{host.name}</p>}
+            {error && <p className="text-xs text-danger">{errorText(t, error)}</p>}
+            {KIND_ORDER.map((kind) => {
+              const names = byKind[kind];
+              if (names.length === 0) return null;
+              const pills = (
+                <div className="flex flex-wrap gap-2">
+                  {names.map((jail) => (
+                    <JailPill
+                      key={jail}
+                      jail={jail}
+                      banned={known.get(jail)?.currentlyBanned}
+                      checked={jailsOf(host.id).includes(jail)}
+                      onChange={(on) => toggle(host.id, jail, on)}
+                    />
+                  ))}
+                </div>
+              );
+              const ticked = names.filter((n) => jailsOf(host.id).includes(n)).length;
+              if (kind === 'other') {
+                // Closed unless one is ticked: Cloudflare never sees these services
+                return (
+                  <details key={kind} open={ticked > 0} className="rounded-md border border-border bg-bg0 p-2">
+                    <summary className="cursor-pointer text-xs text-muted">
+                      {t('cloudflare.kinds.other', { count: names.length })}
+                    </summary>
+                    <p className="my-2 text-xs text-muted">{t('cloudflare.kinds.otherHint')}</p>
+                    {pills}
+                  </details>
+                );
+              }
+              return (
+                <div key={kind}>
+                  <p className="mb-1 text-xs text-muted">
+                    {t(`cloudflare.kinds.${kind}`)} <Badge tone="ok">{t('cloudflare.kinds.advised')}</Badge>
+                  </p>
+                  {pills}
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
       <p className="mt-1 text-xs text-muted">{t('cloudflare.sourcesHint')}</p>
     </fieldset>
@@ -353,9 +427,20 @@ function TargetCard({ target, onGuide }: Readonly<{ target: CloudflareRow; onGui
             {target.lastSyncAt ? formatDate(target.lastSyncAt) : t('cloudflare.notYet')}
           </Fact>
           <Fact label={t('cloudflare.sourcesLabel')}>
-            {target.sources.length === 0
-              ? t('cloudflare.noSource')
-              : target.sources.map((s) => `${nameOf(s.hostId)}: ${s.jails.join(', ')}`).join(' · ')}
+            {target.sources.length === 0 ? (
+              t('cloudflare.noSource')
+            ) : (
+              <span className="flex flex-col gap-1">
+                {target.sources.map((s) => (
+                  <span key={s.hostId} className="flex flex-wrap items-center gap-1">
+                    <span className="text-muted">{nameOf(s.hostId)}</span>
+                    {s.jails.map((jail) => (
+                      <Badge key={jail}>{jail}</Badge>
+                    ))}
+                  </span>
+                ))}
+              </span>
+            )}
           </Fact>
         </dl>
         {target.skipped > 0 && (

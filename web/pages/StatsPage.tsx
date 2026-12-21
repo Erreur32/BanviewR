@@ -579,14 +579,12 @@ export function StatsPage() {
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('stats.title')}</h1>
       <p className="text-sm text-muted">{t('stats.intro')}</p>
-      <div className="border-border border-b">
-        <Tabs
-          label={t('stats.title')}
-          tabs={TABS.map((id) => ({ id, label: t(`stats.tabs.${id}`) }))}
-          value={tab}
-          onChange={setTab}
-        />
-      </div>
+      <Tabs
+        label={t('stats.title')}
+        tabs={TABS.map((id) => ({ id, label: t(`stats.tabs.${id}`) }))}
+        value={tab}
+        onChange={setTab}
+      />
       {/* Under the tabs, never in their row: the tab bar keeps its height whatever the tab */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-xs text-muted">{t(`stats.tabs.${tab}Hint`)}</p>

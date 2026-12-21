@@ -56,7 +56,7 @@ function HostBadge({ host }: { host: HostRow }) {
 
 // Everything both modes show, for one instance. The figures come from BanviewR's history, so they
 // work while fail2ban is down; jails and current bans need fail2ban itself.
-export function useHostData(hostId: number, full: boolean) {
+export function useHostData(hostId: number, withHistory: boolean) {
   const base = hostBase(hostId);
   const options = <T,>(key: unknown[], path: string, enabled = true) => ({
     queryKey: ['hosts', hostId, ...key],
@@ -73,7 +73,7 @@ export function useHostData(hostId: number, full: boolean) {
     refetchInterval: REFRESH_MS,
   });
   const jails = useQuery(options<{ jails: JailRow[]; unreachable?: UnreachableHost[] }>(['jails'], '/jails'));
-  const history = useQuery(options<{ bans: LocatedBan[] }>(['history', 8], '/history?limit=8', full));
+  const history = useQuery(options<{ bans: LocatedBan[] }>(['history', 8], '/history?limit=8', withHistory));
 
   const stats = day.data?.stats;
   const colorOf = useJailColors([

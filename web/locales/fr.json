@@ -1914,7 +1914,7 @@
     "listName": "Nom de la liste",
     "listNameHint": "Créée si elle manque. À réserver à BanviewR : une liste autorisée par une de vos règles laisserait entrer les adresses bannies. Minuscules, chiffres et _.",
     "sources": "Bans à envoyer",
-    "sourcesHint": "Commencez par une jail, puis ajoutez les autres.",
+    "sourcesHint": "Les jails web et recidive suffisent en général : Cloudflare ne protège que vos sites.",
     "noSource": "Aucune jail choisie : en cocher au moins une avec Modifier.",
     "created": "{{name}} ajoutée. Testez-la, puis démarrez-la.",
     "updated": "{{name}} enregistrée",
@@ -2041,7 +2041,16 @@
     "blockedLabel": "Adresses bloquées",
     "lastLabel": "Dernier passage",
     "sourcesLabel": "Bans envoyés",
-    "notYet": "pas encore"
+    "notYet": "pas encore",
+    "pickAdvised": "Cocher les conseillées",
+    "kinds": {
+      "web": "Sites web (vus par Cloudflare)",
+      "repeat": "Récidivistes",
+      "advised": "conseillé",
+      "other_one": "{{count}} autre jail (SSH, mail…)",
+      "other_other": "{{count}} autres jails (SSH, mail…)",
+      "otherHint": "Cloudflare ne voit pas ces services : votre pare-feu les protège déjà. Les cocher bloque seulement ces adresses sur vos sites, et remplit la limite de 10 000 entrées."
+    }
   },
   "siteChecks": {
     "title": "Vos sites notent-ils la vraie adresse des visiteurs ?",
