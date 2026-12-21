@@ -86,11 +86,6 @@
     "clientMissing": "fail2ban-client missing",
     "down": "unreachable",
     "statsLink": "See statistics",
-    "modeLabel": "Display",
-    "modes": {
-      "simple": "Simple",
-      "full": "Full"
-    },
     "noTrend": "nothing to compare",
     "bansUnit": "bans",
     "kpi": {
@@ -119,10 +114,6 @@
     "byJail": "Bans per jail, 24 h",
     "perDay_one": "Bans per day, {{count}} day",
     "perDay_other": "Bans per day, {{count}} days",
-    "instances": "Instances",
-    "topIps": "Most banned addresses",
-    "countries": "Countries",
-    "orgs": "Network operators",
     "feed": "Latest bans",
     "feedHint": "most recent first",
     "empty": "Nothing in the last 24 h.",
@@ -755,6 +746,15 @@
       "recent_other": "{{count}} bans in the last hour",
       "more_one": "and {{count}} more",
       "more_other": "and {{count}} more"
+    },
+    "tabs": {
+      "live": "Last 24 h",
+      "trends": "Trends",
+      "attackers": "Attackers",
+      "perInstance": "Per machine",
+      "liveHint": "The last 24 hours, updated every minute. Pick \"All instances\" at the top to compare machines.",
+      "trendsHint": "How things change over the chosen period: when, how many, which jails.",
+      "attackersHint": "Who attacks and from where over the chosen period: attack types, targeted domains, countries, addresses and networks."
     }
   },
   "geoip": {

@@ -26,7 +26,7 @@ import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Card, Loading, Segmented, SelectField, Table } from '../components/ui.tsx';
+import { Card, Loading, Segmented, SelectField, Table, Tabs } from '../components/ui.tsx';
 import { previousWindow, trend } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
@@ -34,6 +34,7 @@ import type en from '../locales/en.json';
 import { usePersisted } from '../persisted.ts';
 import { addDays, calendarWeeks, filterShares, foldSlots, localClock, weekdayOf } from '../stats.ts';
 import { IpLink } from './JailsPage.tsx';
+import { LiveStats } from './StatsLive.tsx';
 
 const PERIODS = [7, 30, 90, 365, 0];
 // Past this many days, one column per week: daily columns would be thinner than a pixel
@@ -486,10 +487,13 @@ function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
   );
 }
 
-function HostStats({ hostId }: { hostId: number }) {
+// The tabs of the page: the live day, the trends over a period, who attacks and from where
+const TABS = ['live', 'trends', 'attackers'] as const;
+type Tab = (typeof TABS)[number];
+
+function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: Exclude<Tab, 'live'>; days: number }>) {
   const { t } = useTranslation();
   const { timezone } = useCurrentUser();
-  const [days, setDays] = useState(30);
   const stats = useQuery({
     queryKey: ['hosts', hostId, 'stats', days],
     queryFn: () => api.get<{ stats: BanStats }>(`${hostBase(hostId)}/stats?days=${days}`),
@@ -497,7 +501,7 @@ function HostStats({ hostId }: { hostId: number }) {
   });
   // The window just before, same length, for the trend. shortcut: not for 365 days and more
   // (two years of hourly slots), add a server count if people want it there
-  const withTrend = days > 0 && days <= 90;
+  const withTrend = tab === 'trends' && days > 0 && days <= 90;
   const twice = useQuery({
     queryKey: ['hosts', hostId, 'stats', days * 2],
     queryFn: () => api.get<{ stats: BanStats }>(`${hostBase(hostId)}/stats?days=${days * 2}`),
@@ -506,83 +510,107 @@ function HostStats({ hostId }: { hostId: number }) {
   });
   const data = stats.data?.stats;
   const now = Math.floor(Date.now() / 1000);
-  const previous = twice.data
-    ? previousWindow(twice.data.stats.slots, now, days * 24, twice.data.stats.firstBanAt)
-    : undefined;
+  const previous =
+    withTrend && twice.data
+      ? previousWindow(twice.data.stats.slots, now, days * 24, twice.data.stats.firstBanAt)
+      : undefined;
   const fold = data && foldSlots(data.slots, timezone);
 
-  return (
-    <>
-      <div className="max-w-xs">
-        <SelectField label={t('stats.period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-          {PERIODS.map((p) => (
-            <option key={p} value={p}>
-              {p === 0 ? t('stats.allTime') : t('stats.lastDays', { count: p })}
-            </option>
-          ))}
-        </SelectField>
+  if (!data || !fold) return <QueryStatus query={stats} />;
+  if (data.totalBans === 0) return <p className="text-sm text-muted">{t('stats.empty')}</p>;
+  if (tab === 'trends') {
+    return (
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Tile
+            label={previous ? t('stats.totalBansBefore', { count: previous }) : t('stats.totalBans')}
+            value={data.totalBans}
+            extra={previous === undefined ? undefined : <Trend change={trend(data.totalBans, previous)} />}
+          />
+          <Tile label={t('stats.uniqueIps')} value={data.uniqueIps} />
+          <Tile label={t('stats.jailsSeen')} value={new Set(data.slots.map((s) => s.jail)).size} />
+        </div>
+        <OverTime stats={data} fold={fold} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Share stats={data} />
+          <When fold={fold} />
+        </div>
+        <Year hostId={hostId} days={days} current={data} />
       </div>
-      <QueryStatus query={stats} />
-      {data &&
-        fold &&
-        (data.totalBans === 0 ? (
-          <p className="text-sm text-muted">{t('stats.empty')}</p>
-        ) : (
-          <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Tile
-                label={previous ? t('stats.totalBansBefore', { count: previous }) : t('stats.totalBans')}
-                value={data.totalBans}
-                extra={previous === undefined ? undefined : <Trend change={trend(data.totalBans, previous)} />}
-              />
-              <Tile label={t('stats.uniqueIps')} value={data.uniqueIps} />
-              <Tile label={t('stats.jailsSeen')} value={new Set(data.slots.map((s) => s.jail)).size} />
-            </div>
-            <OverTime stats={data} fold={fold} />
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Share stats={data} />
-              <When fold={fold} />
-            </div>
-            <AttackTypes stats={data} hostId={hostId} />
-            <AttackedDomains hostId={hostId} days={days} />
-            <Where stats={data} hostId={hostId} />
-            <Year hostId={hostId} days={days} current={data} />
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card title={t('stats.topIps')}>
-                <Table columns={[t('jails.ip'), t('geoip.origin'), t('jails.banned')]}>
-                  {data.topIps.map((row) => (
-                    <tr key={row.ip}>
-                      <td className="font-mono text-xs">
-                        <IpLink hostId={hostId} ip={row.ip} />
-                      </td>
-                      <td>
-                        <IpOrigin geo={row.geo} />
-                      </td>
-                      <td className="text-muted">{row.count}</td>
-                    </tr>
-                  ))}
-                </Table>
-              </Card>
-              <Card title={t('stats.orgs')}>
-                <BarList
-                  empty={t('stats.noOrgs')}
-                  rows={data.orgs.map((o) => ({ key: o.org, value: o.bans, label: o.org }))}
-                />
-              </Card>
-            </div>
-          </>
-        ))}
-    </>
+    );
+  }
+  return (
+    <div className="space-y-4">
+      <AttackTypes stats={data} hostId={hostId} />
+      <AttackedDomains hostId={hostId} days={days} />
+      <Where stats={data} hostId={hostId} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={t('stats.topIps')}>
+          <Table columns={[t('jails.ip'), t('geoip.origin'), t('jails.banned')]}>
+            {data.topIps.map((row) => (
+              <tr key={row.ip}>
+                <td className="font-mono text-xs">
+                  <IpLink hostId={hostId} ip={row.ip} />
+                </td>
+                <td>
+                  <IpOrigin geo={row.geo} />
+                </td>
+                <td className="text-muted">{row.count}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+        <Card title={t('stats.orgs')}>
+          <BarList
+            empty={t('stats.noOrgs')}
+            rows={data.orgs.map((o) => ({ key: o.org, value: o.bans, label: o.org }))}
+          />
+        </Card>
+      </div>
+    </div>
   );
 }
 
 export function StatsPage() {
   const { t } = useTranslation();
+  const [tab, setTab] = usePersisted<Tab>('bvr.statsTab', TABS, 'live');
+  const [days, setDays] = useState(30);
   return (
     <div className="page space-y-4">
       <h1 className="text-xl font-semibold">{t('stats.title')}</h1>
       <p className="text-sm text-muted">{t('stats.intro')}</p>
-      <HostSwitch global>{(hostId) => <HostStats key={hostId} hostId={hostId} />}</HostSwitch>
+      <div className="border-border border-b">
+        <Tabs
+          label={t('stats.title')}
+          tabs={TABS.map((id) => ({ id, label: t(`stats.tabs.${id}`) }))}
+          value={tab}
+          onChange={setTab}
+        />
+      </div>
+      {/* Under the tabs, never in their row: the tab bar keeps its height whatever the tab */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="text-xs text-muted">{t(`stats.tabs.${tab}Hint`)}</p>
+        {tab !== 'live' && (
+          <div className="w-56 [&>div]:mb-0">
+            <SelectField label={t('stats.period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              {PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {p === 0 ? t('stats.allTime') : t('stats.lastDays', { count: p })}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        )}
+      </div>
+      <HostSwitch global>
+        {(hostId) =>
+          tab === 'live' ? (
+            <LiveStats key={hostId} hostId={hostId} />
+          ) : (
+            <HostStats key={hostId} hostId={hostId} tab={tab} days={days} />
+          )
+        }
+      </HostSwitch>
     </div>
   );
 }

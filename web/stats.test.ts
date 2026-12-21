@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarWeeks, filterShares, foldSlots } from './stats.ts';
+import { bansByInstance, calendarWeeks, filterShares, foldSlots } from './stats.ts';
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 
@@ -91,5 +91,23 @@ describe('filterShares', () => {
       { filter: 'nginx-http-auth', bans: 5 },
       { filter: 'manual', bans: 2 },
     ]);
+  });
+});
+
+describe('bansByInstance', () => {
+  it('sums the jails of each instance, busiest first', () => {
+    expect(
+      bansByInstance([
+        { jail: 'web/sshd', bans: 3 },
+        { jail: 'mail/postfix', bans: 10 },
+        { jail: 'web/npm-4xx', bans: 9 },
+      ]),
+    ).toEqual([
+      { name: 'web', bans: 12 },
+      { name: 'mail', bans: 10 },
+    ]);
+  });
+  it('ignores a jail without instance (one instance shown)', () => {
+    expect(bansByInstance([{ jail: 'sshd', bans: 4 }])).toEqual([]);
   });
 });

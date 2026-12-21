@@ -6,13 +6,11 @@ import type { BanStats, JailRow, LocatedBan, ThreatRow, UnreachableHost } from '
 import type { HostRow } from '../../shared/hosts.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
-import { BarAxis, BarList, Donut, Legend, Ring, Spark, StackedBars, Swatch, sum } from '../components/charts.tsx';
+import { BarAxis, Ring, StackedBars, sum } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
-import { JailWithHost } from '../components/HostTag.tsx';
-import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
+import { CountryLabel } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Trend } from '../components/Trend.tsx';
-import { Badge, Segmented } from '../components/ui.tsx';
+import { Badge } from '../components/ui.tsx';
 import {
   dayColumns,
   hourColumns,
@@ -27,17 +25,10 @@ import {
 } from '../dashboard.ts';
 import { ALL_HOSTS, hostBase, hostsQuery } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
-import { usePersisted } from '../persisted.ts';
-import { bansKey, formatDuration, IpLink } from './JailsPage.tsx';
+import { bansKey, IpLink } from './JailsPage.tsx';
 
 const REFRESH_MS = 60_000;
 const HOURS = 24;
-const MODE_KEY = 'bvr.dashboardMode';
-
-type Mode = 'simple' | 'full';
-
-const MODES = ['simple', 'full'] as const;
-const useMode = () => usePersisted<Mode>(MODE_KEY, MODES, 'simple');
 
 function formatUptime(seconds: number) {
   const h = Math.floor(seconds / 3600);
@@ -65,7 +56,7 @@ function HostBadge({ host }: { host: HostRow }) {
 
 // Everything both modes show, for one instance. The figures come from BanviewR's history, so they
 // work while fail2ban is down; jails and current bans need fail2ban itself.
-function useHostData(hostId: number, full: boolean) {
+export function useHostData(hostId: number, full: boolean) {
   const base = hostBase(hostId);
   const options = <T,>(key: unknown[], path: string, enabled = true) => ({
     queryKey: ['hosts', hostId, ...key],
@@ -122,9 +113,9 @@ function useHostData(hostId: number, full: boolean) {
     levels: severity(threatList, stats?.uniqueIps ?? 0),
   };
 }
-type HostData = ReturnType<typeof useHostData>;
+export type HostData = ReturnType<typeof useHostData>;
 
-function Panel({
+export function Panel({
   title,
   hint,
   className = '',
@@ -146,7 +137,7 @@ function Panel({
   );
 }
 
-function SeverityBand({ levels }: { levels: Severity }) {
+export function SeverityBand({ levels }: { levels: Severity }) {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -166,7 +157,7 @@ function SeverityBand({ levels }: { levels: Severity }) {
   );
 }
 
-function useCharts(data: HostData) {
+export function useCharts(data: HostData) {
   const { i18n } = useTranslation();
   const { timezone } = useCurrentUser();
   const hours = hourColumns(data.stats?.slots ?? [], {
@@ -186,158 +177,8 @@ function useCharts(data: HostData) {
   return { hours, days, jailParts };
 }
 
-const axisOf = (columns: { label: string }[]) =>
+export const axisOf = (columns: { label: string }[]) =>
   [columns[0], columns[Math.floor(columns.length / 2)], columns.at(-1)].map((c) => c?.label ?? '');
-
-function FullDashboard({ hostId, data }: { hostId: number; data: HostData }) {
-  const { t, i18n } = useTranslation();
-  const formatDate = useFormatDateTime();
-  const hosts = useQuery(hostsQuery);
-  const { hours, days, jailParts } = useCharts(data);
-  const stats = data.stats;
-  const n = (value: number | undefined) => (value === undefined ? '-' : value.toLocaleString(i18n.language));
-  const kpis = [
-    { label: t('dashboard.kpi.bans'), value: n(stats?.totalBans), extra: <Trend change={data.change} /> },
-    { label: t('dashboard.kpi.ips'), value: n(stats?.uniqueIps) },
-    { label: t('dashboard.kpi.active'), value: n(data.active?.length) },
-    { label: t('dashboard.kpi.recidivists'), value: n(stats && data.threats.length) },
-    { label: t('dashboard.kpi.failures'), value: n(stats && sum(stats.topJails.map((j) => j.failures))) },
-    { label: t('dashboard.kpi.countries'), value: n(stats?.countries.length) },
-  ];
-  const daily = days(14, 'var(--color-accent)');
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-12">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 lg:col-span-12 lg:grid-cols-6">
-        {kpis.map((kpi, i) => (
-          <div key={kpi.label} className="flex flex-col gap-1.5 bg-bg1 px-4 py-3">
-            <span className="text-xs uppercase tracking-wider text-muted">{kpi.label}</span>
-            <span className="flex items-baseline gap-2">
-              <span className="text-2xl font-semibold tabular-nums">{kpi.value}</span>
-              {kpi.extra}
-            </span>
-            {i === 0 && <Spark values={hours.map((c) => ({ key: c.key, value: sum(c.parts.map((p) => p.value)) }))} />}
-          </div>
-        ))}
-      </div>
-
-      <div className="lg:col-span-12">
-        <SeverityBand levels={data.levels} />
-      </div>
-
-      <Panel title={t('dashboard.perHour')} className="lg:col-span-8">
-        <div className="mb-3">
-          <Legend items={jailParts.map((p) => ({ name: p.name, color: p.color }))} />
-        </div>
-        <StackedBars columns={hours} label={t('dashboard.perHour')} axis={<BarAxis labels={axisOf(hours)} />} />
-      </Panel>
-
-      <Panel title={t('dashboard.byJail')} className="lg:col-span-4">
-        <div className="flex flex-wrap items-center gap-5">
-          <Donut parts={jailParts}>
-            <span className="text-3xl font-bold">{n(stats?.totalBans)}</span>
-            <span className="text-xs uppercase tracking-wider text-muted">{t('dashboard.bansUnit')}</span>
-          </Donut>
-          <ul className="min-w-0 space-y-2 text-xs">
-            {jailParts.map((p) => (
-              <li key={p.name}>
-                <span className="inline-flex items-center gap-1.5 font-mono">
-                  <Swatch color={p.color} />
-                  {p.name}
-                </span>
-                <span className="block pl-4 text-muted">
-                  {p.value} · {stats?.totalBans ? Math.round((p.value / stats.totalBans) * 100) : 0} %
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Panel>
-
-      <Panel title={t('dashboard.perDay', { count: 14 })} className="lg:col-span-8">
-        <StackedBars
-          columns={daily}
-          height={140}
-          label={t('dashboard.perDay', { count: 14 })}
-          axis={<BarAxis labels={axisOf(daily)} />}
-        />
-      </Panel>
-
-      <Panel title={t('dashboard.instances')} className="lg:col-span-4">
-        <ul className="space-y-2 text-sm">
-          {(hosts.data?.hosts ?? []).map((h) => (
-            <li key={h.id} className="flex items-center justify-between gap-2">
-              <span className="font-mono">{h.name}</span>
-              <HostBadge host={h} />
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <Panel title={t('dashboard.topIps')} className="lg:col-span-4">
-        <BarList
-          fill="bg-cool/20"
-          empty={t('dashboard.empty')}
-          rows={(stats?.topIps ?? []).slice(0, 8).map((r) => ({
-            key: r.ip,
-            value: r.count,
-            label: (
-              <span className="font-mono">
-                <IpLink hostId={hostId} ip={r.ip} /> <span className="text-muted">{r.geo?.country ?? ''}</span>
-              </span>
-            ),
-          }))}
-        />
-      </Panel>
-      <Panel title={t('dashboard.countries')} className="lg:col-span-4">
-        <BarList
-          empty={t('dashboard.empty')}
-          rows={(stats?.countries ?? [])
-            .slice(0, 8)
-            .map((c) => ({ key: c.country, value: c.bans, label: <CountryLabel code={c.country} /> }))}
-        />
-      </Panel>
-      <Panel title={t('dashboard.orgs')} className="lg:col-span-4">
-        <BarList
-          empty={t('dashboard.empty')}
-          rows={(stats?.orgs ?? []).slice(0, 8).map((o) => ({ key: o.org, value: o.bans, label: o.org }))}
-        />
-      </Panel>
-
-      <Panel title={t('dashboard.feed')} hint={t('dashboard.feedHint')} className="lg:col-span-12">
-        {data.history?.length === 0 && <p className="text-sm text-muted">{t('dashboard.empty')}</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <tbody>
-              {data.history?.map((ban) => (
-                <tr key={`${ban.ip}-${ban.bannedAt}`} className="border-border border-t first:border-t-0">
-                  <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-xs text-muted">
-                    {formatDate(ban.bannedAt)}
-                  </td>
-                  <td className="py-1.5 pr-3 font-mono text-xs">
-                    <IpLink hostId={hostId} ip={ban.ip} />
-                  </td>
-                  <td className="py-1.5 pr-3">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                      <Swatch color={data.colorOf(ban.jail)} />
-                      <JailWithHost name={ban.jail} />
-                    </span>
-                  </td>
-                  <td className="py-1.5 pr-3">
-                    <IpOrigin geo={ban.geo} safe={ban.safe} />
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 text-right text-xs text-muted">
-                    {formatDuration(t, ban.bantime)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-    </div>
-  );
-}
 
 function Pill({ value, label, strong = false }: { value: string; label: string; strong?: boolean }) {
   return (
@@ -497,10 +338,10 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
   );
 }
 
-function HostDashboard({ hostId, mode }: { hostId: number; mode: Mode }) {
+function HostDashboard({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
   const hosts = useQuery(hostsQuery);
-  const data = useHostData(hostId, mode === 'full');
+  const data = useHostData(hostId, false);
   const list = hosts.data?.hosts ?? [];
   // The global view lists every instance with its state
   const shown = hostId === ALL_HOSTS ? list : list.filter((h) => h.id === hostId);
@@ -520,11 +361,7 @@ function HostDashboard({ hostId, mode }: { hostId: number; mode: Mode }) {
           {t('dashboard.partial', { names: data.unreachable.map((h) => h.name).join(', ') })}
         </p>
       )}
-      {mode === 'full' ? (
-        <FullDashboard hostId={hostId} data={data} />
-      ) : (
-        <SimpleDashboard hostId={hostId} data={data} />
-      )}
+      <SimpleDashboard hostId={hostId} data={data} />
       <Link to="/stats" className="inline-block text-sm text-accent hover:underline">
         {t('dashboard.statsLink')}
       </Link>
@@ -534,23 +371,11 @@ function HostDashboard({ hostId, mode }: { hostId: number; mode: Mode }) {
 
 export function DashboardPage() {
   const { t } = useTranslation();
-  const [mode, setMode] = useMode();
   const health = useQuery({ ...healthQuery, refetchInterval: 5000 });
 
   return (
     <div className="page space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('dashboard.title')}</h1>
-        <Segmented
-          label={t('dashboard.modeLabel')}
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'simple', label: t('dashboard.modes.simple') },
-            { value: 'full', label: t('dashboard.modes.full') },
-          ]}
-        />
-      </div>
+      <h1 className="text-xl font-semibold">{t('dashboard.title')}</h1>
       <p className="text-sm">
         {health.isPending && <span className="text-muted">{t('dashboard.connecting')}</span>}
         {health.isError && <span className="text-danger">{t('dashboard.serverDown')}</span>}
@@ -564,7 +389,7 @@ export function DashboardPage() {
           </>
         )}
       </p>
-      <HostSwitch global>{(hostId) => <HostDashboard key={hostId} hostId={hostId} mode={mode} />}</HostSwitch>
+      <HostSwitch global>{(hostId) => <HostDashboard key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );
 }

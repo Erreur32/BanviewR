@@ -13,4 +13,9 @@ describe('menu search', () => {
     expect(navItems(false).map((i) => i.to)).not.toContain('/admin/users');
     expect(navItems(false).map((i) => i.to)).not.toContain('/admin/notifications');
   });
+
+  it('keeps the preferences for every role, in the administration group', () => {
+    expect(navItems(false).map((i) => i.to)).toContain('/preferences');
+    expect(navItems(true).at(-1)?.to).toBe('/preferences');
+  });
 });

@@ -82,3 +82,15 @@ export function filterShares(
   }
   return [...totals].map(([filter, bans]) => ({ filter, bans })).sort((a, b) => b.bans - a.bans);
 }
+
+// Global view: the jails are named "instance/jail", the bans of each instance summed, busiest first
+export function bansByInstance(topJails: { jail: string; bans: number }[]) {
+  const totals = new Map<string, number>();
+  for (const { jail, bans } of topJails) {
+    const cut = jail.lastIndexOf('/');
+    if (cut < 0) continue;
+    const name = jail.slice(0, cut);
+    totals.set(name, (totals.get(name) ?? 0) + bans);
+  }
+  return [...totals].map(([name, bans]) => ({ name, bans })).sort((a, b) => b.bans - a.bans);
+}

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Statistics in one place:** the dashboard keeps its simple view only; the full mode moved to the Statistics page, which now has three tabs: Last 24 h (refreshed every minute, with bans per machine in the all instances view), Trends and Attackers (both over the chosen period). Each figure shows up once, no more doubles between the two pages.
+- **Menu:** Configure holds what BanviewR connects to (instances and agents, Cloudflare, geolocation); Administration holds the accounts, the audit log, notifications, updates and, last, Preferences. Accounts that are not admins see Administration with Preferences alone.
+
 ## [0.64.3] - 2026-12-21
 
 ### Security

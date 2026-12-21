@@ -91,6 +91,44 @@ export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof BADG
   );
 }
 
+// Sub pages of one page, as tabs over a bottom line
+export function Tabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  label: string;
+  tabs: { id: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={tab.id === value}
+          onClick={() => onChange(tab.id)}
+          className={`-mb-px border-b-2 px-3 py-2 text-sm transition-colors ${
+            tab.id === value ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'
+          }`}
+        >
+          {/* The bold copy, hidden, keeps the width: the tabs do not move when the chosen one turns bold */}
+          <span className="inline-grid">
+            <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
+              {tab.label}
+            </span>
+            <span className={`col-start-1 row-start-1 ${tab.id === value ? 'font-semibold' : ''}`}>{tab.label}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // A few exclusive choices side by side: display mode, chart format
 export function Segmented<T extends string>({
   label,
