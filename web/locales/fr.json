@@ -1923,7 +1923,7 @@
     "started": "{{name}} démarrée",
     "pause": "Mettre en pause",
     "paused": "{{name}} en pause",
-    "pausedText": "En pause : les adresses déjà envoyées restent bloquées chez Cloudflare.",
+    "pausedText": "En pause : rien de nouveau n'est envoyé, les adresses déjà envoyées restent bloquées chez Cloudflare jusqu'à la fin de leur ban.",
     "off": "arrêtée",
     "test": "Tester",
     "testing": "Test en cours...",
@@ -2018,7 +2018,7 @@
         "short": "Débloquer",
         "title": "Quelqu'un est bloqué par erreur ?",
         "one": "<b>Une adresse :</b> ouvrir <b>Adresses bloquées</b> et cliquer sur <b>Débloquer</b>. Elle est retirée de Cloudflare et de fail2ban.",
-        "all": "<b>Tout le monde, tout de suite :</b> désactiver la règle dans <a>Sécurité, Règles de sécurité</a>. <b>Mettre la connexion en pause ne suffit pas</b> : les adresses déjà envoyées restent bloquées.",
+        "all": "<b>Tout le monde, tout de suite :</b> désactiver la règle dans <a>Sécurité, Règles de sécurité</a>. <b>Mettre la connexion en pause ne suffit pas</b> : les adresses déjà envoyées restent bloquées jusqu'à la fin de leur ban.",
         "lead": "Comment revenir en arrière."
       },
       "button": "Mode d'emploi",

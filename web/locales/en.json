@@ -1923,7 +1923,7 @@
     "started": "{{name}} started",
     "pause": "Pause",
     "paused": "{{name}} paused",
-    "pausedText": "Paused: the addresses already sent stay blocked at Cloudflare.",
+    "pausedText": "Paused: nothing new is sent, the addresses already sent stay blocked at Cloudflare until their ban ends.",
     "off": "off",
     "test": "Test",
     "testing": "Testing...",
@@ -2018,7 +2018,7 @@
         "short": "Unblock",
         "title": "Someone blocked by mistake?",
         "one": "<b>One address:</b> open <b>Blocked addresses</b> and click <b>Unblock</b>. It is removed from Cloudflare and from fail2ban.",
-        "all": "<b>Everyone, at once:</b> turn the rule off in <a>Security, Security rules</a>. <b>Pausing the connection is not enough</b>: the addresses already sent stay blocked.",
+        "all": "<b>Everyone, at once:</b> turn the rule off in <a>Security, Security rules</a>. <b>Pausing the connection is not enough</b>: the addresses already sent stay blocked until their ban ends.",
         "lead": "How to undo it."
       },
       "button": "Set-up guide",
