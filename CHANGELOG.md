@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **fastify 5.12.10:** four high severity flaws of the web server BanviewR is built on (a request that crashes it or holds its resources), found by the new Snyk check and fixed by the upgrade from 5.12.8.
+
 ### Fixed
 
 - **Cloudflare, more than 5,000 running bans:** an instance gave its 5,000 newest bans, all jails together, before the chosen jails were picked out, so a busy jail could push the bans of the others out of Cloudflare without a word. The chosen jails are now picked out first, and when an instance still reaches 5,000 the page says which one. Agents need this version to pick out the jails; an older agent still works as before, with the warning.
