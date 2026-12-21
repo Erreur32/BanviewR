@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostsQuery, placeOf } from '../hosts.ts';
-import { ErrorText } from './ui.tsx';
+import { ErrorText, Tabs } from './ui.tsx';
 
 const HOST_KEY = 'bvr.host';
 
@@ -83,25 +83,16 @@ export function HostSwitch({
     const shown = list.find((h) => h.id === tab) ?? list[0];
     return (
       <div className="space-y-4">
-        <div role="tablist" aria-label={t('nav.instance')} className="flex flex-wrap gap-1 border-border border-b">
-          {list.map((host) => (
-            <button
-              key={host.id}
-              type="button"
-              role="tab"
-              aria-selected={host.id === shown?.id}
-              onClick={() => setTab(host.id)}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-                host.id === shown?.id
-                  ? 'border-accent font-semibold text-text'
-                  : 'border-transparent text-muted hover:text-text'
-              }`}
-            >
-              {host.name}
-              <span className="ml-2 text-xs text-muted">{t(`instances.place.${placeOf(host)}`)}</span>
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label={t('nav.instance')}
+          tabs={list.map((host) => ({
+            id: host.id,
+            label: host.name,
+            extra: <span className="ml-2 text-xs text-muted">{t(`instances.place.${placeOf(host)}`)}</span>,
+          }))}
+          value={shown?.id}
+          onChange={setTab}
+        />
         {shown && children(shown.id)}
       </div>
     );

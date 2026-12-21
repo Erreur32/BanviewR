@@ -29,20 +29,20 @@ export const NAV_GROUPS = [
     id: 'configure',
     items: [
       { to: '/instances', label: 'nav.instances', icon: 'instances' },
-      { to: '/admin/notifications', label: 'nav.notifications', icon: 'notifications', adminOnly: true },
       { to: '/admin/cloudflare', label: 'nav.cloudflare', icon: 'cloud', adminOnly: true },
-      { to: '/preferences', label: 'nav.preferences', icon: 'preferences' },
+      { to: '/admin/geoip', label: 'nav.geoip', icon: 'geoip', adminOnly: true },
     ],
   },
   {
+    // Preferences are every account's: the other roles see this group with them alone
     id: 'admin',
-    adminOnly: true,
     items: [
-      { to: '/admin/users', label: 'nav.users', icon: 'users' },
-      { to: '/admin/tokens', label: 'nav.tokens', icon: 'tokens' },
-      { to: '/admin/audit', label: 'nav.audit', icon: 'audit' },
-      { to: '/admin/geoip', label: 'nav.geoip', icon: 'geoip' },
-      { to: '/admin/updates', label: 'nav.updates', icon: 'download' },
+      { to: '/admin/users', label: 'nav.users', icon: 'users', adminOnly: true },
+      { to: '/admin/tokens', label: 'nav.tokens', icon: 'tokens', adminOnly: true },
+      { to: '/admin/audit', label: 'nav.audit', icon: 'audit', adminOnly: true },
+      { to: '/admin/notifications', label: 'nav.notifications', icon: 'notifications', adminOnly: true },
+      { to: '/admin/updates', label: 'nav.updates', icon: 'download', adminOnly: true },
+      { to: '/preferences', label: 'nav.preferences', icon: 'preferences' },
     ],
   },
 ] as const satisfies {

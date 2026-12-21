@@ -86,11 +86,6 @@
     "clientMissing": "fail2ban-client absent",
     "down": "injoignable",
     "statsLink": "Voir les statistiques",
-    "modeLabel": "Affichage",
-    "modes": {
-      "simple": "Simple",
-      "full": "Complet"
-    },
     "noTrend": "pas de comparaison",
     "bansUnit": "bans",
     "kpi": {
@@ -119,10 +114,6 @@
     "byJail": "Bans par jail, 24 h",
     "perDay_one": "Bans par jour, {{count}} jour",
     "perDay_other": "Bans par jour, {{count}} jours",
-    "instances": "Instances",
-    "topIps": "Adresses les plus bannies",
-    "countries": "Pays",
-    "orgs": "Opérateurs",
     "feed": "Derniers bans",
     "feedHint": "le plus récent en haut",
     "empty": "Rien sur 24 h.",
@@ -755,6 +746,15 @@
       "recent_other": "{{count}} bans dans la dernière heure",
       "more_one": "et {{count}} autre",
       "more_other": "et {{count}} autres"
+    },
+    "tabs": {
+      "live": "Dernières 24 h",
+      "trends": "Tendances",
+      "attackers": "Attaquants",
+      "perInstance": "Par machine",
+      "liveHint": "Les dernières 24 heures, mises à jour chaque minute. Choisissez « Toutes les instances » en haut pour comparer les machines.",
+      "trendsHint": "L'évolution sur la période choisie : quand, combien, quelles jails.",
+      "attackersHint": "Qui attaque et d'où, sur la période choisie : types d'attaque, domaines visés, pays, adresses et réseaux."
     }
   },
   "geoip": {
@@ -1914,7 +1914,7 @@
     "listName": "Nom de la liste",
     "listNameHint": "Créée si elle manque. À réserver à BanviewR : une liste autorisée par une de vos règles laisserait entrer les adresses bannies. Minuscules, chiffres et _.",
     "sources": "Bans à envoyer",
-    "sourcesHint": "Commencez par une jail, puis ajoutez les autres.",
+    "sourcesHint": "Les jails web et recidive suffisent en général : Cloudflare ne protège que vos sites.",
     "noSource": "Aucune jail choisie : en cocher au moins une avec Modifier.",
     "created": "{{name}} ajoutée. Testez-la, puis démarrez-la.",
     "updated": "{{name}} enregistrée",
@@ -2041,7 +2041,16 @@
     "blockedLabel": "Adresses bloquées",
     "lastLabel": "Dernier passage",
     "sourcesLabel": "Bans envoyés",
-    "notYet": "pas encore"
+    "notYet": "pas encore",
+    "pickAdvised": "Cocher les conseillées",
+    "kinds": {
+      "web": "Sites web (vus par Cloudflare)",
+      "repeat": "Récidivistes",
+      "advised": "conseillé",
+      "other_one": "{{count}} autre jail (SSH, mail…)",
+      "other_other": "{{count}} autres jails (SSH, mail…)",
+      "otherHint": "Cloudflare ne voit pas ces services : votre pare-feu les protège déjà. Les cocher bloque seulement ces adresses sur vos sites, et remplit la limite de 10 000 entrées."
+    }
   },
   "siteChecks": {
     "title": "Vos sites notent-ils la vraie adresse des visiteurs ?",
