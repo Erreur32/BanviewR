@@ -43,7 +43,8 @@ function readIni(file: string, sections: Map<string, Section>) {
       lastKey = '';
       continue;
     }
-    const pair = line.match(/^([\w-]+)\s*=\s*(.*)$/);
+    // The dot too: bantime.increment, bantime.maxtime and the like are settings of their own
+    const pair = line.match(/^([\w.-]+)\s*=\s*(.*)$/);
     if (pair?.[1] && current) {
       lastKey = pair[1].toLowerCase();
       current[lastKey] = (pair[2] ?? '').trim();
