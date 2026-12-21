@@ -120,12 +120,12 @@ export function Panel({
   hint,
   className = '',
   children,
-}: {
+}: Readonly<{
   title: string;
   hint?: string;
   className?: string;
   children: ReactNode;
-}) {
+}>) {
   return (
     <section className={`min-w-0 rounded-lg border border-border bg-bg1 p-4 ${className}`}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -137,7 +137,7 @@ export function Panel({
   );
 }
 
-export function SeverityBand({ levels }: { levels: Severity }) {
+export function SeverityBand({ levels }: Readonly<{ levels: Severity }>) {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -338,7 +338,7 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
   );
 }
 
-function HostDashboard({ hostId }: { hostId: number }) {
+function HostDashboard({ hostId }: Readonly<{ hostId: number }>) {
   const { t } = useTranslation();
   const hosts = useQuery(hostsQuery);
   const data = useHostData(hostId, false);

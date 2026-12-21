@@ -12,7 +12,7 @@ import { formatDuration, IpLink } from './JailsPage.tsx';
 
 // The last 24 hours of one instance or of all of them, refreshed every minute: what the dashboard's
 // full mode showed before it moved here
-function LiveGrid({ hostId, data }: { hostId: number; data: HostData }) {
+function LiveGrid({ hostId, data }: Readonly<{ hostId: number; data: HostData }>) {
   const { t, i18n } = useTranslation();
   const formatDate = useFormatDateTime();
   const { hours, jailParts } = useCharts(data);

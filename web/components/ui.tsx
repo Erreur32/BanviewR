@@ -97,12 +97,12 @@ export function Tabs<T extends string | number>({
   tabs,
   value,
   onChange,
-}: {
+}: Readonly<{
   label: string;
   tabs: { id: T; label: string; extra?: ReactNode }[];
   value: T | undefined;
   onChange: (value: T) => void;
-}) {
+}>) {
   return (
     <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 border-border border-b">
       {tabs.map((tab) => (

@@ -96,7 +96,7 @@ function SourcesField({
   const groups = hosts.map((h, i) => {
     const rows = lists[i]?.data?.jails ?? [];
     const known = new Map(rows.map((j) => [j.name, j]));
-    const names = [...new Set([...rows.map((j) => j.name), ...jailsOf(h.id)])].sort();
+    const names = [...new Set([...rows.map((j) => j.name), ...jailsOf(h.id)])].sort((a, b) => a.localeCompare(b));
     const byKind = Object.fromEntries(
       KIND_ORDER.map((kind) => [
         kind,
