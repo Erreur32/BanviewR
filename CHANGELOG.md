@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Blocklists, a failed removal passed for done:** turning a list off or deleting it ignored any failure to take its rules or set out of the firewall, so the list could say off and still block. Only "already gone" is ignored now; any other failure (set still in use, firewall locked) is shown, and the list stays on until the removal works.
 - **Allow lists follow `jail.local` again:** adding or removing an address from BanviewR wrote the whole list of the jail into `zz-banviewr.local`, so a later change of `ignoreip` in `jail.local` no longer reached that jail. BanviewR now writes only the addresses it added, after the list the config gives (`ignoreip = %(known/ignoreip)s <added>`), with an empty fallback in `jail.d/00-banviewr.conf` so fail2ban always finds a list to start from (not written when `jail.conf` sets one itself). A jail written whole by an older version is turned back the next time its allow list changes. An address that comes from `jail.local` (or `jail.conf`, `jail.d`) can no longer be taken out from BanviewR: the page says to take it out of that file. Agents need this version too.
 
+### Changed
+
+- **README made short, documentation moved to `docs/`:** the README now says in plain words what BanviewR does and how it works, with a table of links. Everything it held is kept, split by subject in [`docs/`](docs/README.md): installation and settings, embedded mode, agents, jails and configuration, firewall and blocklists, notifications, Cloudflare, accounts, API and MCP, security, privacy (now a table of what can reach outside), development. New page: [How BanviewR works](docs/how-it-works.md), without jargon.
+
 ## [0.64.2] - 2026-12-21
 
 ### Changed
