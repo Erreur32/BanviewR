@@ -48,11 +48,11 @@ Read more, in plain words: [How BanviewR works](docs/how-it-works.md).
 
 Pick the line that matches your machine:
 
-| Your situation                         | File to use                                                  | Guide                                 |
-| -------------------------------------- | ------------------------------------------------------------ | ------------------------------------- |
-| The machine already has fail2ban       | [`docker-compose.yml`](docker-compose.yml)                   | [Installation](docs/installation.md)  |
-| The machine has no fail2ban            | [`docker-compose.embedded.yml`](docker-compose.embedded.yml) | [Embedded mode](docs/embedded.md)     |
-| Another machine, shown in your BanviewR | [`docker-compose.agent.yml`](docker-compose.agent.yml)       | [Agents](docs/agents.md)              |
+| Your situation                          | File to use                                                  | Guide                                |
+| --------------------------------------- | ------------------------------------------------------------ | ------------------------------------ |
+| The machine already has fail2ban        | [`docker-compose.yml`](docker-compose.yml)                   | [Installation](docs/installation.md) |
+| The machine has no fail2ban             | [`docker-compose.embedded.yml`](docker-compose.embedded.yml) | [Embedded mode](docs/embedded.md)    |
+| Another machine, shown in your BanviewR | [`docker-compose.agent.yml`](docker-compose.agent.yml)       | [Agents](docs/agents.md)             |
 
 The usual case, on a machine with fail2ban and Docker:
 
@@ -78,20 +78,20 @@ Details in [Security](docs/security.md) and [Privacy](docs/privacy.md). To repor
 
 ## Documentation
 
-| I want to...                                         | Page                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------- |
-| Understand what BanviewR does, in plain words        | [How BanviewR works](docs/how-it-works.md)              |
-| See everything it can do                             | [Features](docs/features.md)                            |
-| Install it, reach it, set it up                      | [Installation](docs/installation.md)                    |
-| Use it on a machine without fail2ban                 | [Embedded mode](docs/embedded.md)                       |
-| Follow several machines                              | [Agents](docs/agents.md)                                |
-| Manage rules (jails), allow lists and config files   | [Jails and configuration](docs/jails-and-config.md)     |
-| Check the firewall, load blocklists                  | [Firewall and blocklists](docs/firewall.md)             |
-| Get notified                                         | [Notifications](docs/notifications.md)                  |
-| Protect sites behind Cloudflare                      | [Cloudflare](docs/cloudflare.md)                        |
-| Manage accounts, recover a password                  | [Accounts](docs/accounts.md)                            |
-| Use the API, or connect an AI agent                  | [API and MCP](docs/api.md)                              |
-| Work on the code                                     | [Development](docs/development.md)                      |
+| I want to...                                       | Page                                                |
+| -------------------------------------------------- | --------------------------------------------------- |
+| Understand what BanviewR does, in plain words      | [How BanviewR works](docs/how-it-works.md)          |
+| See everything it can do                           | [Features](docs/features.md)                        |
+| Install it, reach it, set it up                    | [Installation](docs/installation.md)                |
+| Use it on a machine without fail2ban               | [Embedded mode](docs/embedded.md)                   |
+| Follow several machines                            | [Agents](docs/agents.md)                            |
+| Manage rules (jails), allow lists and config files | [Jails and configuration](docs/jails-and-config.md) |
+| Check the firewall, load blocklists                | [Firewall and blocklists](docs/firewall.md)         |
+| Get notified                                       | [Notifications](docs/notifications.md)              |
+| Protect sites behind Cloudflare                    | [Cloudflare](docs/cloudflare.md)                    |
+| Manage accounts, recover a password                | [Accounts](docs/accounts.md)                        |
+| Use the API, or connect an AI agent                | [API and MCP](docs/api.md)                          |
+| Work on the code                                   | [Development](docs/development.md)                  |
 
 All pages: [docs/](docs/README.md).
 

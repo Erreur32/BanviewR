@@ -28,25 +28,25 @@ Nothing is guessed and nothing is stale: what you see is what fail2ban holds at 
 
 ## A few words you will meet
 
-| Word | Meaning |
-| --- | --- |
-| **Ban** | An address is shut out of the server for a while |
-| **Jail** | One rule of the guard: what to watch (for example the SSH door), how many tries are allowed, how long the ban lasts |
-| **Allow list** | Addresses that are never banned, such as yours |
-| **Firewall** | The door itself: the part of the system that really blocks an address |
-| **Blocklist** | A public list of known bad addresses, blocked before they even try |
-| **Instance** | One fail2ban, on one machine. BanviewR can follow several |
-| **Agent** | A small helper installed on another machine, so that its fail2ban shows up in your BanviewR |
+| Word           | Meaning                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Ban**        | An address is shut out of the server for a while                                                                    |
+| **Jail**       | One rule of the guard: what to watch (for example the SSH door), how many tries are allowed, how long the ban lasts |
+| **Allow list** | Addresses that are never banned, such as yours                                                                      |
+| **Firewall**   | The door itself: the part of the system that really blocks an address                                               |
+| **Blocklist**  | A public list of known bad addresses, blocked before they even try                                                  |
+| **Instance**   | One fail2ban, on one machine. BanviewR can follow several                                                           |
+| **Agent**      | A small helper installed on another machine, so that its fail2ban shows up in your BanviewR                         |
 
 ## Where it runs
 
 BanviewR is one program, started with Docker, on the machine to protect. Three cases:
 
-| Your situation | What BanviewR does | Guide |
-| --- | --- | --- |
-| The machine already has fail2ban | It drives that fail2ban | [Installation](installation.md) |
-| The machine has no fail2ban | It brings its own | [Embedded mode](embedded.md) |
-| You have several machines | One BanviewR shows them all, each machine runs a small agent | [Agents](agents.md) |
+| Your situation                   | What BanviewR does                                           | Guide                           |
+| -------------------------------- | ------------------------------------------------------------ | ------------------------------- |
+| The machine already has fail2ban | It drives that fail2ban                                      | [Installation](installation.md) |
+| The machine has no fail2ban      | It brings its own                                            | [Embedded mode](embedded.md)    |
+| You have several machines        | One BanviewR shows them all, each machine runs a small agent | [Agents](agents.md)             |
 
 ## Where your data goes
 
