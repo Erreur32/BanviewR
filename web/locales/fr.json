@@ -661,7 +661,8 @@
     "PASSWORD_CHANGE_REQUIRED": "Choisissez d'abord un nouveau mot de passe.",
     "ACCOUNT_DISABLED": "Ce compte est désactivé. Demandez à un admin de le réactiver.",
     "TOTP_KEY_LOST": "Le serveur a perdu la clé qui lit les secrets de double authentification : saisissez un code de secours, puis refaites l'activation dans Préférences.",
-    "INVALID_CODE": "Code faux ou déjà utilisé."
+    "INVALID_CODE": "Code faux ou déjà utilisé.",
+    "FROM_CONFIG": "Cette adresse vient de la configuration de fail2ban (jail.local, jail.conf ou jail.d), pas de BanviewR : retirez-la de ce fichier, puis rechargez fail2ban."
   },
   "stats": {
     "title": "Statistiques",

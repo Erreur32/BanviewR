@@ -661,7 +661,8 @@
     "PASSWORD_CHANGE_REQUIRED": "Choose a new password first.",
     "ACCOUNT_DISABLED": "This account is disabled. Ask an admin to enable it.",
     "TOTP_KEY_LOST": "The server lost the key that reads two-factor secrets: type one of your recovery codes, then set two-factor up again in Preferences.",
-    "INVALID_CODE": "Wrong or already used code."
+    "INVALID_CODE": "Wrong or already used code.",
+    "FROM_CONFIG": "This address comes from fail2ban's config (jail.local, jail.conf or jail.d), not from BanviewR: take it out of that file, then reload fail2ban."
   },
   "stats": {
     "title": "Statistics",
