@@ -1,6 +1,12 @@
 import { and, count, desc, eq, inArray, like, lte, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { EntryProblem, HoldingResult, ManualAddResult, ManualEntryRow } from '../shared/blocklists.ts';
+import {
+  type EntryProblem,
+  type HoldingResult,
+  MANUAL_MAX,
+  type ManualAddResult,
+  type ManualEntryRow,
+} from '../shared/blocklists.ts';
 import { audited, type Caller, recordAudit } from './audit.ts';
 import { checkEntry, guardedRanges } from './blocklistGuards.ts';
 import { setName } from './blocklists.ts';
@@ -16,9 +22,6 @@ import { signedInIps } from './jailOps.ts';
 // The instance's own list, filled by hand (web, API, or MCP once a person approved it).
 // The database is the truth: the firewall set is rebuilt from it on start and kept in step on each change.
 
-// The set is created with this room; past it, entries are refused
-// A set taken over from another tool can be large (74 000 entries seen on a real machine)
-export const MANUAL_MAX = 100_000;
 const TOKENS_MAX = 10_000;
 const REFUSED_SHOWN = 100;
 // SQLite caps the parameters of one statement

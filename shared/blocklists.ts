@@ -53,6 +53,9 @@ export const manualEntryRow = z.object({
 export type ManualEntryRow = z.infer<typeof manualEntryRow>;
 
 // One address, or a pasted list: one per line, or separated by spaces, commas or semicolons; # starts a comment
+// The manual list's room, and the least room of every firewall set (a set cannot grow in place)
+// A set taken over from another tool can be large (74 000 entries seen on a real machine)
+export const MANUAL_MAX = 100_000;
 export const MANUAL_TEXT_MAX = 200_000;
 export const manualAddBody = z.object({
   text: z.string().min(1).max(MANUAL_TEXT_MAX),

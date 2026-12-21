@@ -4,7 +4,7 @@ import { access, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { BlocklistDirection } from '../../shared/blocklists.ts';
+import { type BlocklistDirection, MANUAL_MAX } from '../../shared/blocklists.ts';
 import { type ConfigDir, HOST_FILE, hostActionsBody, type MachineProfile, missingTools } from '../../shared/config.ts';
 import { type JailStatus, jailName } from '../../shared/fail2ban.ts';
 import { AppError } from '../appError.ts';
@@ -224,14 +224,16 @@ async function applyRules(f: Family, set: string, direction: BlocklistDirection 
   return added;
 }
 
-const createSet = (f: Family, name: string, size: number) => [
+// maxelem only caps the set, memory grows with the entries: every set takes a full manual list,
+// since entries added later cannot go past the room the set was made with
+export const createSet = (f: Family, name: string, size: number) => [
   'create',
   name,
   'hash:net',
   'family',
   f.family,
   'maxelem',
-  String(Math.max(65536, size)),
+  String(Math.max(MANUAL_MAX, size)),
 ];
 
 // Entries are checked addresses and networks, one per line: nothing else reaches ipset restore
