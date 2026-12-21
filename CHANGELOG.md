@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.3] - 2026-12-21
+
 ### Security
 
 - **fastify 5.12.10:** four high severity flaws of the web server BanviewR is built on (a request that crashes it or holds its resources), found by the new Snyk check and fixed by the upgrade from 5.12.8.

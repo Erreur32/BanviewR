@@ -12,6 +12,10 @@ BanviewR drives the firewall of the machines it manages, so it is designed to be
 - **Remote machines decide for themselves.** An agent is read-only by default; bans, configuration, blocklists and logs each need their own switch on the agent's machine, and the agent checks every request again.
 - **Private.** No cloud, no account with us, no telemetry. Nothing reaches a third party unless an admin turns it on (see [Privacy](privacy.md)).
 
+## Checked at every change
+
+Each change to the code goes through automatic checks before it is merged: the tests, `npm audit`, CodeQL and SonarCloud on the code, Trivy on the Docker image. Snyk also scans the dependencies and the image, on `main`, every week, and when a change touches them. Releases are signed, and each file of a release carries a build attestation: see [Agents](agents.md#agent-without-docker).
+
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
 ---
