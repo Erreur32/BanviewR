@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.1] - 2026-12-22
+
+### Fixed
+
+- **Docker image, `latest` moves last:** `latest` and `X.Y` now move only once the whole release build has passed (image, agent binaries, release draft). Before, a release that failed halfway could already show up as an update in Watchtower. Merges still publish nothing.
+
 ## [0.65.0] - 2026-12-21
 
 ### Changed
