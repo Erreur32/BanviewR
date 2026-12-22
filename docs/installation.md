@@ -8,7 +8,7 @@ docker compose up -d          # pulls ghcr.io/erreur32/banviewr:latest
 # or build the image from this folder: docker compose up -d --build
 ```
 
-Each release `vX.Y.Z` publishes the image for amd64 and arm64, tagged `X.Y.Z`, `X.Y` and `latest`. Pin a version in `docker-compose.yml` to upgrade only when you choose.
+Each release `vX.Y.Z` publishes the image for amd64 and arm64, tagged `X.Y.Z`, `X.Y` and `latest`. `latest` and `X.Y` move only once the whole release build has passed, never on a merge. Pin a version in `docker-compose.yml` to upgrade only when you choose.
 
 Data lives in `./data`: the database, GeoIP files, blocklist copies, `secret.key` (opens the two-factor secrets) and `agent-tls` (the certificate pinned agents trust). **Back up the whole folder**, not only `banviewr.db`: without `secret.key`, two-factor codes no longer work. Keep that copy private: it holds the key next to what it opens.
 
