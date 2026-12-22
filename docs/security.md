@@ -14,7 +14,7 @@ BanviewR drives the firewall of the machines it manages, so it is designed to be
 
 ## Checked at every change
 
-Each change to the code goes through automatic checks before it is merged: the tests, `npm audit`, CodeQL and SonarCloud on the code, Trivy on the Docker image. Snyk also scans the dependencies and the image, on `main`, every week, and when a change touches them. Releases are signed, and each file of a release carries a build attestation: see [Agents](agents.md#agent-without-docker).
+Each change to the code goes through automatic checks before it is merged: the tests, `npm audit`, CodeQL and SonarCloud on the code, Trivy on the Docker image. Releases are signed, and each file of a release carries a build attestation: see [Agents](agents.md#agent-without-docker).
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 

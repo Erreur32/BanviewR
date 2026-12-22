@@ -17,7 +17,7 @@ jobs:
   # One job per platform, each on its own native runner: arm64 under QEMU took most of the
   # 6 minutes (native modules: better-sqlite3, argon2). Same layout as MyNetwork and MyServices.
   # Each leg pushes its image by digest only; `merge` turns the digests into one multi-arch
-  # image under the real tags. Pull requests only check that amd64 builds.
+  # image under its version. Pull requests only check that amd64 builds.
   # `matrix` is not available in a job-level `if`, so the condition is repeated on each step.
   build:
     runs-on: ${{ matrix.runner }}
@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The per-platform digests become one multi-arch image tagged X.Y.Z, X.Y and latest
+  # The per-platform digests become one multi-arch image tagged X.Y.Z only: `latest` waits for the last job
   merge:
     needs: build
     if: github.event_name == 'push'
@@ -118,9 +118,22 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
-      - working-directory: /tmp/digests
+      # A published X.Y.Z never changes: a re-run keeps the image already there. Only a clear 404 means
+      # there is none, any other answer stops here
+      - id: existing
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          token=$(curl -fsS "https://$REGISTRY/token?service=$REGISTRY&scope=repository:$IMAGE_NAME_LC:pull" | jq -r .token)
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -I -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' "https://$REGISTRY/v2/$IMAGE_NAME_LC/manifests/$VERSION")
+          case "$code" in
+            200) echo "::notice::Image $VERSION is already published, kept as it is" ;;
+            404) echo "missing=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::The registry answered $code for $VERSION"; exit 1 ;;
+          esac
+      - if: steps.existing.outputs.missing == 'true'
+        working-directory: /tmp/digests
         run: |
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
@@ -227,3 +240,32 @@ jobs:
           fi
           gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md assets/*
           echo "::notice::Draft made. Sign and publish it: node scripts/sign-release.mjs $version"
+
+  # Last, once every job above is green: X.Y and `latest` move to the X.Y.Z image, same digest. Users'
+  # Watchtower follows these tags, so a merge or a release that fails halfway never announces an update.
+  # Only for the newest vX.Y.Z tag: re-running an older release must not take `latest` back.
+  latest:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          image="$REGISTRY/${IMAGE_NAME,,}"
+          version="${GITHUB_REF_NAME#v}"
+          tags=$(git ls-remote --tags --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 'v*')
+          newest=$(grep -oP 'refs/tags/\Kv\d+\.\d+\.\d+$' <<< "$tags" | sort -V | tail -n 1)
+          if [ "$GITHUB_REF_NAME" != "$newest" ]; then
+            echo "::notice::$GITHUB_REF_NAME is not the newest version ($newest): latest stays where it is"
+            exit 0
+          fi
+          docker buildx imagetools create -t "$image:${version%.*}" -t "$image:latest" "$image:$version"
+          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest; }
+          released=$(digest "$image:$version")
+          test -n "$released" && test "$(digest "$image:latest")" = "$released"

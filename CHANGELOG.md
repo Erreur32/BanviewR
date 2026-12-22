@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Statistics, Attackers tab:** a link under the busiest addresses leads to the Addresses page, the full list with its filters and actions.
 
+### Fixed
+
+- **Docker image, re-running a release build:** a version already published keeps its image, and `latest` moves only for the newest version, so running an older build again can no longer rewrite an image or take `latest` back.
+
+### Removed
+
+- **Snyk check:** its free plan ran out of tests and turned pull requests red for no reason in the code. `npm audit`, Trivy, CodeQL and SonarCloud still run on every change.
+
+## [0.65.1] - 2026-12-22
+
+### Fixed
+
+- **Docker image, `latest` moves last:** `latest` and `X.Y` now move only once the whole release build has passed (image, agent binaries, release draft). Before, a release that failed halfway could already show up as an update in Watchtower. Merges still publish nothing.
+
 ## [0.65.0] - 2026-12-21
 
 ### Changed
