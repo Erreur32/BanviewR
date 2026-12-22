@@ -755,7 +755,8 @@
       "liveHint": "Les dernières 24 heures, mises à jour chaque minute. Choisissez « Toutes les instances » en haut pour comparer les machines.",
       "trendsHint": "L'évolution sur la période choisie : quand, combien, quelles jails.",
       "attackersHint": "Qui attaque et d'où, sur la période choisie : types d'attaque, domaines visés, pays, adresses et réseaux."
-    }
+    },
+    "allAddresses": "Voir toutes les adresses →"
   },
   "geoip": {
     "title": "Géolocalisation",

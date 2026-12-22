@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Statistics, Attackers tab:** a link under the busiest addresses leads to the Addresses page, the full list with its filters and actions.
+
 ### Fixed
 
 - **Docker image, re-running a release build:** a version already published keeps its image, and `latest` moves only for the newest version, so running an older build again can no longer rewrite an image or take `latest` back.
