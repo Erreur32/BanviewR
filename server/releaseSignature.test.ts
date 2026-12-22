@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildNotReady } from '../scripts/releaseRun.ts';
 import { RELEASE_KEYS } from './releaseSignature.ts';
 
 const SUMS = `${'a'.repeat(64)}  banviewr-agent-linux-amd64\n`;
@@ -59,6 +60,19 @@ ${body}
 check_signature "$1" "$2"`;
   return spawnSync('sh', ['-c', script, 'sh', version, dir], { encoding: 'utf8' });
 }
+
+describe('release build', () => {
+  const green = { head_sha: 'abc', status: 'completed', conclusion: 'success' };
+
+  it('is ready only when the run of this very commit is green to the end', () => {
+    expect(buildNotReady(green, 'abc')).toBeNull();
+    expect(buildNotReady(undefined, 'abc')).toContain('no run');
+    expect(buildNotReady(green, 'def')).toContain('the tag is def here');
+    expect(buildNotReady({ ...green, status: 'in_progress', conclusion: null }, 'abc')).toContain('not finished');
+    expect(buildNotReady({ ...green, conclusion: 'failure' }, 'abc')).toContain('not green (failure)');
+    expect(buildNotReady({ ...green, conclusion: 'cancelled' }, 'abc')).toContain('not green');
+  });
+});
 
 describe('release signature', () => {
   it('has the same public keys in the agent and in the installer', () => {

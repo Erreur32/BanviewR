@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Update notice after the image, always:** a release can only be signed and published once its whole build is green, `latest` included, so the app never announces a version that `docker compose pull` does not give yet.
 - **Docker image, re-running a release build:** a version already published keeps its image, and `latest` moves only for the newest version, so running an older build again can no longer rewrite an image or take `latest` back.
 
 ### Removed
