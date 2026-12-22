@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Docker image, re-running a release build:** a version already published keeps its image, and `latest` moves only for the newest version, so running an older build again can no longer rewrite an image or take `latest` back.
 
+### Removed
+
+- **Snyk check:** its free plan ran out of tests and turned pull requests red for no reason in the code. `npm audit`, Trivy, CodeQL and SonarCloud still run on every change.
+
 ## [0.65.1] - 2026-12-22
 
 ### Fixed
