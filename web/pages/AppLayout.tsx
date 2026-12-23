@@ -67,7 +67,7 @@ function ApiDocsLink({ rail }: Readonly<{ rail: boolean }>) {
 }
 
 // Folded until someone opens them: not used every day
-const SHUT_AT_FIRST: string[] = ['admin', 'help'];
+const SHUT_AT_FIRST = new Set<string>(['admin', 'help']);
 
 function NavGroup({
   group,
@@ -82,11 +82,7 @@ function NavGroup({
 }) {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const [fold, setFold] = usePersisted(
-    `bvr.nav.${group.id}`,
-    FOLDS,
-    SHUT_AT_FIRST.includes(group.id) ? 'shut' : 'open',
-  );
+  const [fold, setFold] = usePersisted(`bvr.nav.${group.id}`, FOLDS, SHUT_AT_FIRST.has(group.id) ? 'shut' : 'open');
   const items = group.items.filter((item) => isAdmin || !('adminOnly' in item));
   // The group of the page on screen stays open, and the rail always shows every icon
   const shut = fold === 'shut' && !rail && !items.some((item) => item.to === path);
