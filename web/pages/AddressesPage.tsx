@@ -19,9 +19,9 @@ import { bansKey, IpLink } from './JailsPage.tsx';
 const WINDOWS = { day: 24, week: 168, month: 720 } as const;
 type Period = keyof typeof WINDOWS;
 type Level = (typeof ADDRESS_LEVELS)[number];
-const SERIOUS: Level[] = ['high', 'critical'];
+const SERIOUS = new Set<Level>(['high', 'critical']);
 const inLevel = (level: Level, of: Level) =>
-  level === 'all' || level === of || (level === 'serious' && SERIOUS.includes(of));
+  level === 'all' || level === of || (level === 'serious' && SERIOUS.has(of));
 // Same cap as the API: the most frequent addresses come first
 const MAX_ROWS = 100;
 const REFRESH_MS = 60_000;
