@@ -2095,5 +2095,45 @@
     "allGood": "Tous les sites notent la bonne adresse",
     "showAll": "Afficher les {{count}} sites",
     "showLess": "Réduire la liste"
+  },
+  "alerts": {
+    "title": "À vérifier",
+    "none": "Rien à signaler dans les derniers contrôles.",
+    "unchecked": "Non vérifié, pas de réponse : {{names}}.",
+    "open": "Voir",
+    "by": "par",
+    "more_one": "et {{count}} autre",
+    "more_other": "et {{count}} autres",
+    "level": {
+      "danger": "Grave",
+      "warn": "Attention",
+      "info": "Info"
+    },
+    "kind": {
+      "cloudflareBanned_one": "{{count}} adresse de Cloudflare bannie : des visiteurs passant par le proxy peuvent être coupés. À débannir.",
+      "cloudflareBanned_other": "{{count}} adresses de Cloudflare bannies : des visiteurs passant par le proxy peuvent être coupés. À débannir.",
+      "sitesMasked_one": "{{count}} site note l'adresse de Cloudflare au lieu de celle du visiteur.",
+      "sitesMasked_other": "{{count}} sites notent l'adresse de Cloudflare au lieu de celle du visiteur.",
+      "jailsBlind_one": "{{count}} jail ne voit plus les attaques dans son journal.",
+      "jailsBlind_other": "{{count}} jails ne voient plus les attaques dans leur journal.",
+      "filtersStale_one": "{{count}} filtre plus ancien que celui du paquet installé.",
+      "filtersStale_other": "{{count}} filtres plus anciens que ceux du paquet installé.",
+      "firewall_one": "{{count}} problème grave dans le pare-feu : des bans peuvent ne rien bloquer.",
+      "firewall_other": "{{count}} problèmes graves dans le pare-feu : des bans peuvent ne rien bloquer.",
+      "firewallAlign": "Les couches du pare-feu ne sont pas alignées.",
+      "blocklist": "Une blocklist active signale un problème.",
+      "agentOutdated": "Agent plus ancien que ce serveur.",
+      "agentUpdate": "La mise à jour de l'agent a échoué.",
+      "cloudflareError": "L'envoi des bans à Cloudflare échoue.",
+      "cloudflareHeld": "Cloudflare : des retraits de blocages attendent votre confirmation.",
+      "cloudflareFull": "Cloudflare : la liste est presque pleine.",
+      "cloudflareCapped": "Cloudflare : trop de bans en cours, les plus anciens ne sont pas envoyés.",
+      "notification_one": "{{count}} canal de notification en échec au dernier envoi.",
+      "notification_other": "{{count}} canaux de notification en échec au dernier envoi.",
+      "geoip": "Base de géolocalisation illisible.",
+      "exposed": "Votre adresse n'est pas dans la liste blanche de tous les jails : vous pourriez être banni.",
+      "allowWide_one": "{{count}} réseau très large dans la liste blanche : jamais banni.",
+      "allowWide_other": "{{count}} réseaux très larges dans la liste blanche : jamais bannis."
+    }
   }
 }

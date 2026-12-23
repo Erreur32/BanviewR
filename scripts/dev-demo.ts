@@ -23,6 +23,8 @@ import type { JailSettings, JailStatus } from '../shared/fail2ban.ts';
 
 // ip: where its agent connects from, null for the machine BanviewR runs on
 type Machine = { name: string; ip: string | null; jails: string[]; ignoreip: string[] };
+// Cloudflare's, banned by mistake on each machine with a web jail: the dashboard must say so
+const CLOUDFLARE_IP = '172.64.10.20';
 
 const MACHINES: Machine[] = [
   { name: 'Central', ip: null, jails: ['sshd'], ignoreip: [] },
@@ -65,7 +67,17 @@ function play({ jails, ignoreip }: Machine): Fail2banConnector {
       return status(name);
     },
     jailConfigs: async () => [],
-    activeBans: async () => [],
+    activeBans: async () =>
+      jails
+        .filter((jail) => /nginx|npm/.test(jail))
+        .map((jail) => ({ ip: CLOUDFLARE_IP, jail, bannedAt: new Date().toISOString(), bantime: 3600, failures: 5 })),
+    siteChecks: async () => ({
+      files: 1,
+      unreadable: 0,
+      sites: jails.some((jail) => /nginx|npm/.test(jail))
+        ? [{ site: 'shop.example.com', named: true, lines: 200, cloudflare: 180, state: 'masked' }]
+        : [],
+    }),
     recentBans: async () => [],
     bansSince: async () => [],
     jailActions: async () => [],

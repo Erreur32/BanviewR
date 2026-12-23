@@ -23,6 +23,7 @@ import { clientKey } from './ipRange.ts';
 import { notifyEmbeddedStop } from './notifications.ts';
 import { registerOpenApi } from './openapi.ts';
 import { agentRoutes } from './routes/agents.ts';
+import { alertRoutes } from './routes/alerts.ts';
 import { allRoutes } from './routes/all.ts';
 import { approvalRoutes } from './routes/approvals.ts';
 import { auditRoutes } from './routes/audit.ts';
@@ -214,6 +215,7 @@ export async function buildApp(db: Db, deps: AppDeps, opts: FastifyServerOptions
       await api.register(hostRoutes);
       await api.register(jailRoutes);
       await api.register(allRoutes);
+      await api.register(alertRoutes);
       await api.register(faviconRoutes);
       await api.register(mcpRoutes);
       await api.register(geoipRoutes);

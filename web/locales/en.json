@@ -2095,5 +2095,45 @@
     "allGood": "Every site logs the right address",
     "showAll": "Show the {{count}} sites",
     "showLess": "Shorten the list"
+  },
+  "alerts": {
+    "title": "To check",
+    "none": "Nothing to report from the latest checks.",
+    "unchecked": "Not checked, no answer: {{names}}.",
+    "open": "Open",
+    "by": "by",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "level": {
+      "danger": "Serious",
+      "warn": "Warning",
+      "info": "Info"
+    },
+    "kind": {
+      "cloudflareBanned_one": "{{count}} Cloudflare address banned: visitors behind the proxy may be cut off. Unban it.",
+      "cloudflareBanned_other": "{{count}} Cloudflare addresses banned: visitors behind the proxy may be cut off. Unban them.",
+      "sitesMasked_one": "{{count}} site logs Cloudflare's address instead of the visitor's.",
+      "sitesMasked_other": "{{count}} sites log Cloudflare's address instead of the visitor's.",
+      "jailsBlind_one": "{{count}} jail no longer sees attacks in its log.",
+      "jailsBlind_other": "{{count}} jails no longer see attacks in their log.",
+      "filtersStale_one": "{{count}} filter older than the installed package's.",
+      "filtersStale_other": "{{count}} filters older than the installed package's.",
+      "firewall_one": "{{count}} serious firewall issue: some bans may block nothing.",
+      "firewall_other": "{{count}} serious firewall issues: some bans may block nothing.",
+      "firewallAlign": "The firewall layers are not aligned.",
+      "blocklist": "An active blocklist reports a problem.",
+      "agentOutdated": "Agent older than this server.",
+      "agentUpdate": "The agent's update failed.",
+      "cloudflareError": "Sending bans to Cloudflare fails.",
+      "cloudflareHeld": "Cloudflare: block removals wait for your confirmation.",
+      "cloudflareFull": "Cloudflare: the list is nearly full.",
+      "cloudflareCapped": "Cloudflare: too many running bans, the oldest are not sent.",
+      "notification_one": "{{count}} notification channel failed on its last send.",
+      "notification_other": "{{count}} notification channels failed on their last send.",
+      "geoip": "Geolocation database unreadable.",
+      "exposed": "Your address is not allowed in every jail: you could be banned.",
+      "allowWide_one": "{{count}} very large network in the allowlist: never banned.",
+      "allowWide_other": "{{count}} very large networks in the allowlist: never banned."
+    }
   }
 }
