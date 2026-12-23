@@ -20,6 +20,7 @@ import { ChangePasswordPage } from './pages/ChangePasswordPage.tsx';
 import { ConfigPage } from './pages/ConfigPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import { FirewallPage } from './pages/FirewallPage.tsx';
+import { HelpPage } from './pages/HelpPage.tsx';
 import { InstancesPage } from './pages/InstancesPage.tsx';
 import { IpPage } from './pages/IpPage.tsx';
 import { JailPage } from './pages/JailPage.tsx';
@@ -125,6 +126,7 @@ const blocklistsRoute = createRoute({ getParentRoute: () => appRoute, path: '/bl
 const configRoute = createRoute({ getParentRoute: () => appRoute, path: '/config', component: ConfigPage });
 const libraryRoute = createRoute({ getParentRoute: () => appRoute, path: '/library', component: LibraryPage });
 const allowlistRoute = createRoute({ getParentRoute: () => appRoute, path: '/allowlist', component: AllowlistPage });
+const helpRoute = createRoute({ getParentRoute: () => appRoute, path: '/help', component: HelpPage });
 const approvalsRoute = createRoute({ getParentRoute: () => appRoute, path: '/approvals', component: ApprovalsPage });
 const ipRoute = createRoute({ getParentRoute: () => appRoute, path: '/hosts/$hostId/ips/$ip', component: IpPage });
 const jailRoute = createRoute({
@@ -181,6 +183,7 @@ const routeTree = rootRoute.addChildren([
     configRoute,
     libraryRoute,
     allowlistRoute,
+    helpRoute,
     ipRoute,
     jailRoute,
     preferencesRoute,

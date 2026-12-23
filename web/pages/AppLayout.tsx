@@ -49,6 +49,26 @@ function Badge({ badge, rail }: { badge: NavBadge; rail: boolean }) {
   );
 }
 
+// Served by the API server, outside the SPA router
+function ApiDocsLink({ rail }: Readonly<{ rail: boolean }>) {
+  const { t } = useTranslation();
+  return (
+    <a
+      href="/api/docs/"
+      target="_blank"
+      rel="noreferrer"
+      title={rail ? t('nav.apiDocs') : undefined}
+      className={`${linkClass} ${rail ? 'md:justify-center md:px-0' : ''}`}
+    >
+      <NavIcon name="apiDocs" />
+      <span className={rail ? 'md:sr-only' : ''}>{t('nav.apiDocs')}</span>
+    </a>
+  );
+}
+
+// Folded until someone opens them: not used every day
+const SHUT_AT_FIRST: string[] = ['admin', 'help'];
+
 function NavGroup({
   group,
   rail,
@@ -62,7 +82,11 @@ function NavGroup({
 }) {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const [fold, setFold] = usePersisted(`bvr.nav.${group.id}`, FOLDS, group.id === 'admin' ? 'shut' : 'open');
+  const [fold, setFold] = usePersisted(
+    `bvr.nav.${group.id}`,
+    FOLDS,
+    SHUT_AT_FIRST.includes(group.id) ? 'shut' : 'open',
+  );
   const items = group.items.filter((item) => isAdmin || !('adminOnly' in item));
   // The group of the page on screen stays open, and the rail always shows every icon
   const shut = fold === 'shut' && !rail && !items.some((item) => item.to === path);
@@ -86,7 +110,7 @@ function NavGroup({
               <span
                 className={`rounded-full px-1.5 text-[11px] leading-[18px] ${waiting ? BADGE_TONE[waiting.tone === 'ok' ? 'warn' : waiting.tone] : 'bg-bg2'}`}
               >
-                {items.length}
+                {items.length + (group.id === 'help' ? 1 : 0)}
               </span>
             )}
             <NavIcon name="chevron" size={14} className={`transition-transform ${shut ? '-rotate-90' : ''}`} />
@@ -108,6 +132,7 @@ function NavGroup({
             {badges[item.to] && <Badge badge={badges[item.to] as NavBadge} rail={rail} />}
           </Link>
         ))}
+        {group.id === 'help' && <ApiDocsLink rail={rail} />}
       </div>
     </div>
   );
@@ -241,10 +266,24 @@ export function AppLayout() {
       <aside
         className={`flex flex-col border-border border-b bg-bg1 md:sticky md:top-0 md:h-screen md:shrink-0 md:border-r md:border-b-0 ${rail ? 'md:w-16' : 'md:w-60'}`}
       >
-        <p className={`px-5 py-4 ${rail ? 'md:px-0 md:text-center' : ''}`}>
+        <div className={`flex flex-col items-start gap-1 px-5 py-4 ${rail ? 'md:items-center md:px-0' : ''}`}>
           <Logo size={22} className={`text-lg ${rail ? 'md:hidden' : ''}`} />
           {rail && <Logo size={22} iconOnly className="hidden md:inline-flex" />}
-        </p>
+          {/* The running version, opening the changelog on GitHub (a link the user follows, nothing
+              fetched); with a newer release found, its notes, in the accent colour with a dot */}
+          {version && (
+            <a
+              href={newer?.url ?? CHANGELOG_URL}
+              target="_blank"
+              rel="noreferrer"
+              title={newer ? t('updates.linkTitle', { version: newer.latest, current: version }) : t('nav.changelog')}
+              className={`inline-flex items-center gap-1.5 font-mono hover:text-text hover:underline ${newer ? 'text-accent' : 'text-muted'} ${rail ? 'text-xs md:text-[10px]' : 'text-xs'}`}
+            >
+              v{version}
+              {newer && <UpdateDot />}
+            </a>
+          )}
+        </div>
         {/* The rail has no room for the picker: unfold the menu to change instance */}
         <div className={rail ? 'md:hidden' : ''}>
           <HostPicker />
@@ -266,34 +305,6 @@ export function AppLayout() {
           {NAV_GROUPS.filter((group) => isAdmin || !('adminOnly' in group)).map((group) => (
             <NavGroup key={group.id} group={group} rail={rail} isAdmin={isAdmin} badges={badges} />
           ))}
-          {/* Served by the API server, outside the SPA router */}
-          <a
-            href="/api/docs/"
-            target="_blank"
-            rel="noreferrer"
-            title={rail ? t('nav.apiDocs') : undefined}
-            className={`${linkClass} md:mt-auto ${rail ? 'md:justify-center md:px-0' : ''}`}
-          >
-            <NavIcon name="apiDocs" />
-            <span className={rail ? 'md:sr-only' : ''}>{t('nav.apiDocs')}</span>
-          </a>
-          {/* The running version, opening the changelog on GitHub (a link the user follows, nothing
-              fetched); with a newer release found, its notes, in the accent colour with a dot */}
-          <a
-            href={newer?.url ?? CHANGELOG_URL}
-            target="_blank"
-            rel="noreferrer"
-            title={
-              newer
-                ? t('updates.linkTitle', { version: newer.latest, current: version })
-                : `${t('nav.changelog')}${version ? ` (v${version})` : ''}`
-            }
-            className={`relative flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-1.5 font-mono text-xs hover:bg-bg2 hover:text-text ${newer ? 'text-accent' : 'text-muted'} ${rail ? 'md:justify-center md:px-0' : ''}`}
-          >
-            <NavIcon name="github" size={14} />
-            <span className={rail ? 'md:sr-only' : ''}>BanviewR{version && ` v${version}`}</span>
-            {newer && <UpdateDot className={rail ? 'md:absolute md:top-1 md:right-3' : 'ml-auto'} />}
-          </a>
         </nav>
         <UserBlock rail={rail} toggleRail={() => setSize(rail ? 'full' : 'rail')} />
       </aside>

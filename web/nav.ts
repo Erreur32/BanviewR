@@ -45,6 +45,11 @@ export const NAV_GROUPS = [
       { to: '/preferences', label: 'nav.preferences', icon: 'preferences' },
     ],
   },
+  {
+    // The menu adds the API documentation here: a link outside the app, not one of its pages
+    id: 'help',
+    items: [{ to: '/help', label: 'nav.commands', icon: 'help' }],
+  },
 ] as const satisfies {
   id: string;
   adminOnly?: boolean;
