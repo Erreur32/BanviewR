@@ -18,12 +18,12 @@ const localKind = (range: IpRange) => LOCAL.find(([, ranges]) => ranges.some((r)
 // What Cloudflare gives as the client when a program hosted there (a Worker of somebody else's site)
 // makes the request, inside its published ranges (developers.cloudflare.com/fundamentals/reference/
 // http-headers): a client like any other, often a scanner, never a proxy with visitors behind it
-const WORKERS = ipRange('2a06:98c0:3600::103') as IpRange;
+const WORKERS = parse(known.cloudflareWorkers);
 
 // An address of its proxy: banning it cuts off visitors
 export function isCloudflareProxy(ip: string) {
   const range = ipRange(ip);
-  return range !== null && !within(range, WORKERS) && CLOUDFLARE.some((r) => overlaps(r, range));
+  return range !== null && !WORKERS.some((r) => within(range, r)) && CLOUDFLARE.some((r) => overlaps(r, range));
 }
 
 // Operators whose networks people allow by mistake, or on purpose (CDN, cloud, monitoring), by AS number
