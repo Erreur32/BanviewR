@@ -1,7 +1,7 @@
 {
   "name": "banviewr",
   "private": true,
-  "version": "0.67.1",
+  "version": "0.67.2",
   "engines": {
     "node": ">=22.18"
   },
