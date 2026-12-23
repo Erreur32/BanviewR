@@ -24,6 +24,8 @@ When it knows the cause, it names it and gives the fix (for `sshd-session`: a 3-
 
 It also lists **config files left behind by an upgrade**: when you changed a file such as `filter.d/sshd.conf`, the package does not replace it but puts its new version next to it (`sshd.conf.dpkg-dist`, `.rpmnew`). fail2ban keeps reading your old one. That is how the `sshd-session` problem happens. Only the filter of a running jail is flagged; other files left behind (actions no jail uses, `jail.conf` under your `jail.local`) are listed folded, as information.
 
+For each filter, it says **whether something of yours is in it**: the file is compared, on the machine, with the filters of fail2ban's releases (0.10.2 to 1.1.1). _Nothing of yours_: it can be replaced as it is. _N settings of yours_: their names are given, to copy to a `.local` first if you want to keep them. _To compare_: BanviewR does not know this filter. The commands to compare, replace (the old file is kept), test and go back are given one by one. BanviewR never replaces the file itself.
+
 The check runs again **every 6 hours**. When a jail turns blind, loses its log, or an upgrade leaves the filter of a running jail behind, a notification goes to the destinations that send manual actions, and another one once it is fixed.
 
 Only counts leave the machine: no log line, address or user name. Through an agent (0.59.0 or later), `AGENT_LOGS` is not needed. With the Docker image, a jail reading the journal is checked when the machine keeps a persistent journal (`/var/log/journal`, inside the default `/var/log` mount).

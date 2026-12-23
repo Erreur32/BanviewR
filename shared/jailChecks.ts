@@ -30,6 +30,16 @@ export const jailCheck = z.object({
 });
 export type JailCheck = z.infer<typeof jailCheck>;
 
+// Whether the filter kept is only fail2ban's own older one (stock), holds changes made here (own: the
+// names of these settings, never their content) or cannot be told (unknown). version: the release it
+// comes from, null when its settings are already those of the new file
+export const filterOrigin = z.object({
+  state: z.enum(['stock', 'own', 'unknown']),
+  version: z.string().max(20).nullable(),
+  own: z.array(z.string().max(64)).max(20),
+});
+export type FilterOrigin = z.infer<typeof filterOrigin>;
+
 // A config file the package updated without replacing it (kept because it was changed here):
 // file is the one fail2ban reads, packaged the newer one next to it (.dpkg-dist, .rpmnew...)
 export const staleConfig = z.object({
@@ -38,6 +48,8 @@ export const staleConfig = z.object({
   // The filter of a running jail: the one that can make it blind. The rest (unused actions,
   // jail.conf under a jail.local) is said, not warned about. Agents 0.59.0 do not say: false.
   used: z.boolean().default(false),
+  // The filter of a running jail only; agents before 0.68.0 do not say
+  origin: filterOrigin.optional(),
 });
 export type StaleConfig = z.infer<typeof staleConfig>;
 

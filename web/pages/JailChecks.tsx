@@ -1,11 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { JailCheck, JailChecksResult, StaleConfig } from '../../shared/jailChecks.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
+import { CodeBlock } from '../components/CodeBlock.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button } from '../components/ui.tsx';
+import { Badge, Button, Notice } from '../components/ui.tsx';
+import { hostsQuery } from '../hosts.ts';
+import { staleCommands } from '../staleFilter.ts';
 
 const TONES = {
   ok: 'ok',
@@ -57,32 +61,80 @@ function JailRow({ check }: Readonly<{ check: JailCheck }>) {
   );
 }
 
+const STEPS = ['compare', 'replace', 'reload', 'undo'] as const;
+const ORIGIN_TONES = { stock: 'ok', own: 'warn', unknown: 'neutral' } as const;
+
+// One kept filter: whether something of the user's would be lost, then the steps, one line each
+function StaleFilter({ stale, host }: Readonly<{ stale: StaleConfig; host: string }>) {
+  const { t } = useTranslation();
+  const { state, version, own } = stale.origin ?? { state: 'unknown', version: null, own: [] };
+  const commands = staleCommands(stale);
+  const name = stale.file.slice(stale.file.lastIndexOf('/') + 1);
+  return (
+    <details className="rounded border border-border p-2">
+      <summary className="cursor-pointer text-sm">
+        <span className="font-mono">{name}</span>{' '}
+        <Badge tone={ORIGIN_TONES[state]}>{t(`jailChecks.origin.${state}`, { count: own.length })}</Badge>
+      </summary>
+      <div className="mt-2 space-y-2">
+        <p className="text-sm text-muted">
+          {t(`jailChecks.originText.${state}`, {
+            names: own.join(', '),
+            local: name.replace(/\.conf$/, '.local'),
+          })}
+          {state === 'stock' && version && ` ${t('jailChecks.originVersion', { version })}`}
+        </p>
+        {name === 'sshd.conf' && (
+          <Notice>
+            {t('jailChecks.sshdFirst')}{' '}
+            <Link to="/allowlist" className="text-accent hover:underline">
+              {t('nav.allowlist')}
+            </Link>
+          </Notice>
+        )}
+        {commands
+          ? STEPS.map((step) => (
+              <div key={step}>
+                <p className="mb-1 text-sm">{t(`jailChecks.steps.${step}`)}</p>
+                <CodeBlock code={commands[step]} label={host} />
+              </div>
+            ))
+          : t('jailChecks.oddName')}
+      </div>
+    </details>
+  );
+}
+
 // Files a package left next to the kept ones: a running jail's filter is worth a look (it can make
 // the jail blind), the rest only said, folded
-function StaleFiles({ files, variant }: Readonly<{ files: StaleConfig[]; variant: 'used' | 'other' }>) {
+function StaleFiles({
+  files,
+  variant,
+  host,
+}: Readonly<{ files: StaleConfig[]; variant: 'used' | 'other'; host: string }>) {
   const { t } = useTranslation();
   if (files.length === 0) return null;
-  const diff = (
-    <pre className={fixBox}>
-      {files.map((f) => `diff -u /etc/fail2ban/${f.file} /etc/fail2ban/${f.packaged}`).join('\n')}
-    </pre>
-  );
   if (variant === 'other')
     return (
       <details className="text-sm">
         <summary className="cursor-pointer text-muted">{t('jailChecks.stale.other', { count: files.length })}</summary>
         <p className="mt-1 text-muted">{t('jailChecks.stale.otherText')}</p>
-        {diff}
+        <pre className={fixBox}>
+          {files.map((f) => `diff -u /etc/fail2ban/${f.file} /etc/fail2ban/${f.packaged}`).join('\n')}
+        </pre>
       </details>
     );
   return (
-    <div className="rounded border border-warn/40 p-2">
+    <div className="space-y-2 rounded border border-warn/40 p-2">
       <p className="text-sm">
         <Badge tone="warn">{t('jailChecks.stale.badge')}</Badge>{' '}
         <span className="font-medium">{t('jailChecks.stale.title')}</span>
       </p>
-      <p className="mt-1 text-sm text-muted">{t('jailChecks.stale.text', { count: files.length })}</p>
-      {diff}
+      <p className="text-sm text-muted">{t('jailChecks.stale.text', { count: files.length })}</p>
+      <p className="text-sm">{t('jailChecks.stale.where', { host })}</p>
+      {files.map((f) => (
+        <StaleFilter key={f.file} stale={f} host={host} />
+      ))}
     </div>
   );
 }
@@ -91,6 +143,7 @@ function StaleFiles({ files, variant }: Readonly<{ files: StaleConfig[]; variant
 export function JailChecksSection({ hostId }: Readonly<{ hostId: number }>) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
+  const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId)?.name ?? '';
   // "Check again" skips the result the server keeps for a few minutes
   const fresh = useRef(false);
   const result = useQuery({
@@ -117,8 +170,8 @@ export function JailChecksSection({ hostId }: Readonly<{ hostId: number }>) {
       <QueryStatus query={result} label={t('jailChecks.running')} />
       {data && (
         <>
-          <StaleFiles files={data.stale.filter((f) => f.used)} variant="used" />
-          <StaleFiles files={data.stale.filter((f) => !f.used)} variant="other" />
+          <StaleFiles files={data.stale.filter((f) => f.used)} variant="used" host={host} />
+          <StaleFiles files={data.stale.filter((f) => !f.used)} variant="other" host={host} />
           {jails.length === 0 ? (
             <p className="text-sm text-muted">{t('jailChecks.none')}</p>
           ) : (

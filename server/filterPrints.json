@@ -1,0 +1,1038 @@
+{
+  "3proxy": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:65a28cb736 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    }
+  ],
+  "apache-auth": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.prefregex:68191be9bd Definition.auth_type:2494af5547 Definition.failregex:4b5f8a8a44 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.mode:317b32c143 Definition.apache-pref-ign-normal:075e888f19 Definition.apache-pref-ign-aggressive:e3b0c44298 Definition.apache-pref-ignore:63c97b5c90 Definition.prefregex:68191be9bd Definition.auth_type:2494af5547 Definition.failregex:bd9acb7eb9 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "apache-badbots": [
+    {
+      "version": "1.1.0",
+      "settings": "Definition.badbotscustom:c9847cbcad Definition.badbots:30cc965554 Definition.failregex:73a2bcd45d Definition.ignoreregex:e3b0c44298 Definition.datepattern:0841cc3620"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.badbotscustom:c9847cbcad Definition.badbots:30cc965554 Definition.vhostpref:5200d0684d Definition.failregex:ab3cba8b5e Definition.ignoreregex:e3b0c44298 Definition.datepattern:0841cc3620"
+    }
+  ],
+  "apache-botsearch": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:754d6d3eff Definition.prefregex:68191be9bd Definition.failregex:12a78f4451 Definition.ignoreregex:e3b0c44298 Definition.webroot:db45c22ee0"
+    }
+  ],
+  "apache-common": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e INCLUDES.after:57686f6f24 DEFAULT.logging:e6cb52da3e DEFAULT.apache-prefix-syslog:4deaa999df DEFAULT.apache-prefix-logfile:13d756ae71 DEFAULT.apache-prefix-all:31d602257e DEFAULT._daemon:de43a9a92c DEFAULT.apache-prefix:ee492ae96d DEFAULT._apache_error_client:601d8da1b6 DEFAULT.datepattern:8156bb3330"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:0dd601bc3e INCLUDES.after:57686f6f24 DEFAULT.logging:e6cb52da3e DEFAULT.apache-prefix-syslog:4deaa999df DEFAULT.apache-prefix-logfile:13d756ae71 DEFAULT.apache-prefix-all:31d602257e DEFAULT._daemon:de43a9a92c DEFAULT.apache-prefix:ee492ae96d DEFAULT.apache-pref-ignore:e3b0c44298 DEFAULT._apache_error_client:8b0f6d5bf1 DEFAULT.datepattern:8156bb3330"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e INCLUDES.after:57686f6f24 DEFAULT.logging:e6cb52da3e DEFAULT.apache-prefix-syslog:4deaa999df DEFAULT.apache-prefix-logfile:13d756ae71 DEFAULT.apache-prefix-all:31d602257e DEFAULT._daemon:de43a9a92c DEFAULT.apache-prefix:ee492ae96d DEFAULT.apache-pref-ignore:e3b0c44298 DEFAULT._apache_error_client:cabbde0508 DEFAULT.datepattern:8156bb3330"
+    }
+  ],
+  "apache-fakegooglebot": [
+    {
+      "version": "0.11.2",
+      "settings": "Definition.failregex:7cfad6059b Definition.ignoreregex:e3b0c44298 Definition.datepattern:0841cc3620"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "Definition.failregex:8eb33ae292 Definition.ignoreregex:e3b0c44298 Definition.datepattern:189d9e5e56"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.vhostpref:5200d0684d Definition.failregex:1c23e94c7b Definition.ignoreregex:e3b0c44298 Definition.datepattern:189d9e5e56"
+    }
+  ],
+  "apache-modsecurity": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:ad21e51c9f Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:a90f47852c Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "apache-nohome": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:94f2f88c8b Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "apache-noscript": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:ea71b80e79 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.script:a45e3af0b0 Definition.prefregex:b15a8f20e5 Definition.failregex:cdb60c4be2 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.script:a7aac2b503 Definition.prefregex:c3ad8f9ce7 Definition.failregex:cdb60c4be2 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.script:a45e3af0b0 Definition.prefregex:b15a8f20e5 Definition.failregex:cdb60c4be2 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.script:a45e3af0b0 Definition.prefregex:8a190cf55c Definition.failregex:18d3d2f870 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "apache-overflows": [
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:9b99093180 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:7e619d9c1e Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:7ff7d9fe61 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "apache-pass": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:0b365ff21a Definition.ignoreregex:e3b0c44298 Definition.datepattern:0841cc3620 Init.knocking_url:5b83c6432c"
+    }
+  ],
+  "apache-shellshock": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.prefregex:9995dd66bc Definition.failregex:59a592d34c Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "assp": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.__assp_actions:d9f27d9046 Definition.failregex:6fd34bd278 Definition.ignoreregex:e3b0c44298 Definition.datepattern:87a2445aa2"
+    }
+  ],
+  "asterisk": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:e88b582743 Definition.__pid_re:57a27f78f3 Definition.iso8601:8ffa52f080 Definition.log_prefix:269207b4db Definition.prefregex:57b1702346 Definition.failregex:eb4b7d9ab6 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    },
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:e88b582743 Definition.__pid_re:57a27f78f3 Definition.iso8601:8ffa52f080 Definition.log_prefix:3ce626ddc0 Definition.prefregex:57b1702346 Definition.failregex:c7406f6a39 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:76dc6d6490 lt_journal.__extra_timestamp:fe21a53792 lt_journal.__prefix_line:2dd0f1c79b"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:e88b582743 Definition.__pid_re:57a27f78f3 Definition.iso8601:8ffa52f080 Definition.log_prefix:3ce626ddc0 Definition.prefregex:57b1702346 Definition.failregex:13faab17f6 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:76dc6d6490 lt_journal.__extra_timestamp:fe21a53792 lt_journal.__prefix_line:2dd0f1c79b"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:e88b582743 Definition.__pid_re:57a27f78f3 Definition.iso8601:8ffa52f080 Definition.log_prefix:3ce626ddc0 Definition.prefregex:57b1702346 Definition.failregex:03ded4c4f0 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:76dc6d6490 lt_journal.__extra_timestamp:fe21a53792 lt_journal.__prefix_line:2dd0f1c79b"
+    }
+  ],
+  "bitwarden": [
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:cc457e0075 Definition.failregex:e314cc5d71"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "Definition.failregex:3ff915d64e"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:cc457e0075 Definition.failregex:e314cc5d71"
+    }
+  ],
+  "botsearch-common": [
+    {
+      "version": "1.1.1",
+      "settings": "Init.block:d7c1cd0a19 Init.webmail:3c0d9a9f3f Init.phpmyadmin:f42807e3e9 Init.wordpress:843ee2adcb"
+    }
+  ],
+  "centreon": [
+    {
+      "version": "1.1.1",
+      "settings": "Init.datepattern:fc9f2ab04e Definition.failregex:90223bf504"
+    }
+  ],
+  "common": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.after:96f154c349 DEFAULT._daemon:25e9e9c8b6 DEFAULT.__pid_re:a0f8877b8c DEFAULT.__daemon_re:97c6ae3d7d DEFAULT.__daemon_extra_re:79b60baa92 DEFAULT.__daemon_combs_re:a3b38f45ad DEFAULT.__kernel_prefix:1a1ac72b75 DEFAULT.__hostname:8e2c34f465 DEFAULT.__md5hex:6b7d35271c DEFAULT.__bsd_syslog_verbose:1082468772 DEFAULT.__vserver:2cfb05eab7 DEFAULT.__date_ambit:7cc39103ce DEFAULT.__prefix_line:d2a298b472 DEFAULT.__pam_auth:43b80dce44 DEFAULT.datepattern:8156bb3330"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.after:96f154c349 DEFAULT.logtype:3b9c358f36 DEFAULT._daemon:25e9e9c8b6 DEFAULT.__pid_re:a0f8877b8c DEFAULT.__daemon_re:95eb819051 DEFAULT.__daemon_extra_re:79b60baa92 DEFAULT.__daemon_combs_re:3e75748284 DEFAULT.__kernel_prefix:cdf3156ca9 DEFAULT.__hostname:8e2c34f465 DEFAULT.__md5hex:6b7d35271c DEFAULT.__bsd_syslog_verbose:1082468772 DEFAULT.__vserver:2cfb05eab7 DEFAULT.__date_ambit:7cc39103ce DEFAULT.__prefix_line:00ea0a673b DEFAULT.__pam_auth:43b80dce44 DEFAULT.datepattern:b2688ad700 lt_file.__prefix_line:b4068995e1 lt_file.datepattern:8156bb3330 lt_short.__prefix_line:b70139f5df lt_short.datepattern:be591382a1 lt_journal.__prefix_line:9866923eb5 lt_journal.datepattern:102f352009 lt_rfc5424.__prefix_line:ef94af6476 lt_rfc5424.datepattern:655f437d97"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.after:96f154c349 DEFAULT.logtype:3b9c358f36 DEFAULT._daemon:25e9e9c8b6 DEFAULT.__pid_re:a0f8877b8c DEFAULT.__daemon_re:97c6ae3d7d DEFAULT.__daemon_extra_re:79b60baa92 DEFAULT.__daemon_combs_re:a3b38f45ad DEFAULT.__kernel_prefix:cdf3156ca9 DEFAULT.__hostname:8e2c34f465 DEFAULT.__md5hex:6b7d35271c DEFAULT.__bsd_syslog_verbose:1082468772 DEFAULT.__vserver:2cfb05eab7 DEFAULT.__date_ambit:7cc39103ce DEFAULT.__prefix_line:00ea0a673b DEFAULT.__pam_auth:43b80dce44 DEFAULT.datepattern:b2688ad700 lt_file.__prefix_line:d2a298b472 lt_file.datepattern:8156bb3330 lt_short.__prefix_line:823b67ea31 lt_short.datepattern:be591382a1 lt_journal.__prefix_line:9866923eb5 lt_journal.datepattern:102f352009 lt_rfc5424.__prefix_line:ef94af6476 lt_rfc5424.datepattern:655f437d97"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.after:96f154c349 DEFAULT.logtype:3b9c358f36 DEFAULT._daemon:25e9e9c8b6 DEFAULT.__pid_re:a0f8877b8c DEFAULT.__daemon_re:95eb819051 DEFAULT.__daemon_extra_re:79b60baa92 DEFAULT.__daemon_combs_re:3e75748284 DEFAULT.__kernel_prefix:cdf3156ca9 DEFAULT.__hostname:8e2c34f465 DEFAULT.__md5hex:6b7d35271c DEFAULT.__bsd_syslog_verbose:1082468772 DEFAULT.__vserver:2cfb05eab7 DEFAULT.__date_ambit:7cc39103ce DEFAULT.__prefix_line:00ea0a673b DEFAULT.__pam_auth:43b80dce44 DEFAULT.datepattern:b2688ad700 lt_file.__prefix_line:b4068995e1 lt_file.datepattern:8156bb3330 lt_short.__prefix_line:b70139f5df lt_short.datepattern:be591382a1 lt_journal.__prefix_line:9866923eb5 lt_journal.datepattern:102f352009 lt_rfc5424.__prefix_line:ef94af6476 lt_rfc5424.datepattern:655f437d97"
+    }
+  ],
+  "counter-strike": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:1618838057 Definition.ignoreregex:e3b0c44298 Definition.datepattern:d976cac62d"
+    }
+  ],
+  "courier-auth": [
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:6597edec83 Definition.failregex:c7b228bb31 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:6597edec83 Definition.failregex:c5e12be179 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    }
+  ],
+  "courier-smtp": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:c3484775da Definition.prefregex:9a0e59286d Definition.failregex:0bbaa9d3c5 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:c3484775da Definition.prefregex:811fb3b722 Definition.failregex:0bbaa9d3c5 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:c3484775da Definition.prefregex:9a0e59286d Definition.failregex:0bbaa9d3c5 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:c3484775da Definition.prefregex:811fb3b722 Definition.failregex:0bbaa9d3c5 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "cyrus-imap": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:c23a4282ca Definition.failregex:121e22fd7c Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "dante": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:a88bb7d6fe Definition.failregex:a6056690da Init.journalmatch:493824894b"
+    }
+  ],
+  "directadmin": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.failregex:a9df72eb7f Definition.ignoreregex:e3b0c44298 Definition.datepattern:e9cd924480"
+    }
+  ],
+  "domino-smtp": [
+    {
+      "version": "0.10.2",
+      "settings": "Definition.__prefix:b38813cfdb Definition.failregex:2e722710b7 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "Definition.__prefix:17966c23c3 Definition.__opt_data:ba26054ddc Definition.failregex:0ef2e9d218 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.__prefix:17966c23c3 Definition.__opt_data:ba26054ddc Definition.failregex:c4d73c3855 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "dovecot": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._auth_worker:3e9530125e Definition._daemon:75dabc0ebf Definition.prefregex:72375f18df Definition.failregex:889218ec7e Definition.mdre-aggressive:aabc50cd6e Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:77186294f5 Definition.datepattern:08fef980d4"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._auth_worker:3e9530125e Definition._daemon:75dabc0ebf Definition.prefregex:429d99e061 Definition.failregex:b5087bd076 Definition.mdre-aggressive:fc52f00cb8 Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:77186294f5 Definition.datepattern:08fef980d4"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._auth_worker:3e9530125e Definition._daemon:75dabc0ebf Definition.prefregex:72375f18df Definition.failregex:0becd0ae3c Definition.mdre-aggressive:aabc50cd6e Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:77186294f5 Definition.datepattern:08fef980d4"
+    },
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._auth_worker:3e9530125e Definition._daemon:75dabc0ebf Definition.prefregex:429d99e061 Definition.failregex:b5087bd076 Definition.mdre-aggressive:fc52f00cb8 Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:77186294f5 Definition.datepattern:08fef980d4"
+    },
+    {
+      "version": "1.0.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._auth_worker:3e9530125e Definition._auth_worker_info:1134279f31 Definition._daemon:75dabc0ebf Definition.prefregex:f4ad9bb312 Definition.failregex:f6e4a69242 Definition.mdre-aggressive:fc52f00cb8 Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:77186294f5 Definition.datepattern:08fef980d4"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:75dabc0ebf Definition._auth_worker:3e9530125e Definition._auth_worker_info:1134279f31 Definition._bypass_reject_reason:6ab474914c Definition.prefregex:f4ad9bb312 Definition.failregex:011e12fad3 Definition.mdre-aggressive:7213e6864b Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:77186294f5 Definition.datepattern:08fef980d4"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.__hostname:db9493999e Definition._daemon:75dabc0ebf Definition._auth_driver:116c70a7b5 Definition._auth_worker:3e9530125e Definition._auth_worker_info:2ea578965f Definition._bypass_reject_reason:a6d1233765 Definition.prefregex:49ebb343fc Definition.failregex:6d90fe0e3c Definition.mdre-aggressive:470ca05d79 Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:77186294f5 Definition.datepattern:08fef980d4"
+    }
+  ],
+  "dropbear": [
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:17d1edd22e Definition.prefregex:8525355ab3 Definition.failregex:7783dfbb03 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:17d1edd22e Definition.prefregex:5671715cf3 Definition.failregex:44f20c7122 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:0a73f89df1"
+    }
+  ],
+  "drupal-auth": [
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.failregex:968ff41bda Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.failregex:e77dde8c4b Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "ejabberd-auth": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:3fc32cffb0 Definition.ignoreregex:e3b0c44298 Definition.maxlines:d4735e3a26 Definition.journalmatch:e3b0c44298 Definition.datepattern:47266b350f"
+    }
+  ],
+  "exim": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:e2434f4590 Definition.failregex:d68b1e83e5 Definition.mdre-aggressive:57b2faccd6 Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:e2434f4590 Definition.failregex:12eeaabf17 Definition.mdre-aggressive:57b2faccd6 Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:e2434f4590 Definition.prefregex:f41d4644fd Definition.failregex:e3c6efe394 Definition.mdre-aggressive:71e0b4a50a Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:e2434f4590 Definition.prefregex:f41d4644fd Definition.failregex:5a82323c09 Definition.mdre-more:7b0ee63666 Definition.mdre-aggressive:f44f61fbe9 Definition.mdre-normal:e3b0c44298 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "exim-common": [
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.after:286b57852a Definition.host_info_pre:36fb724462 Definition.host_info_suf:5c48107d34 Definition.host_info:f45d0aa17b Definition.pid:d03ea83903"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.after:286b57852a Definition.host_info_pre:36fb724462 Definition.host_info_suf:5c48107d34 Definition.host_info:f45d0aa17b Definition.pid:a01fe3aa50"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.after:286b57852a Definition._fields_grp:f4d4fd6c7e Definition.host_info:8071396983 Definition.pid:ffed3d9eec Definition.logtype:3b9c358f36 Definition._add_pref:7213bf20ab Definition.__prefix_line:820c757b8e lt_journal._add_pref:eaa0032029 lt_file._add_pref:e3b0c44298"
+    }
+  ],
+  "exim-spam": [
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:e2434f4590 Definition.failregex:231a981a7e Definition.ignoreregex:e3b0c44298 Init.honeypot:2546a16703"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:e2434f4590 Definition.prefregex:f41d4644fd Definition.failregex:96a0edff15 Definition.ignoreregex:e3b0c44298 Init.honeypot:2546a16703"
+    }
+  ],
+  "freeswitch": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:054f6fd335 Definition._pref_line:90b942a147 Definition.failregex:6b384caa47 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:054f6fd335 Definition.mode:c8dee78f8c Definition._pref_line:51ea772ecb Definition.prefregex:f1cb6a849f Definition.cmnfailre:9641c048cd Definition.mdre-normal:498812930c Definition.mdre-ddos:b02cf251e4 Definition.mdre-extra:0530f97a60 Definition.failregex:e5c576ab43 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8b7f789ddc"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:054f6fd335 Definition.mode:c8dee78f8c Definition._pref_line:e1d582ec53 Definition.prefregex:fe1e25f343 Definition.cmnfailre:9641c048cd Definition.mdre-normal:498812930c Definition.mdre-ddos:b02cf251e4 Definition.mdre-extra:0530f97a60 Definition.failregex:e5c576ab43 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8b7f789ddc"
+    }
+  ],
+  "froxlor-auth": [
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:3c2904bfa8 Definition.prefregex:71b58baaf2 Definition.failregex:4e40660ece Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:f5cf7f98d2 DEFAULT._re:a3a0b06929 type1.failregex:bef131ac74 type2.failregex:d413d2a2e7 Definition.type:d4735e3a26 Definition.failregex:4e788320d7 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "gitlab": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:7eeeebf708"
+    }
+  ],
+  "grafana": [
+    {
+      "version": "1.1.1",
+      "settings": "Init.datepattern:110a6cd0c9 Definition.failregex:bb65aedfd5"
+    }
+  ],
+  "groupoffice": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:ebb6e7f37c Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "gssftpd": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:7946d7fa55 Definition.failregex:ba89df441f Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "guacamole": [
+    {
+      "version": "0.10.2",
+      "settings": "Definition.failregex:28f5b97db7 Definition.ignoreregex:e3b0c44298 Definition.maxlines:d4735e3a26 Definition.datepattern:91ce364515"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "Definition.logging:e88e96150c Definition.failregex:7140b440cf Definition.maxlines:37ee6672cb Definition.datepattern:a11a6af6b4 L_catalina.failregex:28f5b97db7 L_catalina.maxlines:d4735e3a26 L_catalina.datepattern:91ce364515 L_webapp.failregex:1ac47fe182 L_webapp.maxlines:6b86b273ff L_webapp.datepattern:feff8eb923"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "Definition.failregex:28f5b97db7 Definition.ignoreregex:e3b0c44298 Definition.maxlines:d4735e3a26 Definition.datepattern:91ce364515"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.logging:e88e96150c Definition.failregex:7140b440cf Definition.maxlines:37ee6672cb Definition.datepattern:a11a6af6b4 L_catalina.failregex:28f5b97db7 L_catalina.maxlines:d4735e3a26 L_catalina.datepattern:91ce364515 L_webapp.failregex:1ac47fe182 L_webapp.maxlines:6b86b273ff L_webapp.datepattern:feff8eb923"
+    }
+  ],
+  "haproxy-http-auth": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:cb2a39806d Definition.failregex:4b5b4f995b Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "horde": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:d087f2e997 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "kerio": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:3261bc2f77 Definition.ignoreregex:e3b0c44298 Definition.datepattern:a2003b48d5"
+    }
+  ],
+  "lighttpd-auth": [
+    {
+      "version": "0.11.2",
+      "settings": "Definition.failregex:ff8653b9c0 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "Definition.failregex:3ca8aecf56 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:a28712c3fe Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "mongodb-auth": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:e003fba13b Definition.ignoreregex:e3b0c44298 Init.maxlines:4a44dc1536"
+    }
+  ],
+  "monit": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:a63fc31437 Definition.failregex:d5c42be2bf Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:a63fc31437 Definition._prefix:4ba17a7d4f Definition.failregex:70afc83f85 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:a63fc31437 Definition.failregex:d5c42be2bf Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:a63fc31437 Definition._prefix:4ba17a7d4f Definition.failregex:70afc83f85 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "monitorix": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:8ecafda746 Definition.failregex:edd69fdbc1 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "mssql-auth": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:d4adac96fe"
+    }
+  ],
+  "murmur": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:3ba6db1a11 Definition._usernameregex:852e48a7e6 Definition._prefix:ebc3f935a4 Definition.prefregex:599c67563e Definition.failregex:69eda2f905 Definition.ignoreregex:e3b0c44298 Definition.datepattern:c2d493fd89"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition._daemon:3ba6db1a11 Definition._usernameregex:852e48a7e6 Definition.__prefix_journal:a6574ee263 Definition.__prefix_line:14b07c84f9 Definition._prefix:ddd9d53d35 Definition.prefregex:599c67563e Definition.failregex:69eda2f905 Definition.ignoreregex:e3b0c44298 Definition.datepattern:c2d493fd89 Definition.journalmatch:1eda9e6ffc"
+    }
+  ],
+  "mysqld-auth": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:106f485b14 Definition.failregex:1d76956032 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:106f485b14 Definition.failregex:7bb341b0d8 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:106f485b14 Definition.failregex:ab77fffe0f Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:106f485b14 Definition.failregex:7bb341b0d8 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:106f485b14 Definition.failregex:b336bdbdc1 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "nagios": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:30bd37d19b Definition.failregex:8d4fa4e1c0 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "named-refused": [
+    {
+      "version": "0.10.2",
+      "settings": "Definition._daemon:a157d36a73 Definition.__pid_re:a0f8877b8c Definition.__daemon_re:ec79895466 Definition.__daemon_combs_re:cfda96a106 Definition.__line_prefix:ea65031292 Definition.prefregex:b4442472bf Definition.failregex:468d6c86cd Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "0.11.2",
+      "settings": "Definition._daemon:a157d36a73 Definition.__pid_re:a0f8877b8c Definition.__daemon_re:ec79895466 Definition.__daemon_combs_re:cfda96a106 Definition.__line_prefix:ea65031292 Definition.prefregex:fa75870c6a Definition.failregex:47495c0a3e Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.0.1",
+      "settings": "Definition._daemon:a96e0de168 Definition.__pid_re:a0f8877b8c Definition.__daemon_re:ec79895466 Definition.__daemon_combs_re:cfda96a106 Definition.__line_prefix:730572d6f0 Definition.prefregex:fa75870c6a Definition.failregex:47495c0a3e Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "Definition._daemon:a96e0de168 Definition.__pid_re:a0f8877b8c Definition.__daemon_re:ec79895466 Definition.__daemon_combs_re:cfda96a106 Definition._category:f5b1635107 Definition._category_re:b093952c75 Definition.__line_prefix:6706f796ce Definition.prefregex:7bb206e726 Definition.failregex:47495c0a3e Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition._daemon:a96e0de168 Definition.__pid_re:a0f8877b8c Definition.__daemon_re:ec79895466 Definition.__daemon_combs_re:cfda96a106 Definition._category:f5b1635107 Definition._category_re:b093952c75 Definition.__line_prefix:6706f796ce Definition.prefregex:3ad4b39fd1 Definition.failregex:47495c0a3e Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "nginx-bad-request": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:6deb53998f Definition.datepattern:11bfc0280c Definition.journalmatch:5fd1b89d91"
+    }
+  ],
+  "nginx-botsearch": [
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:8abe7769e9 Definition.failregex:42911e80a8 Definition.ignoreregex:e3b0c44298 Definition.datepattern:11bfc0280c"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:8abe7769e9 Definition.failregex:42911e80a8 Definition.ignoreregex:e3b0c44298 Definition.datepattern:11bfc0280c Definition.journalmatch:5fd1b89d91"
+    }
+  ],
+  "nginx-error-common": [
+    {
+      "version": "1.1.1",
+      "settings": "DEFAULT.logtype:3b9c358f36 DEFAULT._daemon:5be1ecc793 DEFAULT.__prefix:ba2e5b9f23 DEFAULT.__err_type:ca00fccfb4 DEFAULT.__prefix_line:0f5b33015a lt_file.__prefix:9f3fef9b98 lt_short.__prefix:ccf8c81ca7 lt_journal.__prefix:4cff176d71"
+    }
+  ],
+  "nginx-forbidden": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:c54076192f Definition.failregex:814e43dc7c Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:5fd1b89d91"
+    }
+  ],
+  "nginx-http-auth": [
+    {
+      "version": "0.11.2",
+      "settings": "Definition.failregex:163b882580 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "Definition.mode:317b32c143 Definition.mdre-auth:0c26989be6 Definition.mdre-fallback:50c72e6daa Definition.mdre-normal:444b88e68a Definition.mdre-aggressive:9007c12dd5 Definition.failregex:e5c576ab43 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:5fd1b89d91"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:c54076192f Definition.mode:317b32c143 Definition.__err_type:98aa24abc4 Definition._ertp-auth:ca00fccfb4 Definition.mdre-auth:5819bd3dc5 Definition._ertp-fallback:d5963d22f5 Definition.mdre-fallback:1091ba492c Definition._ertp-normal:68fb161e50 Definition.mdre-normal:444b88e68a Definition._ertp-aggressive:57218dd65b Definition.mdre-aggressive:9007c12dd5 Definition.failregex:e5c576ab43 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:5fd1b89d91"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:c54076192f Definition.mode:317b32c143 Definition.__err_type:45eb226de3 Definition.__suffix_line:7ea7970649 Definition.prefregex:9899bc3e9d Definition.mdre-auth:688861c551 Definition.mdre-fallback:fc7bfb5dfe Definition.mdre-normal:444b88e68a Definition.mdre-aggressive:9007c12dd5 Definition.failregex:e5c576ab43 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:5fd1b89d91"
+    }
+  ],
+  "nginx-limit-req": [
+    {
+      "version": "0.11.2",
+      "settings": "Definition.ngx_limit_req_zones:f4fd1435e7 Definition.failregex:745f4f18af Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "Definition.ngx_limit_req_zones:f4fd1435e7 Definition.failregex:745f4f18af Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:5fd1b89d91"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:c54076192f Definition.ngx_limit_req_zones:f4fd1435e7 Definition.__err_type:32c4dce48f Definition.failregex:071e7b1786 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:5fd1b89d91"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:c54076192f Definition.ngx_limit_req_zones:f4fd1435e7 Definition.__err_type:32c4dce48f Definition.failregex:a4a3cfb98a Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330 Definition.journalmatch:5fd1b89d91"
+    }
+  ],
+  "nsd": [
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:d8d7218227 Definition.failregex:eaea86f161 Definition.ignoreregex:e3b0c44298 Definition.datepattern:62b35cf62f"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:d8d7218227 Definition.failregex:384fee0234 Definition.ignoreregex:e3b0c44298 Definition.datepattern:62b35cf62f"
+    }
+  ],
+  "openhab": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:4e9df9abd6 Definition.datepattern:7ce38d58c8"
+    }
+  ],
+  "openvpn": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:1990c54479 Definition.failregex:baeff9050d"
+    }
+  ],
+  "openwebmail": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:404340bc63 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "oracleims": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.failregex:bf50649a13 Definition.ignoreregex:e3b0c44298 Definition.datepattern:b1b7d81224"
+    }
+  ],
+  "pam-generic": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._ttys_re:25e9e9c8b6 Definition.__pam_re:bd0f89d216 Definition._daemon:8e2c34f465 Definition.prefregex:f4b8f59991 Definition.failregex:0b90df4551 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._ttys_re:25e9e9c8b6 Definition.__pam_re:bd0f89d216 Definition._daemon:8e2c34f465 Definition.prefregex:379835717b Definition.failregex:b4258b2d27 Definition.ignoreregex:e3b0c44298 Definition.datepattern:8156bb3330"
+    }
+  ],
+  "perdition": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:10b38ff5dc Definition.failregex:b8d8285de8 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "php-url-fopen": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:d87ebc159f Definition.ignoreregex:e3b0c44298 Definition.datepattern:0841cc3620"
+    }
+  ],
+  "phpmyadmin-syslog": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:bf3d0c6b0d Definition.failregex:d088460efe Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "portsentry": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:79109ee51b Definition.ignoreregex:e3b0c44298 Definition.datepattern:62b35cf62f"
+    }
+  ],
+  "postfix": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:5d459d5c50 Definition._port:73c4d721df Definition.prefregex:39693bec05 Definition.mdpr-normal:329d6786ee Definition.mdre-normal:e3df818bb3 Definition.mdpr-auth:db720fc6fc Definition.mdre-auth:5dda51c9aa Definition.mdre-auth2:0fed1d5c6a Definition.mdpr-rbl:3b91f0245c Definition.mdre-rbl:86dfc78325 Definition.mdpr-more:3b91f0245c Definition.mdre-more:c72bb01cef Definition.mdpr-ddos:c67a5b8d03 Definition.mdre-ddos:cd35c353dd Definition.mdpr-extra:b281cb5d5f Definition.mdre-extra:8048ada625 Definition.mdpr-aggressive:3d4e566692 Definition.mdre-aggressive:1a4081eb81 Definition.failregex:e5c576ab43 Definition.mode:187897ce0a Definition.ignoreregex:e3b0c44298 Init.journalmatch:3fbf247f7a"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:5d459d5c50 Definition._port:73c4d721df Definition.prefregex:39693bec05 Definition.mdpr-normal:28b0af68c2 Definition.mdre-normal:fe644b63af Definition.mdpr-auth:db720fc6fc Definition.mdre-auth:5dda51c9aa Definition.mdre-auth2:0fed1d5c6a Definition.mdpr-rbl:3b91f0245c Definition.mdre-rbl:86dfc78325 Definition.mdpr-more:3b91f0245c Definition.mdre-more:c72bb01cef Definition.mdpr-ddos:aeb023354c Definition.mdre-ddos:cd35c353dd Definition.mdpr-extra:b281cb5d5f Definition.mdre-extra:8048ada625 Definition.mdpr-aggressive:3d4e566692 Definition.mdre-aggressive:1a4081eb81 Definition.mdpr-errors:fad30660fa Definition.mdre-errors:200b561e33 Definition.failregex:e5c576ab43 Definition.mode:187897ce0a Definition.ignoreregex:e3b0c44298 Init.journalmatch:3fbf247f7a"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:5d459d5c50 Definition._port:73c4d721df Definition.prefregex:39693bec05 Definition.mdpr-normal:28b0af68c2 Definition.mdre-normal:fe644b63af Definition.mdpr-auth:db720fc6fc Definition.mdre-auth:5dda51c9aa Definition.mdre-auth2:0fed1d5c6a Definition.mdpr-rbl:3b91f0245c Definition.mdre-rbl:86dfc78325 Definition.mdpr-more:3b91f0245c Definition.mdre-more:c72bb01cef Definition.mdpr-ddos:c67a5b8d03 Definition.mdre-ddos:cd35c353dd Definition.mdpr-extra:b281cb5d5f Definition.mdre-extra:8048ada625 Definition.mdpr-aggressive:3d4e566692 Definition.mdre-aggressive:1a4081eb81 Definition.mdpr-errors:fad30660fa Definition.mdre-errors:200b561e33 Definition.failregex:e5c576ab43 Definition.mode:187897ce0a Definition.ignoreregex:e3b0c44298 Init.journalmatch:3fbf247f7a"
+    },
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:5d459d5c50 Definition._port:73c4d721df Definition.prefregex:39693bec05 Definition.mdpr-normal:28b0af68c2 Definition.mdre-normal:fe644b63af Definition.mdpr-auth:db720fc6fc Definition.mdre-auth:5dda51c9aa Definition.mdre-auth2:0fed1d5c6a Definition.mdpr-rbl:3b91f0245c Definition.mdre-rbl:86dfc78325 Definition.mdpr-more:3b91f0245c Definition.mdre-more:c72bb01cef Definition.mdpr-ddos:aeb023354c Definition.mdre-ddos:cd35c353dd Definition.mdpr-extra:b281cb5d5f Definition.mdre-extra:8048ada625 Definition.mdpr-aggressive:3d4e566692 Definition.mdre-aggressive:1a4081eb81 Definition.mdpr-errors:fad30660fa Definition.mdre-errors:200b561e33 Definition.failregex:e5c576ab43 Definition.mode:187897ce0a Definition.ignoreregex:e3b0c44298 Init.journalmatch:3fbf247f7a"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:5d459d5c50 Definition._port:73c4d721df Definition._pref:7b224869e3 Definition.prefregex:39693bec05 Definition.exre-user:83f8d6e921 Definition.mdpr-normal:9de2dadc69 Definition.mdre-normal:fd3e574b73 Definition.mdpr-auth:db720fc6fc Definition.mdre-auth:5dda51c9aa Definition.mdre-auth2:0fed1d5c6a Definition.mdpr-rbl:3b91f0245c Definition.mdre-rbl:719c98d6a7 Definition.mdpr-more:3b91f0245c Definition.mdre-more:c72bb01cef Definition.mdpr-ddos:fd5894359e Definition.mdre-ddos:cd35c353dd Definition.mdpr-extra:b281cb5d5f Definition.mdre-extra:8048ada625 Definition.mdpr-aggressive:3d4e566692 Definition.mdre-aggressive:1a4081eb81 Definition.mdpr-errors:fad30660fa Definition.mdre-errors:200b561e33 Definition.failregex:e5c576ab43 Definition.mode:187897ce0a Definition.ignoreregex:e3b0c44298 Init.journalmatch:3fbf247f7a"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:315733864a Definition._port:73c4d721df Definition._pref:7b224869e3 Definition.prefregex:39693bec05 Definition.exre-user:3fb6246dc9 Definition.mdpr-normal:9de2dadc69 Definition.mdre-normal:3899b8a9fd Definition.mdpr-auth:db720fc6fc Definition.mdre-auth:5dda51c9aa Definition.mdre-auth2:0fed1d5c6a Definition.mdpr-rbl:3b91f0245c Definition.mdre-rbl:719c98d6a7 Definition.mdpr-more:3b91f0245c Definition.mdre-more:c72bb01cef Definition.mdpr-ddos:519e86fc5f Definition.mdre-ddos:cd35c353dd Definition.mdpr-extra:b281cb5d5f Definition.mdre-extra:8048ada625 Definition.mdpr-aggressive:3d4e566692 Definition.mdre-aggressive:1a4081eb81 Definition.mdpr-errors:fad30660fa Definition.mdre-errors:200b561e33 Definition.failregex:e5c576ab43 Definition.mode:187897ce0a Definition.ignoreregex:e3b0c44298 Init.journalmatch:8bd5231379"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:f22a1ea6d8 Definition._port:73c4d721df Definition._pref:fb014f6a35 Definition._cmd:e193eb109f Definition.prefregex:9b48b0acd6 Definition.exre-user:3fb6246dc9 Definition.mdpr-normal:0849f5249b Definition.mdre-normal:57b59fd189 Definition.mdad-normal:e3b0c44298 Definition.mdpr-auth:db720fc6fc Definition.mdre-auth:5dda51c9aa Definition.mdre-auth2:0fed1d5c6a Definition.mdad-auth:e3b0c44298 Definition.mdad-auth2:e3b0c44298 Definition.mdpr-rbl:3b91f0245c Definition.mdre-rbl:862bf86f33 Definition.mdad-rbl:e3b0c44298 Definition.mdpr-more:3b91f0245c Definition.mdre-more:c72bb01cef Definition.mdad-more:e3b0c44298 Definition.mdpr-ddos:377293fae0 Definition.mdre-ddos:cd35c353dd Definition.mdad-ddos:5fb594e8d6 Definition.mdpr-extra:b281cb5d5f Definition.mdre-extra:8048ada625 Definition.mdad-extra:e3b0c44298 Definition.mdpr-aggressive:3d4e566692 Definition.mdre-aggressive:992447555c Definition.mdad-aggressive:4fe1d87bd4 Definition.mdpr-errors:fad30660fa Definition.mdre-errors:200b561e33 Definition.mdad-errors:e3b0c44298 Definition.failregex:7ebd37b913 Definition.mode:187897ce0a Definition.ignoreregex:e3b0c44298 Init.journalmatch:8bd5231379"
+    }
+  ],
+  "proftpd": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:8ea61cafd7 Definition.__suffix_failed_login:052074a483 Definition.prefregex:f8fb049cd1 Definition.failregex:d9c1cce4f8 Definition.ignoreregex:e3b0c44298 Init.journalmatch:534a373ec0"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:8ea61cafd7 Definition.__suffix_failed_login:e486819661 Definition.prefregex:a541ca25af Definition.failregex:120355eca3 Definition.ignoreregex:e3b0c44298 Init.journalmatch:534a373ec0"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:8ea61cafd7 Definition.__suffix_failed_login:052074a483 Definition.prefregex:f8fb049cd1 Definition.failregex:d9c1cce4f8 Definition.ignoreregex:e3b0c44298 Init.journalmatch:534a373ec0"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:8ea61cafd7 Definition.__suffix_failed_login:e486819661 Definition.prefregex:a541ca25af Definition.failregex:120355eca3 Definition.ignoreregex:e3b0c44298 Init.journalmatch:534a373ec0"
+    }
+  ],
+  "proxmox": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition._daemon:2d75d3bd3d Definition.failregex:4171d827ad Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "pure-ftpd": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:5f5659c711 Definition.__errmsg:21b9f140e9 Definition.failregex:fa81f7c954 Definition.ignoreregex:e3b0c44298 Init.journalmatch:a78603ab52"
+    }
+  ],
+  "qmail": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:8334b462d3 Definition.failregex:b37f8ca2d0 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "recidive": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:ab21ec1ac8 Definition._jailname:622cecad9e Definition.failregex:cb9013ff81 Definition.ignoreregex:e3b0c44298 Init.journalmatch:2294f95938"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:43ffa6d26d Definition._jailname:622cecad9e Definition.failregex:62facb1a2d Definition.datepattern:18e868eea4 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:2294f95938"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:43ffa6d26d DEFAULT._jailname:622cecad9e DEFAULT.failregex:62facb1a2d lt_short._daemon:f10c8b7933 lt_short.failregex:bb20043d28 lt_journal._daemon:d82175b28b lt_journal.failregex:b445daa44a Definition._daemon:e56199a9ae Definition.failregex:938f4a90d3 Definition.datepattern:18e868eea4 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:3ded423196"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:43ffa6d26d DEFAULT._jailname:b742b1c6d5 DEFAULT.failregex:eb971b8d8c lt_short._daemon:f10c8b7933 lt_short.failregex:64cc92c461 lt_journal._daemon:d82175b28b lt_journal.failregex:b445daa44a Definition._daemon:e56199a9ae Definition.failregex:938f4a90d3 Definition.datepattern:18e868eea4 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:3ded423196"
+    }
+  ],
+  "roundcube-auth": [
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.prefregex:dcaf7ab774 Definition.failregex:8fad94ebc0 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:327e178c21"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.prefregex:64169cc173 Definition.failregex:f03e92ce0a Definition.ignoreregex:e3b0c44298 Definition.journalmatch:327e178c21"
+    }
+  ],
+  "routeros-auth": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:325a49c77c"
+    }
+  ],
+  "scanlogd": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:985b53e976 Definition.failregex:245192cc25 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "screensharingd": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:edbf5fb5c5 Definition.failregex:e1b78b2fd3 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "selinux-common": [
+    {
+      "version": "1.0.2",
+      "settings": "Definition.failregex:7b149744c1 Definition.ignoreregex:e3b0c44298 Definition.datepattern:550edc21fd"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:46b0de3c6b Definition.ignoreregex:e3b0c44298 Definition.datepattern:550edc21fd"
+    }
+  ],
+  "selinux-ssh": [
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.after:e028dd6b19 Definition._type:4224685a6e Definition._uid:5feceb66ff Definition._auid:ff99df4aa6 Definition._subj:a90c8b5a9e Definition._exe:e1dc8810cf Definition._terminal:7f5a55cf3f Definition._msg:1f6b9b6a84"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.after:e028dd6b19 Definition._type:4224685a6e Definition._uid:5feceb66ff Definition._auid:ff99df4aa6 Definition._subj:a90c8b5a9e Definition._exe:e1dc8810cf Definition._terminal:7f5a55cf3f Definition._anygrp:a91eebd12d Definition._msg:9f9b174c58"
+    }
+  ],
+  "sendmail-auth": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:280a33ea45 Definition.failregex:f557580d56 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:73a6f84c4b"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:280a33ea45 Definition.__prefix_line:c3b1188301 Definition.addr:9dbee21271 Definition.prefregex:e6f897352a Definition.failregex:e503b6a076 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:73a6f84c4b"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:280a33ea45 Definition.__prefix_line:c3b1188301 Definition.failregex:08352af596 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:73a6f84c4b"
+    },
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:280a33ea45 Definition.__prefix_line:c3b1188301 Definition.addr:9dbee21271 Definition.prefregex:e6f897352a Definition.failregex:e503b6a076 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:73a6f84c4b"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:280a33ea45 Definition.__prefix_line:c3b1188301 Definition.addr:9dbee21271 Definition.prefregex:e6f897352a Definition.failregex:f733dfd4ad Definition.ignoreregex:e3b0c44298 Definition.journalmatch:73a6f84c4b"
+    }
+  ],
+  "sendmail-reject": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:b2c76f3783 Definition.prefregex:a193cf9670 Definition.cmnfailre:eec716033a Definition.mdre-normal:e3b0c44298 Definition.mdre-extra:6bc2b036e9 Definition.mdre-aggressive:c0208529da Definition.failregex:25ce7afb28 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:73a6f84c4b"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:b2c76f3783 Definition.__prefix_line:c3b1188301 Definition.addr:9dbee21271 Definition.prefregex:e6f897352a Definition.cmnfailre:4a02776c9d Definition.mdre-normal:e3b0c44298 Definition.mdre-extra:0fc98124ca Definition.mdre-aggressive:c0208529da Definition.failregex:25ce7afb28 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:2c32d83f90"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:b2c76f3783 Definition.__prefix_line:c3b1188301 Definition.prefregex:e6f897352a Definition.cmnfailre:6870c9ee62 Definition.mdre-normal:e3b0c44298 Definition.mdre-extra:1abb68c63b Definition.mdre-aggressive:c0208529da Definition.failregex:25ce7afb28 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:2c32d83f90"
+    },
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:b2c76f3783 Definition.__prefix_line:c3b1188301 Definition.addr:9dbee21271 Definition.prefregex:e6f897352a Definition.cmnfailre:4a02776c9d Definition.mdre-normal:e3b0c44298 Definition.mdre-extra:0fc98124ca Definition.mdre-aggressive:c0208529da Definition.failregex:25ce7afb28 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:2c32d83f90"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:b2c76f3783 Definition.__prefix_line:c3b1188301 Definition.addr:f168b5de43 Definition.prefregex:e6f897352a Definition.cmnfailre:74f7956218 Definition.mdre-normal:e3b0c44298 Definition.mdre-extra:0fc98124ca Definition.mdre-aggressive:c0208529da Definition.failregex:25ce7afb28 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:2c32d83f90"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:b2c76f3783 Definition.__prefix_line:c3b1188301 Definition.addr:f168b5de43 Definition.mta_dname:8e2c34f465 Definition.prefregex:4c796e82e1 Definition.cmnfailre:17b6e02dbf Definition.mdre-normal:e3b0c44298 Definition.mdre-extra:0fc98124ca Definition.mdre-aggressive:73d7c9112b Definition.failregex:25ce7afb28 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.journalmatch:2c32d83f90"
+    }
+  ],
+  "sieve": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:246bcdd478 Definition.failregex:dfc42b9590 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "slapd": [
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:01d94e98d8 Definition.failregex:e76be4c116 Definition.ignoreregex:e3b0c44298 Init.maxlines:f5ca38f748"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:01d94e98d8 Definition.prefregex:79ea648e83 Definition.failregex:7e71284440 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "softethervpn": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.failregex:dc0434c314"
+    }
+  ],
+  "sogo-auth": [
+    {
+      "version": "0.10.2",
+      "settings": "Definition.failregex:a49cfa91f7 Definition.ignoreregex:1e38689f37 Definition.datepattern:54e14e303f"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:abb55d0341 Definition.ignoreregex:1e38689f37 Definition.datepattern:54e14e303f"
+    }
+  ],
+  "solid-pop3d": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:3818e8b9a7 Definition.failregex:e01f0fbde3 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "squid": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:398e6acd96 Definition.ignoreregex:e3b0c44298 Definition.datepattern:62b35cf62f"
+    }
+  ],
+  "squirrelmail": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:d1852c6e34 Definition.ignoreregex:e3b0c44298 Definition.datepattern:11abfe1268"
+    }
+  ],
+  "sshd": [
+    {
+      "version": "0.10.2",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:8b51ac5ca0 DEFAULT.__pref:756c01b181 DEFAULT.__suff:0db67f289c DEFAULT.__on_port_opt:5ac9d00c32 DEFAULT.__alg_match:91d5b874d6 Definition.prefregex:1b4193f269 Definition.cmnfailre:b3e4509eeb Definition.mdre-normal:e3b0c44298 Definition.mdre-ddos:4f2acd51fa Definition.mdre-extra:7c4d18837a Definition.mdre-aggressive:1dd67c7a00 Definition.cfooterre:96883a7f12 Definition.failregex:c335bc3d10 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.maxlines:6b86b273ff Definition.journalmatch:0165566d57 Definition.datepattern:8156bb3330"
+    },
+    {
+      "version": "0.10.6",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:8b51ac5ca0 DEFAULT.__pref:756c01b181 DEFAULT.__suff:09948596a4 DEFAULT.__on_port_opt:10de0a3fb9 DEFAULT.__authng_user:16c7a962b9 DEFAULT.__alg_match:91d5b874d6 DEFAULT.__pam_auth:2459e26a62 Definition.prefregex:1b4193f269 Definition.cmnfailre:6c372d4ab4 Definition.cmnfailed-any:8e2c34f465 Definition.cmnfailed-ignore:eeb5838f64 Definition.cmnfailed-invalid:ec4d534778 Definition.cmnfailed-nofail:e02121971b Definition.cmnfailed:b9bfc01aed Definition.mdre-normal:e3b0c44298 Definition.mdre-normal-other:3ad7351a8e Definition.mdre-ddos:d86d06a00d Definition.mdre-ddos-other:7fcaaf29bc Definition.mdre-extra:fd4a3532c5 Definition.mdre-extra-other:bcba36de40 Definition.mdre-aggressive:1dd67c7a00 Definition.mdre-aggressive-other:88440163aa Definition.publickey:74dcf6b230 Definition.cmnfailre-failed-pub-invalid:0c36f5b2cf Definition.cmnfailre-failed-pub-any:e3b0c44298 Definition.cmnfailre-failed-pub-nofail:d4e49170b9 Definition.cmnfailre-failed-pub-ignore:e3b0c44298 Definition.cfooterre:96883a7f12 Definition.failregex:c335bc3d10 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.maxlines:6b86b273ff Definition.journalmatch:0165566d57"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:8b51ac5ca0 DEFAULT.__pref:756c01b181 DEFAULT.__suff:09948596a4 DEFAULT.__on_port_opt:10de0a3fb9 DEFAULT.__authng_user:85aecc8412 DEFAULT.__alg_match:91d5b874d6 DEFAULT.__pam_auth:2459e26a62 Definition.prefregex:1b4193f269 Definition.cmnfailre:c340cec679 Definition.mdre-normal:e3b0c44298 Definition.mdre-normal-other:3ad7351a8e Definition.mdre-ddos:a99df11467 Definition.mdre-ddos-other:0e7ec207ec Definition.mdre-extra:5eda94a1ee Definition.mdre-extra-other:bcba36de40 Definition.mdre-aggressive:1dd67c7a00 Definition.mdre-aggressive-other:88440163aa Definition.cfooterre:96883a7f12 Definition.failregex:c335bc3d10 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.maxlines:6b86b273ff Definition.journalmatch:0165566d57"
+    },
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:8b51ac5ca0 DEFAULT.__pref:756c01b181 DEFAULT.__suff:09948596a4 DEFAULT.__on_port_opt:10de0a3fb9 DEFAULT.__authng_user:16c7a962b9 DEFAULT.__alg_match:91d5b874d6 DEFAULT.__pam_auth:2459e26a62 Definition.prefregex:1b4193f269 Definition.cmnfailre:6c372d4ab4 Definition.cmnfailed-any:8e2c34f465 Definition.cmnfailed-ignore:eeb5838f64 Definition.cmnfailed-invalid:ec4d534778 Definition.cmnfailed-nofail:e02121971b Definition.cmnfailed:b9bfc01aed Definition.mdre-normal:e3b0c44298 Definition.mdre-normal-other:3ad7351a8e Definition.mdre-ddos:d86d06a00d Definition.mdre-ddos-other:7fcaaf29bc Definition.mdre-extra:fd4a3532c5 Definition.mdre-extra-other:bcba36de40 Definition.mdre-aggressive:1dd67c7a00 Definition.mdre-aggressive-other:88440163aa Definition.publickey:74dcf6b230 Definition.cmnfailre-failed-pub-invalid:0c36f5b2cf Definition.cmnfailre-failed-pub-any:e3b0c44298 Definition.cmnfailre-failed-pub-nofail:d4e49170b9 Definition.cmnfailre-failed-pub-ignore:e3b0c44298 Definition.cfooterre:96883a7f12 Definition.failregex:c335bc3d10 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.maxlines:6b86b273ff Definition.journalmatch:0165566d57"
+    },
+    {
+      "version": "1.0.2",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:8b51ac5ca0 DEFAULT.__pref:756c01b181 DEFAULT.__suff:09948596a4 DEFAULT.__on_port_opt:10de0a3fb9 DEFAULT.__authng_user:16c7a962b9 DEFAULT.__alg_match:91d5b874d6 DEFAULT.__pam_auth:2459e26a62 Definition.prefregex:1b4193f269 Definition.cmnfailre:6c372d4ab4 Definition.cmnfailed-any:8e2c34f465 Definition.cmnfailed-ignore:eeb5838f64 Definition.cmnfailed-invalid:ec4d534778 Definition.cmnfailed-nofail:e02121971b Definition.cmnfailed:b9bfc01aed Definition.mdre-normal:e3b0c44298 Definition.mdre-normal-other:fb751d7d70 Definition.mdre-ddos:8d7e0189f3 Definition.mdre-ddos-other:5236149504 Definition.mdre-extra:fd4a3532c5 Definition.mdre-extra-other:bcba36de40 Definition.mdre-aggressive:1dd67c7a00 Definition.mdre-aggressive-other:88440163aa Definition.publickey:74dcf6b230 Definition.cmnfailre-failed-pub-invalid:0c36f5b2cf Definition.cmnfailre-failed-pub-any:e3b0c44298 Definition.cmnfailre-failed-pub-nofail:d4e49170b9 Definition.cmnfailre-failed-pub-ignore:e3b0c44298 Definition.cfooterre:96883a7f12 Definition.failregex:c335bc3d10 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.maxlines:6b86b273ff Definition.journalmatch:0165566d57"
+    },
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:8b51ac5ca0 DEFAULT.__pref:756c01b181 DEFAULT.__suff:09948596a4 DEFAULT.__on_port_opt:10de0a3fb9 DEFAULT.__authng_user:2e3d45237b DEFAULT.__alg_match:91d5b874d6 DEFAULT.__pam_auth:2459e26a62 Definition.prefregex:1b4193f269 Definition.cmnfailre:572f9b49a1 Definition.cmnfailed-any:8e2c34f465 Definition.cmnfailed-ignore:eeb5838f64 Definition.cmnfailed-invalid:ec4d534778 Definition.cmnfailed-nofail:e02121971b Definition.cmnfailed:b9bfc01aed Definition.mdre-normal:e3b0c44298 Definition.mdre-normal-other:5c404ea00d Definition.mdre-ddos:0212d19ff8 Definition.mdre-ddos-other:a54a0f86a8 Definition.mdre-extra:fd4a3532c5 Definition.mdre-extra-other:b6dc26fb03 Definition.mdre-aggressive:1dd67c7a00 Definition.mdre-aggressive-other:88440163aa Definition.publickey:74dcf6b230 Definition.cmnfailre-failed-pub-invalid:0c36f5b2cf Definition.cmnfailre-failed-pub-any:e3b0c44298 Definition.cmnfailre-failed-pub-nofail:d4e49170b9 Definition.cmnfailre-failed-pub-ignore:e3b0c44298 Definition.cfooterre:96883a7f12 Definition.failregex:c335bc3d10 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.maxlines:6b86b273ff Definition.journalmatch:0165566d57"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:2c5a282e5e DEFAULT.__pref:756c01b181 DEFAULT.__suff:09948596a4 DEFAULT.__on_port_opt:10de0a3fb9 DEFAULT.__authng_user:2e3d45237b DEFAULT.__alg_match:91d5b874d6 DEFAULT.__pam_auth:2459e26a62 Definition.prefregex:1b4193f269 Definition.cmnfailre:572f9b49a1 Definition.cmnfailed-any:8e2c34f465 Definition.cmnfailed-ignore:eeb5838f64 Definition.cmnfailed-invalid:ec4d534778 Definition.cmnfailed-nofail:e02121971b Definition.cmnfailed:b9bfc01aed Definition.mdre-normal:e3b0c44298 Definition.mdre-normal-other:5c404ea00d Definition.mdre-ddos:133432ea82 Definition.mdre-ddos-other:a54a0f86a8 Definition.mdre-extra:fd4a3532c5 Definition.mdre-extra-other:b6dc26fb03 Definition.mdre-aggressive:1dd67c7a00 Definition.mdre-aggressive-other:88440163aa Definition.publickey:74dcf6b230 Definition.cmnfailre-failed-pub-invalid:0c36f5b2cf Definition.cmnfailre-failed-pub-any:e3b0c44298 Definition.cmnfailre-failed-pub-nofail:d4e49170b9 Definition.cmnfailre-failed-pub-ignore:e3b0c44298 Definition.cfooterre:96883a7f12 Definition.failregex:c335bc3d10 Definition.mode:317b32c143 Definition.ignoreregex:e3b0c44298 Definition.maxlines:6b86b273ff Definition.journalmatch:be66fd7b3f"
+    }
+  ],
+  "stunnel": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:1fc6b788d6 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "suhosin": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:e6dc1b4393 Definition._lighttpd_prefix:7c6b2b47c0 Definition.failregex:a304fd6c29 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "tine20": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:a32018206d Definition.ignoreregex:e3b0c44298 Definition.datepattern:e8f8da9c1d"
+    }
+  ],
+  "traefik-auth": [
+    {
+      "version": "0.10.6",
+      "settings": "Definition.req-method:8e2c34f465 Definition.failregex:82188a14d1 Definition.ignoreregex:e3b0c44298 Definition.mode:317b32c143 Definition.usrre-normal:aaaf9221c9 Definition.usrre-ddos:3973e022e9 Definition.usrre-aggressive:aa577cf3c6"
+    },
+    {
+      "version": "0.11.1",
+      "settings": "Definition.failregex:eb707fdb3e Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "Definition.req-method:8e2c34f465 Definition.failregex:82188a14d1 Definition.ignoreregex:e3b0c44298 Definition.mode:317b32c143 Definition.usrre-normal:aaaf9221c9 Definition.usrre-ddos:3973e022e9 Definition.usrre-aggressive:aa577cf3c6"
+    }
+  ],
+  "uwimap-auth": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:28dbc113cd Definition.failregex:a3b5fd7351 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "vaultwarden": [
+    {
+      "version": "1.1.1",
+      "settings": "Definition.failregex:600af4e36c Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "vsftpd": [
+    {
+      "version": "1.1.0",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.__pam_re:bd0f89d216 Definition._daemon:42af412d86 Definition.failregex:83b65b8715 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition.__pam_re:f70d4d945d Definition._daemon:42af412d86 Definition.failregex:0b535342af Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "webmin-auth": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:059e210aaf Definition.failregex:b2df731f64 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "wuftpd": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:31cf834cb8 Definition.__pam_re:03bf94978e Definition.failregex:34affbd9d0 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "xinetd-fail": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e Definition._daemon:6184c2e07c Definition.prefregex:bdfa06a2f1 Definition.failregex:a114f88827 Definition.ignoreregex:e3b0c44298"
+    }
+  ],
+  "xrdp": [
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:0dd601bc3e DEFAULT._daemon:28c4ba7731 Definition.authfail_re:cc9dc08925 Definition.failregex:0cabd51cf3 Definition.ignoreregex:e3b0c44298 Definition.datepattern:c0b445f904"
+    }
+  ],
+  "znc-adminlog": [
+    {
+      "version": "1.1.1",
+      "settings": "DEFAULT.logtype:3b9c358f36 Definition._daemon:6965862e5c Definition.__prefix_file:3ca0eab353 Definition.__prefix_short:4110d9b114 Definition.__prefix_journal:223a232202 Definition.__prefix_line:19a9809706 Definition.failregex:b7934d13ab Definition.ignoreregex:e3b0c44298 Definition.journalmatch:74479f103d"
+    }
+  ],
+  "zoneminder": [
+    {
+      "version": "0.11.2",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.failregex:ce5638f809 Definition.ignoreregex:e3b0c44298"
+    },
+    {
+      "version": "1.1.1",
+      "settings": "INCLUDES.before:4680c95cb8 Definition.prefregex:c642c8143e Definition.failregex:321b13aeb0 Definition.ignoreregex:e3b0c44298"
+    }
+  ]
+}

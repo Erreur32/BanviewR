@@ -1860,11 +1860,11 @@
     },
     "hint": {
       "sshdSession": "Depuis OpenSSH 9.8 (Debian 13), sshd écrit ses connexions sous le nom sshd-session, et ce filtre ne connaît que sshd : souvent un ancien filter.d/sshd.conf gardé lors d'une mise à jour.",
-      "staleFilter": "Le paquet a livré une version plus récente du filtre de cette jail, à côté de celle gardée (voir plus bas)."
+      "staleFilter": "Le paquet a livré une version plus récente du filtre de cette jail, à côté de celle gardée (voir plus haut)."
     },
     "fix": {
       "sshdSession": "/etc/fail2ban/filter.d/sshd.local\n[Definition]\n_daemon = sshd(?:-session)?\npuis : sudo fail2ban-client reload {{jail}}",
-      "staleFilter": "Comparer les deux fichiers, garder vos changements dans un fichier .local, puis prendre le nouveau :\ndiff -u /etc/fail2ban/filter.d/<filtre>.conf /etc/fail2ban/filter.d/<filtre>.conf.dpkg-dist"
+      "staleFilter": "Voir plus haut, dans cette fenêtre : ce qui vient de vous dans ce filtre, et les commandes pour prendre le nouveau."
     },
     "stale": {
       "badge": "Mise à jour",
@@ -1873,8 +1873,29 @@
       "text_other": "Le paquet a livré une version plus récente des filtres de {{count}} jails actives mais a gardé les vôtres, modifiés ici : fail2ban lit toujours les anciens, qui peuvent rater ce qu'écrivent les nouveaux programmes.",
       "other_one": "1 autre fichier laissé par une mise à jour, qu'aucune jail active n'utilise",
       "other_other": "{{count}} autres fichiers laissés par une mise à jour, qu'aucune jail active n'utilise",
-      "otherText": "Des actions qu'aucune jail n'utilise, ou jail.conf sous votre jail.local : rien à faire, sauf si vous voulez la version du paquet."
-    }
+      "otherText": "Des actions qu'aucune jail n'utilise, ou jail.conf sous votre jail.local : rien à faire, sauf si vous voulez la version du paquet.",
+      "where": "À lancer sur {{host}}, une ligne à la fois, en gardant une session SSH ouverte."
+    },
+    "origin": {
+      "stock": "rien à vous dedans",
+      "own_one": "{{count}} réglage à vous",
+      "own_other": "{{count}} réglages à vous",
+      "unknown": "à comparer"
+    },
+    "originText": {
+      "stock": "Ce filtre est celui d'origine de fail2ban, en plus ancien : il se remplace sans rien perdre.",
+      "own": "Modifié ou ajouté ici : {{names}}. Le remplacement l'enlève. Pour le garder, le copier d'abord dans filter.d/{{local}}, sous la même section : fail2ban lit ce fichier en plus.",
+      "unknown": "BanviewR ne reconnaît pas ce filtre : comparer les deux fichiers avant de remplacer."
+    },
+    "originVersion": "Version d'origine : fail2ban {{version}}.",
+    "sshdFirst": "Cette jail peut se remettre à bannir : vérifier d'abord que votre adresse est dans la liste blanche.",
+    "steps": {
+      "compare": "Voir les différences (ne change rien) :",
+      "replace": "Prendre le nouveau filtre, l'ancien est gardé avec un ~ à la fin de son nom :",
+      "reload": "Tester, puis recharger seulement si le test est bon :",
+      "undo": "En cas de problème, revenir à l'ancien, puis recharger :"
+    },
+    "oddName": "Nom de fichier inhabituel : pas de commande à copier."
   },
   "cloudflare": {
     "intro": "Derrière le proxy Cloudflare, votre pare-feu ne voit que les adresses de Cloudflare et ne peut pas arrêter un attaquant banni. Ici, les bans des jails choisies sont aussi envoyés à Cloudflare. Le pare-feu continue de bannir comme avant : les sites hors du proxy restent donc protégés.",

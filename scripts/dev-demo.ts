@@ -20,6 +20,7 @@ import { hosts } from '../server/db/schema.ts';
 import { openGeoIp } from '../server/geoip.ts';
 import { buildTestApp, fakeConnector } from '../server/test-utils.ts';
 import type { JailSettings, JailStatus } from '../shared/fail2ban.ts';
+import type { FilterOrigin, StaleConfig } from '../shared/jailChecks.ts';
 import { SAFE_RANGES } from '../shared/safeRanges.ts';
 
 // ip: where its agent connects from, null for the machine BanviewR runs on
@@ -42,6 +43,18 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 const { TEST_LOGIN_USER: username, TEST_LOGIN_PASSWORD: password, DEMO_MACHINES, PORT = '3025' } = process.env;
 if (!username || !password) throw new Error('TEST_LOGIN_USER and TEST_LOGIN_PASSWORD are needed in .env');
 const machines: Machine[] = DEMO_MACHINES ? JSON.parse(readFileSync(DEMO_MACHINES, 'utf8')) : MACHINES;
+
+const stale = (name: string, origin: FilterOrigin): StaleConfig => ({
+  file: `filter.d/${name}.conf`,
+  packaged: `filter.d/${name}.conf.dpkg-dist`,
+  used: true,
+  origin,
+});
+const STALE = [
+  stale('apache-auth', { state: 'stock', version: '1.0.2', own: [] }),
+  stale('sshd', { state: 'own', version: '1.0.2', own: ['allowipv6'] }),
+  stale('my-app', { state: 'unknown', version: null, own: [] }),
+];
 
 function play({ jails, ignoreip }: Machine): Fail2banConnector {
   const settings = new Map<string, JailSettings>(
@@ -78,6 +91,21 @@ function play({ jails, ignoreip }: Machine): Fail2banConnector {
       sites: jails.some((jail) => /nginx|npm/.test(jail))
         ? [{ site: 'shop.example.com', named: true, lines: 200, cloudflare: 180, state: 'masked' }]
         : [],
+    }),
+    // Filters kept through an upgrade, on the machines with several jails: each answer once
+    jailChecks: async () => ({
+      jails: jails.map((jail) => ({
+        jail,
+        state: 'quiet',
+        source: 'file',
+        files: 1,
+        lines: 200,
+        matched: 0,
+        failures: 0,
+        hint: null,
+        detail: null,
+      })),
+      stale: jails.length < 3 ? [] : STALE,
     }),
     recentBans: async () => [],
     bansSince: async () => [],

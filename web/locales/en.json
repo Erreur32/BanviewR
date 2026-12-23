@@ -1860,11 +1860,11 @@
     },
     "hint": {
       "sshdSession": "Since OpenSSH 9.8 (Debian 13), sshd writes its connections as sshd-session, and this filter only knows sshd: often an old filter.d/sshd.conf kept by an upgrade.",
-      "staleFilter": "The package shipped a newer version of this jail's filter, next to the one kept (see below)."
+      "staleFilter": "The package shipped a newer version of this jail's filter, next to the one kept (see above)."
     },
     "fix": {
       "sshdSession": "/etc/fail2ban/filter.d/sshd.local\n[Definition]\n_daemon = sshd(?:-session)?\nthen: sudo fail2ban-client reload {{jail}}",
-      "staleFilter": "Compare the two files, keep your changes in a .local file, then use the new one:\ndiff -u /etc/fail2ban/filter.d/<filter>.conf /etc/fail2ban/filter.d/<filter>.conf.dpkg-dist"
+      "staleFilter": "See above in this window: what is yours in this filter, and the commands to take the new one."
     },
     "stale": {
       "badge": "Upgrade",
@@ -1873,8 +1873,29 @@
       "text_other": "The package shipped newer versions of {{count}} filters of running jails but kept yours, changed here: fail2ban still reads the old ones, which may miss what the new programs write.",
       "other_one": "1 other file left behind by an upgrade, not used by a running jail",
       "other_other": "{{count}} other files left behind by an upgrade, not used by a running jail",
-      "otherText": "Actions no jail uses, or jail.conf under your jail.local: nothing to do, unless you want the package's version."
-    }
+      "otherText": "Actions no jail uses, or jail.conf under your jail.local: nothing to do, unless you want the package's version.",
+      "where": "To run on {{host}}, one line at a time, with an SSH session kept open."
+    },
+    "origin": {
+      "stock": "nothing of yours in it",
+      "own_one": "{{count}} setting of yours",
+      "own_other": "{{count}} settings of yours",
+      "unknown": "to compare"
+    },
+    "originText": {
+      "stock": "This is fail2ban's own filter, an older one: it can be replaced with nothing lost.",
+      "own": "Changed or added here: {{names}}. Replacing the file drops it. To keep it, copy it first to filter.d/{{local}}, under the same section: fail2ban reads that file too.",
+      "unknown": "BanviewR does not know this filter: compare the two files before replacing it."
+    },
+    "originVersion": "Original version: fail2ban {{version}}.",
+    "sshdFirst": "This jail may start banning again: first check that your address is in the allow list.",
+    "steps": {
+      "compare": "See the differences (changes nothing):",
+      "replace": "Take the new filter, the old one is kept with a ~ at the end of its name:",
+      "reload": "Test, then reload only if the test passes:",
+      "undo": "If something goes wrong, go back to the old one, then reload:"
+    },
+    "oddName": "Unusual file name: no command to copy."
   },
   "cloudflare": {
     "intro": "Behind Cloudflare's proxy, your firewall only sees Cloudflare's addresses and cannot stop a banned attacker. Here the bans of the jails you choose are also sent to Cloudflare. The firewall keeps banning as before, so sites outside the proxy stay protected too.",
