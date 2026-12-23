@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-12-23
+
 ### Fixed
 
 - **Firewall alignment, ufw no longer there:** the empty chains ufw leaves behind once uninstalled no longer count as a firewall manager at work, bypassed by the jails.
