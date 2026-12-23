@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-23
+
 ### Added
 
 - **Dashboard, "To check":** the warnings each page kept to itself now show on the dashboard, for one instance or all of them, worst first and with a link to the page that fixes them: Cloudflare addresses banned by mistake, sites logging Cloudflare's address, jails that no longer see their log, bans missing from the firewall, blocklists, agents, Cloudflare sending, notifications, geolocation, and your own address missing from the allowlist. Also in the API: `GET /api/all/alerts` and `/api/hosts/<id>/alerts`.
