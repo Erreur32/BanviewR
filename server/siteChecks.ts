@@ -1,5 +1,5 @@
 import type { SiteChecks, SiteChecksResult } from '../shared/siteChecks.ts';
-import { isCloudflare } from './allowlist.ts';
+import { isCloudflareProxy } from './allowlist.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
 
@@ -26,7 +26,7 @@ export function recentSiteChecks(db: Db, hostId: number, host: Fail2banConnector
   return last && Date.now() - last.at < KEPT_MS ? last.checks : readSites(db, hostId, host);
 }
 
-export const onCloudflare = <T extends { ip: string }>(bans: T[]) => bans.filter(({ ip }) => isCloudflare(ip));
+export const onCloudflare = <T extends { ip: string }>(bans: T[]) => bans.filter(({ ip }) => isCloudflareProxy(ip));
 
 // The sites' logs as read on the instance's machine, and its jails banning Cloudflare itself
 export async function siteChecksOf(db: Db, hostId: number, host: Fail2banConnector): Promise<SiteChecksResult> {

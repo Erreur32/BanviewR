@@ -1850,8 +1850,8 @@
     },
     "text": {
       "ok": "{{matched}} des {{lines}} dernières lignes ({{source}}) correspondent au filtre.",
-      "quiet": "Rien à attraper dans les {{lines}} dernières lignes ({{source}}) : aucun échec que le filtre raterait.",
-      "blind": "{{failures}} des {{lines}} dernières lignes ({{source}}) ressemblent à des échecs, et le filtre n'en reconnaît aucune : les attaques ne sont pas bannies.",
+      "quiet": "Rien à attraper dans les {{lines}} dernières lignes ({{source}}) : aucun échec de connexion que les jails rateraient.",
+      "blind": "{{failures}} des {{lines}} dernières lignes ({{source}}) sont des échecs de connexion, et aucun filtre qui lit ce journal n'en reconnaît : les attaques ne sont pas bannies.",
       "noSource": "Son journal ne peut pas être lu ici : {{detail}}",
       "unknown": "Impossible à vérifier d'ici. {{detail}}",
       "filterError": "fail2ban-regex refuse le filtre : {{detail}}"

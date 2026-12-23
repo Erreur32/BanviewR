@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { basename } from 'node:path';
 import { type SiteChecks, siteState } from '../../shared/siteChecks.ts';
-import { isCloudflare } from '../allowlist.ts';
+import { isCloudflareProxy } from '../allowlist.ts';
 import { readLine } from '../banTarget.ts';
 import { tail } from './jailChecks.ts';
 
@@ -48,7 +48,7 @@ export async function readSiteChecks(files: string[]): Promise<SiteChecks> {
   // The same addresses come back on thousands of lines
   const known = new Map<string, boolean>();
   const fromCloudflare = (ip: string) => {
-    const is = known.get(ip) ?? isCloudflare(ip);
+    const is = known.get(ip) ?? isCloudflareProxy(ip);
     known.set(ip, is);
     return is;
   };

@@ -66,6 +66,19 @@ describe('site checks', () => {
     expect((await readSiteChecks([path])).sites[0]?.state).toBe('ok');
   });
 
+  it('takes a stray Cloudflare address, or a program hosted there, for no fault', async () => {
+    const path = file('proxy-host-3_access.log', [
+      ...times(198, npm('stray.example.com', VISITOR)),
+      ...times(2, npm('stray.example.com', CF)),
+      ...times(20, npm('worker.example.com', '2a06:98c0:3600::103')),
+    ]);
+    const { sites } = await readSiteChecks([path]);
+    expect(sites.map((s) => [s.site, s.state, s.cloudflare])).toEqual([
+      ['stray.example.com', 'ok', 2],
+      ['worker.example.com', 'ok', 0],
+    ]);
+  });
+
   it('leaves other logs out and counts the unreadable ones', async () => {
     const auth = file('auth.log', times(9, `Dec 19 10:00:00 host sshd[1]: Failed password for root from ${CF} port 1`));
     expect(await readSiteChecks([auth, join(dir, 'gone.log')])).toEqual({ files: 1, unreadable: 1, sites: [] });

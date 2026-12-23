@@ -31,7 +31,12 @@ const ban = (ip: string, jail: string) => ({
   bantime: 3600,
   failures: 5,
 });
-const bans = [ban('172.64.1.1', 'npm'), ban('172.64.1.1', 'recidive'), ban('203.0.113.7', 'sshd')];
+const bans = [
+  ban('172.64.1.1', 'npm'),
+  ban('172.64.1.1', 'recidive'),
+  ban('203.0.113.7', 'sshd'),
+  ban('2a06:98c0:3600::103', 'recidive'),
+];
 const masked = { site: 'shop.example.com', named: true, lines: 10, cloudflare: 10, state: 'masked' } as const;
 const quiet: Partial<Fail2banConnector> = {
   activeBans: async () => [],
