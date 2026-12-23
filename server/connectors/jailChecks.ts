@@ -1,6 +1,7 @@
 import { open, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { JailCheck, JailChecks, StaleConfig } from '../../shared/jailChecks.ts';
+import { filterOrigin } from '../filterOrigin.ts';
 import { parseFilterTest } from './jailConfig.ts';
 
 // Each running jail's own input (its files, or the journal through its journalmatch), last lines
@@ -139,6 +140,17 @@ export async function staleConfigs(confPath: string): Promise<StaleConfig[]> {
   return stale.sort((a, b) => a.file.localeCompare(b.file));
 }
 
+// A filter of filter.d against its newer version; undefined when they cannot be read
+async function originOf(confPath: string, { file, packaged }: StaleConfig) {
+  if (!file.startsWith('filter.d/')) return undefined;
+  try {
+    const [kept, newer] = await Promise.all([tail(join(confPath, file)), tail(join(confPath, packaged))]);
+    return filterOrigin(file.slice('filter.d/'.length).replace(/\.conf$/, ''), kept, newer);
+  } catch {
+    return undefined;
+  }
+}
+
 // Nothing read or matched yet
 const blank = (jail: string) => ({ jail, files: 0, lines: 0, matched: 0, failures: 0, hint: null, detail: null });
 
@@ -202,7 +214,11 @@ export async function runJailChecks(deps: JailCheckDeps, jails: string[]): Promi
       return filter ? [`filter.d/${filterName(filter)}.conf`] : [];
     }),
   );
-  const stale = (await staleConfigs(deps.confPath)).map((s) => ({ ...s, used: filters.has(s.file) }));
+  const stale = await Promise.all(
+    (await staleConfigs(deps.confPath)).map(async (s) =>
+      filters.has(s.file) ? { ...s, used: true, origin: await originOf(deps.confPath, s) } : s,
+    ),
+  );
   const checks: JailCheck[] = [];
   const sources: Sources = new Map();
   // One at a time: fail2ban-regex takes a second or two per jail, the machine keeps working

@@ -175,8 +175,8 @@ describe('runJailChecks', () => {
   it('names a filter the package updated without replacing it', async () => {
     const conf = tempDir();
     mkdirSync(join(conf, 'filter.d'));
-    writeFileSync(join(conf, 'filter.d', 'nginx.conf'), '');
-    writeFileSync(join(conf, 'filter.d', 'nginx.conf.dpkg-dist'), '');
+    writeFileSync(join(conf, 'filter.d', 'nginx.conf'), '[Definition]\nfailregex = ^old <HOST>$\n');
+    writeFileSync(join(conf, 'filter.d', 'nginx.conf.dpkg-dist'), '[Definition]\nfailregex = ^new <HOST>$\n');
     // An action left behind is said, not warned about
     mkdirSync(join(conf, 'action.d'));
     writeFileSync(join(conf, 'action.d', 'pf.conf'), '');
@@ -187,7 +187,12 @@ describe('runJailChecks', () => {
     expect(result.jails[0]).toMatchObject({ state: 'quiet', hint: 'staleFilter' });
     expect(result.stale).toEqual([
       { file: 'action.d/pf.conf', packaged: 'action.d/pf.conf.dpkg-dist', used: false },
-      { file: 'filter.d/nginx.conf', packaged: 'filter.d/nginx.conf.dpkg-dist', used: true },
+      {
+        file: 'filter.d/nginx.conf',
+        packaged: 'filter.d/nginx.conf.dpkg-dist',
+        used: true,
+        origin: { state: 'unknown', version: null, own: [] },
+      },
     ]);
     expect(jailCheckIssues(result)).toEqual(['stale:filter.d/nginx.conf']);
   });

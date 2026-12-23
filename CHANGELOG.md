@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Filters left behind by an upgrade, what is yours in them:** BanviewR compares the filter kept with those fail2ban released. It says whether it can be replaced with nothing lost, or names the settings changed here, then gives each command to copy, one line each, with the machine to run it on. Compared on the machine: only the names of the settings leave it.
 - **Dashboard, every figure is a link:** a jail opens its own page (on its machine in the global view), the key figures open the addresses, bans or statistics already on what was clicked. The severity bands of the statistics open the addresses of that level.
 
 ## [0.67.2] - 2026-12-23
