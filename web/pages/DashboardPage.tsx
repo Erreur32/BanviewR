@@ -6,6 +6,7 @@ import type { BanStats, JailRow, LocatedBan, ThreatRow, UnreachableHost } from '
 import type { HostRow } from '../../shared/hosts.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
+import { AlertsPanel } from '../components/AlertsPanel.tsx';
 import { BarAxis, Ring, StackedBars, sum } from '../components/charts.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { CountryLabel } from '../components/IpOrigin.tsx';
@@ -361,6 +362,7 @@ function HostDashboard({ hostId }: Readonly<{ hostId: number }>) {
           {t('dashboard.partial', { names: data.unreachable.map((h) => h.name).join(', ') })}
         </p>
       )}
+      <AlertsPanel hostId={hostId} />
       <SimpleDashboard hostId={hostId} data={data} />
       <Link to="/stats" className="inline-block text-sm text-accent hover:underline">
         {t('dashboard.statsLink')}

@@ -27,7 +27,7 @@ import { firewallAudit } from '../../shared/firewall.ts';
 import { readBanHistory, readBanStats, readDomainStats, readThreats, withBanTargets } from '../banEvents.ts';
 import { getHost } from '../db/queries.ts';
 import { readFirewallAudit } from '../firewallAudit.ts';
-import { recordAlignment } from '../firewallWatch.ts';
+import { recordAudit } from '../firewallWatch.ts';
 import { located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 import { changeJailSource, createJail } from '../jailCreate.ts';
@@ -301,7 +301,7 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req) => {
       const audit = await readFirewallAudit(connector(req.params.hostId));
-      recordAlignment(app, req.params.hostId, audit.alignment);
+      recordAudit(app, req.params.hostId, audit);
       return ok({ audit });
     },
   );

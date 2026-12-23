@@ -190,7 +190,7 @@ export function buildMcpServer(ctx: McpContext) {
     'admin',
     "Whether the web logs watched by an instance's jails show each site's visitors, or Cloudflare's addresses because the reverse proxy does not pass the real one. state per site: ok, masked (most clients are Cloudflare's: bans hit Cloudflare, not the attacker), partial, few (not enough lines). cloudflareBans: jails banning Cloudflare addresses now. Site names and counts only. Read-only.",
     { hostId },
-    async ({ hostId }) => siteChecksOf(host(hostId)),
+    async ({ hostId }) => siteChecksOf(db, hostId, host(hostId)),
   );
 
   tool(

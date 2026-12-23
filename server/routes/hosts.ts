@@ -146,7 +146,10 @@ export const hostRoutes: FastifyPluginAsyncZod = async (app) => {
       config: { access: 'admin', rateLimit: { max: 12, timeWindow: '1 minute' } },
       schema: { params: hostParams, response: { 200: okResponse({ checks: siteChecksResult }) } },
     },
-    async (req) => ok({ checks: await siteChecksOf(app.connect(getHost(db, req.params.hostId))) }),
+    async (req) => {
+      const host = getHost(db, req.params.hostId);
+      return ok({ checks: await siteChecksOf(db, host.id, app.connect(host)) });
+    },
   );
 
   // Writes need a signed-in admin: these paths decide which socket and files the server

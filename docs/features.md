@@ -2,7 +2,7 @@
 
 **Monitoring**
 
-- **Dashboard** in two modes: simple (key figures, alerts, health) or full (trends, threat levels, charts per jail, top addresses, countries and operators)
+- **Dashboard**: key figures, latest attacks, health, and a **To check** panel gathering every warning (Cloudflare addresses banned, blind jails, firewall, blocklists, agents...) with a link to fix each
 - **Live view**: running bans every 5 seconds, bans per minute over the last hour, and the site each ban was about
 - **Statistics**: bans over time per jail, share of each jail, heatmap and 24 hour clock, a year day by day, every chart switchable (bars, lines, donut, table)
 - **Most attacked domains**: the sites the bans were about, with their jails, addresses and the paths most tried, read locally from the log lines fail2ban keeps with each ban (Nginx Proxy Manager, Apache vhost, nginx with the host before the request); the same site shows on the Live and Log pages
