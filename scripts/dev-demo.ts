@@ -20,11 +20,12 @@ import { hosts } from '../server/db/schema.ts';
 import { openGeoIp } from '../server/geoip.ts';
 import { buildTestApp, fakeConnector } from '../server/test-utils.ts';
 import type { JailSettings, JailStatus } from '../shared/fail2ban.ts';
+import { SAFE_RANGES } from '../shared/safeRanges.ts';
 
 // ip: where its agent connects from, null for the machine BanviewR runs on
 type Machine = { name: string; ip: string | null; jails: string[]; ignoreip: string[] };
 // Cloudflare's, banned by mistake on each machine with a web jail: the dashboard must say so
-const CLOUDFLARE_IP = '172.64.10.20';
+const CLOUDFLARE_IP = SAFE_RANGES.cloudflare.ranges[0]?.split('/')[0] ?? '';
 
 const MACHINES: Machine[] = [
   { name: 'Central', ip: null, jails: ['sshd'], ignoreip: [] },

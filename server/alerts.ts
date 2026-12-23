@@ -151,8 +151,9 @@ export async function readAlerts(app: FastifyInstance, list: Host[], admin: bool
     ),
     ...(admin ? adminAlerts(app) : []),
   ];
+  alerts.sort((a, b) => ALERT_LEVELS.indexOf(a.level) - ALERT_LEVELS.indexOf(b.level));
   return {
-    alerts: alerts.sort((a, b) => ALERT_LEVELS.indexOf(a.level) - ALERT_LEVELS.indexOf(b.level)),
+    alerts,
     unchecked: list.filter((_, i) => bans[i] === null).map((h) => h.id),
   };
 }

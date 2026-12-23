@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify';
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { alertsResult } from '../../shared/alerts.ts';
 import { okResponse } from '../../shared/api.ts';
 import { readAlerts } from '../alerts.ts';
@@ -10,7 +10,7 @@ import { CLIENT_RATE_LIMIT, hostParams, ok } from '../http.ts';
 const READ = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
 const response = { 200: okResponse(alertsResult.shape) };
 
-export const alertRoutes: FastifyPluginAsyncZod = async (app) => {
+export const alertRoutes: FastifyPluginCallbackZod = (app, _opts, done) => {
   // Cloudflare and the notifications belong to signed-in admins, tokens are refused there too
   const isAdmin = (req: FastifyRequest) => req.principal?.kind === 'user' && req.principal.role === 'admin';
 
@@ -23,4 +23,5 @@ export const alertRoutes: FastifyPluginAsyncZod = async (app) => {
     const visible = listHosts(app.db).filter((h) => req.principal && canAccessHost(req.principal, h.id));
     return ok(await readAlerts(app, visible, isAdmin(req)));
   });
+  done();
 };
