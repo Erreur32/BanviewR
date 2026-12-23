@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BAN_MANY_MAX,
@@ -32,8 +32,9 @@ import {
 } from '../components/ui.tsx';
 import { hourColumns } from '../dashboard.ts';
 import { conflictText, errorText } from '../errors.ts';
-import { ALL_HOSTS, hostParam, plainJail, useHostWritable } from '../hosts.ts';
+import { ALL_HOSTS, hostParam, hostsQuery, jailTarget, plainJail, useHostWritable } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
+import { JAIL_TABS } from '../linkSearch.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { Attempts } from './Attempts.tsx';
@@ -48,7 +49,6 @@ const jailsKey = (hostId: number) => ['hosts', hostId, 'jails'];
 // Shorter bans than the jail's bantime: 10 min to 7 days
 const BAN_DURATIONS = [600, 3600, 6 * 3600, 86400, 7 * 86400];
 const VIEWS = ['cards', 'table'] as const;
-const TABS = ['jails', 'bans', 'attempts', 'ignore'] as const;
 export const bansKey = (hostId: number) => ['hosts', hostId, 'bans'];
 
 // The global view shows the same jails and bans: refreshed along with the instance
@@ -236,14 +236,22 @@ export function formatDuration(t: TFunction, seconds: number | null | undefined)
 }
 
 // Opens the jail's page: its settings, ignore list, unban all and filter test
-function JailLink({ hostId, name }: { hostId: number; name: string }) {
+// (in the global view, on the instance its name starts with)
+export function JailLink({
+  hostId,
+  name,
+  className = 'hover:text-accent hover:underline',
+  children = name,
+}: Readonly<{ hostId: number; name: string; className?: string; children?: ReactNode }>) {
+  const target = jailTarget(name, hostId, useQuery(hostsQuery).data?.hosts ?? []);
+  if (!target) return <span className={className}>{children}</span>;
   return (
     <Link
       to="/hosts/$hostId/jails/$jail"
-      params={{ hostId: String(hostId), jail: name }}
-      className="hover:text-accent hover:underline"
+      params={{ hostId: String(target.hostId), jail: target.jail }}
+      className={className}
     >
-      {name}
+      {children}
     </Link>
   );
 }
@@ -491,7 +499,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
   const { timezone } = useCurrentUser();
   const [view, setView] = usePersisted('bvr.jails.view', VIEWS, 'cards');
   // Jails or current bans, one at a time
-  const [tab, setTab] = usePersisted('bvr.jails.tab', TABS, 'jails');
+  const [tab, setTab] = usePersisted('bvr.jails.tab', JAIL_TABS, 'jails', useSearch({ from: '/app/jails' }).tab);
   const [banning, setBanning] = useState(false);
   // Same query as the dashboard: hourly bans per jail over the last 24 hours, from the local history
   const day = useQuery({
@@ -525,7 +533,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     colorOf: () => '',
   });
   // The jails and bans tabs show how many they hold
-  const tabLabel = (v: (typeof TABS)[number]) => {
+  const tabLabel = (v: (typeof JAIL_TABS)[number]) => {
     const name = t(`jails.tabs.${v}`);
     if (v === 'ignore' || v === 'attempts') return name;
     const count = v === 'jails' ? list.length : bans.data?.bans.length;
@@ -541,7 +549,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
         <div className="flex flex-wrap items-end gap-3">
           <Segmented
             label={t('jails.show')}
-            options={TABS.map((v) => ({
+            options={JAIL_TABS.map((v) => ({
               value: v,
               label: tabLabel(v),
             }))}

@@ -2,8 +2,10 @@ import { useState } from 'react';
 
 // A choice of a few values remembered in this browser (display mode, chart format).
 // shortcut: per browser, not per account; move to the user preferences if people ask
-export function usePersisted<T extends string>(key: string, allowed: readonly T[], fallback: T) {
+// asked: what a link wants shown, before the remembered choice
+export function usePersisted<T extends string>(key: string, allowed: readonly T[], fallback: T, asked?: T) {
   const [value, setValue] = useState<T>(() => {
+    if (asked) return asked;
     try {
       const stored = localStorage.getItem(key);
       return allowed.find((v) => v === stored) ?? fallback;

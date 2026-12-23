@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -13,11 +13,15 @@ import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Card, Segmented, Table, TextField } from '../components/ui.tsx';
 import { LEVEL_STYLE, SEVERITY_LEVELS, severityOf } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
+import type { ADDRESS_LEVELS } from '../linkSearch.ts';
 import { bansKey, IpLink } from './JailsPage.tsx';
 
 const WINDOWS = { day: 24, week: 168, month: 720 } as const;
 type Period = keyof typeof WINDOWS;
-type Level = 'all' | (typeof SEVERITY_LEVELS)[number];
+type Level = (typeof ADDRESS_LEVELS)[number];
+const SERIOUS = new Set<Level>(['high', 'critical']);
+const inLevel = (level: Level, of: Level) =>
+  level === 'all' || level === of || (level === 'serious' && SERIOUS.has(of));
 // Same cap as the API: the most frequent addresses come first
 const MAX_ROWS = 100;
 const REFRESH_MS = 60_000;
@@ -27,8 +31,10 @@ function HostAddresses({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
   const countryName = useCountryName();
-  const [period, setPeriod] = useState<Period>('week');
-  const [level, setLevel] = useState<Level>('all');
+  // What a figure of the dashboard was about
+  const asked = useSearch({ from: '/app/addresses' });
+  const [period, setPeriod] = useState<Period>(asked.period ?? 'week');
+  const [level, setLevel] = useState<Level>(asked.level ?? 'all');
   const [search, setSearch] = useState('');
   const threats = useQuery({
     queryKey: ['hosts', hostId, 'threats', WINDOWS[period]],
@@ -46,13 +52,14 @@ function HostAddresses({ hostId }: { hostId: number }) {
   const needle = search.trim().toLowerCase();
   const shown = rows.filter(
     (r) =>
-      (level === 'all' || severityOf(r) === level) &&
+      inLevel(level, severityOf(r)) &&
       (!needle ||
         r.ip.includes(needle) ||
         r.jails.some((j) => j.toLowerCase().includes(needle)) ||
         (r.geo?.country && countryName(r.geo.country).toLowerCase().includes(needle)) ||
         r.geo?.org?.toLowerCase().includes(needle)),
   );
+  const picked = (l: Level) => level !== 'all' && inLevel(level, l);
   const typed = search.trim();
 
   return (
@@ -103,9 +110,9 @@ function HostAddresses({ hostId }: { hostId: number }) {
           <button
             key={l}
             type="button"
-            aria-pressed={level === l}
+            aria-pressed={picked(l)}
             onClick={() => setLevel(level === l ? 'all' : l)}
-            className={`rounded-md px-3 py-2 text-left outline-offset-2 ${LEVEL_STYLE[l]} ${level === l ? 'outline outline-2 outline-text' : ''}`}
+            className={`rounded-md px-3 py-2 text-left outline-offset-2 ${LEVEL_STYLE[l]} ${picked(l) ? 'outline outline-2 outline-text' : ''}`}
           >
             <span className="block text-xs font-bold uppercase tracking-wider">{t(`dashboard.levels.${l}`)}</span>
             <span className="flex items-baseline justify-between gap-2">

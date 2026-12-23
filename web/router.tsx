@@ -5,6 +5,7 @@ import { authStatusQuery } from './auth.ts';
 import { checkSearch } from './checkSearch.ts';
 import { Toasts } from './components/Toasts.tsx';
 import i18n from './i18n.ts';
+import { addressesSearch, jailsSearch, statsSearch } from './linkSearch.ts';
 import { AddressesPage } from './pages/AddressesPage.tsx';
 import { AllowlistPage } from './pages/AllowlistPage.tsx';
 import { AppLayout } from './pages/AppLayout.tsx';
@@ -122,9 +123,24 @@ const instancesRoute = createRoute({
   validateSearch: checkSearch,
   component: InstancesPage,
 });
-const jailsRoute = createRoute({ getParentRoute: () => appRoute, path: '/jails', component: JailsPage });
-const statsRoute = createRoute({ getParentRoute: () => appRoute, path: '/stats', component: StatsPage });
-const addressesRoute = createRoute({ getParentRoute: () => appRoute, path: '/addresses', component: AddressesPage });
+const jailsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/jails',
+  validateSearch: jailsSearch,
+  component: JailsPage,
+});
+const statsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stats',
+  validateSearch: statsSearch,
+  component: StatsPage,
+});
+const addressesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/addresses',
+  validateSearch: addressesSearch,
+  component: AddressesPage,
+});
 const liveRoute = createRoute({ getParentRoute: () => appRoute, path: '/live', component: LivePage });
 const logRoute = createRoute({ getParentRoute: () => appRoute, path: '/log', component: LogPage });
 const firewallRoute = createRoute({ getParentRoute: () => appRoute, path: '/firewall', component: FirewallPage });
