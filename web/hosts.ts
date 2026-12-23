@@ -37,3 +37,11 @@ export const parseHostParam = (param: string) => (param === 'all' ? ALL_HOSTS : 
 // In the global view, jails are named `<instance>/<jail>` (jail names cannot hold a slash):
 // the jail fail2ban knows, for an action on that instance
 export const plainJail = (name: string) => name.slice(name.lastIndexOf('/') + 1);
+
+// The instance and jail behind a name, for a link; null when its instance is gone
+export function jailTarget(name: string, hostId: number, hosts: Pick<HostRow, 'id' | 'name'>[]) {
+  if (hostId !== ALL_HOSTS) return { hostId, jail: name };
+  const jail = plainJail(name);
+  const owner = hosts.find((h) => h.name === name.slice(0, -jail.length - 1));
+  return owner ? { hostId: owner.id, jail } : null;
+}

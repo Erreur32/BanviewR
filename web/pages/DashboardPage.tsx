@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { Link, type LinkProps } from '@tanstack/react-router';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanStats, JailRow, LocatedBan, ThreatRow, UnreachableHost } from '../../shared/fail2ban.ts';
 import type { HostRow } from '../../shared/hosts.ts';
@@ -26,7 +26,8 @@ import {
 } from '../dashboard.ts';
 import { ALL_HOSTS, hostBase, hostsQuery } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
-import { bansKey, IpLink } from './JailsPage.tsx';
+import type { addressesSearch, JAIL_TABS, STATS_TABS } from '../linkSearch.ts';
+import { bansKey, IpLink, JailLink } from './JailsPage.tsx';
 
 const REFRESH_MS = 60_000;
 const HOURS = 24;
@@ -116,21 +117,40 @@ export function useHostData(hostId: number, withHistory: boolean) {
 }
 export type HostData = ReturnType<typeof useHostData>;
 
+type Target = Pick<LinkProps, 'to' | 'search'>;
+const addresses = (level: NonNullable<ReturnType<typeof addressesSearch>['level']>): Target => ({
+  to: '/addresses',
+  search: { period: 'day', level },
+});
+const toStats = (tab: (typeof STATS_TABS)[number]): Target => ({ to: '/stats', search: { tab } });
+const jailsTab = (tab: (typeof JAIL_TABS)[number]): Target => ({ to: '/jails', search: { tab } });
+
 export function Panel({
   title,
   hint,
+  link,
   className = '',
   children,
 }: Readonly<{
   title: string;
   hint?: string;
+  // The page that says more
+  link?: Target;
   className?: string;
   children: ReactNode;
 }>) {
   return (
     <section className={`min-w-0 rounded-lg border border-border bg-bg1 p-4 ${className}`}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-sm font-semibold">
+          {link ? (
+            <Link {...link} className="hover:text-accent hover:underline">
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </h2>
         {hint && <span className="text-xs text-muted">{hint}</span>}
       </div>
       {children}
@@ -142,18 +162,28 @@ export function SeverityBand({ levels }: Readonly<{ levels: Severity }>) {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-      {SEVERITY_LEVELS.map((level) => (
-        <div
-          key={level}
-          className={`flex items-center justify-between gap-2 rounded-md px-3 py-2.5 ${LEVEL_STYLE[level]}`}
-        >
-          <span className="flex flex-col">
-            <span className="text-xs font-bold uppercase tracking-wider">{t(`dashboard.levels.${level}`)}</span>
-            <span className="text-xs opacity-85">{t(`dashboard.levelRules.${level}`)}</span>
-          </span>
-          <span className="text-2xl font-bold tabular-nums">{levels[level]}</span>
-        </div>
-      ))}
+      {SEVERITY_LEVELS.map((level) => {
+        const look = `flex items-center justify-between gap-2 rounded-md px-3 py-2.5 ${LEVEL_STYLE[level]}`;
+        const content = (
+          <>
+            <span className="flex flex-col">
+              <span className="text-xs font-bold uppercase tracking-wider">{t(`dashboard.levels.${level}`)}</span>
+              <span className="text-xs opacity-85">{t(`dashboard.levelRules.${level}`)}</span>
+            </span>
+            <span className="text-2xl font-bold tabular-nums">{levels[level]}</span>
+          </>
+        );
+        // The addresses page lists those banned at least twice: info has no row there
+        return level === 'info' ? (
+          <div key={level} className={look}>
+            {content}
+          </div>
+        ) : (
+          <Link key={level} {...addresses(level)} className={`${look} hover:brightness-110`}>
+            {content}
+          </Link>
+        );
+      })}
     </div>
   );
 }
@@ -181,18 +211,27 @@ export function useCharts(data: HostData) {
 export const axisOf = (columns: { label: string }[]) =>
   [columns[0], columns[Math.floor(columns.length / 2)], columns.at(-1)].map((c) => c?.label ?? '');
 
-function Pill({ value, label, strong = false }: { value: string; label: string; strong?: boolean }) {
+function Pill({
+  value,
+  label,
+  link,
+  strong = false,
+}: Readonly<{ value: string; label: string; link: Target; strong?: boolean }>) {
   return (
-    <div className="flex items-center gap-3">
+    <Link {...link} className="group flex items-center gap-3">
       <span
         className={`inline-flex h-12 min-w-12 items-center justify-center rounded-xl px-2.5 text-xl font-bold ${strong ? 'bg-text text-bg0' : 'border border-border bg-bg2'}`}
       >
         {value}
       </span>
-      <span className="max-w-24 text-sm leading-tight text-muted">{label}</span>
-    </div>
+      <span className="max-w-24 text-sm leading-tight text-muted group-hover:text-accent group-hover:underline">
+        {label}
+      </span>
+    </Link>
   );
 }
+
+const RING_LINK = 'rounded-md hover:brightness-125 [&:hover_span]:text-accent';
 
 function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
   const { t, i18n } = useTranslation();
@@ -216,16 +255,24 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-6">
-        <Pill strong value={n(stats && serious)} label={t('dashboard.simple.serious')} />
-        <Pill value={n(stats?.totalBans)} label={t('dashboard.simple.bans')} />
-        <Pill value={n(data.active?.length)} label={t('dashboard.simple.bannedNow')} />
-        <Pill value={n(stats && data.threats.length)} label={t('dashboard.simple.recidivists')} />
-        <Pill value={data.jails ? `${running.length}/${jails.length}` : '-'} label={t('dashboard.simple.jails')} />
+        <Pill strong link={addresses('serious')} value={n(stats && serious)} label={t('dashboard.simple.serious')} />
+        <Pill link={toStats('live')} value={n(stats?.totalBans)} label={t('dashboard.simple.bans')} />
+        <Pill link={jailsTab('bans')} value={n(data.active?.length)} label={t('dashboard.simple.bannedNow')} />
+        <Pill
+          link={addresses('all')}
+          value={n(stats && data.threats.length)}
+          label={t('dashboard.simple.recidivists')}
+        />
+        <Pill
+          link={jailsTab('jails')}
+          value={data.jails ? `${running.length}/${jails.length}` : '-'}
+          label={t('dashboard.simple.jails')}
+        />
       </div>
 
       {/* Columns fill top to bottom: worst addresses next to the alerts, the chart and health below */}
       <div className="masonry">
-        <Panel title={t('dashboard.simple.alerts')}>
+        <Panel title={t('dashboard.simple.alerts')} link={addresses('all')}>
           {data.threats.length === 0 && <p className="text-sm text-muted">{t('dashboard.simple.noAlerts')}</p>}
           <ul className="space-y-4">
             {data.threats.slice(0, 3).map((threat) => {
@@ -245,7 +292,13 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
                       <IpLink hostId={hostId} ip={threat.ip} />
                     </span>{' '}
                     <span className="text-muted">
-                      {t('dashboard.simple.alertWhat', { count: threat.bans, jails: threat.jails.join(', ') })}
+                      {t('dashboard.simple.alertWhat', { count: threat.bans })}{' '}
+                      {threat.jails.map((jail, i) => (
+                        <Fragment key={jail}>
+                          {i > 0 && ', '}
+                          <JailLink hostId={hostId} name={jail} />
+                        </Fragment>
+                      ))}
                     </span>
                   </p>
                 </li>
@@ -254,7 +307,7 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
           </ul>
         </Panel>
 
-        <Panel title={t('dashboard.simple.worst')} hint={t('dashboard.simple.last24h')}>
+        <Panel title={t('dashboard.simple.worst')} link={toStats('attackers')} hint={t('dashboard.simple.last24h')}>
           {(stats?.topIps.length ?? 0) === 0 && <p className="text-sm text-muted">{t('dashboard.empty')}</p>}
           <ul className="space-y-3">
             {stats?.topIps.slice(0, 4).map((row) => (
@@ -276,7 +329,7 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
           </ul>
         </Panel>
 
-        <Panel title={t('dashboard.perDay', { count: 7 })}>
+        <Panel title={t('dashboard.perDay', { count: 7 })} link={toStats('trends')}>
           <StackedBars
             columns={week}
             height={150}
@@ -287,28 +340,40 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
 
         <Panel title={t('dashboard.simple.health')}>
           <div className="flex justify-around gap-4">
-            <Ring percent={jails.length ? (running.length / jails.length) * 100 : 0}>
-              <span className="text-2xl font-bold">
-                {jails.length ? Math.round((running.length / jails.length) * 100) : 0} %
-              </span>
-              <span className="text-xs text-muted">{t('dashboard.simple.jailsRunning')}</span>
-            </Ring>
-            <Ring percent={located}>
-              <span className="text-2xl font-bold">{located} %</span>
-              <span className="text-xs text-muted">{t('dashboard.simple.located')}</span>
-            </Ring>
+            <Link {...jailsTab('jails')} className={RING_LINK}>
+              <Ring percent={jails.length ? (running.length / jails.length) * 100 : 0}>
+                <span className="text-2xl font-bold">
+                  {jails.length ? Math.round((running.length / jails.length) * 100) : 0} %
+                </span>
+                <span className="text-xs text-muted">{t('dashboard.simple.jailsRunning')}</span>
+              </Ring>
+            </Link>
+            <Link {...toStats('attackers')} className={RING_LINK}>
+              <Ring percent={located}>
+                <span className="text-2xl font-bold">{located} %</span>
+                <span className="text-xs text-muted">{t('dashboard.simple.located')}</span>
+              </Ring>
+            </Link>
           </div>
         </Panel>
 
-        <Panel title={t('dashboard.simple.jailsTitle')} hint={t('dashboard.simple.jailsHint')}>
+        <Panel title={t('dashboard.simple.jailsTitle')} hint={t('dashboard.simple.jailsHint')} link={jailsTab('jails')}>
           {!data.jails && <p className="text-sm text-muted">{t('dashboard.simple.noJails')}</p>}
           <ul className="grid grid-cols-3 gap-4">
             {running.map((jail) => (
-              <li key={jail.name} className="flex flex-col items-center gap-1.5">
-                <Ring size={56} thickness={0.07} percent={(jail.currentlyBanned / maxBanned) * 100}>
-                  <span className="text-lg font-semibold">{jail.currentlyBanned}</span>
-                </Ring>
-                <span className="max-w-full truncate font-mono text-xs text-muted">{jail.name}</span>
+              <li key={jail.name} className="min-w-0">
+                <JailLink
+                  hostId={hostId}
+                  name={jail.name}
+                  className={`${RING_LINK} flex flex-col items-center gap-1.5`}
+                >
+                  <Ring size={56} thickness={0.07} percent={(jail.currentlyBanned / maxBanned) * 100}>
+                    <span className="text-lg font-semibold">{jail.currentlyBanned}</span>
+                  </Ring>
+                  <span className="max-w-full truncate font-mono text-xs text-muted" title={jail.name}>
+                    {jail.name}
+                  </span>
+                </JailLink>
               </li>
             ))}
           </ul>
@@ -325,11 +390,17 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
           </p>
           <ul className="mt-4 space-y-1.5 border-border border-t pt-3 text-sm text-muted">
             {peak && sum(peak.parts.map((p) => p.value)) > 0 && (
-              <li>{t('dashboard.simple.peak', { hour: peak.label })}</li>
+              <li>
+                <Link {...toStats('live')} className="hover:text-accent hover:underline">
+                  {t('dashboard.simple.peak', { hour: peak.label })}
+                </Link>
+              </li>
             )}
             {stats?.countries[0] && (
               <li>
-                {t('dashboard.simple.topCountry')} <CountryLabel code={stats.countries[0].country} />
+                <Link {...toStats('attackers')} className="hover:text-accent hover:underline">
+                  {t('dashboard.simple.topCountry')} <CountryLabel code={stats.countries[0].country} />
+                </Link>
               </li>
             )}
           </ul>

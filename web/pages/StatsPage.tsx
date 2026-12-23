@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useSearch } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanStats, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
@@ -30,6 +31,7 @@ import { Card, Loading, Segmented, SelectField, Table, Tabs } from '../component
 import { previousWindow, trend } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
+import { STATS_TABS } from '../linkSearch.ts';
 import type en from '../locales/en.json';
 import { usePersisted } from '../persisted.ts';
 import { addDays, calendarWeeks, filterShares, foldSlots, localClock, weekdayOf } from '../stats.ts';
@@ -488,8 +490,7 @@ function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
 }
 
 // The tabs of the page: the live day, the trends over a period, who attacks and from where
-const TABS = ['live', 'trends', 'attackers'] as const;
-type Tab = (typeof TABS)[number];
+type Tab = (typeof STATS_TABS)[number];
 
 function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: Exclude<Tab, 'live'>; days: number }>) {
   const { t } = useTranslation();
@@ -573,7 +574,7 @@ function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: Exclud
 
 export function StatsPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = usePersisted<Tab>('bvr.statsTab', TABS, 'live');
+  const [tab, setTab] = usePersisted<Tab>('bvr.statsTab', STATS_TABS, 'live', useSearch({ from: '/app/stats' }).tab);
   const [days, setDays] = useState(30);
   return (
     <div className="page space-y-4">
@@ -581,7 +582,7 @@ export function StatsPage() {
       <p className="text-sm text-muted">{t('stats.intro')}</p>
       <Tabs
         label={t('stats.title')}
-        tabs={TABS.map((id) => ({ id, label: t(`stats.tabs.${id}`) }))}
+        tabs={STATS_TABS.map((id) => ({ id, label: t(`stats.tabs.${id}`) }))}
         value={tab}
         onChange={setTab}
       />

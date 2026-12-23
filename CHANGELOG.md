@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Dashboard, every figure is a link:** a jail opens its own page (on its machine in the global view), the key figures open the addresses, bans or statistics already on what was clicked. The severity bands of the statistics open the addresses of that level.
+
 ## [0.67.2] - 2026-12-23
 
 ### Fixed
