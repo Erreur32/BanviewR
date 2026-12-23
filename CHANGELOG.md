@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Help, a new menu group** under Administration, folded at first: it holds the API documentation and a new page, Useful commands: the commands worth knowing on a machine (fail2ban, configuration, logs, firewall, system, BanviewR), explained, with a copy button; give a jail or an address and they are filled in. Those that change something are marked.
+
+### Changed
+
+- **Menu:** the running version now shows under the logo, still linked to the changelog.
+
 ## [0.66.0] - 2026-12-23
 
 ### Added

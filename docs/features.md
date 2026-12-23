@@ -9,6 +9,7 @@
 - **Attack map** by country, or in points (per town with the optional DB-IP City database), with the bans of the last hour pulsing
 - **Addresses**: repeat offenders ranked from low to critical, and a page per address with its ban timeline, log lines, local GeoIP and the blocklists holding it
 - **fail2ban's log** with filters, and attempts in progress with a gauge up to `maxretry`
+- **Useful commands** (menu Help): what to type on the machine to check fail2ban, its logs and the firewall, explained, filled in with your jail and address, never run by BanviewR
 
 **Management**
 

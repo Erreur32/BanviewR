@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchLabel, navItems } from './nav.ts';
+import { matchLabel, NAV_GROUPS, navItems } from './nav.ts';
 
 describe('menu search', () => {
   it('ignores case and accents', () => {
@@ -16,6 +16,12 @@ describe('menu search', () => {
 
   it('keeps the preferences for every role, in the administration group', () => {
     expect(navItems(false).map((i) => i.to)).toContain('/preferences');
-    expect(navItems(true).at(-1)?.to).toBe('/preferences');
+    const admin = NAV_GROUPS.find((group) => group.id === 'admin');
+    expect(admin?.items.at(-1)?.to).toBe('/preferences');
+  });
+
+  it('ends with the help, for every role', () => {
+    expect(NAV_GROUPS.at(-1)?.id).toBe('help');
+    expect(navItems(false).at(-1)?.to).toBe('/help');
   });
 });

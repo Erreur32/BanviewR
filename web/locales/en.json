@@ -34,7 +34,8 @@
       "watch": "Monitor",
       "act": "Act",
       "configure": "Configure",
-      "admin": "Administration"
+      "admin": "Administration",
+      "help": "Help"
     },
     "addresses": "Addresses",
     "live": "Live",
@@ -47,7 +48,8 @@
     "library": "Library",
     "allowlist": "Allow lists",
     "updates": "Updates",
-    "cloudflare": "Cloudflare"
+    "cloudflare": "Cloudflare",
+    "commands": "Useful commands"
   },
   "roles": {
     "admin": "Admin",
@@ -2134,6 +2136,59 @@
       "exposed": "Your address is not allowed in every jail: you could be banned.",
       "allowWide_one": "{{count}} very large network in the allowlist: never banned.",
       "allowWide_other": "{{count}} very large networks in the allowlist: never banned."
+    }
+  },
+  "help": {
+    "intro": "Commands to copy and run on the machine, over SSH. BanviewR does not run them. Give a jail or an address to fill them in.",
+    "jail": "Jail",
+    "ip": "IP address",
+    "changes": "changes things",
+    "groups": {
+      "fail2ban": "fail2ban",
+      "config": "Configuration",
+      "logs": "Logs",
+      "firewall": "Firewall",
+      "machine": "Machine",
+      "banviewr": "BanviewR"
+    },
+    "cmd": {
+      "service": "Is the service running?",
+      "jails": "List of the running jails.",
+      "jail": "One jail: failures, bans, banned addresses.",
+      "banned": "Every banned address, by jail.",
+      "bannedIp": "Which jails ban this address?",
+      "ignore": "Addresses this jail never bans (allow list).",
+      "unban": "Unban an address from one jail.",
+      "unbanAll": "Unban an address from every jail.",
+      "ban": "Ban an address by hand.",
+      "test": "Check the configuration, before any reload.",
+      "regex": "Try a filter on a log file.",
+      "regexJournal": "Try a filter on the systemd journal (Debian 12 and later).",
+      "locals": "Your settings files (.local and jail.d).",
+      "reload": "Reload the whole configuration.",
+      "reloadJail": "Reload one jail only.",
+      "follow": "Follow the bans live (Ctrl C to quit).",
+      "grepIp": "All fail2ban noted about an address, old logs included.",
+      "top": "The 20 most banned addresses.",
+      "journal": "The service's messages: why it does not start.",
+      "ssh": "Today's failed SSH sign-ins.",
+      "nft": "fail2ban's rules in nftables.",
+      "iptables": "fail2ban's rules in iptables (IPv4).",
+      "ip6tables": "fail2ban's rules in iptables (IPv6).",
+      "input": "Inbound rules, with the packets blocked.",
+      "docker": "Rules applied to the ports Docker publishes.",
+      "ipsets": "The ipset lists and their size, without their content.",
+      "ipsetTest": "Is this address in the jail's ipset list?",
+      "ufw": "State of ufw (Ubuntu, Debian).",
+      "firewalld": "State of firewalld (Fedora, Rocky, Alma).",
+      "ports": "Open ports and the programs listening.",
+      "logins": "Last successful sign-ins.",
+      "failedLogins": "Last refused sign-ins.",
+      "disk": "Free space: a full disk stops the logs, so the bans.",
+      "container": "Is the BanviewR container running?",
+      "containerLogs": "BanviewR's log, last hour.",
+      "agent": "Is the BanviewR agent running (remote machine)?",
+      "agentLogs": "The agent's last messages."
     }
   }
 }

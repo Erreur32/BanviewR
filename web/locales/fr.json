@@ -34,7 +34,8 @@
       "watch": "Surveiller",
       "act": "Agir",
       "configure": "Configurer",
-      "admin": "Administration"
+      "admin": "Administration",
+      "help": "Aide"
     },
     "addresses": "Adresses",
     "live": "En direct",
@@ -47,7 +48,8 @@
     "library": "Bibliothèque",
     "allowlist": "Listes blanches",
     "updates": "Mises à jour",
-    "cloudflare": "Cloudflare"
+    "cloudflare": "Cloudflare",
+    "commands": "Commandes utiles"
   },
   "roles": {
     "admin": "Admin",
@@ -2134,6 +2136,59 @@
       "exposed": "Votre adresse n'est pas dans la liste blanche de tous les jails : vous pourriez être banni.",
       "allowWide_one": "{{count}} réseau très large dans la liste blanche : jamais banni.",
       "allowWide_other": "{{count}} réseaux très larges dans la liste blanche : jamais bannis."
+    }
+  },
+  "help": {
+    "intro": "Commandes à copier et à lancer sur la machine, en SSH. BanviewR ne les exécute pas. Indiquez une jail ou une adresse pour les remplir.",
+    "jail": "Jail",
+    "ip": "Adresse IP",
+    "changes": "modifie",
+    "groups": {
+      "fail2ban": "fail2ban",
+      "config": "Configuration",
+      "logs": "Journaux",
+      "firewall": "Pare-feu",
+      "machine": "Machine",
+      "banviewr": "BanviewR"
+    },
+    "cmd": {
+      "service": "Le service tourne-t-il ?",
+      "jails": "Liste des jails actives.",
+      "jail": "État d'une jail : échecs, bans, adresses bannies.",
+      "banned": "Toutes les adresses bannies, par jail.",
+      "bannedIp": "Quelles jails bannissent cette adresse ?",
+      "ignore": "Adresses jamais bannies par cette jail (liste blanche).",
+      "unban": "Débannir une adresse d'une jail.",
+      "unbanAll": "Débannir une adresse de toutes les jails.",
+      "ban": "Bannir une adresse à la main.",
+      "test": "Vérifier la configuration, à faire avant tout rechargement.",
+      "regex": "Essayer un filtre sur un fichier de journal.",
+      "regexJournal": "Essayer un filtre sur le journal systemd (Debian 12 et plus).",
+      "locals": "Vos fichiers de réglages (.local et jail.d).",
+      "reload": "Recharger toute la configuration.",
+      "reloadJail": "Recharger une seule jail.",
+      "follow": "Suivre les bans en direct (Ctrl C pour quitter).",
+      "grepIp": "Tout ce que fail2ban a noté sur une adresse, archives comprises.",
+      "top": "Les 20 adresses les plus bannies.",
+      "journal": "Messages du service : pourquoi il ne démarre pas.",
+      "ssh": "Échecs de connexion SSH du jour.",
+      "nft": "Règles de fail2ban dans nftables.",
+      "iptables": "Règles de fail2ban dans iptables (IPv4).",
+      "ip6tables": "Règles de fail2ban dans iptables (IPv6).",
+      "input": "Règles d'entrée, avec le nombre de paquets bloqués.",
+      "docker": "Règles appliquées aux ports publiés par Docker.",
+      "ipsets": "Listes ipset et leur taille, sans leur contenu.",
+      "ipsetTest": "Cette adresse est-elle dans la liste ipset de la jail ?",
+      "ufw": "État de ufw (Ubuntu, Debian).",
+      "firewalld": "État de firewalld (Fedora, Rocky, Alma).",
+      "ports": "Ports ouverts et programmes qui écoutent.",
+      "logins": "Dernières connexions réussies.",
+      "failedLogins": "Dernières connexions refusées.",
+      "disk": "Place libre : un disque plein arrête les journaux, donc les bans.",
+      "container": "Le conteneur BanviewR tourne-t-il ?",
+      "containerLogs": "Journal de BanviewR, dernière heure.",
+      "agent": "L'agent BanviewR tourne-t-il (machine distante) ?",
+      "agentLogs": "Derniers messages de l'agent."
     }
   }
 }
