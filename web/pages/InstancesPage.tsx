@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { type ButtonHTMLAttributes, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -1074,6 +1075,13 @@ function InstanceRow({
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
   const [diagnosing, setDiagnosing] = useState(false);
+  // Opened from a warning of the dashboard: its jails come first
+  const navigate = useNavigate();
+  const linked = useSearch({ strict: false }).check === host.id && isAdmin;
+  const closeDiagnostics = () => {
+    setDiagnosing(false);
+    if (linked) navigate({ to: '/instances', search: {}, replace: true });
+  };
   const remove = useMutation({
     mutationFn: () => api.delete(`/hosts/${host.id}`),
     onSuccess: () => {
@@ -1101,7 +1109,9 @@ function InstanceRow({
             />
           )}
         </div>
-        {diagnosing && <DiagnosticsModal hostId={host.id} name={host.name} onClose={() => setDiagnosing(false)} />}
+        {(diagnosing || linked) && (
+          <DiagnosticsModal hostId={host.id} name={host.name} jailsFirst={linked} onClose={closeDiagnostics} />
+        )}
       </td>
       <td>
         <span className="font-medium">{host.name}</span>{' '}

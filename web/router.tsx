@@ -2,6 +2,7 @@ import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
 import { ApiError } from './api.ts';
 import { authStatusQuery } from './auth.ts';
+import { checkSearch } from './checkSearch.ts';
 import { Toasts } from './components/Toasts.tsx';
 import i18n from './i18n.ts';
 import { AddressesPage } from './pages/AddressesPage.tsx';
@@ -115,7 +116,12 @@ const changePasswordRoute = createRoute({
 });
 
 const dashboardRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: DashboardPage });
-const instancesRoute = createRoute({ getParentRoute: () => appRoute, path: '/instances', component: InstancesPage });
+const instancesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/instances',
+  validateSearch: checkSearch,
+  component: InstancesPage,
+});
 const jailsRoute = createRoute({ getParentRoute: () => appRoute, path: '/jails', component: JailsPage });
 const statsRoute = createRoute({ getParentRoute: () => appRoute, path: '/stats', component: StatsPage });
 const addressesRoute = createRoute({ getParentRoute: () => appRoute, path: '/addresses', component: AddressesPage });
@@ -157,6 +163,7 @@ const updatesRoute = createRoute({ getParentRoute: () => adminRoute, path: '/upd
 const cloudflareRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/cloudflare',
+  validateSearch: checkSearch,
   component: CloudflarePage,
 });
 const notificationsRoute = createRoute({

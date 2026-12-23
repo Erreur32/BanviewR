@@ -18,6 +18,8 @@ BanviewR checks this for you. **Instances, Diagnostics** has a **Jails** section
 | **No log**       | The jail's log file cannot be read                                                                   |
 | **Filter error** | `fail2ban-regex` refuses the filter                                                                  |
 
+A log **BanviewR cannot read** (its folder not mounted with Docker, or the file gone) is told apart from a blind jail: fail2ban may well read it. The check gives the line to mount.
+
 When it knows the cause, it names it and gives the fix (for `sshd-session`: a 3-line `filter.d/sshd.local`).
 
 It also lists **config files left behind by an upgrade**: when you changed a file such as `filter.d/sshd.conf`, the package does not replace it but puts its new version next to it (`sshd.conf.dpkg-dist`, `.rpmnew`). fail2ban keeps reading your old one. That is how the `sshd-session` problem happens. Only the filter of a running jail is flagged; other files left behind (actions no jail uses, `jail.conf` under your `jail.local`) are listed folded, as information.

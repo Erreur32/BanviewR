@@ -89,6 +89,16 @@ describe('alerts', () => {
     ]);
   });
 
+  it('tells a log it cannot read apart from a blind jail', async () => {
+    await start(quiet);
+    const issues = ['blind:sshd', 'filterError:broken', 'noSource:npm-4xx', 'noSource:npm-auth'];
+    app.db.insert(jailHealth).values({ hostId: 1, issues, checkedAt: new Date() }).run();
+    expect((await read()).alerts).toMatchObject([
+      { kind: 'jailsBlind', level: 'danger', names: ['sshd', 'broken'] },
+      { kind: 'jailsUnreadable', level: 'warn', names: ['npm-4xx', 'npm-auth'] },
+    ]);
+  });
+
   it('keeps sites and settings to signed-in admins, and other instances from a limited token', async () => {
     await start({ ...quiet, siteChecks: async () => ({ files: 1, unreadable: 0, sites: [masked] }) });
     const { db } = app;

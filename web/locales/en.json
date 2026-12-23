@@ -1835,6 +1835,8 @@
     "again": "Check again",
     "checkedAt": "Checked {{date}}",
     "none": "No running jail.",
+    "noSourceDocker": "If the file exists on the machine and BanviewR (or its agent) runs there in Docker, its folder is not mounted. Add this line under volumes: in its docker-compose.yml, then docker compose up -d:",
+    "noSourceGone": "If the file does not exist on the machine (site removed, log moved), fix the jail's logpath.",
     "source": {
       "file": "file",
       "journal": "journal",
@@ -2118,6 +2120,8 @@
       "sitesMasked_other": "{{count}} sites log Cloudflare's address instead of the visitor's.",
       "jailsBlind_one": "{{count}} jail no longer sees attacks in its log.",
       "jailsBlind_other": "{{count}} jails no longer see attacks in their log.",
+      "jailsUnreadable_one": "{{count}} jail whose log BanviewR cannot read: worth a look, fail2ban may well read it.",
+      "jailsUnreadable_other": "{{count}} jails whose log BanviewR cannot read: worth a look, fail2ban may well read it.",
       "filtersStale_one": "{{count}} filter older than the installed package's.",
       "filtersStale_other": "{{count}} filters older than the installed package's.",
       "firewall_one": "{{count}} serious firewall issue: some bans may block nothing.",

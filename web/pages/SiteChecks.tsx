@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SAFE_RANGES } from '../../shared/safeRanges.ts';
 import type { SiteChecksResult } from '../../shared/siteChecks.ts';
@@ -49,7 +50,9 @@ function Fix() {
 export function SiteChecksCard() {
   const { t } = useTranslation();
   const hosts = useQuery(hostsQuery).data?.hosts ?? [];
-  const [chosen, setChosen] = useState<number | null>(null);
+  // The instance a warning of the dashboard is about
+  const { check } = useSearch({ strict: false });
+  const [chosen, setChosen] = useState<number | null>(check ?? null);
   const hostId = chosen ?? hosts[0]?.id ?? null;
   const result = useQuery({
     queryKey: ['hosts', hostId, 'site-checks'],
@@ -58,6 +61,11 @@ export function SiteChecksCard() {
     staleTime: 60_000,
   });
   const data = result.data?.checks;
+  const card = useRef<HTMLDivElement>(null);
+  const linked = check !== undefined && data !== undefined;
+  useEffect(() => {
+    if (linked) card.current?.scrollIntoView({ block: 'start' });
+  }, [linked]);
   const toFix = data?.sites.filter((s) => s.state === 'masked' || s.state === 'partial').length ?? 0;
   const wrong = toFix > 0 || (data?.cloudflareBans.length ?? 0) > 0;
   const [fixing, setFixing] = useState(false);
@@ -67,7 +75,7 @@ export function SiteChecksCard() {
 
   return (
     <Card title={t('siteChecks.title')}>
-      <div className="space-y-3">
+      <div ref={card} className="scroll-mt-24 space-y-3">
         <p className="text-sm text-muted">{t('siteChecks.intro')}</p>
         <div className="flex flex-wrap items-end gap-3">
           <SelectField

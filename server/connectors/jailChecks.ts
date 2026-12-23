@@ -20,7 +20,11 @@ const FAILURES = [
   /\b(?:invalid|incorrect|wrong|illegal|unknown) (?:user|username|password|credentials|login)\b/i,
   /\bNT_STATUS_(?:WRONG_PASSWORD|LOGON_FAILURE|NO_SUCH_USER)\b/,
 ];
-const isFailure = (line: string) => FAILURES.some((pattern) => pattern.test(line));
+// Where a sign-in came from: an address, or a host name (UseDNS). Without one (sudo, su, a console)
+// there is nothing to ban, and no jail misses it
+const ORIGINS = [/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/, /(?:[\da-f]{1,4}:){3}|::[\da-f]/i, /\b(?:from |rhost=)\w/];
+const matchesOne = (patterns: RegExp[], line: string) => patterns.some((pattern) => pattern.test(line));
+const isFailure = (line: string) => matchesOne(FAILURES, line) && matchesOne(ORIGINS, line);
 const BLIND_MIN = 5;
 // Left by the package manager when a config file changed here was not replaced
 const PACKAGED = ['.dpkg-dist', '.dpkg-new', '.ucf-dist', '.rpmnew'] as const;

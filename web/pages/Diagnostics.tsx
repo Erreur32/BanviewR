@@ -25,8 +25,9 @@ function Fix({ check, agent }: Readonly<{ check: DiagnosticCheck; agent: boolean
 export function DiagnosticsModal({
   hostId,
   name,
+  jailsFirst = false,
   onClose,
-}: Readonly<{ hostId: number; name: string; onClose: () => void }>) {
+}: Readonly<{ hostId: number; name: string; jailsFirst?: boolean; onClose: () => void }>) {
   const { t } = useTranslation();
   const result = useQuery({
     queryKey: ['hosts', hostId, 'diagnostics'],
@@ -38,6 +39,7 @@ export function DiagnosticsModal({
   return (
     <Modal open title={t('diagnostics.title', { name })} onClose={onClose} size="lg">
       <div className="space-y-3">
+        {jailsFirst && <JailChecksSection hostId={hostId} />}
         <QueryStatus query={result} label={t('diagnostics.running')} />
         {data && (
           <ul className="space-y-3">
@@ -60,7 +62,7 @@ export function DiagnosticsModal({
             {t('diagnostics.again')}
           </Button>
         </div>
-        <JailChecksSection hostId={hostId} />
+        {!jailsFirst && <JailChecksSection hostId={hostId} />}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" size="sm" onClick={onClose}>
             {t('common.close')}
