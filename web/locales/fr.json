@@ -1835,6 +1835,8 @@
     "again": "Vérifier à nouveau",
     "checkedAt": "Vérifié le {{date}}",
     "none": "Aucune jail active.",
+    "noSourceDocker": "Si le fichier existe sur la machine et que BanviewR (ou son agent) y tourne dans Docker, son dossier n'est pas monté. Ajoutez cette ligne sous volumes: dans son docker-compose.yml, puis docker compose up -d :",
+    "noSourceGone": "Si le fichier n'existe pas sur la machine (site supprimé, journal déplacé), corrigez le logpath de la jail.",
     "source": {
       "file": "fichier",
       "journal": "journal",
@@ -2118,6 +2120,8 @@
       "sitesMasked_other": "{{count}} sites notent l'adresse de Cloudflare au lieu de celle du visiteur.",
       "jailsBlind_one": "{{count}} jail ne voit plus les attaques dans son journal.",
       "jailsBlind_other": "{{count}} jails ne voient plus les attaques dans leur journal.",
+      "jailsUnreadable_one": "{{count}} jail dont BanviewR ne peut pas lire le journal : à vérifier, fail2ban le lit peut-être très bien.",
+      "jailsUnreadable_other": "{{count}} jails dont BanviewR ne peut pas lire le journal : à vérifier, fail2ban le lit peut-être très bien.",
       "filtersStale_one": "{{count}} filtre plus ancien que celui du paquet installé.",
       "filtersStale_other": "{{count}} filtres plus anciens que ceux du paquet installé.",
       "firewall_one": "{{count}} problème grave dans le pare-feu : des bans peuvent ne rien bloquer.",

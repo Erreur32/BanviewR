@@ -7,8 +7,10 @@ const ALERT_KINDS = [
   'cloudflareBanned',
   // Sites logging Cloudflare's address in place of the visitor's: the cause of the above
   'sitesMasked',
-  // Jails that no longer see what they must catch, and filters left behind by an upgrade
+  // Jails that no longer see what they must catch, logs BanviewR cannot read (proves nothing about
+  // fail2ban), and filters left behind by an upgrade
   'jailsBlind',
+  'jailsUnreadable',
   'filtersStale',
   // Bans missing from the firewall, then its layers not agreeing
   'firewall',

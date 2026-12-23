@@ -18,6 +18,24 @@ const TONES = {
 
 const fixBox = 'mt-1 overflow-x-auto rounded bg-bg2 px-2 py-1 font-mono text-xs whitespace-pre-wrap';
 
+// A log out of reach: with Docker, its folder is not mounted (/var/log is by default); else it is gone
+function NoSourceFix({ file }: Readonly<{ file: string }>) {
+  const { t } = useTranslation();
+  const folder = file.slice(0, file.lastIndexOf('/'));
+  const mounted = !folder || folder === '/var/log' || folder.startsWith('/var/log/');
+  return (
+    <>
+      {!mounted && (
+        <>
+          <p className="mt-1 text-sm">{t('jailChecks.noSourceDocker')}</p>
+          <pre className={fixBox}>{`- ${folder}:${folder}:ro`}</pre>
+        </>
+      )}
+      <p className="mt-1 text-sm">{t('jailChecks.noSourceGone')}</p>
+    </>
+  );
+}
+
 function JailRow({ check }: Readonly<{ check: JailCheck }>) {
   const { t } = useTranslation();
   const params = { ...check, detail: check.detail ?? '', source: t(`jailChecks.source.${check.source}`) };
@@ -28,6 +46,7 @@ function JailRow({ check }: Readonly<{ check: JailCheck }>) {
         <span className="font-medium">{check.jail}</span>
       </p>
       <p className="mt-1 text-sm text-muted">{t(`jailChecks.text.${check.state}`, params)}</p>
+      {check.state === 'noSource' && check.detail && <NoSourceFix file={check.detail} />}
       {check.hint && (
         <>
           <p className="mt-1 text-sm">{t(`jailChecks.hint.${check.hint}`)}</p>

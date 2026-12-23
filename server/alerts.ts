@@ -43,9 +43,11 @@ function storedAlerts(app: FastifyInstance, ids: number[]): AlertRow[] {
       // "blind:sshd", "stale:/etc/fail2ban/filter.d/sshd.conf": of a path, the file's name is enough
       const after = (issue: string) => issue.slice(issue.indexOf(':') + 1);
       const stale = issues.filter((i) => i.startsWith('stale:'));
-      const blind = issues.filter((i) => !i.startsWith('stale:'));
+      const unreadable = issues.filter((i) => i.startsWith('noSource:'));
+      const blind = issues.filter((i) => !stale.includes(i) && !unreadable.includes(i));
       return [
         ...row('jailsBlind', 'danger', hostId, blind.map(after)),
+        ...row('jailsUnreadable', 'warn', hostId, unreadable.map(after)),
         ...row(
           'filtersStale',
           'warn',

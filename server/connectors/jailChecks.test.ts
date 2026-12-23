@@ -120,6 +120,31 @@ describe('runJailChecks', () => {
     expect(result.jails[0]).toMatchObject({ state: 'quiet', failures: 0, lines: 24 });
   });
 
+  it('leaves out failed sign-ins made on the machine itself, with no address to ban', async () => {
+    const conf = tempDir();
+    const log = join(conf, 'auth.log');
+    // auth.log is shared: sshd's filter is right not to match these
+    for (const line of [
+      'sudo: pam_unix(sudo:auth): authentication failure; logname=zz uid=1000 euid=0 tty=/dev/pts/0 ruser=zz rhost=  user=zz',
+      '2026-12-23T10:00:00.123456+01:00 host su[77]: pam_unix(su:auth): authentication failure; logname=zz uid=1000 euid=0 tty=/dev/pts/1 ruser=zz rhost=  user=root',
+      'sudo:       zz : 3 incorrect password attempts ; TTY=pts/0 ; PWD=/home/zz ; USER=root ; COMMAND=/usr/bin/ls',
+    ]) {
+      writeFileSync(log, `${Array(6).fill(line).join('\n')}\n`);
+      const result = await runJailChecks(deps(conf, { sshd: `File list: ${log}` }, {}), ['sshd']);
+      expect(result.jails[0], line).toMatchObject({ state: 'quiet', failures: 0 });
+    }
+  });
+
+  it('counts a failed sign-in whatever way its origin is written', async () => {
+    const conf = tempDir();
+    const log = join(conf, 'auth.log');
+    for (const origin of ['from 203.0.113.4 port 2', 'from 2001:db8::7 port 2', 'from host.example.com port 2']) {
+      writeFileSync(log, `${Array(6).fill(`sshd[9]: Failed password for zz ${origin} ssh2`).join('\n')}\n`);
+      const result = await runJailChecks(deps(conf, { sshd: `File list: ${log}` }, {}), ['sshd']);
+      expect(result.jails[0], origin).toMatchObject({ state: 'blind', failures: 6 });
+    }
+  });
+
   it('still tells failed sign-ins of any program', async () => {
     const conf = tempDir();
     for (const [i, line] of [

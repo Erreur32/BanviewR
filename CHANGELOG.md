@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Blind jails, one more false alarm:** wrong passwords typed on the machine itself (`sudo`, `su`, a console) share `auth.log` with SSH but have no address to ban: they no longer make the `sshd` jail look blind.
+- **A log BanviewR cannot read is not a blind jail:** the dashboard says so apart, as a warning, and the check gives the line to mount its folder with Docker.
+- **To check, links to the right place:** each warning opens the check of the machine concerned (its jails first), or its page on that machine, no longer the whole list.
+
 ## [0.67.1] - 2026-12-23
 
 ### Fixed

@@ -7,6 +7,7 @@ import { api } from '../api.ts';
 import { useCurrentUser } from '../auth.ts';
 import { ALL_HOSTS, hostBase, hostsQuery } from '../hosts.ts';
 import { IpLink } from '../pages/JailsPage.tsx';
+import { useHost } from './HostSwitch.tsx';
 import { QueryStatus } from './QueryStatus.tsx';
 import { Badge } from './ui.tsx';
 
@@ -14,15 +15,17 @@ const REFRESH_MS = 60_000;
 // One read per jail on every instance: not at each refresh
 const ALLOW_MS = 10 * 60_000;
 
-// The page where it is explained and set right; admin: only admins can open it
+// The page where it is explained and set right; admin: only admins can open it. opens: 'check', on the
+// check of the instance concerned; 'pick', on that instance (the page shows one at a time)
 const PAGES = {
-  cloudflareBanned: { to: '/admin/cloudflare', admin: true },
-  sitesMasked: { to: '/admin/cloudflare', admin: true },
-  jailsBlind: { to: '/instances', admin: false },
-  filtersStale: { to: '/instances', admin: false },
-  firewall: { to: '/firewall', admin: false },
-  firewallAlign: { to: '/firewall', admin: false },
-  blocklist: { to: '/blocklists', admin: false },
+  cloudflareBanned: { to: '/admin/cloudflare', admin: true, opens: 'check' },
+  sitesMasked: { to: '/admin/cloudflare', admin: true, opens: 'check' },
+  jailsBlind: { to: '/instances', admin: false, opens: 'check' },
+  jailsUnreadable: { to: '/instances', admin: false, opens: 'check' },
+  filtersStale: { to: '/instances', admin: false, opens: 'check' },
+  firewall: { to: '/firewall', admin: false, opens: 'pick' },
+  firewallAlign: { to: '/firewall', admin: false, opens: 'pick' },
+  blocklist: { to: '/blocklists', admin: false, opens: 'pick' },
   agentOutdated: { to: '/instances', admin: false },
   agentUpdate: { to: '/instances', admin: false },
   cloudflareError: { to: '/admin/cloudflare', admin: true },
@@ -34,6 +37,7 @@ const PAGES = {
   exposed: { to: '/allowlist', admin: false },
   allowWide: { to: '/allowlist', admin: false },
 } as const;
+type Page = { to: (typeof PAGES)[keyof typeof PAGES]['to']; admin: boolean; opens?: 'check' | 'pick' };
 type Shown = Omit<AlertRow, 'kind'> & { kind: keyof typeof PAGES };
 
 // From the allow lists: the reader could be banned, or a large part of the Internet never is
@@ -52,7 +56,8 @@ function allowAlerts(compare: AllowCompare | undefined, hostId: number): Shown[]
 
 function AlertLine({ alert, host, isAdmin }: Readonly<{ alert: Shown; host?: string; isAdmin: boolean }>) {
   const { t } = useTranslation();
-  const page = PAGES[alert.kind];
+  const { choose } = useHost();
+  const page: Page = PAGES[alert.kind];
   const { hostId, count, names, ips } = alert;
   // Addresses are listed when there are some, the count is then theirs
   const more = count - (ips.length || names.length);
@@ -78,7 +83,12 @@ function AlertLine({ alert, host, isAdmin }: Readonly<{ alert: Shown; host?: str
         )}
       </div>
       {(isAdmin || !page.admin) && (
-        <Link to={page.to} className="text-accent hover:underline">
+        <Link
+          to={page.to}
+          search={page.opens === 'check' && hostId !== null ? { check: hostId } : {}}
+          onClick={() => page.opens === 'pick' && hostId !== null && choose(hostId)}
+          className="text-accent hover:underline"
+        >
           {t('alerts.open')}
         </Link>
       )}
