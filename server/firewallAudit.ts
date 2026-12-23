@@ -69,12 +69,12 @@ export function parseNft(text: string) {
   // ipv4_addr, ipv6_addr, or a concatenation ("ipv4_addr . inet_service")
   const types = new Map<string, string>();
   const rules = new Map<string, string>();
-  // "family table" of every table, and of those with a chain on the forward hook
+  // "family table" of every table, and of those with a chain Docker's traffic goes through
   const tables = new Set<string>();
-  const forward = new Set<string>();
+  const dockerPath = new Set<string>();
   for (const { table, chain, set, rule } of items) {
     if (table) tables.add(`${table.family} ${table.name}`);
-    if (chain?.hook === 'forward') forward.add(`${chain.family} ${chain.table}`);
+    if (chain?.hook === 'forward' || chain?.hook === 'prerouting') dockerPath.add(`${chain.family} ${chain.table}`);
     if (set) {
       const entries = (set.elem ?? []).map(nftElem).filter((e) => e !== null);
       const key = `${set.family} ${set.table} ${set.name}`;
@@ -86,7 +86,7 @@ export function parseNft(text: string) {
       rules.set(table, `${rules.get(table) ?? ''}${JSON.stringify(rule.expr)}\n`);
     }
   }
-  return { sets, types, rules, tables, forward };
+  return { sets, types, rules, tables, dockerPath };
 }
 
 // Where an action's ban command puts the address, tags still unresolved

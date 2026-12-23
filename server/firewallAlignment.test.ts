@@ -39,12 +39,29 @@ describe('firewall alignment', () => {
     expect(checkAlignment(dump({ legacy: undefined }), [nftJail('sshd')]).legacy).toBeNull();
   });
 
+  it('does not take the empty chains of an uninstalled ufw for a manager', () => {
+    // Seen on a real machine: INPUT still jumps to them, nothing is inside
+    const left = '*filter\n:ufw6-before-input - [0:0]\n-A INPUT -j ufw6-before-input\nCOMMIT';
+    expect(checkAlignment(dump({ iptables: left }), [nftJail('sshd')])).toMatchObject({
+      state: 'aligned',
+      managers: [],
+    });
+  });
+
+  it('knows bans made before routing also cover the ports Docker publishes', () => {
+    const iptables = '*filter\n:DOCKER-USER - [0:0]\nCOMMIT';
+    expect(kinds(dump({ iptables }), [nftJail('sshd')])).toEqual(['docker-forward']);
+    const nft = F2B_NFT.replace('"hook":"input"', '"hook":"prerouting"');
+    expect(kinds(dump({ iptables, nft }), [nftJail('sshd')])).toEqual([]);
+  });
+
   it('flags a manager bypassed, and two managers', () => {
-    const ufw = '*filter\n:ufw-before-input - [0:0]\n:f2b-sshd - [0:0]\n-A INPUT -j f2b-sshd\nCOMMIT';
+    const ufw =
+      '*filter\n:ufw-before-input - [0:0]\n:f2b-sshd - [0:0]\n-A ufw-before-input -i lo -j ACCEPT\n-A INPUT -j f2b-sshd\nCOMMIT';
     const ipt = [jail('sshd', 'iptables', 'f2b-sshd')];
     expect(kinds(dump({ iptables: ufw, nft: null }), ipt)).toEqual(['manager-bypassed']);
     // Through ufw's own action: fine
-    const ufwOnly = '*filter\n:ufw-before-input - [0:0]\nCOMMIT';
+    const ufwOnly = '*filter\n:ufw-before-input - [0:0]\n-A ufw-before-input -i lo -j ACCEPT\nCOMMIT';
     expect(kinds(dump({ iptables: ufwOnly, nft: null }), [jail('sshd', 'other', null)])).toEqual([]);
     const both = dump({ iptables: ufwOnly, nft: nftRuleset([{ table: { family: 'inet', name: 'firewalld' } }]) });
     expect(checkAlignment(both, [jail('sshd', 'other', null)]).managers).toEqual(['firewalld', 'ufw']);

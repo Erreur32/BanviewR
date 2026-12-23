@@ -20,7 +20,8 @@ function managersOf(ipt: Ipt | null, nft: Nft | null) {
     [...(nft?.tables ?? [])].some((t) => t.endsWith(' firewalld')) ||
     chains.some((c) => c === 'INPUT_ZONES' || c.startsWith('IN_public'));
   if (firewalld) managers.push('firewalld');
-  if (chains.some((c) => /^ufw6?-/.test(c))) managers.push('ufw');
+  // Uninstalled, ufw leaves its chains behind, empty: at work, they hold rules
+  if (ipt?.rules.some((r) => /^ufw6?-/.test(r.chain))) managers.push('ufw');
   return managers;
 }
 
@@ -38,7 +39,7 @@ function leftovers(ipt: Ipt | null, ipsets: Map<string, Set<string>> | null, nft
   return [...new Set(found)].filter((name) => !isUsed(name));
 }
 
-// A fail2ban rule on Docker's way in: DOCKER-USER or FORWARD in iptables, a forward chain in nftables
+// A fail2ban rule on Docker's way in: DOCKER-USER or FORWARD in iptables, a forward or prerouting chain in nftables
 function forwardCovered(ipt: Ipt | null, nft: Nft | null) {
   const f2b = (name?: string) => !!name && name.startsWith('f2b-');
   if (
@@ -46,7 +47,7 @@ function forwardCovered(ipt: Ipt | null, nft: Nft | null) {
   ) {
     return true;
   }
-  return [...(nft?.forward ?? [])].some((table) => (nft?.rules.get(table) ?? '').includes('"@addr-set-'));
+  return [...(nft?.dockerPath ?? [])].some((table) => (nft?.rules.get(table) ?? '').includes('"@addr-set-'));
 }
 
 type Add = (severity: AlignmentIssue['severity'], kind: AlignmentIssue['kind'], targets?: string[]) => void;

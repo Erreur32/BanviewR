@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-12-23
+
+### Fixed
+
+- **Firewall alignment, ufw no longer there:** the empty chains ufw leaves behind once uninstalled no longer count as a firewall manager at work, bypassed by the jails.
+- **Docker's published ports:** fail2ban's nftables rules set before routing (`chain_hook = prerouting`) cover them, the advice to add a rule on the forward path no longer shows.
+
 ## [0.67.0] - 2026-12-23
 
 ### Added
