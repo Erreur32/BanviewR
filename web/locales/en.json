@@ -1850,8 +1850,8 @@
     },
     "text": {
       "ok": "{{matched}} of the last {{lines}} lines ({{source}}) match the filter.",
-      "quiet": "Nothing to catch in the last {{lines}} lines ({{source}}): no failure the filter misses.",
-      "blind": "{{failures}} of the last {{lines}} lines ({{source}}) read like failures, and the filter matches none: attacks go unbanned.",
+      "quiet": "Nothing to catch in the last {{lines}} lines ({{source}}): no failed sign-in the jails would miss.",
+      "blind": "{{failures}} of the last {{lines}} lines ({{source}}) are failed sign-ins, and no filter reading this log matches any: the attacks are not banned.",
       "noSource": "Its log cannot be read here: {{detail}}",
       "unknown": "Cannot be checked from here. {{detail}}",
       "filterError": "fail2ban-regex refused the filter: {{detail}}"

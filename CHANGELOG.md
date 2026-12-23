@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-23
+
 ### Added
 
 - **Help, a new menu group** under Administration, folded at first: it holds the API documentation and a new page, Useful commands: the commands worth knowing on a machine (fail2ban, configuration, logs, firewall, system, BanviewR), explained, with a copy button; give a jail or an address and they are filled in. Those that change something are marked.
@@ -14,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Menu:** the running version now shows under the logo, still linked to the changelog.
+
+### Fixed
+
+- **False alarms in "To check":** a jail is said blind only when its log holds failed sign-ins that no jail reading it catches. Refusals of another kind (ModSecurity, a failed mount, a client that does not speak SSH) no longer count.
+- **Cloudflare warnings:** the address Cloudflare gives to programs hosted there (Workers, `2a06:98c0:3600::103`) is a client, not its proxy: banning it is no longer reported. A site with under one Cloudflare address in twenty requests is no longer reported either.
 
 ## [0.66.0] - 2026-12-23
 

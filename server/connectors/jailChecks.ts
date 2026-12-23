@@ -11,8 +11,16 @@ const TAIL_BYTES = 256 * 1024;
 // A jail on hundreds of files (one per site): the most recently written ones say enough
 const MAX_FILES = 20;
 const MAX_LINES = 5000;
-// Lines that read like a failure, whatever the program: below this many, an unmatched log is quiet
-const FAILURE = /\b(?:fail(?:ed|ure)?|invalid|denied|refused|unauthori[sz]ed|illegal|not allowed)\b/i;
+// Lines that read like a refused sign-in, whatever the program: below this many, an unmatched log is
+// quiet. Other refusals (a firewall module, a mount that failed, a client speaking another protocol)
+// prove nothing: a filter made for something else is right not to match them
+const FAILURES = [
+  /\bfailed (?:password|login|logon|authentication|auth|keyboard-interactive)\b/i,
+  /\b(?:login|logon|password|auth|authentication) (?:has )?(?:failed|failure|error|incorrect|invalid|mismatch|rejected)\b/i,
+  /\b(?:invalid|incorrect|wrong|illegal|unknown) (?:user|username|password|credentials|login)\b/i,
+  /\bNT_STATUS_(?:WRONG_PASSWORD|LOGON_FAILURE|NO_SUCH_USER)\b/,
+];
+const isFailure = (line: string) => FAILURES.some((pattern) => pattern.test(line));
 const BLIND_MIN = 5;
 // Left by the package manager when a config file changed here was not replaced
 const PACKAGED = ['.dpkg-dist', '.dpkg-new', '.ucf-dist', '.rpmnew'] as const;
@@ -99,7 +107,7 @@ export function classify(
   filter: string,
   stale: StaleConfig[],
 ): JailCheck {
-  const failures = sample.filter((l) => FAILURE.test(l)).length;
+  const failures = sample.filter(isFailure).length;
   const blind = matched === 0 && failures >= BLIND_MIN;
   let hint: JailCheck['hint'] = null;
   const name = filterName(filter);
@@ -130,10 +138,18 @@ export async function staleConfigs(confPath: string): Promise<StaleConfig[]> {
 // Nothing read or matched yet
 const blank = (jail: string) => ({ jail, files: 0, lines: 0, matched: 0, failures: 0, hint: null, detail: null });
 
-async function checkJail(deps: JailCheckDeps, jail: string, stale: StaleConfig[]): Promise<JailCheck> {
+type Sources = Map<string, string[]>;
+
+async function checkJail(
+  deps: JailCheckDeps,
+  jail: string,
+  stale: StaleConfig[],
+  sources: Sources,
+): Promise<JailCheck> {
   const status = await deps.command(['status', jail]);
   const files = fileList(status);
   const match = journalArgs(status);
+  sources.set(jail, files.length > 0 ? files : [(match ?? []).join(' ')]);
   const filter = deps.filterOf(jail);
   const empty = blank(jail);
   if (!filter) return { ...empty, source: 'none', state: 'quiet' };
@@ -166,6 +182,14 @@ async function checkJail(deps: JailCheckDeps, jail: string, stale: StaleConfig[]
   return classify(base, sample, matched, filter, stale);
 }
 
+// Several jails often share one log, each for its own kind of attack: failures another jail catches
+// there are not missed. A known cause (hint) stands on its own
+function settleShared(checks: JailCheck[], sources: Sources): JailCheck[] {
+  const seen = new Set(checks.filter((c) => c.matched > 0).flatMap((c) => sources.get(c.jail) ?? []));
+  const caught = (c: JailCheck) => (sources.get(c.jail) ?? []).some((source) => source !== '' && seen.has(source));
+  return checks.map((c) => (c.state === 'blind' && c.hint === null && caught(c) ? { ...c, state: 'quiet' } : c));
+}
+
 export async function runJailChecks(deps: JailCheckDeps, jails: string[]): Promise<JailChecks> {
   // A filter some running jail reads is the stale file that matters
   const filters = new Set(
@@ -176,10 +200,11 @@ export async function runJailChecks(deps: JailCheckDeps, jails: string[]): Promi
   );
   const stale = (await staleConfigs(deps.confPath)).map((s) => ({ ...s, used: filters.has(s.file) }));
   const checks: JailCheck[] = [];
+  const sources: Sources = new Map();
   // One at a time: fail2ban-regex takes a second or two per jail, the machine keeps working
   for (const jail of jails) {
     checks.push(
-      await checkJail(deps, jail, stale).catch(
+      await checkJail(deps, jail, stale, sources).catch(
         (err: unknown): JailCheck => ({
           ...blank(jail),
           state: 'unknown',
@@ -189,5 +214,5 @@ export async function runJailChecks(deps: JailCheckDeps, jails: string[]): Promi
       ),
     );
   }
-  return { jails: checks, stale };
+  return { jails: settleShared(checks, sources), stale };
 }

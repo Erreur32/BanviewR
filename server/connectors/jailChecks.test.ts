@@ -105,6 +105,48 @@ describe('runJailChecks', () => {
     expect(jailCheckIssues(result)).toEqual(['blind:journald', 'blind:sshd', 'filterError:broken', 'noSource:gone']);
   });
 
+  it('does not call a jail blind for refusals that are not failed sign-ins', async () => {
+    const conf = tempDir();
+    const log = join(conf, 'error.log');
+    // Seen on real machines, each once reported as a blind jail
+    const refusals = [
+      '[security2:error] [client 203.0.113.7:1] ModSecurity: Access denied with code 403 (phase 2).',
+      '[authz_core:error] [client 203.0.113.7:1] AH01630: client denied by server configuration: /srv/x',
+      'host systemd[1]: mnt-home.mount: Failed with result exit-code.',
+      'host sshd-session[9]: banner exchange: Connection from 203.0.113.7 port 33866: invalid format',
+    ];
+    writeFileSync(log, `${refusals.flatMap((line) => Array(6).fill(line)).join('\n')}\n`);
+    const result = await runJailChecks(deps(conf, { sshd: `File list:\t${log}` }, {}), ['sshd']);
+    expect(result.jails[0]).toMatchObject({ state: 'quiet', failures: 0, lines: 24 });
+  });
+
+  it('still tells failed sign-ins of any program', async () => {
+    const conf = tempDir();
+    for (const [i, line] of [
+      'sshd[1]: Failed password for root from 203.0.113.7 port 1 ssh2',
+      'dovecot: imap-login: Disconnected (auth failed, 3 attempts): rip=203.0.113.7',
+      'postfix/smtpd[1]: warning: unknown[203.0.113.7]: SASL LOGIN authentication failed: UGFzc3dvcmQ6',
+      '[auth_basic:error] [client 203.0.113.7:1] AH01617: user bob: authentication failure for "/": Password Mismatch',
+      '{"message":"Login failed: bob (Remote IP: 203.0.113.7)"}',
+    ].entries()) {
+      const log = join(conf, `${i}.log`);
+      writeFileSync(log, `${Array(5).fill(line).join('\n')}\n`);
+      const result = await runJailChecks(deps(conf, { app: `File list:\t${log}` }, {}), ['app']);
+      expect(result.jails[0], line).toMatchObject({ state: 'blind', failures: 5 });
+    }
+  });
+
+  it('leaves out failures another jail catches in the same log', async () => {
+    const conf = tempDir();
+    const log = join(conf, 'error.log');
+    writeFileSync(log, `${Array(6).fill('app: login failed for bob from 203.0.113.7').join('\n')}\n`);
+    const statuses = { overflows: `File list:\t${log}`, auth: `File list:\t${log}` };
+    const states = async (matched: Record<string, number>) =>
+      (await runJailChecks(deps(conf, statuses, matched), ['overflows', 'auth'])).jails.map((j) => j.state);
+    expect(await states({ auth: 6 })).toEqual(['quiet', 'ok']);
+    expect(await states({})).toEqual(['blind', 'blind']);
+  });
+
   it('names a filter the package updated without replacing it', async () => {
     const conf = tempDir();
     mkdirSync(join(conf, 'filter.d'));

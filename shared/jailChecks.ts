@@ -4,8 +4,8 @@ import { z } from 'zod';
 // where fail2ban runs, its last lines put through its filter with fail2ban-regex. Only counts leave
 // the machine: no log line, no address, no user name.
 
-// ok: the filter matches lines; quiet: nothing to catch in the last lines; blind: failures in the
-// log, none matched; noSource: its files cannot be read; unknown: cannot be told from here (no
+// ok: the filter matches lines; quiet: nothing to catch in the last lines; blind: refused sign-ins in
+// the log that no jail reading it matches; noSource: its files cannot be read; unknown: cannot be told from here (no
 // journal reader); filterError: fail2ban-regex refused the filter
 export const JAIL_CHECK_STATES = ['ok', 'quiet', 'blind', 'noSource', 'unknown', 'filterError'] as const;
 export type JailCheckState = (typeof JAIL_CHECK_STATES)[number];

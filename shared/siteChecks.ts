@@ -4,7 +4,7 @@ import { z } from 'zod';
 // the logs the running jails watch. Read where fail2ban runs: names and counts leave the machine,
 // never a log line nor an address.
 
-// ok: no Cloudflare address among the clients; masked: most clients are Cloudflare's, so a ban hits
+// ok: no Cloudflare address among the clients, or under one in twenty; masked: most clients are Cloudflare's, so a ban hits
 // Cloudflare instead of the attacker; partial: some are; few: not enough lines to tell
 export const SITE_STATES = ['masked', 'partial', 'ok', 'few'] as const;
 export type SiteState = (typeof SITE_STATES)[number];
@@ -36,6 +36,7 @@ export type SiteChecksResult = z.infer<typeof siteChecksResult>;
 const MIN_LINES = 5;
 export function siteState(lines: number, cloudflare: number): SiteState {
   if (lines < MIN_LINES) return 'few';
-  if (cloudflare === 0) return 'ok';
+  // A stray one now and then (Cloudflare's own services) is not a proxy hiding its visitors
+  if (cloudflare * 20 < lines) return 'ok';
   return cloudflare * 2 >= lines ? 'masked' : 'partial';
 }
