@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-23
+
 ### Added
 
 - **Filters left behind by an upgrade, what is yours in them:** BanviewR compares the filter kept with those fail2ban released. It says whether it can be replaced with nothing lost, or names the settings changed here, then gives each command to copy, one line each, with the machine to run it on. Compared on the machine: only the names of the settings leave it.
