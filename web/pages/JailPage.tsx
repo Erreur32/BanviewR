@@ -15,6 +15,7 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
   SelectField,
   TextField,
@@ -213,7 +214,7 @@ function IgnoreCard({
 
   return (
     <Card title={t('jail.ignoreTitle')}>
-      <p className="mb-3 text-sm text-muted">{t('jail.ignoreIntro')}</p>
+      <Intro className="mb-3">{t('jail.ignoreIntro')}</Intro>
       {data.settings.ignoreip.length === 0 ? (
         <p className="mb-3 text-sm text-muted">{t('jail.ignoreEmpty')}</p>
       ) : (

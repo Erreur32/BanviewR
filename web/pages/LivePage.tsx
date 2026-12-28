@@ -10,7 +10,7 @@ import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Button, Card, Table } from '../components/ui.tsx';
+import { Button, Card, Intro, PageTitle, Table } from '../components/ui.tsx';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { banKey, mergeFeed, minuteColumns, minuteKey } from '../live.ts';
@@ -214,8 +214,8 @@ export function LivePage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('live.title')}</h1>
-      <p className="text-sm text-muted">{t('live.intro')}</p>
+      <PageTitle icon="live">{t('live.title')}</PageTitle>
+      <Intro lead>{t('live.intro')}</Intro>
       <HostSwitch global>{(hostId) => <HostLive key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );

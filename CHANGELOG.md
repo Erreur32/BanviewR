@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Cloudflare page, only what matters once set up:** each connection is one card: its state, how many addresses it blocks, which machines send. Jails, token, test, pause and removal are behind Edit. The explanations show until a first connection exists.
+- **Cloudflare, one tab per machine:** to choose the jails, and to check that the sites log their visitors' address. Each tab says how many jails are ticked, or how many sites are to fix. With one machine chosen in the menu, only that one shows. The sites that are fine stay folded.
+- **Messages all look the same:** one frame on every page, with an icon and a colour that says how serious it is: red, does not work; orange, to look at; blue, good to know; green, done. Several warnings were plain coloured text.
+- **Check boxes in the colours of the theme,** on every page, no longer the browser's white ones. Lists and scroll bars follow.
+- **Texts at the top of the pages and cards:** one sentence per line, no longer cut anywhere. The words that matter (files, delays, limits) are in bold.
+- **Page titles** are larger, with the icon of their menu entry.
+- **Library is now Config templates** (`/templates`, old links still work): the files kept for several machines, and the groups. Its Machines part moved to the Firewall page of each machine: firewall programs and `banaction`.
+- **Preferences laid out again:** your account on top, with Sign out, which left the menu; display on one side, security on the other, sessions below.
+- **Menu groups easier to tell apart:** their names in bold capitals with a line between them, the group and the page on screen in the accent colour.
+- **Geolocation page:** wider frames.
 - **Cloudflare and Geolocation pages, addresses that match the menu:** `/external/cloudflare` and `/external/geoip`. Old links under `/admin` still work.
 - **Jails page, bans that cut off more than an attacker:** the warning says what each one breaks and what to do, with a link to the address and its jail.
 

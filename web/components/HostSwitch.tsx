@@ -69,11 +69,18 @@ export function HostPicker() {
 
 // Which machine the page is about: large tabs in the colour of each machine (the one of its tag), the
 // chosen one filled. Not the underlined Tabs, which the pages use for their own parts just below
-function MachineTabs({
+// note: what to say under its name, instead of where it runs
+export function MachineTabs({
   list,
   value,
   onChange,
-}: Readonly<{ list: HostRow[]; value: number | undefined; onChange: (id: number) => void }>) {
+  note,
+}: Readonly<{
+  list: HostRow[];
+  value: number | undefined;
+  onChange: (id: number) => void;
+  note?: (id: number) => ReactNode;
+}>) {
   const { t } = useTranslation();
   const lookOf = useHostLook();
   return (
@@ -96,7 +103,7 @@ function MachineTabs({
             <span className="size-3 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className={`truncate font-semibold ${chosen ? 'text-text' : 'text-muted'}`}>{host.name}</span>
-              <span className="text-xs text-muted">{t(`instances.place.${placeOf(host)}`)}</span>
+              <span className="text-xs text-muted">{note?.(host.id) ?? t(`instances.place.${placeOf(host)}`)}</span>
             </span>
           </button>
         );

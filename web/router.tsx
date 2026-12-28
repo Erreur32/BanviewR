@@ -153,7 +153,15 @@ const blocklistsRoute = createRoute({
   component: BlocklistsPage,
 });
 const configRoute = createRoute({ getParentRoute: () => appRoute, path: '/config', component: ConfigPage });
-const libraryRoute = createRoute({ getParentRoute: () => appRoute, path: '/library', component: LibraryPage });
+const libraryRoute = createRoute({ getParentRoute: () => appRoute, path: '/templates', component: LibraryPage });
+// Its address until v0.69.0
+const oldLibraryRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/library',
+  beforeLoad: () => {
+    throw redirect({ to: '/templates', replace: true });
+  },
+});
 const allowlistRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/allowlist',
@@ -236,6 +244,7 @@ const routeTree = rootRoute.addChildren([
     approvalsRoute,
     configRoute,
     libraryRoute,
+    oldLibraryRoute,
     allowlistRoute,
     helpRoute,
     ipRoute,

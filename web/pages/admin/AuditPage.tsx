@@ -4,7 +4,7 @@ import type { AuditRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
-import { Badge, Button, Table } from '../../components/ui.tsx';
+import { Badge, Button, Intro, PageTitle, Table } from '../../components/ui.tsx';
 
 const PAGE_SIZE = 100;
 
@@ -24,12 +24,12 @@ export function AuditPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t('audit.title')}</h1>
+        <PageTitle icon="audit">{t('audit.title')}</PageTitle>
         <Button variant="secondary" size="sm" onClick={() => audit.refetch()} disabled={audit.isFetching}>
           {t('common.refresh')}
         </Button>
       </div>
-      <p className="text-sm text-muted">{t('audit.intro')}</p>
+      <Intro lead>{t('audit.intro')}</Intro>
       <QueryStatus query={audit} />
       {audit.data &&
         (entries.length === 0 ? (

@@ -6,7 +6,7 @@ import { api } from '../api.ts';
 import { authStatusQuery } from '../auth.ts';
 import { errorText } from '../errors.ts';
 import { notify } from '../stores/notificationStore.ts';
-import { Badge, Button, Card, ConfirmButton, ErrorText, TextField } from './ui.tsx';
+import { Badge, Button, Card, ConfirmButton, ErrorText, Intro, TextField } from './ui.tsx';
 
 const statusKey = ['auth', 'totp'];
 
@@ -34,7 +34,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm">{t('totp.codesIntro')}</p>
+      <Intro>{t('totp.codesIntro')}</Intro>
       <ul className="grid grid-cols-2 gap-2 rounded-md border border-border bg-bg0 p-3 font-mono text-sm sm:grid-cols-5">
         {codes.map((code) => (
           <li key={code}>{code}</li>
@@ -151,7 +151,7 @@ export function TwoFactorCard() {
   } else {
     body = (
       <div className="space-y-3">
-        <p className="text-sm text-muted">{t('totp.offIntro')}</p>
+        <Intro>{t('totp.offIntro')}</Intro>
         <Button onClick={() => start.mutate()} disabled={start.isPending || status.isPending}>
           {t('totp.enable')}
         </Button>

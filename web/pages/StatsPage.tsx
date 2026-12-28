@@ -27,7 +27,7 @@ import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Badge, Card, Loading, Segmented, SelectField, Table, Tabs } from '../components/ui.tsx';
+import { Badge, Card, Intro, Loading, PageTitle, Segmented, SelectField, Table, Tabs } from '../components/ui.tsx';
 import { previousWindow, trend } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
@@ -597,8 +597,8 @@ export function StatsPage() {
   const [days, setDays] = useState(30);
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('stats.title')}</h1>
-      <p className="text-sm text-muted">{t('stats.intro')}</p>
+      <PageTitle icon="stats">{t('stats.title')}</PageTitle>
+      <Intro lead>{t('stats.intro')}</Intro>
       <Tabs
         label={t('stats.title')}
         tabs={STATS_TABS.map((id) => ({

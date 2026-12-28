@@ -6,7 +6,18 @@ import { api } from '../../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../../auth.ts';
 import { Avatar } from '../../components/Avatar.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
-import { Badge, Button, ConfirmButton, ErrorText, Modal, SelectField, Table, TextField } from '../../components/ui.tsx';
+import {
+  Badge,
+  Button,
+  ConfirmButton,
+  ErrorText,
+  Intro,
+  Modal,
+  PageTitle,
+  SelectField,
+  Table,
+  TextField,
+} from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
@@ -275,10 +286,10 @@ export function UsersPage() {
   return (
     <div className="page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('users.title')}</h1>
+        <PageTitle icon="users">{t('users.title')}</PageTitle>
         <Button onClick={() => setCreating(true)}>{t('users.addButton')}</Button>
       </div>
-      <p className="text-sm text-muted">{t('users.intro')}</p>
+      <Intro lead>{t('users.intro')}</Intro>
       <QueryStatus query={users} />
       {users.data && (
         <Table columns={[t('auth.username'), t('users.role'), t('users.createdAt'), t('users.lastLogin'), '']}>

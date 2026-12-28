@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { type Toast, type ToastKind, useNotificationStore } from '../stores/notificationStore.ts';
+import { StatusIcon, type StatusTone } from './ui.tsx';
 
 // One look for every message of the app: colour, icon and title by kind, a bar showing the time left
-const LOOK: Record<ToastKind, { tone: string; bar: string; icon: string }> = {
-  success: { tone: 'text-ok', bar: 'bg-ok', icon: 'M8 12.5l2.5 2.5L16 9.5' },
-  error: { tone: 'text-danger', bar: 'bg-danger', icon: 'M9 9l6 6M15 9l-6 6' },
-  info: { tone: 'text-accent', bar: 'bg-accent', icon: 'M12 11v5M12 8h.01' },
-  warning: { tone: 'text-warn', bar: 'bg-warn', icon: 'M12 8v4.5M12 16h.01' },
+const LOOK: Record<ToastKind, { status: StatusTone; tone: string; bar: string }> = {
+  success: { status: 'ok', tone: 'text-ok', bar: 'bg-ok' },
+  error: { status: 'danger', tone: 'text-danger', bar: 'bg-danger' },
+  info: { status: 'accent', tone: 'text-accent', bar: 'bg-accent' },
+  warning: { status: 'warn', tone: 'text-warn', bar: 'bg-warn' },
 };
 
 function ToastItem({ toast }: { toast: Toast }) {
@@ -40,19 +41,7 @@ function ToastItem({ toast }: { toast: Toast }) {
     >
       <span className={`absolute inset-y-0 left-0 w-1 ${look.bar}`} />
       <div className="flex items-start gap-3 py-3 pr-3 pl-4">
-        <svg
-          viewBox="0 0 24 24"
-          className={`mt-0.5 h-5 w-5 shrink-0 ${look.tone}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {toast.kind === 'warning' ? <path d="M12 3.5l9.5 16.5h-19z" /> : <circle cx="12" cy="12" r="9.5" />}
-          <path d={look.icon} />
-        </svg>
+        <StatusIcon tone={look.status} className={`mt-0.5 h-5 w-5 ${look.tone}`} />
         <div className="min-w-0 flex-1">
           <p className={`text-sm font-semibold ${look.tone}`}>
             {toast.title ?? t(`toast.${toast.kind}`)}

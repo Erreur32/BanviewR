@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { FilterTestResult } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
-import { Button, Card, ErrorText, TextAreaField, TextField } from '../components/ui.tsx';
+import { Button, Card, ErrorText, Intro, TextAreaField, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 
 function Lines({ title, lines, total, tone }: { title: string; lines: string[]; total: number; tone: string }) {
@@ -45,7 +45,7 @@ export function FilterTester({ hostId, jail }: { hostId: number; jail: string })
 
   return (
     <Card title={t('filterTest.title')}>
-      <p className="mb-3 text-sm text-muted">{t('filterTest.intro')}</p>
+      <Intro className="mb-3">{t('filterTest.intro')}</Intro>
       <form onSubmit={submit}>
         <ErrorText>{test.error && errorText(t, test.error)}</ErrorText>
         <TextAreaField

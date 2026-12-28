@@ -68,12 +68,12 @@ Whether a change comes from BanviewR or from you (an edit in `/etc/fail2ban`, a 
 
 **When does BanviewR see a change made by hand?**
 
-| What you change                                                    | When BanviewR shows it    | Why                                          |
-| ------------------------------------------------------------------ | ------------------------- | -------------------------------------------- |
-| Bans, unbans, jail start or stop                                   | At once                   | Asked live from fail2ban                     |
-| Config files (`jail.d`, `filter.d`, ...)                           | At once                   | Read from disk each time                     |
-| Ban history                                                        | Within a minute           | Copied from `fail2ban.sqlite3` once a minute |
-| A file that also exists as a template in the Configuration library | At once, marked "differs" | Compared, never pushed back by itself        |
+| What you change                                    | When BanviewR shows it    | Why                                          |
+| -------------------------------------------------- | ------------------------- | -------------------------------------------- |
+| Bans, unbans, jail start or stop                   | At once                   | Asked live from fail2ban                     |
+| Config files (`jail.d`, `filter.d`, ...)           | At once                   | Read from disk each time                     |
+| Ban history                                        | Within a minute           | Copied from `fail2ban.sqlite3` once a minute |
+| A file that also exists among the Config templates | At once, marked "differs" | Compared, never pushed back by itself        |
 
 BanviewR writes to fail2ban only when someone asks it to. It never puts back its own version over a change made by hand.
 

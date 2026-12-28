@@ -1,9 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UpdateStatus } from '../../shared/updates.ts';
-import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useReadOnly } from '../auth.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { CommandPalette } from '../components/CommandPalette.tsx';
@@ -83,21 +82,22 @@ function NavGroup({
   const [fold, setFold] = usePersisted(`bvr.nav.${group.id}`, FOLDS, SHUT_AT_FIRST.has(group.id) ? 'shut' : 'open');
   const { items } = group;
   // The group of the page on screen stays open, and the rail always shows every icon
-  const shut = fold === 'shut' && !rail && !items.some((item) => item.to === path);
+  const current = items.some((item) => item.to === path);
+  const shut = fold === 'shut' && !rail && !current;
 
   return (
     <div
-      className={`flex gap-1 md:flex-col md:gap-0.5 ${rail ? 'md:border-border md:border-t md:pt-2 md:first:border-t-0 md:first:pt-0' : ''}`}
+      className={`flex gap-1 md:flex-col md:gap-1 md:border-border md:border-t md:first:border-t-0 md:first:pt-0 ${rail ? 'md:pt-2' : 'md:pt-3'}`}
     >
       {!rail && (
         <button
           type="button"
           aria-expanded={!shut}
           onClick={() => setFold(shut ? 'open' : 'shut')}
-          className="hidden items-center justify-between rounded-md px-3 py-1 text-xs font-medium text-muted hover:text-text md:flex"
+          className={`hidden items-center justify-between rounded-md px-3 py-1 font-bold text-xs uppercase tracking-wider hover:bg-bg2 md:flex ${current ? 'text-accent' : 'text-text'}`}
         >
           {t(`nav.groups.${group.id}`)}
-          <NavIcon name="chevron" size={14} className={`transition-transform ${shut ? '-rotate-90' : ''}`} />
+          <NavIcon name="chevron" size={14} className={`text-muted transition-transform ${shut ? '-rotate-90' : ''}`} />
         </button>
       )}
       <div className={`flex gap-1 md:flex-col md:gap-0.5 ${shut ? 'md:hidden' : ''}`}>
@@ -108,7 +108,9 @@ function NavGroup({
             title={rail ? t(item.label) : undefined}
             activeOptions={{ exact: true, includeSearch: false }}
             className={`${linkClass} relative ${rail ? 'md:justify-center md:px-0' : ''}`}
-            activeProps={{ className: 'bg-accent/15 font-medium text-accent' }}
+            activeProps={{
+              className: 'bg-accent/15 font-semibold text-accent shadow-[inset_3px_0_0_var(--color-accent)]',
+            }}
           >
             <NavIcon name={item.icon} />
             <span className={rail ? 'md:sr-only' : ''}>{t(item.label)}</span>
@@ -121,19 +123,10 @@ function NavGroup({
   );
 }
 
-// Who is signed in, at the foot of the menu: opens the preferences, signs out, folds the menu into a rail
+// Who is signed in, at the foot of the menu: opens the preferences (sign out is there), folds the menu into a rail
 function UserBlock({ rail, toggleRail }: { rail: boolean; toggleRail: () => void }) {
   const { t } = useTranslation();
   const user = useCurrentUser();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const logout = useMutation({
-    mutationFn: () => api.post('/auth/logout'),
-    onSettled: () => {
-      queryClient.clear();
-      navigate({ to: '/login' });
-    },
-  });
 
   return (
     <div className={`flex items-center gap-1 border-border border-t px-3 py-3 ${rail ? 'md:flex-col md:px-2' : ''}`}>
@@ -148,15 +141,6 @@ function UserBlock({ rail, toggleRail }: { rail: boolean; toggleRail: () => void
           <span className="text-xs text-muted">{t(`roles.${user.role}`)}</span>
         </span>
       </Link>
-      <button
-        type="button"
-        onClick={() => logout.mutate()}
-        title={t('auth.logout')}
-        className={`${iconButton} inline-flex`}
-      >
-        <NavIcon name="logout" />
-        <span className="sr-only">{t('auth.logout')}</span>
-      </button>
       <button
         type="button"
         onClick={toggleRail}

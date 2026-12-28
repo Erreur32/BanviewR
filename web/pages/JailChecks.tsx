@@ -7,7 +7,7 @@ import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
 import { CodeBlock } from '../components/CodeBlock.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, Notice } from '../components/ui.tsx';
+import { Badge, Button, Intro, Notice } from '../components/ui.tsx';
 import { hostsQuery } from '../hosts.ts';
 import { staleCommands } from '../staleFilter.ts';
 
@@ -166,7 +166,7 @@ export function JailChecksSection({ hostId }: Readonly<{ hostId: number }>) {
   return (
     <section className="space-y-2 border-t border-border pt-3">
       <h3 className="font-medium">{t('jailChecks.title')}</h3>
-      <p className="text-sm text-muted">{t('jailChecks.intro')}</p>
+      <Intro>{t('jailChecks.intro')}</Intro>
       <QueryStatus query={result} label={t('jailChecks.running')} />
       {data && (
         <>

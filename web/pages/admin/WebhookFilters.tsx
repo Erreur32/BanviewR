@@ -6,7 +6,7 @@ import type { JailRow } from '../../../shared/fail2ban.ts';
 import type { WebhookRow } from '../../../shared/notifications.ts';
 import { api } from '../../api.ts';
 import { useCurrentUser } from '../../auth.ts';
-import { Button, CheckboxField, TextField } from '../../components/ui.tsx';
+import { Button, CheckboxField, Notice, TextField } from '../../components/ui.tsx';
 import { browserTimeZone } from '../../dates.ts';
 import { plainJail } from '../../hosts.ts';
 import { notify } from '../../stores/notificationStore.ts';
@@ -146,7 +146,7 @@ export function SecretView({ secret, onDone }: Readonly<{ secret: string; onDone
   }
   return (
     <div className="space-y-3 text-sm">
-      <p className="rounded-md border border-warn/50 bg-warn/10 p-3">{t('notifications.signing.once')}</p>
+      <Notice>{t('notifications.signing.once')}</Notice>
       <input
         readOnly
         value={secret}

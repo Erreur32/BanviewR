@@ -27,7 +27,7 @@ export const NAV_GROUPS = [
       { to: '/instances', label: 'nav.instances', icon: 'instances' },
       { to: '/log', label: 'nav.log', icon: 'log' },
       { to: '/config', label: 'nav.config', icon: 'config', adminOnly: true },
-      { to: '/library', label: 'nav.library', icon: 'library', adminOnly: true },
+      { to: '/templates', label: 'nav.library', icon: 'library', adminOnly: true },
     ],
   },
   {

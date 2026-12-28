@@ -11,7 +11,7 @@ import { HostSwitch } from '../components/HostSwitch.tsx';
 import { HostTag } from '../components/HostTag.tsx';
 import { Flag, useCountryName } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, CheckboxField, Notice } from '../components/ui.tsx';
+import { Badge, Button, CheckboxField, Intro, Notice, PageTitle } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, useHostWritable } from '../hosts.ts';
 import { useSettled } from '../settled.ts';
@@ -320,8 +320,8 @@ export function LogPage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('logs.title')}</h1>
-      <p className="text-sm text-muted">{t('logs.intro')}</p>
+      <PageTitle icon="log">{t('logs.title')}</PageTitle>
+      <Intro lead>{t('logs.intro')}</Intro>
       <HostSwitch global>{(hostId) => <HostLog key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );

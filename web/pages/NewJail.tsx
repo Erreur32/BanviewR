@@ -7,7 +7,16 @@ import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { ConfigAccessNotice, useConfigAccess } from '../components/ConfigAccessNotice.tsx';
 import { DurationField } from '../components/DurationField.tsx';
-import { Button, ErrorText, Modal, Segmented, SelectField, TextAreaField, TextField } from '../components/ui.tsx';
+import {
+  Button,
+  ErrorText,
+  Intro,
+  Modal,
+  Segmented,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { notify } from '../stores/notificationStore.ts';
 
@@ -72,7 +81,7 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
 
   return (
     <form onSubmit={submit}>
-      <p className="mb-4 text-sm text-muted">{t('newJail.intro')}</p>
+      <Intro className="mb-4">{t('newJail.intro')}</Intro>
       {(listing.data || blocked) && (
         <div className="mb-4">
           <ConfigAccessNotice access={access} purpose="create" />

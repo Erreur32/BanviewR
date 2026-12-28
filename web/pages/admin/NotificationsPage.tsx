@@ -17,8 +17,10 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
   Notice,
+  PageTitle,
   Table,
   TextField,
 } from '../../components/ui.tsx';
@@ -452,10 +454,10 @@ export function NotificationsPage() {
   return (
     <div className="page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('notifications.title')}</h1>
+        <PageTitle icon="notifications">{t('notifications.title')}</PageTitle>
         <Button onClick={() => setCreating(true)}>{t('notifications.addButton')}</Button>
       </div>
-      <p className="text-sm text-muted">{t('notifications.intro')}</p>
+      <Intro lead>{t('notifications.intro')}</Intro>
       <Notice tone="accent" dismiss="notifications.privacy">
         {t('notifications.privacy')}
       </Notice>

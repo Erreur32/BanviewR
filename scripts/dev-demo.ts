@@ -9,6 +9,7 @@
 // Sign in with TEST_LOGIN_USER and TEST_LOGIN_PASSWORD from .env.
 
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import WebSocket from 'ws';
@@ -22,11 +23,14 @@ import { buildTestApp, fakeConnector } from '../server/test-utils.ts';
 import type { JailSettings, JailStatus } from '../shared/fail2ban.ts';
 import type { FilterOrigin, StaleConfig } from '../shared/jailChecks.ts';
 import { SAFE_RANGES } from '../shared/safeRanges.ts';
+import { playCloudflare } from './demoCloudflare.ts';
 
 // ip: where its agent connects from, null for the machine BanviewR runs on
 type Machine = { name: string; ip: string | null; jails: string[]; ignoreip: string[] };
 // Cloudflare's, banned by mistake on each machine with a web jail: the dashboard must say so
 const CLOUDFLARE_IP = SAFE_RANGES.cloudflare.ranges[0]?.split('/')[0] ?? '';
+const ATTACKERS = ['203.0.113.10', '203.0.113.24', '198.51.100.77'];
+playCloudflare();
 
 const MACHINES: Machine[] = [
   { name: 'Central', ip: null, jails: ['sshd'], ignoreip: [] },
@@ -84,7 +88,8 @@ function play({ jails, ignoreip }: Machine): Fail2banConnector {
     activeBans: async () =>
       jails
         .filter((jail) => /nginx|npm/.test(jail))
-        .map((jail) => ({ ip: CLOUDFLARE_IP, jail, bannedAt: new Date().toISOString(), bantime: 3600, failures: 5 })),
+        .flatMap((jail) => [CLOUDFLARE_IP, ...ATTACKERS].map((ip) => ({ ip, jail })))
+        .map(({ ip, jail }) => ({ ip, jail, bannedAt: new Date().toISOString(), bantime: 3600, failures: 5 })),
     siteChecks: async () => ({
       files: 1,
       unreadable: 0,
@@ -184,6 +189,38 @@ for (const machine of remote) {
     if (reply) socket.send(replyText(reply));
   });
   socket.on('error', (err) => console.error(`${machine.name}:`, err.message));
+  await once(socket, 'open');
+}
+
+// A Cloudflare connection already at work, on the first machine with web jails
+const webJails = (m: Machine) => m.jails.filter((jail) => /nginx|npm|recidive/.test(jail));
+const web = machines.find((m) => webJails(m).length > 0);
+const webId = app.db
+  .select()
+  .from(hosts)
+  .all()
+  .find((h) => h.name === web?.name)?.id;
+if (web && webId) {
+  const made = await app.inject({
+    method: 'POST',
+    url: '/api/cloudflare',
+    headers: { ...origin, cookie },
+    payload: {
+      name: 'Cloudflare',
+      method: 'list',
+      scope: 'account',
+      scopeId: '0'.repeat(32),
+      token: 'demo'.repeat(6),
+      listName: 'banviewr',
+      sources: [{ hostId: webId, jails: webJails(web) }],
+    },
+  });
+  await app.inject({
+    method: 'PATCH',
+    url: `/api/cloudflare/${made.json().result.target.id}`,
+    headers: { ...origin, cookie },
+    payload: { enabled: true },
+  });
 }
 console.log(`Demo ready on port ${PORT}: ${machines.map((m) => m.name).join(', ')}`);
 

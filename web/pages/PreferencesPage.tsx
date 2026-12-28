@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SessionRow, UserInfo } from '../../shared/auth.ts';
 import { describeAgent } from '../agent.ts';
@@ -7,6 +7,7 @@ import { ApiError, api } from '../api.ts';
 import { authStatusQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { squarePicture } from '../avatar.ts';
 import { Avatar } from '../components/Avatar.tsx';
+import { NavIcon } from '../components/NavIcon.tsx';
 import { TwoFactorCard } from '../components/TwoFactorCard.tsx';
 import {
   Badge,
@@ -15,6 +16,8 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
+  PageTitle,
   SelectField,
   Table,
   TextField,
@@ -22,6 +25,7 @@ import {
 import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
 import { LANGUAGES, setLanguage } from '../i18n.ts';
+import { useLogout } from '../logout.ts';
 import { showClosedNotices } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { setTheme, storedTheme, THEME_SWATCHES, THEMES, type Theme } from '../theme.ts';
@@ -49,7 +53,7 @@ function ThemePicker() {
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">{t('prefs.theme')}</legend>
       <p className="text-xs text-muted">{t('prefs.themeHint')}</p>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2">
         {THEMES.map((option) => (
           <label
             key={option}
@@ -62,7 +66,6 @@ function ThemePicker() {
                 value={option}
                 checked={option === theme}
                 onChange={() => choose(option)}
-                className="accent-accent"
               />
               {t(`prefs.themes.${option}`)}
             </span>
@@ -99,7 +102,7 @@ function DisplayCard() {
   });
 
   return (
-    <Card title={t('prefs.display')}>
+    <Card title={t('prefs.displayCard')}>
       <SelectField
         label={t('prefs.language')}
         value={i18n.language}
@@ -112,7 +115,9 @@ function DisplayCard() {
         ))}
       </SelectField>
 
-      <ThemePicker />
+      <div className="mb-4">
+        <ThemePicker />
+      </div>
 
       <SelectField
         label={t('prefs.timezone')}
@@ -132,15 +137,24 @@ function DisplayCard() {
       <Button onClick={() => save.mutate()} disabled={save.isPending || timezone === user.timezone}>
         {t('common.save')}
       </Button>
+    </Card>
+  );
+}
 
-      <p className="mt-4 text-xs text-muted">{t('prefs.closedNotesHint')}</p>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={() => notify('success', t('prefs.closedNotesShown', { count: showClosedNotices() }))}
-      >
-        {t('prefs.closedNotes')}
-      </Button>
+// Notes closed with their cross, brought back
+function NotesCard() {
+  const { t } = useTranslation();
+  return (
+    <Card title={t('prefs.closedNotes')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 text-sm text-muted">{t('prefs.closedNotesHint')}</p>
+        <Button
+          variant="secondary"
+          onClick={() => notify('success', t('prefs.closedNotesShown', { count: showClosedNotices() }))}
+        >
+          {t('prefs.closedNotesShow')}
+        </Button>
+      </div>
     </Card>
   );
 }
@@ -148,11 +162,13 @@ function DisplayCard() {
 // Larger files are refused before decoding them
 const SOURCE_MAX_BYTES = 10 * 1024 * 1024;
 
-function AvatarCard() {
+// Who is signed in: picture, role, and the way out
+function ProfileCard() {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const [tooBig, setTooBig] = useState(false);
+  const logout = useLogout();
 
   const onSaved = ({ avatarAt }: { avatarAt: string | null }) => {
     queryClient.setQueryData(authStatusQuery.queryKey, (old) =>
@@ -187,36 +203,50 @@ function AvatarCard() {
   const busy = upload.isPending || remove.isPending;
   const error = upload.error ?? remove.error;
   return (
-    <Card title={t('prefs.avatarTitle')}>
-      <div className="flex items-center gap-4">
-        <Avatar user={user} size={64} />
-        <div className="space-y-2">
-          <p className="text-sm text-muted">{t('prefs.avatarIntro')}</p>
-          <div className="flex flex-wrap gap-2">
-            <label className="cursor-pointer rounded-md border border-border bg-bg2 px-3 py-1.5 text-sm hover:bg-bg1 has-[:focus-visible]:outline has-[:disabled]:opacity-50">
-              {t('prefs.avatarPick')}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={pick}
-                disabled={busy}
-              />
-            </label>
-            {user.avatarAt && (
-              <Button variant="secondary" onClick={() => remove.mutate()} disabled={busy}>
-                {t('prefs.avatarRemove')}
-              </Button>
-            )}
-          </div>
+    <section className="rounded-xl border border-border bg-bg1 p-6">
+      <div className="flex flex-wrap items-center gap-5">
+        <Avatar user={user} size={88} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 className="flex flex-wrap items-center gap-2 font-semibold text-xl">
+            {user.username}
+            <Badge tone="accent">{t(`roles.${user.role}`)}</Badge>
+          </h2>
+          <Intro>{t('prefs.avatarIntro')}</Intro>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className="cursor-pointer rounded-md border border-border bg-bg2 px-4 py-2 font-medium text-sm hover:bg-border has-[:focus-visible]:outline has-[:disabled]:opacity-50">
+            {t('prefs.avatarPick')}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={pick}
+              disabled={busy}
+            />
+          </label>
+          {user.avatarAt && (
+            <Button variant="secondary" onClick={() => remove.mutate()} disabled={busy}>
+              {t('prefs.avatarRemove')}
+            </Button>
+          )}
+          <Button variant="danger" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <span className="inline-flex items-center gap-2">
+              <NavIcon name="logout" />
+              {t('auth.logout')}
+            </span>
+          </Button>
         </div>
       </div>
-      <ErrorText>
-        {tooBig
-          ? t('prefs.avatarTooBig')
-          : error && (error instanceof ApiError ? errorText(t, error) : t('prefs.avatarUnreadable'))}
-      </ErrorText>
-    </Card>
+      {(tooBig || error) && (
+        <div className="mt-4">
+          <ErrorText>
+            {tooBig
+              ? t('prefs.avatarTooBig')
+              : error && (error instanceof ApiError ? errorText(t, error) : t('prefs.avatarUnreadable'))}
+          </ErrorText>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -303,7 +333,7 @@ export function PasswordCard({ onDone }: { onDone?: () => void }) {
   if (onDone) return form;
   return (
     <Card title={t('prefs.passwordTitle')}>
-      <p className="mb-4 text-sm text-muted">{t('prefs.passwordIntro')}</p>
+      <Intro className="mb-4">{t('prefs.passwordIntro')}</Intro>
       {form}
     </Card>
   );
@@ -339,7 +369,7 @@ function SessionsCard() {
 
   return (
     <Card title={t('prefs.sessionsTitle')}>
-      <p className="mb-4 text-sm text-muted">{t('prefs.sessionsIntro')}</p>
+      <Intro className="mb-4">{t('prefs.sessionsIntro')}</Intro>
       <ErrorText>{error && errorText(t, error)}</ErrorText>
       <Table columns={[t('prefs.sessionDevice'), t('prefs.sessionSince'), '']}>
         {sessions.map((session) => (
@@ -381,19 +411,32 @@ function SessionsCard() {
   );
 }
 
+function Section({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <section className="space-y-4">
+      <h2 className="font-semibold text-lg">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
 export function PreferencesPage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('prefs.title')}</h1>
-      {/* Cards in columns, packed without gaps: the window's width, not one long column */}
-      <div className="masonry">
-        <AvatarCard />
-        <DisplayCard />
-        <PasswordCard />
-        <TwoFactorCard />
-        <SessionsCard />
+      <PageTitle icon="preferences">{t('prefs.title')}</PageTitle>
+      <ProfileCard />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Section title={t('prefs.display')}>
+          <DisplayCard />
+          <NotesCard />
+        </Section>
+        <Section title={t('prefs.security')}>
+          <TwoFactorCard />
+          <PasswordCard />
+        </Section>
       </div>
+      <SessionsCard />
     </div>
   );
 }

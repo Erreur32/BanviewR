@@ -12,11 +12,15 @@ async function redirectOf(path: string, role: 'admin' | 'viewer') {
   return result?.redirect?.headers.get('Location') ?? null;
 }
 
-describe('external services', () => {
+describe('moved pages', () => {
   it('sends the old admin addresses to the new ones, with their check', async () => {
     expect(await redirectOf('/admin/geoip', 'admin')).toBe('/external/geoip');
     expect(await redirectOf('/admin/cloudflare?check=5', 'admin')).toBe('/external/cloudflare?check=5');
     expect(await redirectOf('/external/cloudflare', 'admin')).toBeNull();
+  });
+
+  it('keeps the old address of the config templates', async () => {
+    expect(await redirectOf('/library', 'admin')).toBe('/templates');
   });
 
   it('stays closed to the other roles', async () => {

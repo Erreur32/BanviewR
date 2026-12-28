@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { LoginResult, UserInfo } from '../../shared/auth.ts';
 import { ApiError, api } from '../api.ts';
 import { useSignedIn } from '../auth.ts';
-import { AuthShell, Button, ErrorText, TextField } from '../components/ui.tsx';
+import { AuthShell, Button, ErrorText, Intro, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 
 export function LoginPage() {
@@ -50,7 +50,7 @@ export function LoginPage() {
     return (
       <AuthShell title={t('auth.codeTitle')}>
         <form onSubmit={submitCode}>
-          <p className="mb-4 text-sm text-muted">{t('auth.codeIntro')}</p>
+          <Intro className="mb-4">{t('auth.codeIntro')}</Intro>
           <ErrorText>{verify.error && errorText(t, verify.error)}</ErrorText>
           <TextField
             label={t('auth.code')}

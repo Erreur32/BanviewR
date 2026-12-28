@@ -1,7 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MqttOptions } from '../../../shared/notifications.ts';
-import { Button, CheckboxField, Segmented, SelectField, TextAreaField, TextField } from '../../components/ui.tsx';
+import {
+  Button,
+  CheckboxField,
+  Notice,
+  Segmented,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '../../components/ui.tsx';
 
 // The broker as separate fields; the server stores them as one mqtt(s):// URL
 export type MqttBroker = {
@@ -166,7 +174,7 @@ export function MqttOptionsFields({
               required
             />
           )}
-          {value.tls === 'insecure' && <p className="text-xs text-warn">{t('notifications.mqtt.insecureWarning')}</p>}
+          {value.tls === 'insecure' && <Notice>{t('notifications.mqtt.insecureWarning')}</Notice>}
         </>
       )}
     </fieldset>

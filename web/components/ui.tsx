@@ -8,6 +8,8 @@ import type {
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDismissed } from '../persisted.ts';
+import { boldParts, sentences } from '../sentences.ts';
+import { type IconName, NavIcon } from './NavIcon.tsx';
 
 export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
   return (
@@ -160,25 +162,58 @@ export function Segmented<T extends string>({
   );
 }
 
-const NOTICE_TONES = {
-  warn: 'border-warn/40 bg-warn/10 text-warn',
-  ok: 'border-ok/40 bg-ok/10',
-  accent: 'border-accent/40 bg-accent/10',
+const STATUS_ICONS = {
+  danger: 'M9 9l6 6M15 9l-6 6',
+  warn: 'M12 8v4.5M12 16h.01',
+  accent: 'M12 11v5M12 8h.01',
+  ok: 'M8 12.5l2.5 2.5L16 9.5',
+};
+export type StatusTone = keyof typeof STATUS_ICONS;
+
+// How serious a message is, the same drawing in the page and in the toasts: a triangle for a warning
+export function StatusIcon({ tone, className }: Readonly<{ tone: StatusTone; className: string }>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`shrink-0 ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {tone === 'warn' ? <path d="M12 3.5l9.5 16.5h-19z" /> : <circle cx="12" cy="12" r="9.5" />}
+      <path d={STATUS_ICONS[tone]} />
+    </svg>
+  );
+}
+
+const NOTICE_TONES: Record<StatusTone, { frame: string; icon: string }> = {
+  danger: { frame: 'border-danger/40 border-l-danger bg-danger/10', icon: 'text-danger' },
+  warn: { frame: 'border-warn/40 border-l-warn bg-warn/10', icon: 'text-warn' },
+  accent: { frame: 'border-accent/40 border-l-accent bg-accent/10', icon: 'text-accent' },
+  ok: { frame: 'border-ok/40 border-l-ok bg-ok/10', icon: 'text-ok' },
 };
 
-// A line of context above a page part: a warning, a confirmation, a privacy note
+// Every message in a page, one frame for all, its colour and icon say how serious it is:
+// danger: something does not work; warn: to look at; accent: good to know; ok: done
 export function Notice({
   tone = 'warn',
   dismiss,
   children,
-}: Readonly<{ tone?: keyof typeof NOTICE_TONES; dismiss?: string; children: ReactNode }>) {
+}: Readonly<{ tone?: StatusTone; dismiss?: string; children: ReactNode }>) {
   const { t } = useTranslation();
   // A note that is not essential (privacy, hint) gets a cross and stays closed in this browser
   const [closed, close] = useDismissed(dismiss);
   if (closed) return null;
+  const look = NOTICE_TONES[tone];
   return (
-    <div className={`flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[tone]}`}>
-      <div className="min-w-0 flex-1">{children}</div>
+    <div
+      className={`flex items-start gap-3 rounded-lg border border-l-4 px-4 py-3 text-left text-sm text-text ${look.frame}`}
+    >
+      <StatusIcon tone={tone} className={`size-5 ${look.icon}`} />
+      <div className="min-w-0 flex-1 break-words">{children}</div>
       {dismiss !== undefined && (
         <button
           type="button"
@@ -191,6 +226,47 @@ export function Notice({
         </button>
       )}
     </div>
+  );
+}
+
+// What a page or a card is for: one sentence per line, the words marked <b> in bold; a sentence too
+// long for the window is cut in even lines, never with a word left alone.
+// lead: the text at the top of a page, along a line in the accent colour
+export function Intro({
+  children,
+  className = '',
+  lead = false,
+}: Readonly<{ children: string; className?: string; lead?: boolean }>) {
+  return (
+    <p
+      className={`text-sm text-muted ${lead ? 'space-y-1 border-accent/60 border-l-2 py-0.5 pl-4 leading-relaxed' : 'space-y-0.5'} ${className}`}
+    >
+      {sentences(children).map((sentence) => (
+        <span key={sentence} className="block text-balance">
+          {boldParts(sentence).map(({ part, bold }) =>
+            bold ? (
+              <strong key={part} className="font-semibold text-text">
+                {part}
+              </strong>
+            ) : (
+              part
+            ),
+          )}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+// The title of a page, with its icon of the menu
+export function PageTitle({ icon, children }: Readonly<{ icon: IconName; children: ReactNode }>) {
+  return (
+    <h1 className="flex items-center gap-3 font-semibold text-2xl tracking-tight">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
+        <NavIcon name={icon} size={22} />
+      </span>
+      {children}
+    </h1>
   );
 }
 
@@ -222,7 +298,7 @@ export function Table({ columns, children }: { columns: ReactNode[]; children: R
 export function CheckboxField({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" className="accent-accent" {...props} />
+      <input type="checkbox" {...props} />
       {label}
     </label>
   );
@@ -336,9 +412,9 @@ export function Modal({
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className="mb-4 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
-      {children}
-    </p>
+    <div role="alert" className="mb-4">
+      <Notice tone="danger">{children}</Notice>
+    </div>
   );
 }
 

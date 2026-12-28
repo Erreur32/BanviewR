@@ -10,7 +10,7 @@ import { HostTag } from '../components/HostTag.tsx';
 import { Flag } from '../components/IpOrigin.tsx';
 import { ProviderIcon } from '../components/ProviderIcon.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, Modal, Table, Tabs } from '../components/ui.tsx';
+import { Badge, Button, Intro, Modal, PageTitle, Table, Tabs } from '../components/ui.tsx';
 import { ALLOW_TABS } from '../linkSearch.ts';
 import { type AllowDraft, AllowlistForm } from './AllowlistForm.tsx';
 
@@ -220,7 +220,7 @@ export function AllowlistPage() {
   return (
     <div className="page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('allowlist.title')}</h1>
+        <PageTitle icon="allowlist">{t('allowlist.title')}</PageTitle>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" disabled={compare.isFetching} onClick={() => compare.refetch()}>
             {t('common.refresh')}
@@ -232,7 +232,7 @@ export function AllowlistPage() {
           )}
         </div>
       </div>
-      <p className="text-sm text-muted">{t('allowlist.intro')}</p>
+      <Intro lead>{t('allowlist.intro')}</Intro>
       <QueryStatus query={compare} />
       {data && (
         <>

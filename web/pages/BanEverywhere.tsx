@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanEverywhereResult, JailRow, UnreachableHost } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
-import { Badge, Button, ErrorText, Loading, Modal } from '../components/ui.tsx';
+import { Badge, Button, ErrorText, Intro, Loading, Modal } from '../components/ui.tsx';
 import { conflictText, errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -76,7 +76,7 @@ function BanEverywhereForm({ ip, onDone }: Readonly<{ ip: string; onDone: () => 
   }
   return (
     <form onSubmit={submit} className="space-y-3 text-sm">
-      <p className="text-muted">{t('banEverywhere.intro', { ip })}</p>
+      <Intro>{t('banEverywhere.intro', { ip })}</Intro>
       <ErrorText>
         {(jails.error && errorText(t, jails.error)) || (ban.error && conflictText(t, ban.error, 'jails.ownAddress'))}
       </ErrorText>

@@ -11,7 +11,10 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
+  Notice,
+  PageTitle,
   Table,
   TextField,
 } from '../../components/ui.tsx';
@@ -43,7 +46,9 @@ function SecretView({ secret, onClose }: Readonly<{ secret: string; onClose: () 
 
   return (
     <div>
-      <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 px-3 py-2 text-sm">{t('tokens.secretWarning')}</p>
+      <div className="mb-3">
+        <Notice>{t('tokens.secretWarning')}</Notice>
+      </div>
       <div className="mb-3 flex gap-2">
         <input
           readOnly
@@ -298,10 +303,10 @@ export function TokensPage() {
   return (
     <div className="page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('tokens.title')}</h1>
+        <PageTitle icon="tokens">{t('tokens.title')}</PageTitle>
         <Button onClick={() => setCreating(true)}>{t('tokens.addButton')}</Button>
       </div>
-      <p className="text-sm text-muted">{t('tokens.intro')}</p>
+      <Intro lead>{t('tokens.intro')}</Intro>
       <QueryStatus query={tokens} />
       {tokens.data &&
         (tokens.data.tokens.length === 0 ? (

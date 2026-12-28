@@ -22,7 +22,10 @@ import {
   Button,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
+  Notice,
+  PageTitle,
   Segmented,
   SelectField,
   Table,
@@ -153,15 +156,17 @@ export function BanForm({
         />
       )}
       {failed.length > 0 && (
-        <div className="mb-4 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm">
-          <p className="text-warn">{t('jails.banFailed', { count: failed.length })}</p>
-          <ul className="mt-1 font-mono text-xs">
-            {failed.map((f) => (
-              <li key={f.target}>
-                {f.target} : {f.error}
-              </li>
-            ))}
-          </ul>
+        <div className="mb-4">
+          <Notice>
+            <p>{t('jails.banFailed', { count: failed.length })}</p>
+            <ul className="mt-1 font-mono text-xs">
+              {failed.map((f) => (
+                <li key={f.target}>
+                  {f.target} : {f.error}
+                </li>
+              ))}
+            </ul>
+          </Notice>
         </div>
       )}
       <div className="grid gap-x-4 sm:grid-cols-2">
@@ -650,8 +655,8 @@ export function JailsPage() {
 
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('jails.title')}</h1>
-      <p className="text-sm text-muted">{t('jails.intro')}</p>
+      <PageTitle icon="jails">{t('jails.title')}</PageTitle>
+      <Intro lead>{t('jails.intro')}</Intro>
       <HostSwitch>{(hostId) => <HostJails key={hostId} hostId={hostId} canWrite={canWrite} />}</HostSwitch>
     </div>
   );

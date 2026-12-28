@@ -14,13 +14,13 @@ New here? Start with [How BanviewR works](how-it-works.md), written in plain wor
 
 ## Day to day
 
-| Page                                           | What you find there                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------ |
-| [Jails and configuration](jails-and-config.md) | Is each jail working, jail settings, allow lists, config editor, library |
-| [Firewall and blocklists](firewall.md)         | Firewall audit, alignment, blocklists                                    |
-| [Notifications](notifications.md)              | Webhook, Discord, Telegram, MQTT and Home Assistant                      |
-| [Cloudflare](cloudflare.md)                    | Bans sent to Cloudflare for sites behind its proxy                       |
-| [Accounts](accounts.md)                        | Roles, two-factor sign-in, forgotten password                            |
+| Page                                           | What you find there                                                        |
+| ---------------------------------------------- | -------------------------------------------------------------------------- |
+| [Jails and configuration](jails-and-config.md) | Is each jail working, jail settings, allow lists, config editor, templates |
+| [Firewall and blocklists](firewall.md)         | Firewall audit, alignment, blocklists                                      |
+| [Notifications](notifications.md)              | Webhook, Discord, Telegram, MQTT and Home Assistant                        |
+| [Cloudflare](cloudflare.md)                    | Bans sent to Cloudflare for sites behind its proxy                         |
+| [Accounts](accounts.md)                        | Roles, two-factor sign-in, forgotten password                              |
 
 ## Trust and safety
 

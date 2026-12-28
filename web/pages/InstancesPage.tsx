@@ -32,8 +32,10 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
   Notice,
+  PageTitle,
   Segmented,
   SelectField,
   Table,
@@ -186,7 +188,7 @@ function EmbeddedCard() {
           <p className="text-muted">
             {t(`instances.embedded.warn.machine.${embedded.machine.kind}`, { name: embedded.machine.name ?? '?' })}
           </p>
-          {!embedded.hostNetwork && <p className="text-danger">{t('instances.embedded.warn.noHostNetwork')}</p>}
+          {!embedded.hostNetwork && <Notice tone="danger">{t('instances.embedded.warn.noHostNetwork')}</Notice>}
           {embedded.trustedIp && (
             <p className="text-muted">{t('instances.embedded.trustedIp', { ip: embedded.trustedIp })}</p>
           )}
@@ -197,10 +199,10 @@ function EmbeddedCard() {
             </p>
           )}
           {embedded.stopReason && (
-            <p className="text-danger">
+            <Notice tone="danger">
               {t(`instances.embedded.stopReason.${embedded.stopReason}`)}
               {embedded.lastError && <span className="block font-mono text-xs">{embedded.lastError}</span>}
-            </p>
+            </Notice>
           )}
           <p className="text-muted">
             {t('instances.embedded.intro')} <span className="font-mono text-xs">{embedded.confDir}/jail.d/</span>
@@ -310,7 +312,7 @@ function RightsPicker({
   return (
     <fieldset className="mb-4 space-y-2">
       <legend className="mb-1 text-sm text-muted">{t('instances.agent.rights.title')}</legend>
-      <p className="text-xs text-muted">{t('instances.agent.rights.intro')}</p>
+      <Intro>{t('instances.agent.rights.intro')}</Intro>
       <Segmented
         label={t('instances.agent.rights.title')}
         value={mode}
@@ -547,10 +549,8 @@ function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => vo
 
   return (
     <section>
-      <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 p-3 text-sm">
-        {t('instances.agent.codeWarning', { time: formatDateTime(agent.expiresAt) })}
-      </p>
-      <div className="mb-3">
+      <div className="mb-3 space-y-3">
+        <Notice>{t('instances.agent.codeWarning', { time: formatDateTime(agent.expiresAt) })}</Notice>
         <AgentSyncStatus hostId={agent.hostId} name={agent.name} expiresAt={agent.expiresAt} />
       </div>
       {choosing ? (
@@ -692,7 +692,7 @@ function AgentForm({
 
   return (
     <>
-      <p className="mb-3 text-sm text-muted">{t('instances.agent.intro')}</p>
+      <Intro className="mb-3">{t('instances.agent.intro')}</Intro>
       <form onSubmit={submit}>
         <ErrorText>{create.error && conflictText(t, create.error, 'instances.conflict')}</ErrorText>
         {agentHosts.length > 0 && (
@@ -1232,7 +1232,7 @@ export function InstancesPage() {
   return (
     <div className="page space-y-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t('instances.title')}</h1>
+        <PageTitle icon="instances">{t('instances.title')}</PageTitle>
         <div className="flex flex-wrap gap-2">
           {isAdmin && (
             <>
@@ -1249,7 +1249,7 @@ export function InstancesPage() {
           </Button>
         </div>
       </div>
-      <p className="text-sm text-muted">{t('instances.intro')}</p>
+      <Intro lead>{t('instances.intro')}</Intro>
       <DetectionCard />
       {isAdmin && <EmbeddedCard />}
       <QueryStatus query={hosts} />
