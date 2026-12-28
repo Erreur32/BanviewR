@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, type ReactNode } from 'react';
-import { hostsQuery } from '../hosts.ts';
+import { Link } from '@tanstack/react-router';
+import { Fragment } from 'react';
+import { ALL_HOSTS, hostsQuery } from '../hosts.ts';
 
 // One colour per instance, the same on every page of the global view: its rank among the
 // instances, over the six series colours of the theme
@@ -45,12 +46,23 @@ export function JailWithHost({ name }: Readonly<{ name: string }>) {
   );
 }
 
+// No instance to open (none asked, or gone from the global view): the name alone
+function JailName({ jail, hostId }: Readonly<{ jail: string; hostId: number | undefined }>) {
+  if (hostId === undefined || hostId === ALL_HOSTS) return <>{jail}</>;
+  return (
+    <Link
+      to="/hosts/$hostId/jails/$jail"
+      params={{ hostId: String(hostId), jail }}
+      className="hover:text-accent hover:underline"
+    >
+      {jail}
+    </Link>
+  );
+}
+
 // Several "instance/jail" names: one tag per instance, its jails after it.
-// jail: how to show each one, from its full name and its short one (a link, for example)
-export function JailsByHost({
-  names,
-  jail = (_, short) => short,
-}: Readonly<{ names: string[]; jail?: (name: string, short: string) => ReactNode }>) {
+// linkFrom: the instance shown (or the global view), to make each jail a link to its page
+export function JailsByHost({ names, linkFrom }: Readonly<{ names: string[]; linkFrom?: number }>) {
   const list = useQuery(hostsQuery).data?.hosts ?? [];
   const groups = new Map<string, { hostId?: number; jails: { name: string; short: string }[] }>();
   for (const name of names) {
@@ -70,7 +82,7 @@ export function JailsByHost({
             {g.jails.map(({ name, short }, i) => (
               <Fragment key={name}>
                 {i > 0 && ', '}
-                {jail(name, short)}
+                <JailName jail={short} hostId={linkFrom === undefined ? undefined : (g.hostId ?? linkFrom)} />
               </Fragment>
             ))}
           </span>

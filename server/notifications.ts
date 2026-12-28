@@ -56,11 +56,17 @@ const PROBLEM_TEXT: Record<string, string> = {
 function problemText({ instance, state, issues }: Extract<Notice, { event: 'problem' }>) {
   const list = issues.map((issue) => {
     const [kind = '', ...name] = issue.split(':');
-    return `${PROBLEM_TEXT[kind] ?? kind}${name.length ? ` (${name.join(':')})` : ''}`;
+    const what = PROBLEM_TEXT[kind] ?? kind;
+    return name.length ? `${what} (${name.join(':')})` : what;
   });
   if (list.length > MAX_LINES) list.splice(MAX_LINES, list.length, `and ${issues.length - MAX_LINES} more`);
   return `BanviewR ${instance}: ${state === 'resolved' ? 'back to normal, was ' : ''}${list.join(', ')}`;
 }
+
+const firewallText = ({ instance, state, issues }: Extract<Notice, { event: 'firewall' }>) =>
+  state === 'aligned'
+    ? `BanviewR ${instance}: firewall aligned again`
+    : `BanviewR ${instance}: firewall not aligned (${issues.join(', ')}). See its Firewall page.`;
 
 function bansText(n: Extract<Notice, { event: 'bans' }>) {
   const lines = n.bans.slice(0, MAX_LINES).map((b) => `${b.ip}${b.country ? ` (${b.country})` : ''} in ${b.jail}`);
@@ -70,10 +76,7 @@ function bansText(n: Extract<Notice, { event: 'bans' }>) {
 
 function text(n: Notice) {
   if (n.event === 'test') return 'BanviewR: test notification';
-  if (n.event === 'firewall')
-    return n.state === 'aligned'
-      ? `BanviewR ${n.instance}: firewall aligned again`
-      : `BanviewR ${n.instance}: firewall not aligned (${n.issues.join(', ')}). See its Firewall page.`;
+  if (n.event === 'firewall') return firewallText(n);
   if (n.event === 'jails')
     return n.state === 'healthy'
       ? `BanviewR ${n.instance}: every jail sees its log again`

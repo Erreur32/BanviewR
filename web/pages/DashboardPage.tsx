@@ -358,14 +358,7 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
                         <IpLink hostId={hostId} ip={threat.ip} />
                       </span>
                       <span>{t('dashboard.simple.alertWhat', { count: threat.bans })}</span>
-                      <JailsByHost
-                        names={threat.jails}
-                        jail={(name, short) => (
-                          <JailLink hostId={hostId} name={name}>
-                            {short}
-                          </JailLink>
-                        )}
-                      />
+                      <JailsByHost names={threat.jails} linkFrom={hostId} />
                     </div>
                   </li>
                 );
