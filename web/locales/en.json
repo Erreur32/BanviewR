@@ -1128,8 +1128,9 @@
       "googlebot": "Google's crawler: banning it drops the site from search results.",
       "bingbot": "Microsoft Bing's crawler: banning it drops the site from Bing's results."
     },
-    "bannedWarning_one": "{{count}} active ban falls in a range not to ban:",
-    "bannedWarning_other": "{{count}} active bans fall in ranges not to ban:"
+    "bannedTitle_one": "{{count}} banned address to unban",
+    "bannedTitle_other": "{{count}} banned addresses to unban",
+    "bannedTodo": "What to do: click the address, then unban it. If the ban comes back, add the address to the allow lists; for Cloudflare, have the site's logs record the visitor's real address instead."
   },
   "diagnostics": {
     "button": "Diagnostics",

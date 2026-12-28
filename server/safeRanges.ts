@@ -1,4 +1,5 @@
 import { SAFE_RANGES, type SafeRangeId } from '../shared/safeRanges.ts';
+import { isCloudflareWorker } from './allowlist.ts';
 import { type IpRange, ipRange, overlaps } from './ipRange.ts';
 
 // Narrowest first: 1.1.1.1 is Cloudflare's resolver before it is Cloudflare's network
@@ -12,3 +13,8 @@ export function safeRangeOf(ip: string): SafeRangeId | null {
   if (!range) return null;
   return parsed.find((p) => overlaps(p.range, range))?.id ?? null;
 }
+
+// The range to warn about when it is banned: Cloudflare's Workers are clients, nobody is cut off with
+// them. The bans sent to Cloudflare keep the full list (safeRangeOf): blocked there, its owner's own
+// Workers would be too
+export const riskyBanOf = (ip: string) => (isCloudflareWorker(ip) ? null : safeRangeOf(ip));
