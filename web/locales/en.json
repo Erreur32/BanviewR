@@ -667,6 +667,7 @@
     "peak_other": "Peak: {{label}}, {{count}} bans",
     "barValue_one": "{{label}}: {{count}} ban",
     "barValue_other": "{{label}}: {{count}} bans",
+    "allAddresses": "See all addresses →",
     "topIps": "Most banned addresses",
     "countryValue_one": "{{country}}: {{count}} ban, {{ips}} address(es)",
     "countryValue_other": "{{country}}: {{count}} bans, {{ips}} address(es)",

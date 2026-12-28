@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-28
+
 ### Added
 
 - **Problems sent to your channels, apart from manual actions:** a new "Problems" switch per channel. It sends a machine offline for 5 minutes, bans missing from the firewall, a firewall that cannot be read, a blocklist or an agent update that fails, once when it starts and once when it ends. Firewall alignment, blind jails, Cloudflare and embedded fail2ban stops moved there too: channels that took manual actions get both.
@@ -20,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Blocklists page opens on the firewall sets:** what really blocks first, the lists next. Without ipset on the machine, it says so and why, no longer "no set" as if all was read.
 - **Jails page without its allow list tab:** the Allow lists page says the same and more; a link leads there.
 - **Menu sorted by subject:** Monitor, Ban, Fail2ban, External services, Administration, Help. Preferences open from your name at the foot of the menu, and the search (Ctrl K) still finds them. A folded group no longer shows a count. "Log" is now "fail2ban log", not to be mistaken for the audit log.
-- **Addresses are a tab of the statistics:** the count of critical ones shows on Statistics and on the tab. Old links to `/addresses` still work.
+- **Addresses are a tab of the statistics:** the count of critical ones shows on Statistics and on the tab. Old links to `/addresses` still work. A link under the busiest addresses of the Attackers tab leads there.
 
 ### Fixed
 

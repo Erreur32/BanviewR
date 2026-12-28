@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanStats, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
@@ -563,6 +563,13 @@ function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: 'trend
               </tr>
             ))}
           </Table>
+          <Link
+            to="/stats"
+            search={{ tab: 'addresses' }}
+            className="mt-3 inline-block text-sm text-accent hover:underline"
+          >
+            {t('stats.allAddresses')}
+          </Link>
         </Card>
         <Card title={t('stats.orgs')}>
           <BarList
