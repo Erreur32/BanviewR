@@ -38,7 +38,6 @@ import { JAIL_TABS } from '../linkSearch.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { Attempts } from './Attempts.tsx';
-import { IgnoreOverview } from './IgnoreOverview.tsx';
 import { NewJailButton } from './NewJail.tsx';
 
 const REFRESH_MS = 15_000;
@@ -535,7 +534,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
   // The jails and bans tabs show how many they hold
   const tabLabel = (v: (typeof JAIL_TABS)[number]) => {
     const name = t(`jails.tabs.${v}`);
-    if (v === 'ignore' || v === 'attempts') return name;
+    if (v === 'attempts') return name;
     const count = v === 'jails' ? list.length : bans.data?.bans.length;
     return `${name} (${count ?? '…'})`;
   };
@@ -565,7 +564,10 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
             />
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/allowlist" className="mr-2 text-sm text-accent hover:underline">
+            {t('nav.allowlist')}
+          </Link>
           <NewJailButton hostId={hostId} />
           {canWrite && running.length > 0 && (
             <Button variant="danger" size="sm" onClick={() => setBanning(true)}>
@@ -620,7 +622,6 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
         </Table>
       )}
       {tab === 'attempts' && <Attempts hostId={hostId} />}
-      {tab === 'ignore' && <IgnoreOverview hostId={hostId} />}
       {tab === 'bans' && <QueryStatus query={bans} />}
       {tab === 'bans' &&
         bans.data &&

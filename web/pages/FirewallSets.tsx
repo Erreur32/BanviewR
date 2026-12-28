@@ -181,7 +181,14 @@ export function FirewallSets({
   const shown = (data?.sets ?? []).filter(
     (s) => !needle || `${s.name} ${s.table ?? ''} ${s.owner.label ?? ''}`.toLowerCase().includes(needle),
   );
-  const unreadable = data ? (['ipset', 'nftables', 'iptables'] as const).filter((tool) => !data.readable[tool]) : [];
+  const unreadable = data ? (['nftables', 'iptables'] as const).filter((tool) => !data.readable[tool]) : [];
+  // Nothing to filter nor to list: only the reason is shown
+  const empty = data?.sets.length === 0;
+  const blind = data && !data.readable.ipset && !data.readable.nftables;
+  const nothing = () => {
+    if (blind) return 'firewallSets.unreadable';
+    return empty ? 'firewallSets.none' : 'firewallSets.noMatch';
+  };
   const columns = [
     t('firewallSets.set'),
     t('firewallSets.owner'),
@@ -197,10 +204,15 @@ export function FirewallSets({
     <div className="space-y-3">
       <p className="max-w-4xl text-sm text-muted">{t('firewallSets.intro')}</p>
       <QueryStatus query={sets} />
-      {unreadable.length > 0 && <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>}
+      {data && !data.readable.ipset && <Notice>{t('firewallSets.noIpset')}</Notice>}
+      {unreadable.length > 0 && !blind && (
+        <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="w-full max-w-xs">
-          <TextField label={t('firewallSets.filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          {!empty && (
+            <TextField label={t('firewallSets.filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          )}
         </div>
         <Button variant="secondary" disabled={sets.isFetching} onClick={() => void sets.refetch()}>
           {sets.isFetching ? t('common.loading') : t('common.refresh')}
@@ -208,7 +220,7 @@ export function FirewallSets({
       </div>
       {data && shown.length === 0 ? (
         <p className="rounded-lg border border-border border-dashed p-6 text-center text-sm text-muted">
-          {t('firewallSets.none')}
+          {t(nothing())}
         </p>
       ) : (
         <Table columns={columns}>

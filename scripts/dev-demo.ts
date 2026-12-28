@@ -110,6 +110,9 @@ function play({ jails, ignoreip }: Machine): Fail2banConnector {
     recentBans: async () => [],
     bansSince: async () => [],
     jailActions: async () => [],
+    // A machine with few jails lets nobody read its firewall: the pages must say so
+    firewall: async () =>
+      jails.length < 3 ? { iptables: null, ipset: null, nft: null } : { iptables: '', ipset: '', nft: null },
     loglevel: async () => 'INFO',
     configWritable: async () => true,
     jailSettings: async (name) => structuredClone(held(name)),

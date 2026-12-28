@@ -19,6 +19,7 @@ import { startGeoIpUpdates } from './geoipUpdates.ts';
 import { startTimedUnbans } from './jailSettings.ts';
 import { startJailWatch } from './jailWatch.ts';
 import { startManualExpiry } from './manualBlocklist.ts';
+import { startProblemWatch } from './problemWatch.ts';
 import { startUpdateChecks } from './updateCheck.ts';
 
 const db = openDb(join(config.dataDir, 'banviewr.db'), {
@@ -79,6 +80,7 @@ startGeoIpUpdates(app);
 startUpdateChecks(app);
 startFirewallWatch(app);
 startJailWatch(app);
+startProblemWatch(app);
 startCloudflareSync(app);
 app.embedded.startWatch();
 void app.embedded.resume();

@@ -29,6 +29,7 @@ const toRow = (w: Webhook) => ({
   enabled: w.enabled,
   onBans: w.onBans,
   onActions: w.onActions,
+  onProblems: w.onProblems,
   jails: w.jails,
   activeFrom: w.activeFrom,
   activeTo: w.activeTo,

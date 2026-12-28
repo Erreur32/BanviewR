@@ -249,6 +249,8 @@ export const webhooks = sqliteTable('webhooks', {
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   onBans: integer('on_bans', { mode: 'boolean' }).notNull().default(true),
   onActions: integer('on_actions', { mode: 'boolean' }).notNull().default(false),
+  // Something broke, or works again: machine offline, firewall, blind jails, lists, Cloudflare
+  onProblems: integer('on_problems', { mode: 'boolean' }).notNull().default(false),
   // Jails to tell about, [] for all; active hours in minutes after midnight in timezone, NULL for always
   jails: text('jails', { mode: 'json' }).$type<string[]>().notNull().default([]),
   activeFrom: integer('active_from'),
@@ -421,6 +423,18 @@ export const jailHealth = sqliteTable('jail_health', {
   // "blind:sshd", "stale:filter.d/sshd.conf", sorted
   issues: text('issues', { mode: 'json' }).$type<string[]>().notNull().default([]),
   checkedAt: integer('checked_at', { mode: 'timestamp' }).notNull(),
+});
+
+// What was last sent about each instance (problemWatch.ts): a problem goes out once when it appears and
+// once when it ends, restarts of BanviewR included
+export const hostProblems = sqliteTable('host_problems', {
+  hostId: integer('host_id')
+    .primaryKey()
+    .references(() => hosts.id, { onDelete: 'cascade' }),
+  // "offline", "bansMissing:sshd", "blocklist:name"
+  problems: text('problems', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  // Its fail2ban answered once: one that never did is not a breakdown
+  seen: integer('seen', { mode: 'boolean' }).notNull().default(false),
 });
 
 // Where bans are also sent at Cloudflare (cloudflareSync.ts): nothing leaves while this is empty or

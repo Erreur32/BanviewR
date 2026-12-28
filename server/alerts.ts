@@ -3,8 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import pkg from '../package.json' with { type: 'json' };
 import { olderThan } from '../shared/agents.ts';
 import { ALERT_LEVELS, type AlertRow, type AlertsResult } from '../shared/alerts.ts';
+import type { MachineFacts } from '../shared/diagnostics.ts';
+import type { Fail2banConnector } from './connectors/connector.ts';
+import type { Db } from './db/index.ts';
 import { agents, blocklists, cloudflareTargets, type hosts, jailHealth, webhooks } from './db/schema.ts';
-import { lastFirewallIssues, storedAlignment } from './firewallWatch.ts';
+import { diagnose } from './diagnostics.ts';
+import { lastAudit, storedAlignment } from './firewallWatch.ts';
+import { listJailRows } from './jailOps.ts';
 import { onCloudflare, recentSiteChecks } from './siteChecks.ts';
 
 type Host = typeof hosts.$inferSelect;
@@ -57,10 +62,14 @@ function storedAlerts(app: FastifyInstance, ids: number[]): AlertRow[] {
       ];
     }),
     ...ids.flatMap((id) => {
-      const issues = lastFirewallIssues(app, id);
+      const audit = lastAudit(app, id);
+      const issues = audit?.critical ?? [];
       const jails = [...new Set(issues.flatMap((i) => i.jail ?? i.target ?? []))];
       return [
         ...row('firewall', 'danger', id, jails, [], issues.length),
+        ...(audit?.unread
+          ? row('firewallUnread', 'warn', id, audit.unchecked, [], Math.max(1, audit.unchecked.length))
+          : []),
         ...row('firewallAlign', 'warn', id, storedAlignment(app, id)?.kinds ?? []),
       ];
     }),
@@ -107,6 +116,8 @@ function adminAlerts(app: FastifyInstance): AlertRow[] {
         .filter((d) => d.error)
         .map((d) => d.kind),
     ),
+    // Never installed: countries and the map stay empty
+    ...(app.geo.status().some((d) => d.loaded || d.error) ? [] : row('geoipMissing', 'info', null, [], [], 1)),
   ];
 }
 
@@ -138,14 +149,70 @@ async function maskedSites(app: FastifyInstance, host: Host): Promise<AlertRow[]
   }
 }
 
+// The facts of each machine, kept a few minutes: the dashboard asks for its alerts every minute
+const FACTS_MS = 5 * 60_000;
+const facts = new WeakMap<Db, Map<number, { at: number; facts: Promise<MachineFacts> }>>();
+function recentFacts(db: Db, hostId: number, connector: Fail2banConnector) {
+  const byHost = facts.get(db) ?? new Map<number, { at: number; facts: Promise<MachineFacts> }>();
+  facts.set(db, byHost);
+  const last = byHost.get(hostId);
+  if (last && Date.now() - last.at < FACTS_MS) return last.facts;
+  const run = { at: Date.now(), facts: connector.machineFacts() };
+  byHost.set(hostId, run);
+  // A failure is not kept: asked again next time
+  run.facts.catch(() => {
+    if (byHost.get(hostId) === run) byHost.delete(hostId);
+  });
+  return run.facts;
+}
+
+// The diagnostics worth a warning; the others (socket, firewall) have their own alert
+const FROM_CHECK = {
+  database: 'f2bDatabase',
+  log: 'f2bLog',
+  recidive: 'recidiveBlind',
+  purge: 'historyShort',
+} as const;
+
+async function machineAlerts(app: FastifyInstance, host: Host): Promise<AlertRow[]> {
+  const connector = app.connect(host);
+  const jails = await listJailRows(connector).catch(() => null);
+  // Not answering, or an agent too old: said elsewhere
+  if (!jails) return [];
+  const stopped = row(
+    'jailsStopped',
+    'warn',
+    host.id,
+    jails.filter((j) => !j.running).map((j) => j.name),
+  );
+  const known = await recentFacts(app.db, host.id, connector).catch(() => null);
+  if (!known) return stopped;
+  const checks = diagnose({
+    status: { reachable: true, version: null, error: null },
+    jails: jails.filter((j) => j.running).map((j) => j.name),
+    facts: known,
+    factsError: null,
+    firewall: null,
+  });
+  const found = checks.flatMap(({ id, status }) => {
+    if (!(id in FROM_CHECK) || (status !== 'warn' && status !== 'fail')) return [];
+    const kind = FROM_CHECK[id as keyof typeof FROM_CHECK];
+    return row(kind, status === 'fail' ? 'danger' : 'warn', host.id, [], [], 1);
+  });
+  return [...found, ...stopped];
+}
+
 export async function readAlerts(app: FastifyInstance, list: Host[], admin: boolean): Promise<AlertsResult> {
-  const [bans, sites] = await Promise.all([
+  const [bans, machines, sites] = await Promise.all([
+    // One entry per instance, in the order of the list
     Promise.all(list.map((h) => cloudflareBans(app, h))),
+    Promise.all(list.map((h) => machineAlerts(app, h))),
     // The sites' names come from an admin page
     admin ? Promise.all(list.map((h) => maskedSites(app, h))) : [],
   ]);
   const alerts = [
     ...bans.flatMap((b) => b ?? []),
+    ...machines.flat(),
     ...sites.flat(),
     ...storedAlerts(
       app,

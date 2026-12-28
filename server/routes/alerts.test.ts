@@ -20,8 +20,14 @@ async function start(connector: Partial<Fail2banConnector>) {
   });
   cookie = `bvr_session=${res.cookies.find((c) => c.name === 'bvr_session')?.value}`;
 }
-const read = async (headers: Record<string, string> = { cookie }, url = '/api/hosts/1/alerts') =>
+const readAll = async (headers: Record<string, string> = { cookie }, url = '/api/hosts/1/alerts') =>
   (await app.inject({ method: 'GET', url, headers })).json().result;
+// No geolocation in these tests: its own alert is left out, except where it is the subject
+const read: typeof readAll = async (...args) => {
+  const result = await readAll(...args);
+  const others = result.alerts?.filter((a: AlertRow) => a.kind !== 'geoipMissing');
+  return { ...result, alerts: others };
+};
 const kinds = (alerts: AlertRow[]) => alerts.map((a) => a.kind);
 
 const ban = (ip: string, jail: string) => ({
@@ -44,6 +50,68 @@ const quiet: Partial<Fail2banConnector> = {
 };
 
 describe('alerts', () => {
+  it('tells a firewall that could not be read, in whole or for the tool of a jail', async () => {
+    const dump = { iptables: null, ipset: null, nft: null } as {
+      [tool in 'iptables' | 'ipset' | 'nft']: string | null;
+    };
+    await start({
+      ...quiet,
+      listJails: async () => [
+        {
+          name: 'sshd',
+          currentlyFailed: 0,
+          totalFailed: 0,
+          currentlyBanned: 0,
+          totalBanned: 0,
+          bannedIps: [],
+          fileList: '',
+        },
+      ],
+      jailActions: async () => ['ipset'],
+      actionProperty: async () => 'ipset add f2b-sshd <ip>',
+      firewall: async () => dump,
+    });
+    await checkAll(app);
+    const unread = { kind: 'firewallUnread', level: 'warn', hostId: 1, count: 1, names: ['sshd'], ips: [] };
+    expect((await read()).alerts).toEqual([unread]);
+    // iptables alone does not tell what an ipset holds
+    dump.iptables = '';
+    await checkAll(app);
+    expect((await read()).alerts).toContainEqual(unread);
+    dump.ipset = '';
+    await checkAll(app);
+    expect(kinds((await read()).alerts)).not.toContain('firewallUnread');
+  });
+
+  it('tells what the diagnostics find, and jails enabled but stopped', async () => {
+    await start({
+      ...quiet,
+      listJails: async () => [
+        {
+          name: 'recidive',
+          currentlyFailed: 0,
+          totalFailed: 0,
+          currentlyBanned: 0,
+          totalBanned: 0,
+          bannedIps: [],
+          fileList: '',
+        },
+      ],
+      jailConfigs: async () => [{ name: 'sshd', enabled: true } as never, { name: 'off', enabled: false } as never],
+      machineFacts: async () => ({
+        dbFile: '/f2b.sqlite3',
+        dbPurgeAge: 86_400,
+        logTarget: 'SYSLOG',
+        db: { readable: false, bytes: null, bans: null, oldestBan: null },
+        log: { readable: false, bytes: null },
+        increment: { recidive: true },
+      }),
+    });
+    const { alerts } = await readAll();
+    expect(kinds(alerts)).toEqual(['f2bDatabase', 'historyShort', 'recidiveBlind', 'jailsStopped', 'geoipMissing']);
+    expect(alerts).toContainEqual(expect.objectContaining({ kind: 'jailsStopped', count: 1, names: ['sshd'] }));
+  });
+
   it('says nothing when all is well', async () => {
     await start(quiet);
     expect(await read()).toMatchObject({ alerts: [], unchecked: [] });

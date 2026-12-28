@@ -11,12 +11,12 @@ import { HostPicker } from '../components/HostSwitch.tsx';
 import { NavIcon } from '../components/NavIcon.tsx';
 import { ReauthDialog } from '../components/ReauthDialog.tsx';
 import { Logo } from '../components/ui.tsx';
-import { NAV_GROUPS, navItems } from '../nav.ts';
+import { navGroups, navItems } from '../nav.ts';
 import { type NavBadge, useNavBadges } from '../navBadges.ts';
 import { usePersisted } from '../persisted.ts';
 import { DISMISS_KEY, updatesQuery } from '../updates.ts';
 
-type NavGroupDef = (typeof NAV_GROUPS)[number];
+type NavGroupDef = ReturnType<typeof navGroups>[number];
 
 const FOLDS = ['open', 'shut'] as const;
 const SIZES = ['full', 'rail'] as const;
@@ -72,22 +72,18 @@ const SHUT_AT_FIRST = new Set<string>(['admin', 'help']);
 function NavGroup({
   group,
   rail,
-  isAdmin,
   badges,
 }: {
   group: NavGroupDef;
   rail: boolean;
-  isAdmin: boolean;
   badges: Record<string, NavBadge | undefined>;
 }) {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [fold, setFold] = usePersisted(`bvr.nav.${group.id}`, FOLDS, SHUT_AT_FIRST.has(group.id) ? 'shut' : 'open');
-  const items = group.items.filter((item) => isAdmin || !('adminOnly' in item));
+  const { items } = group;
   // The group of the page on screen stays open, and the rail always shows every icon
   const shut = fold === 'shut' && !rail && !items.some((item) => item.to === path);
-  // A folded group takes the colour of what waits inside
-  const waiting = items.map((item) => badges[item.to]).find(Boolean);
 
   return (
     <div
@@ -101,16 +97,7 @@ function NavGroup({
           className="hidden items-center justify-between rounded-md px-3 py-1 text-xs font-medium text-muted hover:text-text md:flex"
         >
           {t(`nav.groups.${group.id}`)}
-          <span className="flex items-center gap-1.5">
-            {shut && (
-              <span
-                className={`rounded-full px-1.5 text-[11px] leading-[18px] ${waiting ? BADGE_TONE[waiting.tone === 'ok' ? 'warn' : waiting.tone] : 'bg-bg2'}`}
-              >
-                {items.length + (group.id === 'help' ? 1 : 0)}
-              </span>
-            )}
-            <NavIcon name="chevron" size={14} className={`transition-transform ${shut ? '-rotate-90' : ''}`} />
-          </span>
+          <NavIcon name="chevron" size={14} className={`transition-transform ${shut ? '-rotate-90' : ''}`} />
         </button>
       )}
       <div className={`flex gap-1 md:flex-col md:gap-0.5 ${shut ? 'md:hidden' : ''}`}>
@@ -119,7 +106,7 @@ function NavGroup({
             key={item.to}
             to={item.to}
             title={rail ? t(item.label) : undefined}
-            activeOptions={{ exact: true }}
+            activeOptions={{ exact: true, includeSearch: false }}
             className={`${linkClass} relative ${rail ? 'md:justify-center md:px-0' : ''}`}
             activeProps={{ className: 'bg-accent/15 font-medium text-accent' }}
           >
@@ -298,8 +285,8 @@ export function AppLayout() {
           aria-label={t('nav.menu')}
           className={`flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:gap-3 md:overflow-y-auto ${rail ? 'md:px-2' : ''}`}
         >
-          {NAV_GROUPS.filter((group) => isAdmin || !('adminOnly' in group)).map((group) => (
-            <NavGroup key={group.id} group={group} rail={rail} isAdmin={isAdmin} badges={badges} />
+          {navGroups(isAdmin).map((group) => (
+            <NavGroup key={group.id} group={group} rail={rail} badges={badges} />
           ))}
         </nav>
         <UserBlock rail={rail} toggleRail={() => setSize(rail ? 'full' : 'rail')} />

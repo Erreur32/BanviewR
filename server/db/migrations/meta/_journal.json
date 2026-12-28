@@ -211,6 +211,20 @@
       "when": 1797855223080,
       "tag": "0029_tricky_barracuda",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798457105956,
+      "tag": "0030_military_golden_guardian",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798457106932,
+      "tag": "0031_problems_from_actions",
+      "breakpoints": true
     }
   ]
 }

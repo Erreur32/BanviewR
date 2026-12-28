@@ -1,6 +1,6 @@
 # Notifications
 
-**Admin, Notifications** sends new bans and manual actions to a webhook (JSON), Discord, Telegram or an MQTT broker. Each destination can be limited, with its **Filters** button:
+**Admin, Notifications** sends new bans, manual actions and problems (a machine offline for 5 minutes, bans missing from the firewall, a firewall that cannot be read, blind jails, a blocklist or an agent update that fails, Cloudflare), once when they start and once when they end, to a webhook (JSON), Discord, Telegram or an MQTT broker. Each destination can be limited, with its **Filters** button:
 
 - **Jails:** **Every jail** by default, those added later included; untick it to pick some (Check all, Uncheck all).
 - **Hours:** only between two times, in the admin's time zone; the range can cross midnight (22:00 to 07:00). Outside it nothing is sent, and bans stay in the history.

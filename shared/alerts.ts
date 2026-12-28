@@ -15,6 +15,15 @@ const ALERT_KINDS = [
   // Bans missing from the firewall, then its layers not agreeing
   'firewall',
   'firewallAlign',
+  // The firewall, or the tool some jails ban with, could not be read: the two above say nothing then
+  'firewallUnread',
+  // From the diagnostics: fail2ban's database or log, recidive with no log to read, a history shorter
+  // than its growing bans need; then jails enabled in the config and not running
+  'f2bDatabase',
+  'f2bLog',
+  'recidiveBlind',
+  'historyShort',
+  'jailsStopped',
   'blocklist',
   'agentOutdated',
   'agentUpdate',
@@ -25,6 +34,7 @@ const ALERT_KINDS = [
   'cloudflareCapped',
   'notification',
   'geoip',
+  'geoipMissing',
 ] as const;
 export const ALERT_LEVELS = ['danger', 'warn', 'info'] as const;
 

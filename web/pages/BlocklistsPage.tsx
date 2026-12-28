@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearch } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery, useHostWritable } from '../hosts.ts';
+import type { BLOCK_TABS } from '../linkSearch.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { FirewallSets, firewallSetsQuery, SetEntries } from './FirewallSets.tsx';
 import { ManualBlocklist } from './ManualBlocklist.tsx';
@@ -356,7 +358,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
   const [manualOpen, setManualOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<number | null>(null);
   const [addressesOf, setAddressesOf] = useState<BlocklistRow | null>(null);
-  const [view, setView] = useState<'lists' | 'sets'>('lists');
+  const [view, setView] = useState<(typeof BLOCK_TABS)[number]>(useSearch({ from: '/app/blocklists' }).tab ?? 'sets');
   // Without ipset on the machine no list can load: said before anyone tries
   const sets = useQuery(firewallSetsQuery(hostId));
   const noIpset = sets.data?.readable.ipset === false;
@@ -387,8 +389,8 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
       value={view}
       onChange={setView}
       options={[
-        { value: 'lists', label: t('firewallSets.tabLists') },
         { value: 'sets', label: t('firewallSets.tabSets') },
+        { value: 'lists', label: t('firewallSets.tabLists') },
       ]}
     />
   );

@@ -51,7 +51,8 @@ export function useNavBadges(): Record<string, NavBadge | undefined> {
   const issues = firewall.data?.audit.issues.length ?? 0;
   const fresh = bans.data?.bans.some((b) => Date.now() - Date.parse(b.bannedAt) < FRESH_MS) ?? false;
   return {
-    '/addresses': critical ? { tone: 'danger', count: critical } : undefined,
+    // The addresses are a tab of the statistics, which shows the count again
+    '/stats': critical ? { tone: 'danger', count: critical } : undefined,
     '/firewall': issues ? { tone: 'warn', count: issues } : undefined,
     '/live': fresh ? { tone: 'ok' } : undefined,
     '/approvals': waiting ? { tone: 'warn', count: waiting } : undefined,

@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-28
+
+### Added
+
+- **Problems sent to your channels, apart from manual actions:** a new "Problems" switch per channel. It sends a machine offline for 5 minutes, bans missing from the firewall, a firewall that cannot be read, a blocklist or an agent update that fails, once when it starts and once when it ends. Firewall alignment, blind jails, Cloudflare and embedded fail2ban stops moved there too: channels that took manual actions get both.
+- **To check, six more warnings:** fail2ban's database or log not readable, `recidive` with no log to read, a history too short for growing bans, jails enabled but stopped, geolocation not installed.
+
+### Changed
+
+- **Dashboard, easier to read:** jails with nobody banned are greyed, their 0 too, so the busy ones stand out. In the global view each machine is a coloured tag, no longer a `machine/jail` name. The server and machine states only show when something is wrong. Each line of "To check" stays on one line, in full on hover. Key figures are equal tiles, red when serious attacks were seen; the verdict of the day moves to the top, the jails fill the right half of a wide screen, the busiest ahead, and charts take the colour of the theme.
+- **Machine tabs you cannot miss:** with all instances chosen, the jails, blocklists, firewall and configuration pages show each machine as a large tab in its own colour, the one shown filled.
+- **Allow lists, one tab per table:** your own protection, public addresses, local networks, Cloudflare and host names each have their tab, with their count. One line per machine and per address; a search looks in every tab.
+- **Blocklists page opens on the firewall sets:** what really blocks first, the lists next. Without ipset on the machine, it says so and why, no longer "no set" as if all was read.
+- **Jails page without its allow list tab:** the Allow lists page says the same and more; a link leads there.
+- **Menu sorted by subject:** Monitor, Ban, Fail2ban, External services, Administration, Help. Preferences open from your name at the foot of the menu, and the search (Ctrl K) still finds them. A folded group no longer shows a count. "Log" is now "fail2ban log", not to be mistaken for the audit log.
+- **Addresses are a tab of the statistics:** the count of critical ones shows on Statistics and on the tab. Old links to `/addresses` still work. A link under the busiest addresses of the Attackers tab leads there.
+
+### Fixed
+
+- **A firewall BanviewR cannot read no longer looks fine:** the Firewall page said "No issue" in green under its own error. It now names the jails it could not check, and the dashboard warns about it.
+
 ## [0.68.0] - 2026-12-23
 
 ### Added
