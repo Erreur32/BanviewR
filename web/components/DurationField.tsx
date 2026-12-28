@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { inputClass, Picker } from './fields.tsx';
+import { SettingName, SettingRow } from './settings.tsx';
 
 const UNITS = [
   { id: 'm', seconds: 60 },
@@ -15,15 +17,20 @@ function split(seconds: number): { amount: string; unit: Unit } {
   return { amount: String(Math.max(1, Math.round(seconds / 60))), unit: 'm' };
 }
 
-// A number and a unit; bantime also offers "permanent" (-1)
+// One line: its name, then a number and a unit; bantime also offers "permanent" (-1)
 export function DurationField({
   label,
+  name,
+  hint,
   value,
   onChange,
   permanent,
   disabled,
 }: Readonly<{
   label: string;
+  // fail2ban's own name for it
+  name: string;
+  hint?: string;
   value: number;
   onChange: (seconds: number) => void;
   permanent?: boolean;
@@ -34,20 +41,19 @@ export function DurationField({
   const { amount, unit } = split(forever ? 3600 : value);
   const seconds = (a: string, u: Unit) => Math.max(1, Number(a) || 0) * (UNITS.find((x) => x.id === u)?.seconds ?? 60);
   return (
-    <div className="mb-4">
-      <span className="mb-1 block text-sm text-muted">{label}</span>
+    <SettingRow label={<SettingName label={label} name={name} />} hint={hint}>
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="number"
           min={1}
-          className="w-24 rounded-md border border-border bg-bg0 px-2 py-1.5 text-sm"
+          className={`${inputClass} w-24`}
           aria-label={label}
           value={forever ? '' : amount}
           disabled={disabled || forever}
           onChange={(e) => onChange(seconds(e.target.value, unit))}
         />
-        <select
-          className="rounded-md border border-border bg-bg0 px-2 py-1.5 text-sm"
+        <Picker
+          className="w-32"
           aria-label={t('jail.unit')}
           value={unit}
           disabled={disabled || forever}
@@ -58,7 +64,7 @@ export function DurationField({
               {t(`jail.units.${u.id}`)}
             </option>
           ))}
-        </select>
+        </Picker>
         {permanent && (
           <label className="flex items-center gap-1.5 text-sm">
             <input
@@ -71,6 +77,6 @@ export function DurationField({
           </label>
         )}
       </div>
-    </div>
+    </SettingRow>
   );
 }

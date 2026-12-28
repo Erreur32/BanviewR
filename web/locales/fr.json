@@ -11,7 +11,8 @@
     "delete": "Supprimer",
     "confirm": "Confirmer ?",
     "refresh": "Actualiser",
-    "retrying": "Nouvel essai..."
+    "retrying": "Nouvel essai...",
+    "edit": "Modifier"
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -186,20 +187,22 @@
     "sessionRevoked": "Session fermée.",
     "sessionsRevoked": "Toutes vos autres sessions sont fermées.",
     "theme": "Thème",
-    "themeHint": "Couleur dominante de l'interface, retenue dans ce navigateur. Le rouge (ban), l'orange (alerte) et le vert (OK) gardent leur sens dans tous les thèmes.",
+    "themeHint": "Couleur dominante de l'interface, retenue dans ce navigateur.",
     "themes": {
       "blue": "Bleu acier",
       "indigo": "Indigo",
       "teal": "Sarcelle",
       "graphite": "Graphite (gris)"
     },
-    "closedNotes": "Réafficher les notes fermées",
-    "closedNotesHint": "Les notes fermées avec leur croix (confidentialité, conseils) restent fermées dans ce navigateur.",
+    "closedNotes": "Notes fermées",
+    "closedNotesHint": "Confidentialité, conseils : celles fermées avec leur croix dans ce navigateur.",
     "closedNotesShown_one": "{{count}} note réaffichée",
     "closedNotesShown_other": "{{count}} notes réaffichées",
     "security": "Sécurité",
-    "displayCard": "Langue, couleurs et heure",
-    "closedNotesShow": "Tout réafficher"
+    "closedNotesShow": "Tout réafficher",
+    "passwordShow": "Afficher le mot de passe",
+    "passwordHide": "Masquer le mot de passe",
+    "passwordChange": "Changer"
   },
   "users": {
     "title": "Utilisateurs",
@@ -230,7 +233,15 @@
     "totpResetButton": "Retirer la 2FA",
     "totpResetHint": "Téléphone et codes de secours perdus : la personne se connecte avec son mot de passe seul et réactive la double authentification.",
     "totpReset": "Double authentification retirée pour {{username}}.",
-    "addButton": "+ Nouvel utilisateur"
+    "addButton": "+ Nouvel utilisateur",
+    "account": "Le compte",
+    "firstPassword": "Premier mot de passe",
+    "firstPasswordHint": "10 caractères minimum. À changer par la personne à sa première connexion.",
+    "roleHint": {
+      "viewer": "Consulte tout, ne change rien.",
+      "operator": "Bannit, débannit et pilote les jails.",
+      "admin": "Pilote fail2ban et gère l'application, comptes compris."
+    }
   },
   "tokens": {
     "title": "Jetons d'API",
@@ -242,15 +253,13 @@
     "expiresInDays": "Expire dans (jours)",
     "expiresHint": "Laisser vide pour un jeton sans expiration (déconseillé).",
     "scopes": "Portées",
-    "scopesHint": "admin inclut write, write inclut read.",
     "scope": {
-      "read": "read (lecture)",
-      "write": "write (actions fail2ban)",
-      "admin": "admin (tout)"
+      "read": "Lecture (read)",
+      "write": "Actions (write)",
+      "admin": "Tout (admin)"
     },
-    "instancesHint": "Décochez « Toutes les instances » pour limiter le jeton à certaines ; aucune cochée : toutes.",
+    "instancesHint": "Toutes : celles ajoutées plus tard y entrent aussi. Choisir : au moins une, la liste ne grandit pas toute seule.",
     "instances": "Instances",
-    "allInstances": "Toutes",
     "statusLabel": "État",
     "status": {
       "active": "Actif",
@@ -276,17 +285,21 @@
     "mcpOnly": "Une IA, par MCP seulement",
     "mcpOnlyHint": "Conseillé pour une IA : le jeton est refusé par l'API REST, un changement ne peut donc pas éviter la validation par un appel direct. Laissez décoché pour un script.",
     "mcpOnlyBadge": "MCP seulement",
-    "mcpChanges": "Changements par MCP",
     "mcpDirect": "Exécuter sans validation",
     "mcpDirectHint": "Décoché (conseillé) : chaque ban, déban ou action sur une jail demandé par une IA attend qu'une personne l'accepte dans « À valider ». Cochez seulement pour un script de confiance.",
     "mcpDirectBadge": "MCP sans validation",
     "copyNow": "Jeton {{name}} créé : copiez-le maintenant, il ne sera plus affiché.",
     "addButton": "+ Nouveau jeton",
-    "everyInstance": "Toutes les instances (y compris celles ajoutées plus tard)",
     "allAndFuture": "Toutes, y compris les futures",
     "followsHint": "Ce jeton suit toutes les instances : celles ajoutées plus tard (nouvel agent) y ont accès sans rien refaire.",
     "fixedInstances": "Liste fixe",
-    "fixedHint": "Ce jeton ne voit que ces instances. Une instance ajoutée plus tard n’y entre pas : créer un nouveau jeton pour l’inclure."
+    "fixedHint": "Ce jeton ne voit que ces instances. Une instance ajoutée plus tard n’y entre pas : créer un nouveau jeton pour l’inclure.",
+    "token": "Le jeton",
+    "scopeHint": {
+      "read": "Consulte, ne change rien.",
+      "write": "Lecture, plus bans et jails.",
+      "admin": "Actions, plus les réglages, sur toutes les instances."
+    }
   },
   "audit": {
     "title": "Journal d'audit",
@@ -329,11 +342,9 @@
       "mount": "Le dossier du socket fail2ban de l'hôte a été remplacé depuis le démarrage du conteneur, signe d'un fail2ban sur l'hôte : BanviewR le traite comme tel. Redémarrez le conteneur pour vérifier à nouveau.",
       "process": "Un processus fail2ban-server tourne : BanviewR utilise le fail2ban de l'hôte.",
       "service": "Le service fail2ban est installé : BanviewR utilise le fail2ban de l'hôte.",
-      "none": "Aucun fail2ban trouvé au démarrage du serveur : le fail2ban embarqué peut être démarré ci-dessous."
+      "none": "Aucun fail2ban trouvé au démarrage du serveur : le fail2ban embarqué peut être démarré depuis cette page."
     },
     "name": "Nom",
-    "status": "État",
-    "paths": "Socket et base",
     "reachable": "Connecté, fail2ban {{version}}",
     "error": {
       "UNREACHABLE": "Injoignable (accès au socket refusé ou fail2ban arrêté)",
@@ -414,17 +425,12 @@
       "done": "C'est fait",
       "pending": "En attente de l'agent",
       "waiting": "En attente de {{name}} : lancez la commande ou le fichier sur la machine. Cette fenêtre le voit arriver toute seule.",
-      "details": "Agent v{{version}}, lecture seule (AGENT_WRITE=true sur sa machine autorise bans et actions sur les jails)",
-      "detailsWrite": "Agent v{{version}}, changements autorisés (AGENT_WRITE=true) : bans et actions sur les jails",
-      "online": "En ligne",
       "lastSeen": "Vu le {{time}}",
       "codeUntil": "Code valable jusqu'à {{time}}",
       "newCode": "Réinstaller l'agent",
       "way": "Comment il tourne sur cette machine",
       "binaryStep1": "Sur la machine qui a fail2ban, lancez cette commande en root.",
       "binaryNote": "La commande télécharge l'installateur et l'agent de la version de ce serveur depuis les releases GitHub du projet, vérifie l'agent avec le fichier de sommes de contrôle de la release, puis l'installe en service systemd (banviewr-agent), lancé par root avec une vue restreinte du système. Linux amd64 ou arm64 avec systemd et glibc 2.28 ou plus récente. Rien ne se met à jour tout seul ensuite.",
-      "copyCommand": "Copier la commande",
-      "copiedCommand": "Commande copiée.",
       "runtime": {
         "container": "Tourne dans Docker (chaque dossier de logs des jails doit être monté ; le binaire est recommandé)",
         "binary": "Tourne sans Docker (systemd)"
@@ -461,7 +467,7 @@
           "autoUpdate": "mise à jour automatique"
         },
         "autoUpdate": "Mise à jour automatique",
-        "autoUpdateHint": "Le serveur central met l'agent à sa propre version : l'agent télécharge lui-même cette version depuis les releases GitHub du projet et vérifie sa signature. Le serveur central ne choisit que le numéro de version, jamais le code. L'interrupteur de sa ligne, page Instances, s'allume tout seul dès que l'agent se connecte ; vous pourrez l'y couper.",
+        "autoUpdateHint": "Le serveur central met l'agent à sa propre version : l'agent télécharge lui-même cette version depuis les releases GitHub du projet et vérifie sa signature. Le serveur central ne choisit que le numéro de version, jamais le code. L'interrupteur de sa carte, page Instances, s'allume tout seul dès que l'agent se connecte ; vous pourrez l'y couper.",
         "configReadHint": "Fichiers et réglages des jails, secrets masqués avant de quitter la machine. Sert à la page Configuration, aux Modèles de config et à la page Firewall (programmes, banaction). Sans lui, ces pages ne voient pas cette machine.",
         "configWriteHint": "Éditeur de config, nouvelle jail, réglages des jails gardés au rechargement, envoi des modèles de config. Demande le premier droit.",
         "preset": {
@@ -518,19 +524,7 @@
       },
       "short": {
         "version": "agent {{version}}",
-        "binary": "binaire",
-        "container": "Docker",
-        "write": "écriture",
-        "readOnly": "lecture seule",
-        "online": "en ligne",
-        "offline": "hors ligne",
-        "auto": {
-          "on": "MAJ auto",
-          "off": "MAJ auto coupée",
-          "offThere": "MAJ auto non permise",
-          "notAllowed": "MAJ auto non permise"
-        },
-        "outdated": "à passer en {{version}}"
+        "offline": "hors ligne"
       },
       "central": {
         "domain": "Domaine (HTTPS)",
@@ -549,11 +543,24 @@
       "copyShort": "Copier",
       "synced": "✓ {{name}} est relié (agent {{version}}) : inscrit, connecté, ses jails remontent. Vous pouvez fermer cette fenêtre.",
       "syncedToast": "Agent {{name}} relié et connecté.",
-      "expired": "Code expiré sans que {{name}} se soit relié : générez un nouveau code depuis sa ligne."
+      "expired": "Code expiré sans que {{name}} se soit relié : générez un nouveau code depuis sa carte.",
+      "command": "Commande à lancer sur sa machine",
+      "chosen": "Installation choisie",
+      "machine": "La machine",
+      "runs": "Fonctionnement",
+      "allowed": "Droits",
+      "behind": "Plus ancien que ce serveur : à passer en {{version}} avec « Mettre à jour maintenant ».",
+      "notYet": "En attente de {{name}} : l'agent ne s'est pas encore connecté."
     },
     "codeCopyNow": "Code d'enrôlement de {{name}} créé : copiez-le maintenant, il expire dans 15 minutes.",
     "newButton": "+ Nouvelle instance",
-    "agentButton": "+ Ajouter un agent"
+    "agentButton": "+ Ajouter un agent",
+    "primary": "principale",
+    "tabs": {
+      "machines": "Machines",
+      "local": "Fail2ban de ce serveur",
+      "trial": "essai à confirmer"
+    }
   },
   "jails": {
     "title": "Jails",
@@ -841,8 +848,7 @@
     "targetHint": {
       "generic": "Reçoit un POST JSON (event, instance, bans ou action). Ex. n8n, Home Assistant, ntfy.",
       "discord": "URL du webhook du salon (Paramètres du salon, Intégrations, Webhooks).",
-      "telegram": "Donné par @BotFather. Le bot doit être membre du chat.",
-      "mqtt": "Publie le même JSON que le webhook (MQTT 3.1.1)."
+      "telegram": "Donné par @BotFather. Le bot doit être membre du chat."
     },
     "onBans": "Nouveaux bans",
     "onActions": "Actions manuelles (ban, déban, jails) et demandes à valider",
@@ -854,7 +860,7 @@
     "create": "Créer",
     "created": "Notification {{name}} créée.",
     "destination": "Destination",
-    "events": "Événements",
+    "events": "Ce qui est envoyé",
     "lastSend": "Dernier envoi",
     "neverSent": "jamais envoyé",
     "sentOk": "envoyé",
@@ -877,11 +883,13 @@
       "allJails": "tous les jails",
       "always": "à toute heure",
       "between": "de {{from}} à {{to}} ({{tz}})",
-      "edit": "Filtres",
-      "title": "Filtres de {{name}}",
-      "everyJail": "Toutes les jails (y compris celles ajoutées plus tard)",
+      "edit": "Réglages",
+      "title": "Réglages de {{name}}",
+      "everyJail": "Toutes, y compris celles ajoutées plus tard.",
       "checkAll": "Tout cocher",
-      "checkNone": "Tout décocher"
+      "checkNone": "Tout décocher",
+      "all": "Toutes",
+      "choose": "Choisir"
     },
     "signing": {
       "sign": "Signer les envois (HMAC)",
@@ -906,7 +914,7 @@
     },
     "mqtt": {
       "host": "Broker",
-      "hostHint": "Nom ou adresse du broker (ex. 192.168.32.200 pour Mosquitto de Home Assistant).",
+      "hostHint": "Nom ou adresse du broker (ex. 192.168.1.10 pour Mosquitto de Home Assistant).",
       "port": "Port",
       "tls": "TLS (mqtts)",
       "username": "Utilisateur",
@@ -930,11 +938,16 @@
       "ca": "Certificat de l’autorité (PEM)",
       "caHint": "Le contenu du fichier ca.crt du broker, de -----BEGIN CERTIFICATE----- à -----END CERTIFICATE-----.",
       "insecureWarning": "Sans vérification, quelqu'un sur le trajet peut se faire passer pour le broker et lire les identifiants : à réserver au réseau local.",
-      "showOptions": "Options MQTT…"
+      "tlsHint": "Connexion chiffrée : le port passe à 8883.",
+      "current": "Réglages actuels"
     },
     "testDraft": "Tester",
     "testing": "Test…",
-    "draftTestSent": "Message de test envoyé : la destination répond. Rien n’est enregistré tant que vous ne créez pas."
+    "draftTestSent": "Message de test envoyé : la destination répond. Rien n’est enregistré tant que vous ne créez pas.",
+    "when": "Quelles jails, à quelles heures",
+    "onBansHint": "Regroupés en un message par minute.",
+    "sentFailed": "échec",
+    "switch": "Envoyer à {{name}}"
   },
   "firewall": {
     "title": "Audit du firewall",
@@ -1359,7 +1372,8 @@
     "newCodes": "Nouveaux codes de secours",
     "disable": "Désactiver",
     "disableConfirm": "Confirmer la désactivation",
-    "disabled": "Double authentification désactivée."
+    "disabled": "Double authentification désactivée.",
+    "manage": "Gérer"
   },
   "approvals": {
     "title": "À valider",
@@ -1463,7 +1477,7 @@
     "incrementTitle": "Ban progressif et DNS",
     "increment": "Bannir plus longtemps une adresse qui revient (bantime.increment)",
     "incrementHint": "Chaque nouveau ban de la même adresse dure plus longtemps : bantime × facteur à chaque retour, jusqu'à la durée maximale.",
-    "factorHint": "Multiplicateur par retour : 2 double la durée à chaque fois.",
+    "factorHint": "2 double la durée à chaque retour.",
     "maxtimeNone": "Aucune durée maximale aujourd'hui : en choisir une la fixe.",
     "usednsHint": "Que faire d'un nom d'hôte trouvé dans le journal à la place d'une adresse.",
     "usedns": {
@@ -1474,7 +1488,15 @@
     },
     "sourceTitle": "Filtre, journal et ports",
     "sourceHint": "Écrit dans jail.d/zz-banviewr.local, testé par fail2ban puis rechargé : un changement refusé remet le fichier comme avant.",
-    "sourceSaved": "Jail rechargée avec ses nouveaux réglages."
+    "sourceSaved": "Jail rechargée avec ses nouveaux réglages.",
+    "maxretry": "Essais permis",
+    "maxretryHint": "Nombre d'échecs qui déclenche le ban.",
+    "findtime": "Période surveillée",
+    "findtimeHint": "Les échecs sont comptés sur cette durée.",
+    "bantime": "Durée du ban",
+    "bantimeHint": "Temps pendant lequel l'adresse reste bloquée.",
+    "factor": "Multiplicateur",
+    "maxtime": "Durée maximale"
   },
   "filterTest": {
     "title": "Tester le filtre",
@@ -1940,7 +1962,6 @@
     "editTitle": "Modifier {{name}}",
     "start": "Démarrer",
     "started": "{{name}} démarrée",
-    "pause": "Mettre en pause",
     "paused": "{{name}} en pause",
     "pausedText": "En pause : rien de nouveau n'est envoyé, les adresses déjà envoyées restent bloquées chez Cloudflare jusqu'à la fin de leur ban.",
     "off": "arrêtée",
@@ -2068,7 +2089,14 @@
       "other_one": "{{count}} autre jail (SSH, mail…)",
       "other_other": "{{count}} autres jails (SSH, mail…)",
       "otherHint": "Cloudflare ne voit pas ces services : votre pare-feu les protège déjà. Les cocher bloque seulement ces adresses sur vos sites, et remplit la limite de 10 000 entrées."
-    }
+    },
+    "connection": "Connexion",
+    "atOnce": "Actions immédiates, sans Enregistrer",
+    "sending": "Envoyer les bans",
+    "sendingHint": "Arrêté : rien de nouveau n'est envoyé, les adresses déjà bloquées le restent jusqu'à la fin de leur ban.",
+    "tokenKept": "Enregistré, jamais réaffiché.",
+    "removeTitle": "Supprimer la connexion",
+    "removeHint": "Débloque chez Cloudflare les adresses envoyées par BanviewR."
   },
   "siteChecks": {
     "tab": {

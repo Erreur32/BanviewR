@@ -5,7 +5,9 @@ import type { Role, UserRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../../auth.ts';
 import { Avatar } from '../../components/Avatar.tsx';
+import { ChoiceTiles, Picker } from '../../components/fields.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
+import { SettingFields, SettingsCard } from '../../components/settings.tsx';
 import {
   Badge,
   Button,
@@ -14,7 +16,6 @@ import {
   Intro,
   Modal,
   PageTitle,
-  SelectField,
   Table,
   TextField,
 } from '../../components/ui.tsx';
@@ -55,33 +56,41 @@ function CreateUserForm({ onDone }: Readonly<{ onDone: () => void }>) {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="space-y-5">
       <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
-      <div className="grid gap-x-4 sm:grid-cols-2">
-        <TextField
-          label={t('auth.username')}
-          hint={t('auth.usernameHint')}
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          autoComplete="off"
-          required
-        />
-        <TextField
-          label={t('auth.password')}
-          hint={t('auth.passwordHint')}
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="new-password"
-          minLength={10}
-          required
-        />
-      </div>
-      <SelectField label={t('users.role')} value={role} onChange={(e) => setRole(e.target.value as Role)}>
-        <RoleOptions />
-      </SelectField>
+      <SettingsCard title={t('users.account')}>
+        <SettingFields>
+          <div className="grid gap-x-5 sm:grid-cols-2">
+            <TextField
+              label={t('auth.username')}
+              hint={t('auth.usernameHint')}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="off"
+              required
+            />
+            <TextField
+              label={t('users.firstPassword')}
+              hint={t('users.firstPasswordHint')}
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={10}
+              required
+            />
+          </div>
+        </SettingFields>
+      </SettingsCard>
+      <ChoiceTiles
+        legend={t('users.role')}
+        className="sm:grid-cols-3"
+        value={role}
+        onChange={setRole}
+        options={ROLES.map((r) => ({ value: r, label: t(`roles.${r}`), hint: t(`users.roleHint.${r}`) }))}
+      />
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onDone}>
+        <Button variant="secondary" onClick={onDone}>
           {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={create.isPending}>
@@ -188,7 +197,7 @@ function UserRowView({ user, isSelf }: { user: UserRow; isSelf: boolean }) {
       <tr>
         <td className="font-medium">
           <span className="inline-flex items-center gap-2">
-            <Avatar user={user} size={24} />
+            <Avatar user={user} size={32} />
             {user.username} {isSelf && <Badge tone="accent">{t('users.you')}</Badge>}
             {user.disabledAt && <Badge tone="danger">{t('users.disabled')}</Badge>}
             {user.mustChangePassword && !user.disabledAt && <Badge>{t('users.mustChange')}</Badge>}
@@ -199,15 +208,15 @@ function UserRowView({ user, isSelf }: { user: UserRow; isSelf: boolean }) {
           {isSelf ? (
             <Badge>{t(`roles.${user.role}`)}</Badge>
           ) : (
-            <select
+            <Picker
               aria-label={t('users.role')}
               value={user.role}
               disabled={changeRole.isPending}
               onChange={(e) => changeRole.mutate(e.target.value as Role)}
-              className="rounded-md border border-border bg-bg0 px-2 py-1 text-sm"
+              className="w-44"
             >
               <RoleOptions />
-            </select>
+            </Picker>
           )}
         </td>
         <td className="whitespace-nowrap text-muted">{formatDate(user.createdAt)}</td>
@@ -298,7 +307,7 @@ export function UsersPage() {
           ))}
         </Table>
       )}
-      <Modal open={creating} title={t('users.createTitle')} onClose={() => setCreating(false)}>
+      <Modal open={creating} title={t('users.createTitle')} size="lg" onClose={() => setCreating(false)}>
         {creating && <CreateUserForm onDone={() => setCreating(false)} />}
       </Modal>
     </div>

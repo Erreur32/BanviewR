@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SessionRow, UserInfo } from '../../shared/auth.ts';
 import { describeAgent } from '../agent.ts';
@@ -7,8 +7,10 @@ import { ApiError, api } from '../api.ts';
 import { authStatusQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { squarePicture } from '../avatar.ts';
 import { Avatar } from '../components/Avatar.tsx';
+import { PasswordField, Picker } from '../components/fields.tsx';
 import { NavIcon } from '../components/NavIcon.tsx';
-import { TwoFactorCard } from '../components/TwoFactorCard.tsx';
+import { SettingRow, SettingsCard } from '../components/settings.tsx';
+import { TwoFactorRow } from '../components/TwoFactorCard.tsx';
 import {
   Badge,
   Button,
@@ -17,10 +19,11 @@ import {
   ConfirmButton,
   ErrorText,
   Intro,
+  Modal,
+  Notice,
   PageTitle,
-  SelectField,
+  Segmented,
   Table,
-  TextField,
 } from '../components/ui.tsx';
 import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
@@ -41,7 +44,7 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-// Four cards with swatches, applied at once and remembered in this browser
+// Four tiles with swatches, applied at once and remembered in this browser
 function ThemePicker() {
   const { t } = useTranslation();
   const [theme, pick] = useState<Theme>(storedTheme);
@@ -50,112 +53,92 @@ function ThemePicker() {
     setTheme(next);
   };
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">{t('prefs.theme')}</legend>
-      <p className="text-xs text-muted">{t('prefs.themeHint')}</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {THEMES.map((option) => (
-          <label
-            key={option}
-            className={`flex cursor-pointer flex-col gap-2 rounded-md border p-3 has-[:focus-visible]:outline ${option === theme ? 'border-accent bg-accent/10' : 'border-border hover:bg-bg2'}`}
+    <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <legend className="sr-only">{t('prefs.theme')}</legend>
+      {THEMES.map((option) => (
+        <label
+          key={option}
+          className={`cursor-pointer overflow-hidden rounded-lg border-2 transition-colors has-[:focus-visible]:outline ${option === theme ? 'border-accent' : 'border-border hover:border-muted/60'}`}
+        >
+          <input
+            type="radio"
+            name="theme"
+            value={option}
+            checked={option === theme}
+            onChange={() => choose(option)}
+            className="sr-only"
+          />
+          <span className="flex h-9" aria-hidden="true">
+            {THEME_SWATCHES[option].map((color) => (
+              <span key={color} className="flex-1" style={{ background: color }} />
+            ))}
+          </span>
+          <span
+            className={`block truncate px-2 py-1.5 text-center text-xs ${option === theme ? 'bg-accent/15 font-semibold text-text' : 'text-muted'}`}
           >
-            <span className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="theme"
-                value={option}
-                checked={option === theme}
-                onChange={() => choose(option)}
-              />
-              {t(`prefs.themes.${option}`)}
-            </span>
-            <span className="flex gap-1" aria-hidden="true">
-              {THEME_SWATCHES[option].map((color) => (
-                <span
-                  key={color}
-                  className="h-4 flex-1 rounded-sm border border-border"
-                  style={{ background: color }}
-                />
-              ))}
-            </span>
-          </label>
-        ))}
-      </div>
+            {t(`prefs.themes.${option}`)}
+          </span>
+        </label>
+      ))}
     </fieldset>
   );
 }
 
+// Every choice applies at once: no button to look for
 function DisplayCard() {
   const { t, i18n } = useTranslation();
   const user = useCurrentUser();
   const queryClient = useQueryClient();
-  const [timezone, setTimezone] = useState(user.timezone);
+  const zoneId = useId();
   const zones = useMemo(() => Intl.supportedValuesOf('timeZone'), []);
   const now = useNow(1000);
-
   const save = useMutation({
-    mutationFn: () => api.patch<{ user: UserInfo }>('/auth/preferences', { timezone }),
+    mutationFn: (timezone: string) => api.patch<{ user: UserInfo }>('/auth/preferences', { timezone }),
     onSuccess: ({ user: updated }) => {
       queryClient.setQueryData(authStatusQuery.queryKey, (old) => old && { ...old, user: updated });
       notify('success', t('prefs.saved'));
     },
+    onError: (err) => notify('error', errorText(t, err)),
   });
+  // Refused: the list goes back to the zone still in use
+  const timezone = save.isPending ? save.variables : user.timezone;
 
   return (
-    <Card title={t('prefs.displayCard')}>
-      <SelectField
-        label={t('prefs.language')}
-        value={i18n.language}
-        onChange={(e) => setLanguage(e.target.value as (typeof LANGUAGES)[number])}
-      >
-        {LANGUAGES.map((lang) => (
-          <option key={lang} value={lang}>
-            {LANGUAGE_NAMES[lang]}
-          </option>
-        ))}
-      </SelectField>
-
-      <div className="mb-4">
+    <SettingsCard>
+      <SettingRow label={t('prefs.language')}>
+        <Segmented
+          label={t('prefs.language')}
+          options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))}
+          value={i18n.language as (typeof LANGUAGES)[number]}
+          onChange={setLanguage}
+        />
+      </SettingRow>
+      <SettingRow label={t('prefs.theme')} hint={t('prefs.themeHint')} stacked>
         <ThemePicker />
-      </div>
-
-      <SelectField
+      </SettingRow>
+      <SettingRow
         label={t('prefs.timezone')}
         hint={t('prefs.timezonePreview', { time: formatDateTime(now.toISOString(), timezone, i18n.language) })}
-        value={timezone}
-        onChange={(e) => setTimezone(e.target.value)}
+        htmlFor={zoneId}
       >
-        <option value="browser">{t('prefs.timezoneBrowser', { zone: browserTimeZone() })}</option>
-        {zones.map((zone) => (
-          <option key={zone} value={zone}>
-            {zone}
-          </option>
-        ))}
-      </SelectField>
-
-      <ErrorText>{save.error && errorText(t, save.error)}</ErrorText>
-      <Button onClick={() => save.mutate()} disabled={save.isPending || timezone === user.timezone}>
-        {t('common.save')}
-      </Button>
-    </Card>
-  );
-}
-
-// Notes closed with their cross, brought back
-function NotesCard() {
-  const { t } = useTranslation();
-  return (
-    <Card title={t('prefs.closedNotes')}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 text-sm text-muted">{t('prefs.closedNotesHint')}</p>
+        <Picker id={zoneId} value={timezone} disabled={save.isPending} onChange={(e) => save.mutate(e.target.value)}>
+          <option value="browser">{t('prefs.timezoneBrowser', { zone: browserTimeZone() })}</option>
+          {zones.map((zone) => (
+            <option key={zone} value={zone}>
+              {zone}
+            </option>
+          ))}
+        </Picker>
+      </SettingRow>
+      <SettingRow label={t('prefs.closedNotes')} hint={t('prefs.closedNotesHint')}>
         <Button
           variant="secondary"
           onClick={() => notify('success', t('prefs.closedNotesShown', { count: showClosedNotices() }))}
         >
           {t('prefs.closedNotesShow')}
         </Button>
-      </div>
-    </Card>
+      </SettingRow>
+    </SettingsCard>
   );
 }
 
@@ -250,15 +233,15 @@ function ProfileCard() {
   );
 }
 
-// Also the whole page when an admin chose the password (onDone then opens the app)
-export function PasswordCard({ onDone }: { onDone?: () => void }) {
+// Also the whole page when an admin chose the password: tokens are not offered there
+export function PasswordForm({ onDone, forced = false }: Readonly<{ onDone: () => void; forced?: boolean }>) {
   const { t } = useTranslation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [mismatch, setMismatch] = useState(false);
-  // Only admins create API tokens; not offered on the forced first change
-  const offerTokens = useCurrentUser().role === 'admin' && !onDone;
+  // Only admins create API tokens
+  const offerTokens = useCurrentUser().role === 'admin' && !forced;
   const [revokeTokens, setRevokeTokens] = useState(false);
 
   const change = useMutation({
@@ -269,13 +252,9 @@ export function PasswordCard({ onDone }: { onDone?: () => void }) {
         revokeTokens: offerTokens && revokeTokens,
       }),
     onSuccess: ({ revokedTokens }) => {
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirm('');
-      setRevokeTokens(false);
       notify('success', t('prefs.passwordChanged'));
       if (revokedTokens > 0) notify('warning', t('prefs.tokensRevoked', { count: revokedTokens }));
-      onDone?.();
+      onDone();
     },
   });
 
@@ -285,57 +264,64 @@ export function PasswordCard({ onDone }: { onDone?: () => void }) {
     if (newPassword === confirm) change.mutate();
   }
 
-  const form = (
-    <form onSubmit={submit}>
-      <ErrorText>{mismatch ? t('auth.passwordMismatch') : change.error && errorText(t, change.error)}</ErrorText>
-      <TextField
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {change.error && <Notice tone="danger">{errorText(t, change.error)}</Notice>}
+      <PasswordField
         label={t('prefs.currentPassword')}
-        type="password"
         value={currentPassword}
         onChange={(e) => setCurrentPassword(e.target.value)}
         autoComplete="current-password"
         required
       />
-      <TextField
+      <PasswordField
         label={t('prefs.newPassword')}
         hint={t('auth.passwordHint')}
-        type="password"
         value={newPassword}
         onChange={(e) => setNewPassword(e.target.value)}
         autoComplete="new-password"
         minLength={10}
         required
       />
-      <TextField
+      <PasswordField
         label={t('auth.passwordConfirm')}
-        type="password"
+        error={mismatch && newPassword !== confirm ? t('auth.passwordMismatch') : undefined}
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
         autoComplete="new-password"
         required
       />
       {offerTokens && (
-        <div className="mb-4">
+        <div className="rounded-lg border border-border bg-bg0 p-3">
           <CheckboxField
             label={t('prefs.revokeTokens')}
             checked={revokeTokens}
             onChange={(e) => setRevokeTokens(e.target.checked)}
           />
-          <p className="mt-1 text-xs text-muted">{t('prefs.revokeTokensHint')}</p>
+          <p className="mt-1.5 text-muted text-xs">{t('prefs.revokeTokensHint')}</p>
         </div>
       )}
-      <Button type="submit" disabled={change.isPending}>
-        {t('prefs.passwordSubmit')}
-      </Button>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={change.isPending}>
+          {t('prefs.passwordSubmit')}
+        </Button>
+      </div>
     </form>
   );
-  // On the forced change page the surrounding shell is the card already
-  if (onDone) return form;
+}
+
+function PasswordRow() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <Card title={t('prefs.passwordTitle')}>
-      <Intro className="mb-4">{t('prefs.passwordIntro')}</Intro>
-      {form}
-    </Card>
+    <SettingRow label={t('prefs.passwordTitle')} hint={<Intro className="text-xs">{t('prefs.passwordIntro')}</Intro>}>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {t('prefs.passwordChange')}
+      </Button>
+      <Modal open={open} title={t('prefs.passwordSubmit')} onClose={() => setOpen(false)}>
+        <PasswordForm onDone={() => setOpen(false)} />
+      </Modal>
+    </SettingRow>
   );
 }
 
@@ -429,11 +415,12 @@ export function PreferencesPage() {
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Section title={t('prefs.display')}>
           <DisplayCard />
-          <NotesCard />
         </Section>
         <Section title={t('prefs.security')}>
-          <TwoFactorCard />
-          <PasswordCard />
+          <SettingsCard>
+            <PasswordRow />
+            <TwoFactorRow />
+          </SettingsCard>
         </Section>
       </div>
       <SessionsCard />

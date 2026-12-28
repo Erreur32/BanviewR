@@ -5,29 +5,13 @@ import type { CloudflareSources } from '../../../shared/cloudflare.ts';
 import type { JailRow } from '../../../shared/fail2ban.ts';
 import { api } from '../../api.ts';
 import { type JailKind, jailKind } from '../../cloudflareJails.ts';
+import { ChipToggle } from '../../components/fields.tsx';
 import { MachineTabs, useHost } from '../../components/HostSwitch.tsx';
 import { Badge, Button } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 
-// One jail to tick: a pill with its running bans, ticked = accent
-function JailPill({
-  jail,
-  banned,
-  checked,
-  onChange,
-}: Readonly<{ jail: string; banned: number | undefined; checked: boolean; onChange: (on: boolean) => void }>) {
-  return (
-    <label
-      className={`flex cursor-pointer select-none items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors ${
-        checked ? 'border-accent bg-accent/15 text-text' : 'border-border bg-bg0 text-muted hover:border-accent/60'
-      }`}
-    >
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="font-mono">{jail}</span>
-      {banned !== undefined && <span className="text-xs tabular-nums text-muted">{banned}</span>}
-    </label>
-  );
-}
+// The connection on one side, its jails on the other, wider
+export const FORM_GRID = 'grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]';
 
 const KIND_ORDER: JailKind[] = ['web', 'repeat', 'other'];
 
@@ -49,12 +33,16 @@ function JailGroup({
   const pills = (
     <div className="flex flex-wrap gap-2">
       {names.map((jail) => (
-        <JailPill
+        <ChipToggle
           key={jail}
-          jail={jail}
-          banned={known.get(jail)?.currentlyBanned}
+          label={
+            <>
+              <span className="font-mono">{jail}</span>
+              <span className="tabular-nums opacity-70">{known.get(jail)?.currentlyBanned}</span>
+            </>
+          }
           checked={ticked.includes(jail)}
-          onChange={(on) => onToggle(jail, on)}
+          onChange={(e) => onToggle(jail, e.target.checked)}
         />
       ))}
     </div>
@@ -133,9 +121,9 @@ export function SourcesField({
     groups[0];
 
   return (
-    <fieldset className="mb-4 space-y-3">
+    <fieldset className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <legend className="font-medium text-sm">{t('cloudflare.sources')}</legend>
+        <legend className="font-semibold text-sm">{t('cloudflare.sources')}</legend>
         <Button size="sm" variant="secondary" onClick={() => onChange(advised())}>
           {t('cloudflare.pickAdvised')}
         </Button>
@@ -149,7 +137,7 @@ export function SourcesField({
         />
       )}
       {shown && (
-        <div className="max-h-96 space-y-4 overflow-y-auto rounded-lg border border-border bg-bg0 p-4">
+        <div className="max-h-[55vh] space-y-5 overflow-y-auto rounded-xl border border-border bg-bg1 p-5">
           {shown.error && <p className="text-xs text-danger">{errorText(t, shown.error)}</p>}
           {KIND_ORDER.filter((kind) => shown.byKind[kind].length > 0).map((kind) => (
             <JailGroup

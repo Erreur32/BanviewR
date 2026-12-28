@@ -6,6 +6,7 @@ import type { AllowCompare, AllowYou } from '../../shared/allowlist.ts';
 import { type AllowEntry, groupEntries } from '../allowGroups.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
+import { inputClass } from '../components/fields.tsx';
 import { HostTag } from '../components/HostTag.tsx';
 import { Flag } from '../components/IpOrigin.tsx';
 import { ProviderIcon } from '../components/ProviderIcon.tsx';
@@ -242,7 +243,7 @@ export function AllowlistPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('allowlist.search')}
             aria-label={t('allowlist.search')}
-            className="w-full max-w-sm rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+            className={`${inputClass} block w-full max-w-sm`}
           />
           <AllowTabs data={data} search={search} onEdit={canEdit ? setDraft : null} />
           <Modal

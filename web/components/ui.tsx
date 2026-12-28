@@ -1,15 +1,12 @@
-import type {
-  ButtonHTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
-} from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDismissed } from '../persisted.ts';
 import { boldParts, sentences } from '../sentences.ts';
+import { SelectField, TextAreaField, TextField } from './fields.tsx';
 import { type IconName, NavIcon } from './NavIcon.tsx';
+
+export { SelectField, TextAreaField, TextField };
 
 export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
   return (
@@ -304,58 +301,8 @@ export function CheckboxField({ label, ...props }: { label: string } & InputHTML
   );
 }
 
-const fieldClass =
-  'w-full rounded-md border border-border bg-bg0 px-3 py-2 text-sm text-text outline-none focus:border-accent';
-
-type FieldProps = { label: string; hint?: string };
-
-export function TextField({ label, hint, ...props }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
-  const id = useId();
-  return (
-    <div className="mb-4">
-      <label htmlFor={id} className="mb-1 block text-sm text-muted">
-        {label}
-      </label>
-      <input id={id} className={fieldClass} {...props} />
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
-
-export function SelectField({
-  label,
-  hint,
-  children,
-  ...props
-}: FieldProps & SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
-  const id = useId();
-  return (
-    <div className="mb-4">
-      <label htmlFor={id} className="mb-1 block text-sm text-muted">
-        {label}
-      </label>
-      <select id={id} className={fieldClass} {...props}>
-        {children}
-      </select>
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
-
-export function TextAreaField({ label, hint, ...props }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const id = useId();
-  return (
-    <div className="mb-4">
-      <label htmlFor={id} className="mb-1 block text-sm text-muted">
-        {label}
-      </label>
-      <textarea id={id} className={`${fieldClass} font-mono`} {...props} />
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
-
-const MODAL_WIDTHS = { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' } as const;
+// full: nearly the whole window, for a form in columns
+const MODAL_WIDTHS = { md: 'max-w-2xl', lg: 'max-w-4xl', xl: 'max-w-7xl', full: 'max-w-[min(94vw,120rem)]' } as const;
 
 // A native modal dialog: focus kept inside, Escape and the close button call onClose. The content
 // mounts only while open, so a form inside starts empty each time.
@@ -369,7 +316,7 @@ export function Modal({
   open: boolean;
   title: ReactNode;
   onClose: () => void;
-  size?: 'md' | 'lg' | 'xl';
+  size?: keyof typeof MODAL_WIDTHS;
   children: ReactNode;
 }) {
   const { t } = useTranslation();

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ConfigTemplate, TemplatePushResult } from '../../shared/config.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
+import { inputClass } from '../components/fields.tsx';
 import { NavIcon } from '../components/NavIcon.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Button, ConfirmButton, ErrorText, Intro, Modal, PageTitle, TextAreaField } from '../components/ui.tsx';
@@ -240,7 +241,7 @@ export function LibraryPage() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('library.search')}
           aria-label={t('library.search')}
-          className="w-full max-w-sm rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+          className={`${inputClass} block w-full max-w-sm`}
         />
       )}
       {/* One grid per folder, small cards side by side */}

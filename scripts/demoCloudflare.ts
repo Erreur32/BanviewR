@@ -23,7 +23,7 @@ export function playCloudflare() {
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.hostname !== 'api.cloudflare.com') return real(input, init);
-    const result = answer(url.pathname, init?.method ?? 'GET', String(init?.body ?? ''));
+    const result = answer(url.pathname, init?.method ?? 'GET', typeof init?.body === 'string' ? init.body : '');
     return Response.json({ success: true, result });
   };
 }

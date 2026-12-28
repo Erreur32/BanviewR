@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import type { HostRow } from '../../shared/hosts.ts';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostsQuery, placeOf } from '../hosts.ts';
+import { Picker } from './fields.tsx';
 import { useHostLook } from './HostTag.tsx';
 import { ErrorText } from './ui.tsx';
 
@@ -47,22 +48,19 @@ export function useHost() {
 export function HostPicker() {
   const { t } = useTranslation();
   const { list, hostId, choose } = useHost();
+  const id = useId();
   if (list.length < 2) return null;
   return (
-    <label className="mx-3 mb-3 block text-xs text-muted">
+    <label htmlFor={id} className="mx-3 mb-3 block text-xs text-muted">
       {t('nav.instance')}
-      <select
-        value={hostId}
-        onChange={(e) => choose(Number(e.target.value))}
-        className="mt-1 w-full rounded-md border border-border bg-bg0 px-2 py-1.5 text-sm text-text outline-none focus:border-accent"
-      >
+      <Picker id={id} value={hostId} onChange={(e) => choose(Number(e.target.value))} className="mt-1 w-full">
         {list.map((host) => (
           <option key={host.id} value={host.id}>
             {host.name} · {t(`instances.place.${placeOf(host)}`)}
           </option>
         ))}
         <option value={ALL_HOSTS}>{t('nav.allInstances', { n: list.length })}</option>
-      </select>
+      </Picker>
     </label>
   );
 }

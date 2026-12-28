@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { authStatusQuery } from '../auth.ts';
 import { AuthShell, Intro } from '../components/ui.tsx';
 import { useLogout } from '../logout.ts';
-import { PasswordCard } from './PreferencesPage.tsx';
+import { PasswordForm } from './PreferencesPage.tsx';
 
 // An admin chose this password (new account, reset): the server refuses everything else until it is replaced
 export function ChangePasswordPage() {
@@ -24,7 +24,7 @@ export function ChangePasswordPage() {
   return (
     <AuthShell title={t('prefs.mustChangeTitle')}>
       <Intro className="mb-4">{t('prefs.mustChangeIntro')}</Intro>
-      <PasswordCard onDone={done} />
+      <PasswordForm onDone={done} forced />
       <button
         type="button"
         onClick={() => logout.mutate()}

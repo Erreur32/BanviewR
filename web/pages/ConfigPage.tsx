@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ConfigCopyResult, ConfigFile, SplitJailLocalResult } from '../../shared/config.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
+import { inputClass } from '../components/fields.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
@@ -478,7 +479,7 @@ function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('config.searchFiles')}
                 aria-label={t('config.searchFiles')}
-                className="w-full rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+                className={`${inputClass} w-full`}
               />
               {writable.length > 0 && (
                 <Button size="sm" className="w-full" onClick={() => setCreating(true)}>

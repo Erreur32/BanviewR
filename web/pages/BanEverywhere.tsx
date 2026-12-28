@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanEverywhereResult, JailRow, UnreachableHost } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
+import { Picker } from '../components/fields.tsx';
 import { Badge, Button, ErrorText, Intro, Loading, Modal } from '../components/ui.tsx';
 import { conflictText, errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
@@ -102,19 +103,19 @@ function BanEverywhereForm({ ip, onDone }: Readonly<{ ip: string; onDone: () => 
                   <span className="font-medium">{host.name}</span>
                 </label>
                 {reachable ? (
-                  <select
+                  <Picker
                     aria-label={t('banEverywhere.jailOf', { name: host.name })}
                     value={chosen[host.id] ?? pickJail(names)}
                     disabled={off.has(host.id)}
                     onChange={(e) => setChosen({ ...chosen, [host.id]: e.target.value })}
-                    className="rounded-md border border-border bg-bg0 px-2 py-1 font-mono text-xs"
+                    className="w-52"
                   >
                     {names.map((name) => (
                       <option key={name} value={name}>
                         {name}
                       </option>
                     ))}
-                  </select>
+                  </Picker>
                 ) : (
                   <span className="text-xs text-muted">{t('banEverywhere.noJail')}</span>
                 )}
