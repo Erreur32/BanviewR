@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Cloudflare and Geolocation pages, addresses that match the menu:** `/external/cloudflare` and `/external/geoip`. Old links under `/admin` still work.
 - **Jails page, bans that cut off more than an attacker:** the warning says what each one breaks and what to do, with a link to the address and its jail.
 
 ### Fixed

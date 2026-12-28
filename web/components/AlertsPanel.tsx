@@ -19,8 +19,8 @@ const ALLOW_MS = 10 * 60_000;
 // The page where it is explained and set right; admin: only admins can open it. opens: 'check', on the
 // check of the instance concerned; 'pick', on that instance (the page shows one at a time)
 const PAGES = {
-  cloudflareBanned: { to: '/admin/cloudflare', admin: true, opens: 'check' },
-  sitesMasked: { to: '/admin/cloudflare', admin: true, opens: 'check' },
+  cloudflareBanned: { to: '/external/cloudflare', admin: true, opens: 'check' },
+  sitesMasked: { to: '/external/cloudflare', admin: true, opens: 'check' },
   jailsBlind: { to: '/instances', admin: false, opens: 'check' },
   jailsUnreadable: { to: '/instances', admin: false, opens: 'check' },
   filtersStale: { to: '/instances', admin: false, opens: 'check' },
@@ -35,13 +35,13 @@ const PAGES = {
   blocklist: { to: '/blocklists', admin: false, opens: 'pick', tab: 'lists' },
   agentOutdated: { to: '/instances', admin: false },
   agentUpdate: { to: '/instances', admin: false },
-  cloudflareError: { to: '/admin/cloudflare', admin: true },
-  cloudflareHeld: { to: '/admin/cloudflare', admin: true },
-  cloudflareFull: { to: '/admin/cloudflare', admin: true },
-  cloudflareCapped: { to: '/admin/cloudflare', admin: true },
+  cloudflareError: { to: '/external/cloudflare', admin: true },
+  cloudflareHeld: { to: '/external/cloudflare', admin: true },
+  cloudflareFull: { to: '/external/cloudflare', admin: true },
+  cloudflareCapped: { to: '/external/cloudflare', admin: true },
   notification: { to: '/admin/notifications', admin: true },
-  geoip: { to: '/admin/geoip', admin: true },
-  geoipMissing: { to: '/admin/geoip', admin: true },
+  geoip: { to: '/external/geoip', admin: true },
+  geoipMissing: { to: '/external/geoip', admin: true },
   exposed: { to: '/allowlist', admin: false, tab: 'you' },
   allowWide: { to: '/allowlist', admin: false, tab: 'public' },
 } as const;

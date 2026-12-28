@@ -175,24 +175,43 @@ const preferencesRoute = createRoute({
 });
 
 // Admin pages, the server enforces the same rule on every admin route
+async function adminOnly({ context }: { context: { queryClient: QueryClient } }) {
+  const status = await context.queryClient.ensureQueryData(authStatusQuery);
+  if (status.user?.role !== 'admin') throw redirect({ to: '/' });
+}
 const adminRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/admin',
-  beforeLoad: async ({ context }) => {
-    const status = await context.queryClient.ensureQueryData(authStatusQuery);
-    if (status.user?.role !== 'admin') throw redirect({ to: '/' });
-  },
+  beforeLoad: adminOnly,
 });
+// Services outside the machine (menu group "External services"), same rule
+const externalRoute = createRoute({ getParentRoute: () => appRoute, path: '/external', beforeLoad: adminOnly });
 const usersRoute = createRoute({ getParentRoute: () => adminRoute, path: '/users', component: UsersPage });
 const tokensRoute = createRoute({ getParentRoute: () => adminRoute, path: '/tokens', component: TokensPage });
 const auditRoute = createRoute({ getParentRoute: () => adminRoute, path: '/audit', component: AuditPage });
-const geoipRoute = createRoute({ getParentRoute: () => adminRoute, path: '/geoip', component: GeoIpPage });
+const geoipRoute = createRoute({ getParentRoute: () => externalRoute, path: '/geoip', component: GeoIpPage });
 const updatesRoute = createRoute({ getParentRoute: () => adminRoute, path: '/updates', component: UpdatesPage });
 const cloudflareRoute = createRoute({
-  getParentRoute: () => adminRoute,
+  getParentRoute: () => externalRoute,
   path: '/cloudflare',
   validateSearch: checkSearch,
   component: CloudflarePage,
+});
+// Under /admin until v0.69.0: old links and bookmarks still work
+const oldGeoipRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/geoip',
+  beforeLoad: () => {
+    throw redirect({ to: '/external/geoip', replace: true });
+  },
+});
+const oldCloudflareRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/cloudflare',
+  validateSearch: checkSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/external/cloudflare', search, replace: true });
+  },
 });
 const notificationsRoute = createRoute({
   getParentRoute: () => adminRoute,
@@ -226,11 +245,12 @@ const routeTree = rootRoute.addChildren([
       usersRoute,
       tokensRoute,
       auditRoute,
-      geoipRoute,
       updatesRoute,
       notificationsRoute,
-      cloudflareRoute,
+      oldGeoipRoute,
+      oldCloudflareRoute,
     ]),
+    externalRoute.addChildren([cloudflareRoute, geoipRoute]),
   ]),
 ]);
 

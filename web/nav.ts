@@ -33,8 +33,8 @@ export const NAV_GROUPS = [
   {
     id: 'services',
     items: [
-      { to: '/admin/cloudflare', label: 'nav.cloudflare', icon: 'cloud', adminOnly: true },
-      { to: '/admin/geoip', label: 'nav.geoip', icon: 'geoip', adminOnly: true },
+      { to: '/external/cloudflare', label: 'nav.cloudflare', icon: 'cloud', adminOnly: true },
+      { to: '/external/geoip', label: 'nav.geoip', icon: 'geoip', adminOnly: true },
     ],
   },
   {
