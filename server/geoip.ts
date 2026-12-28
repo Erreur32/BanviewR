@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { type AsnResponse, type CityResponse, Reader } from 'mmdb-lib';
 import type { CountryCount, GeoDbStatus, IpGeo, OrgCount, PlaceCount } from '../shared/geoip.ts';
 import { AppError } from './errors.ts';
-import { safeRangeOf } from './safeRanges.ts';
+import { riskyBanOf } from './safeRanges.ts';
 
 const KINDS = ['country', 'asn', 'city'] as const;
 type Kind = (typeof KINDS)[number];
@@ -50,7 +50,7 @@ export function geoOfLines(locate: Locate, lines: { ip: string | null }[]) {
 
 // With the published range it falls in (CDN, public DNS, crawler), so a ban there gets noticed
 export const located = <T extends { ip: string }>(locate: Locate, rows: T[]) =>
-  rows.map((row) => ({ ...row, geo: locate(row.ip), safe: safeRangeOf(row.ip) }));
+  rows.map((row) => ({ ...row, geo: locate(row.ip), safe: riskyBanOf(row.ip) }));
 
 // DB-IP publishes early in the month: the current file may not be out yet
 async function fetchDbIp(kind: Kind, now: Date) {

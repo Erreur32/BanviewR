@@ -23,7 +23,6 @@ import {
   ConfirmButton,
   ErrorText,
   Modal,
-  Notice,
   Segmented,
   SelectField,
   Table,
@@ -39,6 +38,7 @@ import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { Attempts } from './Attempts.tsx';
 import { NewJailButton } from './NewJail.tsx';
+import { SafeBans } from './SafeBans.tsx';
 
 const REFRESH_MS = 15_000;
 // fail2ban applies a ban at once but writes its database shortly after
@@ -518,7 +518,6 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     refetchInterval: REFRESH_MS,
   });
   const running = jails.data?.jails.filter((j) => j.running) ?? [];
-  const safeBans = bans.data?.bans.filter((b) => b.safe) ?? [];
   const list = jails.data?.jails ?? [];
   const colors = useJailColors(
     list.map((j) => j.name),
@@ -576,16 +575,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
           )}
         </div>
       </div>
-      {safeBans.length > 0 && (
-        <Notice>
-          {t('safeRanges.bannedWarning', { count: safeBans.length })}{' '}
-          {safeBans.map((b) => (
-            <span key={`${b.jail}-${b.ip}`} className="mr-2 inline-block font-mono text-xs">
-              {b.ip} ({t(`safeRanges.names.${b.safe}`)}, {b.jail})
-            </span>
-          ))}
-        </Notice>
-      )}
+      <SafeBans hostId={hostId} bans={bans.data?.bans ?? []} />
       <Modal open={banning} title={t('jails.banTitle')} onClose={() => setBanning(false)}>
         <BanForm hostId={hostId} jails={running} onDone={() => setBanning(false)} />
       </Modal>

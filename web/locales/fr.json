@@ -1128,8 +1128,9 @@
       "googlebot": "Robot d'indexation de Google : le bannir fait disparaître le site des résultats de recherche.",
       "bingbot": "Robot d'indexation de Microsoft Bing : le bannir fait disparaître le site des résultats de Bing."
     },
-    "bannedWarning_one": "{{count}} ban actif touche une plage à ne pas bannir :",
-    "bannedWarning_other": "{{count}} bans actifs touchent des plages à ne pas bannir :"
+    "bannedTitle_one": "{{count}} adresse bannie à débannir",
+    "bannedTitle_other": "{{count}} adresses bannies à débannir",
+    "bannedTodo": "À faire : clique sur l'adresse, puis débannis-la. Si le ban revient, ajoute l'adresse aux listes blanches ; pour Cloudflare, fais plutôt noter la vraie adresse du visiteur dans les journaux du site."
   },
   "diagnostics": {
     "button": "Diagnostic",

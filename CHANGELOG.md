@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Jails page, bans that cut off more than an attacker:** the warning says what each one breaks and what to do, with a link to the address and its jail.
+
 ### Fixed
 
+- **Cloudflare's Workers address banned, no more false alarm:** `2a06:98c0:3600::103` is a client like any other, no visitor is behind it. The Jails page and the address page no longer ask to spare it, as the dashboard already did.
 - **`latest` really moves last:** the image was tagged `latest` as soon as it was put together, before its release existed. Now only the last step of the build moves it. A registry that answers "not found" right after the push is asked again instead of failing the build.
 
 ## [0.69.0] - 2026-12-28

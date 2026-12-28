@@ -6,7 +6,7 @@ import { ipLocal, ipWhois } from '../../shared/ipInfo.ts';
 import { allowInfo } from '../allowlist.ts';
 import { ok } from '../http.ts';
 import { lookupWhois } from '../ipWhois.ts';
-import { safeRangeOf } from '../safeRanges.ts';
+import { riskyBanOf } from '../safeRanges.ts';
 
 // A single address, never a name or a network
 const ipParams = z.object({
@@ -23,7 +23,7 @@ export const ipRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: { access: 'read' }, schema: { params: ipParams, response: { 200: okResponse({ info: ipLocal }) } } },
     async (req) => {
       const { ip } = req.params;
-      return ok({ info: { geo: app.geo.locate(ip), safe: safeRangeOf(ip), network: allowInfo(ip, app.geo.locate) } });
+      return ok({ info: { geo: app.geo.locate(ip), safe: riskyBanOf(ip), network: allowInfo(ip, app.geo.locate) } });
     },
   );
 
