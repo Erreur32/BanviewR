@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SessionRow, UserInfo } from '../../shared/auth.ts';
 import { describeAgent } from '../agent.ts';
@@ -7,7 +7,10 @@ import { ApiError, api } from '../api.ts';
 import { authStatusQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { squarePicture } from '../avatar.ts';
 import { Avatar } from '../components/Avatar.tsx';
-import { TwoFactorCard } from '../components/TwoFactorCard.tsx';
+import { PasswordField, Picker } from '../components/fields.tsx';
+import { NavIcon } from '../components/NavIcon.tsx';
+import { SettingRow, SettingsCard } from '../components/settings.tsx';
+import { TwoFactorRow } from '../components/TwoFactorCard.tsx';
 import {
   Badge,
   Button,
@@ -15,13 +18,17 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
-  SelectField,
+  Intro,
+  Modal,
+  Notice,
+  PageTitle,
+  Segmented,
   Table,
-  TextField,
 } from '../components/ui.tsx';
 import { browserTimeZone, formatDateTime } from '../dates.ts';
 import { errorText } from '../errors.ts';
 import { LANGUAGES, setLanguage } from '../i18n.ts';
+import { useLogout } from '../logout.ts';
 import { showClosedNotices } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { setTheme, storedTheme, THEME_SWATCHES, THEMES, type Theme } from '../theme.ts';
@@ -37,7 +44,7 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-// Four cards with swatches, applied at once and remembered in this browser
+// Four tiles with swatches, applied at once and remembered in this browser
 function ThemePicker() {
   const { t } = useTranslation();
   const [theme, pick] = useState<Theme>(storedTheme);
@@ -46,113 +53,105 @@ function ThemePicker() {
     setTheme(next);
   };
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">{t('prefs.theme')}</legend>
-      <p className="text-xs text-muted">{t('prefs.themeHint')}</p>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {THEMES.map((option) => (
-          <label
-            key={option}
-            className={`flex cursor-pointer flex-col gap-2 rounded-md border p-3 has-[:focus-visible]:outline ${option === theme ? 'border-accent bg-accent/10' : 'border-border hover:bg-bg2'}`}
+    <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <legend className="sr-only">{t('prefs.theme')}</legend>
+      {THEMES.map((option) => (
+        <label
+          key={option}
+          className={`cursor-pointer overflow-hidden rounded-lg border-2 transition-colors has-[:focus-visible]:outline ${option === theme ? 'border-accent' : 'border-border hover:border-muted/60'}`}
+        >
+          <input
+            type="radio"
+            name="theme"
+            value={option}
+            checked={option === theme}
+            onChange={() => choose(option)}
+            className="sr-only"
+          />
+          <span className="flex h-9" aria-hidden="true">
+            {THEME_SWATCHES[option].map((color) => (
+              <span key={color} className="flex-1" style={{ background: color }} />
+            ))}
+          </span>
+          <span
+            className={`block truncate px-2 py-1.5 text-center text-xs ${option === theme ? 'bg-accent/15 font-semibold text-text' : 'text-muted'}`}
           >
-            <span className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="theme"
-                value={option}
-                checked={option === theme}
-                onChange={() => choose(option)}
-                className="accent-accent"
-              />
-              {t(`prefs.themes.${option}`)}
-            </span>
-            <span className="flex gap-1" aria-hidden="true">
-              {THEME_SWATCHES[option].map((color) => (
-                <span
-                  key={color}
-                  className="h-4 flex-1 rounded-sm border border-border"
-                  style={{ background: color }}
-                />
-              ))}
-            </span>
-          </label>
-        ))}
-      </div>
+            {t(`prefs.themes.${option}`)}
+          </span>
+        </label>
+      ))}
     </fieldset>
   );
 }
 
+// Every choice applies at once: no button to look for
 function DisplayCard() {
   const { t, i18n } = useTranslation();
   const user = useCurrentUser();
   const queryClient = useQueryClient();
-  const [timezone, setTimezone] = useState(user.timezone);
+  const zoneId = useId();
   const zones = useMemo(() => Intl.supportedValuesOf('timeZone'), []);
   const now = useNow(1000);
-
   const save = useMutation({
-    mutationFn: () => api.patch<{ user: UserInfo }>('/auth/preferences', { timezone }),
+    mutationFn: (timezone: string) => api.patch<{ user: UserInfo }>('/auth/preferences', { timezone }),
     onSuccess: ({ user: updated }) => {
       queryClient.setQueryData(authStatusQuery.queryKey, (old) => old && { ...old, user: updated });
       notify('success', t('prefs.saved'));
     },
+    onError: (err) => notify('error', errorText(t, err)),
   });
+  // Refused: the list goes back to the zone still in use
+  const timezone = save.isPending ? save.variables : user.timezone;
 
   return (
-    <Card title={t('prefs.display')}>
-      <SelectField
-        label={t('prefs.language')}
-        value={i18n.language}
-        onChange={(e) => setLanguage(e.target.value as (typeof LANGUAGES)[number])}
-      >
-        {LANGUAGES.map((lang) => (
-          <option key={lang} value={lang}>
-            {LANGUAGE_NAMES[lang]}
-          </option>
-        ))}
-      </SelectField>
-
-      <ThemePicker />
-
-      <SelectField
+    <SettingsCard>
+      <SettingRow label={t('prefs.language')}>
+        <Segmented
+          label={t('prefs.language')}
+          options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))}
+          value={i18n.language as (typeof LANGUAGES)[number]}
+          onChange={setLanguage}
+        />
+      </SettingRow>
+      <SettingRow label={t('prefs.theme')} hint={t('prefs.themeHint')} stacked>
+        <ThemePicker />
+      </SettingRow>
+      <SettingRow
         label={t('prefs.timezone')}
         hint={t('prefs.timezonePreview', { time: formatDateTime(now.toISOString(), timezone, i18n.language) })}
-        value={timezone}
-        onChange={(e) => setTimezone(e.target.value)}
+        htmlFor={zoneId}
       >
-        <option value="browser">{t('prefs.timezoneBrowser', { zone: browserTimeZone() })}</option>
-        {zones.map((zone) => (
-          <option key={zone} value={zone}>
-            {zone}
-          </option>
-        ))}
-      </SelectField>
-
-      <ErrorText>{save.error && errorText(t, save.error)}</ErrorText>
-      <Button onClick={() => save.mutate()} disabled={save.isPending || timezone === user.timezone}>
-        {t('common.save')}
-      </Button>
-
-      <p className="mt-4 text-xs text-muted">{t('prefs.closedNotesHint')}</p>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={() => notify('success', t('prefs.closedNotesShown', { count: showClosedNotices() }))}
-      >
-        {t('prefs.closedNotes')}
-      </Button>
-    </Card>
+        <Picker id={zoneId} value={timezone} disabled={save.isPending} onChange={(e) => save.mutate(e.target.value)}>
+          <option value="browser">{t('prefs.timezoneBrowser', { zone: browserTimeZone() })}</option>
+          {zones.map((zone) => (
+            <option key={zone} value={zone}>
+              {zone}
+            </option>
+          ))}
+        </Picker>
+      </SettingRow>
+      <SettingRow label={t('prefs.closedNotes')} hint={t('prefs.closedNotesHint')}>
+        <Button
+          variant="secondary"
+          onClick={() => notify('success', t('prefs.closedNotesShown', { count: showClosedNotices() }))}
+        >
+          {t('prefs.closedNotesShow')}
+        </Button>
+      </SettingRow>
+    </SettingsCard>
   );
 }
 
 // Larger files are refused before decoding them
 const SOURCE_MAX_BYTES = 10 * 1024 * 1024;
 
-function AvatarCard() {
+// Who is signed in: picture, role, and the way out
+function ProfileCard() {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const [tooBig, setTooBig] = useState(false);
+  const logout = useLogout();
 
   const onSaved = ({ avatarAt }: { avatarAt: string | null }) => {
     queryClient.setQueryData(authStatusQuery.queryKey, (old) =>
@@ -187,48 +186,62 @@ function AvatarCard() {
   const busy = upload.isPending || remove.isPending;
   const error = upload.error ?? remove.error;
   return (
-    <Card title={t('prefs.avatarTitle')}>
-      <div className="flex items-center gap-4">
-        <Avatar user={user} size={64} />
-        <div className="space-y-2">
-          <p className="text-sm text-muted">{t('prefs.avatarIntro')}</p>
-          <div className="flex flex-wrap gap-2">
-            <label className="cursor-pointer rounded-md border border-border bg-bg2 px-3 py-1.5 text-sm hover:bg-bg1 has-[:focus-visible]:outline has-[:disabled]:opacity-50">
-              {t('prefs.avatarPick')}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={pick}
-                disabled={busy}
-              />
-            </label>
-            {user.avatarAt && (
-              <Button variant="secondary" onClick={() => remove.mutate()} disabled={busy}>
-                {t('prefs.avatarRemove')}
-              </Button>
-            )}
-          </div>
+    <section className="rounded-xl border border-border bg-bg1 p-6">
+      <div className="flex flex-wrap items-center gap-5">
+        <Avatar user={user} size={88} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 className="flex flex-wrap items-center gap-2 font-semibold text-xl">
+            {user.username}
+            <Badge tone="accent">{t(`roles.${user.role}`)}</Badge>
+          </h2>
+          <Intro>{t('prefs.avatarIntro')}</Intro>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className="cursor-pointer rounded-md border border-border bg-bg2 px-4 py-2 font-medium text-sm hover:bg-border has-[:focus-visible]:outline has-[:disabled]:opacity-50">
+            {t('prefs.avatarPick')}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={pick}
+              disabled={busy}
+            />
+          </label>
+          {user.avatarAt && (
+            <Button variant="secondary" onClick={() => remove.mutate()} disabled={busy}>
+              {t('prefs.avatarRemove')}
+            </Button>
+          )}
+          <Button variant="danger" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <span className="inline-flex items-center gap-2">
+              <NavIcon name="logout" />
+              {t('auth.logout')}
+            </span>
+          </Button>
         </div>
       </div>
-      <ErrorText>
-        {tooBig
-          ? t('prefs.avatarTooBig')
-          : error && (error instanceof ApiError ? errorText(t, error) : t('prefs.avatarUnreadable'))}
-      </ErrorText>
-    </Card>
+      {(tooBig || error) && (
+        <div className="mt-4">
+          <ErrorText>
+            {tooBig
+              ? t('prefs.avatarTooBig')
+              : error && (error instanceof ApiError ? errorText(t, error) : t('prefs.avatarUnreadable'))}
+          </ErrorText>
+        </div>
+      )}
+    </section>
   );
 }
 
-// Also the whole page when an admin chose the password (onDone then opens the app)
-export function PasswordCard({ onDone }: { onDone?: () => void }) {
+// Also the whole page when an admin chose the password: tokens are not offered there
+export function PasswordForm({ onDone, forced = false }: Readonly<{ onDone: () => void; forced?: boolean }>) {
   const { t } = useTranslation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [mismatch, setMismatch] = useState(false);
-  // Only admins create API tokens; not offered on the forced first change
-  const offerTokens = useCurrentUser().role === 'admin' && !onDone;
+  // Only admins create API tokens
+  const offerTokens = useCurrentUser().role === 'admin' && !forced;
   const [revokeTokens, setRevokeTokens] = useState(false);
 
   const change = useMutation({
@@ -239,13 +252,9 @@ export function PasswordCard({ onDone }: { onDone?: () => void }) {
         revokeTokens: offerTokens && revokeTokens,
       }),
     onSuccess: ({ revokedTokens }) => {
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirm('');
-      setRevokeTokens(false);
       notify('success', t('prefs.passwordChanged'));
       if (revokedTokens > 0) notify('warning', t('prefs.tokensRevoked', { count: revokedTokens }));
-      onDone?.();
+      onDone();
     },
   });
 
@@ -255,57 +264,64 @@ export function PasswordCard({ onDone }: { onDone?: () => void }) {
     if (newPassword === confirm) change.mutate();
   }
 
-  const form = (
-    <form onSubmit={submit}>
-      <ErrorText>{mismatch ? t('auth.passwordMismatch') : change.error && errorText(t, change.error)}</ErrorText>
-      <TextField
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {change.error && <Notice tone="danger">{errorText(t, change.error)}</Notice>}
+      <PasswordField
         label={t('prefs.currentPassword')}
-        type="password"
         value={currentPassword}
         onChange={(e) => setCurrentPassword(e.target.value)}
         autoComplete="current-password"
         required
       />
-      <TextField
+      <PasswordField
         label={t('prefs.newPassword')}
         hint={t('auth.passwordHint')}
-        type="password"
         value={newPassword}
         onChange={(e) => setNewPassword(e.target.value)}
         autoComplete="new-password"
         minLength={10}
         required
       />
-      <TextField
+      <PasswordField
         label={t('auth.passwordConfirm')}
-        type="password"
+        error={mismatch && newPassword !== confirm ? t('auth.passwordMismatch') : undefined}
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
         autoComplete="new-password"
         required
       />
       {offerTokens && (
-        <div className="mb-4">
+        <div className="rounded-lg border border-border bg-bg0 p-3">
           <CheckboxField
             label={t('prefs.revokeTokens')}
             checked={revokeTokens}
             onChange={(e) => setRevokeTokens(e.target.checked)}
           />
-          <p className="mt-1 text-xs text-muted">{t('prefs.revokeTokensHint')}</p>
+          <p className="mt-1.5 text-muted text-xs">{t('prefs.revokeTokensHint')}</p>
         </div>
       )}
-      <Button type="submit" disabled={change.isPending}>
-        {t('prefs.passwordSubmit')}
-      </Button>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={change.isPending}>
+          {t('prefs.passwordSubmit')}
+        </Button>
+      </div>
     </form>
   );
-  // On the forced change page the surrounding shell is the card already
-  if (onDone) return form;
+}
+
+function PasswordRow() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <Card title={t('prefs.passwordTitle')}>
-      <p className="mb-4 text-sm text-muted">{t('prefs.passwordIntro')}</p>
-      {form}
-    </Card>
+    <SettingRow label={t('prefs.passwordTitle')} hint={<Intro className="text-xs">{t('prefs.passwordIntro')}</Intro>}>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {t('prefs.passwordChange')}
+      </Button>
+      <Modal open={open} title={t('prefs.passwordSubmit')} onClose={() => setOpen(false)}>
+        <PasswordForm onDone={() => setOpen(false)} />
+      </Modal>
+    </SettingRow>
   );
 }
 
@@ -339,7 +355,7 @@ function SessionsCard() {
 
   return (
     <Card title={t('prefs.sessionsTitle')}>
-      <p className="mb-4 text-sm text-muted">{t('prefs.sessionsIntro')}</p>
+      <Intro className="mb-4">{t('prefs.sessionsIntro')}</Intro>
       <ErrorText>{error && errorText(t, error)}</ErrorText>
       <Table columns={[t('prefs.sessionDevice'), t('prefs.sessionSince'), '']}>
         {sessions.map((session) => (
@@ -381,19 +397,33 @@ function SessionsCard() {
   );
 }
 
+function Section({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <section className="space-y-4">
+      <h2 className="font-semibold text-lg">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
 export function PreferencesPage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('prefs.title')}</h1>
-      {/* Cards in columns, packed without gaps: the window's width, not one long column */}
-      <div className="masonry">
-        <AvatarCard />
-        <DisplayCard />
-        <PasswordCard />
-        <TwoFactorCard />
-        <SessionsCard />
+      <PageTitle icon="preferences">{t('prefs.title')}</PageTitle>
+      <ProfileCard />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Section title={t('prefs.display')}>
+          <DisplayCard />
+        </Section>
+        <Section title={t('prefs.security')}>
+          <SettingsCard>
+            <PasswordRow />
+            <TwoFactorRow />
+          </SettingsCard>
+        </Section>
       </div>
+      <SessionsCard />
     </div>
   );
 }

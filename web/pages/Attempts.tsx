@@ -4,7 +4,7 @@ import type { AttemptsResult } from '../../shared/logs.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Table } from '../components/ui.tsx';
+import { Badge, Intro, Table } from '../components/ui.tsx';
 import { IpLink } from './JailsPage.tsx';
 import { LogUnreadable } from './LogPage.tsx';
 
@@ -47,7 +47,7 @@ export function Attempts({ hostId }: Readonly<{ hostId: number }>) {
 
   return (
     <div className="space-y-3">
-      <p className="max-w-4xl text-sm text-muted">{t('attempts.intro')}</p>
+      <Intro>{t('attempts.intro')}</Intro>
       <QueryStatus query={result} />
       {data && !data.readable && <LogUnreadable path={null} />}
       {data?.readable &&

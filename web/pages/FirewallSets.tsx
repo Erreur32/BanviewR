@@ -11,7 +11,7 @@ import {
 } from '../../shared/firewallSets.ts';
 import { api } from '../api.ts';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, ConfirmButton, Modal, Notice, Table, TextField } from '../components/ui.tsx';
+import { Badge, Button, ConfirmButton, Intro, Modal, Notice, Table, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { useSettled } from '../settled.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -54,7 +54,7 @@ export function SetEntries({ hostId, ids }: Readonly<{ hostId: number; ids: stri
         autoFocus
       />
       <QueryStatus query={entries} />
-      {data && !data.readable && <p className="text-warn">{t('firewallSets.unreadable')}</p>}
+      {data && !data.readable && <Notice tone="danger">{t('firewallSets.unreadable')}</Notice>}
       {data?.readable && data.missing.length === ids.length && (
         <p className="text-muted">{t('firewallSets.missing')}</p>
       )}
@@ -202,7 +202,7 @@ export function FirewallSets({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-4xl text-sm text-muted">{t('firewallSets.intro')}</p>
+      <Intro>{t('firewallSets.intro')}</Intro>
       <QueryStatus query={sets} />
       {data && !data.readable.ipset && <Notice>{t('firewallSets.noIpset')}</Notice>}
       {unreadable.length > 0 && !blind && (

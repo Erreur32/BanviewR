@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { UserInfo } from '../../shared/auth.ts';
 import { api } from '../api.ts';
 import { useSignedIn } from '../auth.ts';
-import { AuthShell, Button, ErrorText, TextField } from '../components/ui.tsx';
+import { AuthShell, Button, ErrorText, Intro, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 
 export function SetupPage() {
@@ -28,7 +28,7 @@ export function SetupPage() {
 
   return (
     <AuthShell title={t('auth.setupTitle')}>
-      <p className="mb-5 text-sm text-muted">{t('auth.setupIntro')}</p>
+      <Intro className="mb-5">{t('auth.setupIntro')}</Intro>
       <form onSubmit={submit}>
         <ErrorText>{mismatch ? t('auth.passwordMismatch') : setup.error && errorText(t, setup.error)}</ErrorText>
         <TextField

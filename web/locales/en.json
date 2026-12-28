@@ -11,7 +11,8 @@
     "delete": "Delete",
     "confirm": "Confirm?",
     "refresh": "Refresh",
-    "retrying": "Trying again..."
+    "retrying": "Trying again...",
+    "edit": "Edit"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -46,7 +47,7 @@
     "approvals": "Approvals",
     "config": "Configuration",
     "log": "fail2ban log",
-    "library": "Library",
+    "library": "Config templates",
     "allowlist": "Allow lists",
     "updates": "Updates",
     "cloudflare": "Cloudflare",
@@ -68,11 +69,11 @@
     "loginSubmit": "Sign in",
     "logout": "Sign out",
     "setupTitle": "Welcome to BanviewR",
-    "setupIntro": "Create the administrator account. There is no default password: this account will be the only one able to create others.",
+    "setupIntro": "Create the <b>administrator account</b>. There is <b>no default password</b>: this account will be the only one able to create others.",
     "setupSubmit": "Create the administrator account",
     "sessionExpired": "Session expired, please sign in again.",
     "codeTitle": "Verification code",
-    "codeIntro": "Two-factor sign-in is on: type the 6 digit code your app shows.",
+    "codeIntro": "Two-factor sign-in is on: type the <b>6 digit code</b> your app shows.",
     "code": "Code",
     "codeHint": "Lost your phone: type one of your recovery codes (xxxx-xxxx-xx).",
     "codeSubmit": "Verify",
@@ -158,7 +159,7 @@
     "timezonePreview": "Current time in this zone: {{time}}",
     "saved": "Preferences saved.",
     "passwordTitle": "Password",
-    "passwordIntro": "Changing your password signs out your other sessions.",
+    "passwordIntro": "Changing your password <b>signs out your other sessions</b>.",
     "currentPassword": "Current password",
     "newPassword": "New password",
     "passwordSubmit": "Change password",
@@ -167,16 +168,15 @@
     "revokeTokensHint": "If the old password may have leaked: a token made with it keeps working otherwise. Scripts and AIs using them stop until they get a new one.",
     "tokensRevoked_one": "{{count}} API token revoked.",
     "tokensRevoked_other": "{{count}} API tokens revoked.",
-    "avatarTitle": "Profile picture",
-    "avatarIntro": "Without a picture, your initials show. PNG, JPEG or WebP: the picture is cropped to a square and scaled down in the browser, without its metadata (camera, location).",
+    "avatarIntro": "Without a picture, your initials show. <b>PNG, JPEG or WebP</b>: the picture is cropped to a square and scaled down in the browser, <b>without its metadata</b> (camera, location).",
     "avatarPick": "Choose a picture",
     "avatarRemove": "Remove the picture",
     "avatarTooBig": "Picture too large (10 MB at most).",
     "avatarUnreadable": "Unreadable picture, try another file.",
     "mustChangeTitle": "New password",
-    "mustChangeIntro": "An admin chose your current password. Choose your own to go on.",
+    "mustChangeIntro": "An admin chose your current password. <b>Choose your own</b> to go on.",
     "sessionsTitle": "Open sessions",
-    "sessionsIntro": "The browsers signed in to your account. Sign out the ones you do not recognise.",
+    "sessionsIntro": "The browsers signed in to your account. <b>Sign out</b> the ones you do not recognise.",
     "sessionDevice": "Device",
     "sessionSince": "Opened",
     "sessionCurrent": "this session",
@@ -187,21 +187,26 @@
     "sessionRevoked": "Session closed.",
     "sessionsRevoked": "All your other sessions are closed.",
     "theme": "Theme",
-    "themeHint": "Dominant color of the interface, remembered in this browser. Red (ban), orange (warning) and green (OK) keep their meaning in every theme.",
+    "themeHint": "Main colour of the interface, remembered in this browser.",
     "themes": {
       "blue": "Steel blue",
       "indigo": "Indigo",
       "teal": "Teal",
       "graphite": "Graphite (gray)"
     },
-    "closedNotes": "Show closed notes again",
-    "closedNotesHint": "Notes closed with their cross (privacy notes, hints) stay closed in this browser.",
+    "closedNotes": "Closed notes",
+    "closedNotesHint": "Privacy notes, hints: those closed with their cross in this browser.",
     "closedNotesShown_one": "{{count}} note shown again",
-    "closedNotesShown_other": "{{count}} notes shown again"
+    "closedNotesShown_other": "{{count}} notes shown again",
+    "security": "Security",
+    "closedNotesShow": "Show them all",
+    "passwordShow": "Show the password",
+    "passwordHide": "Hide the password",
+    "passwordChange": "Change"
   },
   "users": {
     "title": "Users",
-    "intro": "Admins drive fail2ban and manage the app, operators ban, unban and drive jails, read-only accounts can only look. A password chosen by an admin (new account, reset) must be changed at the first sign-in.",
+    "intro": "<b>Admins</b> drive fail2ban and manage the app, <b>operators</b> ban, unban and drive jails, <b>read-only</b> accounts can only look. A password chosen by an admin (new account, reset) must be <b>changed at the first sign-in</b>.",
     "role": "Role",
     "createdAt": "Created",
     "lastLogin": "Last sign-in",
@@ -228,11 +233,19 @@
     "totpResetButton": "Remove 2FA",
     "totpResetHint": "Lost phone and recovery codes: they sign in with the password alone and set two-factor up again.",
     "totpReset": "Two-factor sign-in removed for {{username}}.",
-    "addButton": "+ New user"
+    "addButton": "+ New user",
+    "account": "The account",
+    "firstPassword": "First password",
+    "firstPasswordHint": "At least 10 characters. The person changes it at the first sign-in.",
+    "roleHint": {
+      "viewer": "Sees everything, changes nothing.",
+      "operator": "Bans, unbans and runs the jails.",
+      "admin": "Runs fail2ban and manages the app, accounts included."
+    }
   },
   "tokens": {
     "title": "API tokens",
-    "intro": "For scripts and the MCP server. A token cannot manage users or other tokens: these pages need a session.",
+    "intro": "For <b>scripts</b> and the <b>MCP server</b>. A token cannot manage users or other tokens: these pages <b>need a session</b>.",
     "createTitle": "New token",
     "createSubmit": "Create token",
     "name": "Name",
@@ -240,15 +253,13 @@
     "expiresInDays": "Expires in (days)",
     "expiresHint": "Leave empty for a token that never expires (not recommended).",
     "scopes": "Scopes",
-    "scopesHint": "admin includes write, write includes read.",
     "scope": {
-      "read": "read",
-      "write": "write (fail2ban actions)",
-      "admin": "admin (everything)"
+      "read": "Read",
+      "write": "Actions (write)",
+      "admin": "Everything (admin)"
     },
-    "instancesHint": "Untick \"Every instance\" to limit the token to some; none ticked: all of them.",
+    "instancesHint": "All: those added later join too. Choose: at least one, the list never grows by itself.",
     "instances": "Instances",
-    "allInstances": "All",
     "statusLabel": "Status",
     "status": {
       "active": "Active",
@@ -274,21 +285,25 @@
     "mcpOnly": "An AI, through MCP only",
     "mcpOnlyHint": "Advised for an AI: the token is refused by the REST API, so a change cannot skip the approval with a direct call. Leave unchecked for a script.",
     "mcpOnlyBadge": "MCP only",
-    "mcpChanges": "Changes through MCP",
     "mcpDirect": "Run without approval",
     "mcpDirectHint": "Unchecked (advised): each ban, unban or jail action an AI asks waits for a person to accept it in Approvals. Check it only for a trusted script.",
     "mcpDirectBadge": "MCP without approval",
     "copyNow": "Token {{name}} created: copy it now, it will not be shown again.",
     "addButton": "+ New token",
-    "everyInstance": "Every instance (those added later included)",
     "allAndFuture": "All, future ones included",
     "followsHint": "This token follows every instance: those added later (a new agent) are reachable with nothing to redo.",
     "fixedInstances": "Fixed list",
-    "fixedHint": "This token sees these instances only. An instance added later is not included: create a new token for it."
+    "fixedHint": "This token sees these instances only. An instance added later is not included: create a new token for it.",
+    "token": "The token",
+    "scopeHint": {
+      "read": "Looks, changes nothing.",
+      "write": "Read, plus bans and jails.",
+      "admin": "Actions, plus the settings, on every instance."
+    }
   },
   "audit": {
     "title": "Audit log",
-    "intro": "Every change and sign-in, most recent first.",
+    "intro": "Every <b>change and sign-in</b>, most recent first.",
     "at": "Date",
     "actor": "Actor",
     "action": "Action",
@@ -316,7 +331,7 @@
       "agent": "agent"
     },
     "title": "Instances and agents",
-    "intro": "Each instance is a fail2ban driven by BanviewR, with its own socket and database.",
+    "intro": "Each instance is <b>a fail2ban driven by BanviewR</b>, with its own socket and database.",
     "detectionTitle": "Fail2ban on this machine",
     "mode": {
       "external": "External mode",
@@ -327,11 +342,9 @@
       "mount": "The host's fail2ban socket folder was replaced since the container started, a sign of a host fail2ban: BanviewR treats it as one. Restart the container to check again.",
       "process": "A fail2ban-server process is running: BanviewR uses the host's fail2ban.",
       "service": "The fail2ban service is installed: BanviewR uses the host's fail2ban.",
-      "none": "No fail2ban found when the server started: the embedded fail2ban can be started below."
+      "none": "No fail2ban found when the server started: the embedded fail2ban can be started from this page."
     },
     "name": "Name",
-    "status": "Status",
-    "paths": "Socket and database",
     "reachable": "Connected, fail2ban {{version}}",
     "error": {
       "UNREACHABLE": "Unreachable (socket access refused or fail2ban stopped)",
@@ -397,7 +410,7 @@
     },
     "agent": {
       "title": "Add an agent (another machine)",
-      "intro": "An agent runs on another machine that has fail2ban, in Docker or as a systemd service without Docker. It connects to this server by itself, encrypted, with no port to open on its side. By default it only reads (jails, current bans, history, firewall).",
+      "intro": "An agent runs on <b>another machine</b> that has fail2ban, in Docker or as a systemd service without Docker. It connects to this server by itself, encrypted, with <b>no port to open</b> on its side. By default it <b>only reads</b> (jails, current bans, history, firewall).",
       "nameHint": "The machine's name, for example myoueb.",
       "create": "Create the enrolment code",
       "codeTitle": "Agent {{name}}: file to install",
@@ -412,17 +425,12 @@
       "done": "Done",
       "pending": "Waiting for the agent",
       "waiting": "Waiting for {{name}}: run the command or the file on that machine. This window sees it arrive on its own.",
-      "details": "Agent v{{version}}, read-only (AGENT_WRITE=true on its machine allows bans and jail actions)",
-      "detailsWrite": "Agent v{{version}}, changes allowed (AGENT_WRITE=true): bans and jail actions",
-      "online": "Online",
       "lastSeen": "Seen {{time}}",
       "codeUntil": "Code valid until {{time}}",
       "newCode": "Reinstall the agent",
       "way": "How it runs on that machine",
       "binaryStep1": "On the machine that has fail2ban, run this command as root.",
       "binaryNote": "The command downloads the installer and the agent of this server's version from the project's GitHub releases, checks the agent against the release's checksum file, then installs it as a systemd service (banviewr-agent) run by root with a restricted view of the system. Linux amd64 or arm64 with systemd and glibc 2.28 or later. Nothing updates by itself afterwards.",
-      "copyCommand": "Copy the command",
-      "copiedCommand": "Command copied.",
       "runtime": {
         "container": "Runs in Docker (every jail's log folder must be mounted; the binary is recommended)",
         "binary": "Runs without Docker (systemd)"
@@ -440,7 +448,7 @@
       },
       "rights": {
         "title": "What this server may do there",
-        "intro": "Ticking only fills the file or the command you run on that machine: it decides, never this server. Everything can be changed there later.",
+        "intro": "Ticking only fills the file or the command you run on that machine: <b>it decides</b>, never this server. Everything can be changed there later.",
         "write": "Ban, unban, start, stop and reload jails (AGENT_WRITE)",
         "writeHint": "Each change is written in the agent's log and in this server's audit log.",
         "configRead": "Read fail2ban's configuration (AGENT_CONFIG)",
@@ -459,9 +467,9 @@
           "autoUpdate": "automatic updates"
         },
         "autoUpdate": "Automatic updates",
-        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks its signature. The central only picks the version number, never the code. The switch on its line, Instances page, turns on by itself once the agent connects; you can turn it off there.",
-        "configReadHint": "Jail files and settings, secrets masked before they leave the machine. Used by the Config page and the Library (machine profile, template states). Without it, those pages do not see this machine.",
-        "configWriteHint": "Config editor, new jail, jail settings kept across reloads, Library templates sent. Needs the first right.",
+        "autoUpdateHint": "The central brings the agent to its own version: the agent downloads that release from the project's GitHub releases itself and checks its signature. The central only picks the version number, never the code. The switch on its card, Instances page, turns on by itself once the agent connects; you can turn it off there.",
+        "configReadHint": "Jail files and settings, secrets masked before they leave the machine. Used by the Config page, the Config templates and the Firewall page (programs, banaction). Without it, those pages do not see this machine.",
+        "configWriteHint": "Config editor, new jail, jail settings kept across reloads, config templates sent. Needs the first right.",
         "preset": {
           "readOnly": "Read only",
           "full": "Full access",
@@ -516,19 +524,7 @@
       },
       "short": {
         "version": "agent {{version}}",
-        "binary": "binary",
-        "container": "Docker",
-        "write": "write",
-        "readOnly": "read-only",
-        "online": "online",
-        "offline": "offline",
-        "auto": {
-          "on": "auto update",
-          "off": "auto update off",
-          "offThere": "auto update not allowed",
-          "notAllowed": "auto update not allowed"
-        },
-        "outdated": "update to {{version}}"
+        "offline": "offline"
       },
       "central": {
         "domain": "Domain (HTTPS)",
@@ -547,15 +543,28 @@
       "copyShort": "Copy",
       "synced": "✓ {{name}} is linked (agent {{version}}): enrolled, connected, its jails come in. You can close this window.",
       "syncedToast": "Agent {{name}} linked and connected.",
-      "expired": "Code expired before {{name}} linked: make a new code from its row."
+      "expired": "Code expired before {{name}} linked: make a new code from its card.",
+      "command": "Command to run on its machine",
+      "chosen": "Chosen installation",
+      "machine": "The machine",
+      "runs": "How it runs",
+      "allowed": "Rights",
+      "behind": "Older than this server: bring it to {{version}} with \"Update now\".",
+      "notYet": "Waiting for {{name}}: the agent has not connected yet."
     },
     "codeCopyNow": "Enrolment code for {{name}} created: copy it now, it expires in 15 minutes.",
     "newButton": "+ New instance",
-    "agentButton": "+ Add an agent"
+    "agentButton": "+ Add an agent",
+    "primary": "main",
+    "tabs": {
+      "machines": "Machines",
+      "local": "This server's fail2ban",
+      "trial": "trial to confirm"
+    }
   },
   "jails": {
     "title": "Jails",
-    "intro": "Running jails and current bans of the chosen instance.",
+    "intro": "<b>Running jails</b> and <b>current bans</b> of the chosen instance.",
     "name": "Jail",
     "banned": "Banned",
     "totalBanned": "Total bans",
@@ -655,7 +664,7 @@
   },
   "stats": {
     "title": "Statistics",
-    "intro": "Ban history of the chosen instance, kept locally by BanviewR even after fail2ban purges its own. Updated every minute.",
+    "intro": "Ban history of the chosen instance, <b>kept locally</b> by BanviewR even after fail2ban purges its own. Updated <b>every minute</b>.",
     "period": "Period",
     "lastDays_one": "Last day",
     "lastDays_other": "Last {{count}} days",
@@ -760,7 +769,7 @@
   },
   "geoip": {
     "title": "Geolocation",
-    "intro": "Country and network operator of banned addresses, read from local databases: no address is sent to an online service. Without a database BanviewR works as usual, without countries.",
+    "intro": "Country and network operator of banned addresses, read from <b>local databases</b>: <b>no address is sent</b> to an online service. Without a database BanviewR works as usual, without countries.",
     "origin": "Origin",
     "country": "Country",
     "database": "Database",
@@ -776,13 +785,13 @@
     "missing": "missing",
     "unreadable": "unreadable",
     "downloadTitle": "Download DB-IP Lite",
-    "downloadInfo": "Downloads the free Country and ASN databases from download.db-ip.com (about 10 MB). The request carries no address and no ban data, DB-IP only sees the address of this server. Nothing is downloaded without this click: DB-IP publishes a new release every month, come back here to update.",
+    "downloadInfo": "Downloads the free <b>Country and ASN</b> databases from download.db-ip.com (about <b>10 MB</b>). The request carries <b>no address</b> and no ban data, DB-IP only sees the address of this server. Nothing is downloaded without this click: DB-IP publishes a new release <b>every month</b>, come back here to update.",
     "license": "License CC BY 4.0:",
     "download": "Download",
     "downloading": "Downloading...",
     "downloaded": "Geolocation databases up to date.",
     "manualTitle": "Manual install",
-    "manualInfo": "You can also drop country.mmdb and asn.mmdb (DB-IP Lite or MaxMind GeoLite2) yourself in the geoip folder of the BanviewR data directory (data/geoip by default). They are picked up within a minute, no restart needed.",
+    "manualInfo": "You can also drop <b>country.mmdb</b> and <b>asn.mmdb</b> (DB-IP Lite or MaxMind GeoLite2) yourself in the geoip folder of the BanviewR data directory (<b>data/geoip</b> by default). They are picked up within a minute, <b>no restart needed</b>.",
     "update": "Update",
     "updated": "GeoIP databases updated.",
     "autoLabel": "Update automatically",
@@ -792,7 +801,7 @@
     "optional": "optional",
     "city": {
       "title": "City database (optional)",
-      "info": "Places banned addresses at their city on the map (points), instead of the middle of the country. DB-IP City Lite, from download.db-ip.com: about 60 MB to download and 130 MB of memory for BanviewR. The request carries no address and no ban data. Updated with the others when \"Update automatically\" is ticked. A GeoLite2-City file dropped as city.mmdb works too.",
+      "info": "Places banned addresses <b>at their city</b> on the map (points), instead of the middle of the country. DB-IP City Lite, from download.db-ip.com: about <b>60 MB</b> to download and <b>130 MB of memory</b> for BanviewR. The request carries <b>no address</b> and no ban data. Updated with the others when \"Update automatically\" is ticked. A GeoLite2-City file dropped as <b>city.mmdb</b> works too.",
       "download": "Download the city database",
       "remove": "Set aside",
       "downloaded": "City database installed: the map places points at the city.",
@@ -821,7 +830,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "intro": "Sends new bans and manual actions to a webhook, Discord, Telegram or an MQTT broker. New bans are grouped into one message per minute; importing old bans (first start, catching up after downtime) sends nothing.",
+    "intro": "Sends <b>new bans</b> and <b>manual actions</b> to a webhook, Discord, Telegram or an MQTT broker. New bans are grouped into <b>one message per minute</b>; importing old bans (first start, catching up after downtime) sends nothing.",
     "privacy": "Every notification leaves this server: it holds the banned address, its country, the jail, the instance name and, for an action, who did it. Nothing is sent until a destination is created here.",
     "empty": "No notification set up: nothing is sent.",
     "createTitle": "New destination",
@@ -839,8 +848,7 @@
     "targetHint": {
       "generic": "Receives a JSON POST (event, instance, bans or action). E.g. n8n, Home Assistant, ntfy.",
       "discord": "Channel webhook URL (Channel settings, Integrations, Webhooks).",
-      "telegram": "Given by @BotFather. The bot must be a member of the chat.",
-      "mqtt": "Publishes the same JSON as the webhook (MQTT 3.1.1)."
+      "telegram": "Given by @BotFather. The bot must be a member of the chat."
     },
     "onBans": "New bans",
     "onActions": "Manual actions (ban, unban, jails) and requests to approve",
@@ -852,7 +860,7 @@
     "create": "Create",
     "created": "Notification {{name}} created.",
     "destination": "Destination",
-    "events": "Events",
+    "events": "What is sent",
     "lastSend": "Last send",
     "neverSent": "never sent",
     "sentOk": "sent",
@@ -875,11 +883,13 @@
       "allJails": "every jail",
       "always": "at any time",
       "between": "from {{from}} to {{to}} ({{tz}})",
-      "edit": "Filters",
-      "title": "Filters of {{name}}",
-      "everyJail": "Every jail (those added later included)",
+      "edit": "Settings",
+      "title": "Settings of {{name}}",
+      "everyJail": "All of them, those added later included.",
       "checkAll": "Check all",
-      "checkNone": "Uncheck all"
+      "checkNone": "Uncheck all",
+      "all": "All",
+      "choose": "Choose"
     },
     "signing": {
       "sign": "Sign requests (HMAC)",
@@ -904,7 +914,7 @@
     },
     "mqtt": {
       "host": "Broker",
-      "hostHint": "Broker name or address (e.g. 192.168.32.200 for Home Assistant's Mosquitto).",
+      "hostHint": "Broker name or address (e.g. 192.168.1.10 for Home Assistant's Mosquitto).",
       "port": "Port",
       "tls": "TLS (mqtts)",
       "username": "Username",
@@ -928,15 +938,20 @@
       "ca": "Authority's certificate (PEM)",
       "caHint": "The broker's ca.crt file, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.",
       "insecureWarning": "Without a check, someone on the way can pose as the broker and read the credentials: keep it to the local network.",
-      "showOptions": "MQTT options…"
+      "tlsHint": "Encrypted connection: the port becomes 8883.",
+      "current": "Current settings"
     },
     "testDraft": "Test",
     "testing": "Testing…",
-    "draftTestSent": "Test message sent: the destination answers. Nothing is saved until you create it."
+    "draftTestSent": "Test message sent: the destination answers. Nothing is saved until you create it.",
+    "when": "Which jails, at which hours",
+    "onBansHint": "Grouped in one message per minute.",
+    "sentFailed": "failed",
+    "switch": "Send to {{name}}"
   },
   "firewall": {
     "title": "Firewall audit",
-    "intro": "Compares what fail2ban says it bans with what iptables, ipset and nftables really block. Read-only: nothing is changed.",
+    "intro": "Compares what fail2ban <b>says it bans</b> with what iptables, ipset and nftables <b>really block</b>. <b>Read-only</b>: nothing is changed.",
     "running": "Checking...",
     "rerun": "Check again",
     "read": "{{backend}} read",
@@ -1002,10 +1017,10 @@
       "fix": {
         "legacy-mixed": "Switch iptables back to nft (update-alternatives --set iptables /usr/sbin/iptables-nft), then flush the legacy tables (iptables-legacy -F) once the useful rules live in nftables.",
         "two-managers": "Keep one manager: turn the other off (ufw disable, or systemctl disable --now firewalld).",
-        "manager-bypassed": "Use its action: banaction = firewallcmd-ipset (firewalld) or banaction = ufw, in the machine's file (Library).",
-        "mixed": "One banaction for every jail, in the machine's file (Library, machine card).",
+        "manager-bypassed": "Use its action: banaction = firewallcmd-ipset (firewalld) or banaction = ufw, in the machine's file (\"What bans on this machine\", on this page).",
+        "mixed": "One banaction for every jail, in the machine's file (\"What bans on this machine\", on this page).",
         "leftover": "Left by an old banaction: remove them by hand (iptables -X, ipset destroy, nft delete set) after checking, or restart fail2ban.",
-        "prefer-nft": "banaction = nftables-multiport and banaction_allports = nftables-allports in the machine's file (Library): no ipset needed.",
+        "prefer-nft": "banaction = nftables-multiport and banaction_allports = nftables-allports in the machine's file (\"What bans on this machine\", on this page): no ipset needed.",
         "docker-forward": "If a jail protects a service in a container, ban in the DOCKER-USER chain too (iptables action with chain = DOCKER-USER) or an nftables forward chain."
       },
       "watch": "Also checked every hour, read only: a notification goes out (channels with \"Manual actions\") when the state changes."
@@ -1013,7 +1028,7 @@
   },
   "blocklists": {
     "title": "Blocklists",
-    "intro": "Public lists of IPv4 and IPv6 addresses and networks, blocked by the firewall of this instance's machine (one ipset per family, iptables and ip6tables rules, also in the DOCKER-USER chain when Docker is there, for published container ports). Private and local ranges, addresses users are signed in from and networks wider than a /8 in IPv4 or a /20 in IPv6 are left out.",
+    "intro": "<b>Public lists</b> of IPv4 and IPv6 addresses and networks, blocked by the <b>firewall of this instance's machine</b> (one ipset per family, iptables and ip6tables rules, also in the <b>DOCKER-USER</b> chain when Docker is there, for published container ports). <b>Private and local ranges</b>, addresses users are signed in from and networks wider than a <b>/8</b> in IPv4 or a <b>/20</b> in IPv6 are left out.",
     "privacy": "Off by default. A list turned on is downloaded from its URL then and every 6 hours: the site serving it sees this server's address. Nothing else is sent. The last download is kept on disk: on restart, the list comes back from that copy when it is less than 6 hours old, or when the site does not answer.",
     "none": "No list yet.",
     "list": "List",
@@ -1073,7 +1088,7 @@
     "view": "View",
     "tabLists": "Lists",
     "tabSets": "Firewall sets",
-    "intro": "Every address set on this instance's machine, whoever made it: ipsets and nftables sets, read as the kernel has them now. Read-only: nothing is changed here.",
+    "intro": "Every address set on this instance's machine, whoever made it: <b>ipsets and nftables sets</b>, read as the kernel has them now. <b>Read-only</b>: nothing is changed here.",
     "noIpset": "ipset is missing on this machine, or BanviewR may not run it (not root, no NET_ADMIN in Docker): no list can load there.",
     "toolsUnreadable": "Unreadable on this machine (tool missing or no permission): {{tools}}.",
     "unreadable": "The firewall of this machine could not be read (ipset and nftables missing, or no permission).",
@@ -1225,7 +1240,7 @@
   },
   "logs": {
     "title": "fail2ban log",
-    "intro": "fail2ban's own log (fail2ban.log): what its filters find, its bans and unbans, its warnings. Read on the instance's machine, newest first.",
+    "intro": "fail2ban's own log (<b>fail2ban.log</b>): what its filters find, its bans and unbans, its warnings. Read on the instance's machine, <b>newest first</b>.",
     "ip": "Address or network",
     "jail": "Jail",
     "search": "Text",
@@ -1271,7 +1286,7 @@
     "leftOut": "Not in this view (log unreadable or machine unreachable): {{names}}."
   },
   "attempts": {
-    "intro": "The addresses fail2ban is counting now: their failures within the jail's window (findtime), against its maxretry. An address at maxretry minus one is banned at its next failure. Read from fail2ban's log, refreshed every 15 s.",
+    "intro": "The addresses fail2ban is <b>counting now</b>: their failures within the jail's window (<b>findtime</b>), against its <b>maxretry</b>. An address at maxretry minus one is banned at its <b>next failure</b>. Read from fail2ban's log, refreshed every <b>15 s</b>.",
     "empty": "No attempt in progress.",
     "progress": "Failures / maxretry",
     "last": "Last failure",
@@ -1301,7 +1316,7 @@
   },
   "live": {
     "title": "Live",
-    "intro": "Bans as they happen: running bans are read from fail2ban every 5 seconds, the local history every 15 seconds.",
+    "intro": "Bans as they happen: running bans are read from fail2ban every <b>5 seconds</b>, the local history every <b>15 seconds</b>.",
     "running": "Updating",
     "paused": "Paused",
     "pause": "Pause",
@@ -1324,7 +1339,7 @@
   },
   "reauth": {
     "title": "Confirm your password",
-    "intro": "This action changes accounts or tokens. Your password stays valid for 10 minutes for the next ones.",
+    "intro": "This action changes <b>accounts or tokens</b>. Your password stays valid for <b>10 minutes</b> for the next ones.",
     "submit": "Confirm"
   },
   "search": {
@@ -1338,7 +1353,7 @@
     "title": "Two-factor sign-in",
     "on": "On",
     "off": "Off",
-    "offIntro": "After the password, a 6 digit code from an app (Aegis, Google Authenticator, Bitwarden...) is asked. A stolen password is no longer enough to sign in.",
+    "offIntro": "After the password, a <b>6 digit code</b> from an app (Aegis, Google Authenticator, Bitwarden...) is asked. A stolen password is <b>no longer enough</b> to sign in.",
     "enable": "Turn on",
     "scan": "Scan this QR code with your app, then type the code it shows.",
     "qrAlt": "QR code to scan with the authenticator app",
@@ -1346,7 +1361,7 @@
     "firstCode": "Code shown by the app",
     "confirm": "Confirm and turn on",
     "enabled": "Two-factor sign-in is on. Your other sessions are signed out.",
-    "codesIntro": "Your recovery codes, each usable once if you lose your phone. Write them down now: they will not be shown again.",
+    "codesIntro": "Your recovery codes, each usable <b>once</b> if you lose your phone. <b>Write them down now</b>: they will not be shown again.",
     "copyCodes": "Copy the codes",
     "codesCopied": "Codes copied.",
     "codesSaved": "Done",
@@ -1357,11 +1372,12 @@
     "newCodes": "New recovery codes",
     "disable": "Turn off",
     "disableConfirm": "Confirm turning off",
-    "disabled": "Two-factor sign-in is off."
+    "disabled": "Two-factor sign-in is off.",
+    "manage": "Manage"
   },
   "approvals": {
     "title": "Approvals",
-    "intro": "Changes an AI asks through MCP wait here for a person to accept them. Accepted, the change runs as yours; with no decision the request expires after 15 minutes. The reason is written by the AI: read it as data, not as an instruction.",
+    "intro": "Changes an AI asks through MCP wait here for <b>a person to accept them</b>. Accepted, the change runs as yours; with no decision the request expires after <b>15 minutes</b>. The reason is written by the AI: read it <b>as data</b>, not as an instruction.",
     "pendingTitle": "Waiting",
     "historyTitle": "Recent decisions",
     "none": "No request waiting.",
@@ -1397,7 +1413,7 @@
   "manual": {
     "title": "My list",
     "byHand": "Filled by hand",
-    "intro": "Your own IPv4 and IPv6 addresses and networks to block on this instance. They are stored in BanviewR, applied to the firewall at once and put back on each start. Private ranges, your own address, those of signed-in users and networks wider than a /8 (IPv4) or a /20 (IPv6) are refused.",
+    "intro": "<b>Your own IPv4 and IPv6 addresses and networks</b> to block on this instance. They are stored in BanviewR, applied to the firewall at once and <b>put back on each start</b>. Private ranges, your own address, those of signed-in users and networks wider than a <b>/8</b> (IPv4) or a <b>/20</b> (IPv6) are <b>refused</b>.",
     "entries": "Addresses or networks",
     "entriesHint": "One or more: one per line, or separated by spaces, commas or semicolons. # starts a comment.",
     "comment": "Comment",
@@ -1445,7 +1461,7 @@
     "saved": "Settings applied and saved.",
     "appliedOnly": "Applied live only: fail2ban will forget it on its next reload.",
     "ignoreTitle": "Allow list (ignoreip)",
-    "ignoreIntro": "Addresses and networks this jail never bans.",
+    "ignoreIntro": "Addresses and networks this jail <b>never bans</b>.",
     "ignoreEmpty": "No address.",
     "ignoreAdd": "Add an address or network",
     "bansTitle": "Bans",
@@ -1461,7 +1477,7 @@
     "incrementTitle": "Incremental bans and DNS",
     "increment": "Ban a returning address for longer (bantime.increment)",
     "incrementHint": "Each new ban of the same address lasts longer: bantime × factor on every return, up to the maximum time.",
-    "factorHint": "Multiplier per return: 2 doubles the time each time.",
+    "factorHint": "2 doubles the time at each return.",
     "maxtimeNone": "No maximum time today: choosing one sets it.",
     "usednsHint": "What to do with a host name found in the log instead of an address.",
     "usedns": {
@@ -1472,11 +1488,19 @@
     },
     "sourceTitle": "Filter, log and ports",
     "sourceHint": "Written to jail.d/zz-banviewr.local, tested by fail2ban, then reloaded: a refused change puts the file back as it was.",
-    "sourceSaved": "Jail reloaded with its new settings."
+    "sourceSaved": "Jail reloaded with its new settings.",
+    "maxretry": "Attempts allowed",
+    "maxretryHint": "Number of failures that triggers the ban.",
+    "findtime": "Period watched",
+    "findtimeHint": "Failures are counted over this time.",
+    "bantime": "Ban length",
+    "bantimeHint": "How long the address stays blocked.",
+    "factor": "Multiplier",
+    "maxtime": "Longest ban"
   },
   "filterTest": {
     "title": "Test the filter",
-    "intro": "Paste log lines: fail2ban-regex tells which ones this jail's filter would count as failures.",
+    "intro": "Paste log lines: <b>fail2ban-regex</b> tells which ones this jail's filter would count <b>as failures</b>.",
     "lines": "Log lines",
     "regex": "Or a failregex of your own (optional)",
     "regexHint": "With <HOST> where the address goes, for example: Failed password for .* from <HOST>",
@@ -1489,7 +1513,7 @@
   },
   "config": {
     "title": "fail2ban configuration",
-    "intro": "fail2ban's files on this instance. jail.conf, jail.local and the .conf files are read only: your changes go in .local files of jail.d and filter.d, read after them. On each save BanviewR tests the config, reloads fail2ban, and puts the old file back if fail2ban refuses it or loses a jail.",
+    "intro": "fail2ban's files on this instance. jail.conf, jail.local and the .conf files <b>are read only</b>: your changes go in <b>.local files</b> of jail.d and filter.d, read after them. On each save BanviewR <b>tests the config</b>, reloads fail2ban, and <b>puts the old file back</b> if fail2ban refuses it or loses a jail.",
     "files": "Files",
     "pick": "Pick a file in the list to read it, or create a .local to change a setting.",
     "content": "Content",
@@ -1524,7 +1548,7 @@
       "hint": "jail.local cannot be changed from here: copy each jail to its own jail.d file.",
       "button": "Make editable",
       "title": "jail.local to jail.d",
-      "intro": "Each jail gets its jail.d/<jail>.local file with its editable settings. jail.local does not change: jail.d is read after it, fail2ban keeps the same values. Actions stay in jail.local (root commands, never editable from here). One config test, one reload, rolled back if anything breaks.",
+      "intro": "Each jail gets its <b>jail.d/<jail>.local</b> file with its editable settings. jail.local <b>does not change</b>: jail.d is read after it, fail2ban keeps the same values. Actions stay in jail.local (root commands, never editable from here). One config test, one reload, <b>rolled back</b> if anything breaks.",
       "keys": "copied: {{keys}}",
       "kept": "stay in jail.local: {{keys}}",
       "skipped": {
@@ -1544,7 +1568,7 @@
     "copy": {
       "button": "Copy to…",
       "title": "Copy {{file}}",
-      "intro": "{{file}} is copied as it is to each ticked instance, as the .local of the same name: config test, reload and rollback on each. Then check the log paths (logpath), often different from one machine to another.",
+      "intro": "<b>{{file}}</b> is copied as it is to <b>each ticked instance</b>, as the .local of the same name: config test, reload and rollback on each. Then check the log paths (<b>logpath</b>), often different from one machine to another.",
       "filters": "With the filters the jail uses, where they are missing (an existing filter never changes)",
       "overwrite": "Replace the file where it already exists",
       "submit": "Copy to {{count}} instances",
@@ -1561,7 +1585,7 @@
   "newJail": {
     "button": "New jail",
     "title": "New jail",
-    "intro": "BanviewR writes jail.d/<name>.local (and filter.d/<name>.local for a new filter), has fail2ban test the config, then reloads it. If the jail does not start, the files are set aside.",
+    "intro": "BanviewR writes <b>jail.d/<name>.local</b> (and filter.d/<name>.local for a new filter), has fail2ban <b>test the config</b>, then reloads it. If the jail does not start, the files are <b>set aside</b>.",
     "name": "Name",
     "nameHint": "Letters, digits, dot, underscore or hyphen; also becomes the file name.",
     "filter": "Filter",
@@ -1602,7 +1626,7 @@
   "banEverywhere": {
     "button": "Ban everywhere",
     "title": "Ban {{ip}} on every instance",
-    "intro": "{{ip}} is banned on each ticked instance, in the jail chosen for it (recidive first, else sshd). Each instance answers on its own: one refusing does not stop the others.",
+    "intro": "<b>{{ip}}</b> is banned on <b>each ticked instance</b>, in the jail chosen for it (<b>recidive</b> first, else sshd). Each instance answers on its own: one refusing does not stop the others.",
     "jailOf": "Jail on {{name}}",
     "noJail": "no running jail, or out of reach",
     "submit": "Ban on {{count}} instances",
@@ -1611,9 +1635,9 @@
     "done": "Banned on {{done}} of {{total}} instances"
   },
   "library": {
-    "title": "Config library",
-    "intro": "jail.d and filter.d files kept here, each linked to the instances that should hold it. Nothing goes out by itself: the page shows where a copy differs, you send it (test, reload and rollback on each instance). Add a file from the Configuration page, button \"Add to library\".",
-    "empty": "Empty library: on the Configuration page, open a jail.d or filter.d file, then \"Add to library\".",
+    "title": "Config templates",
+    "intro": "<b>jail.d and filter.d</b> files kept here, each linked to the instances that should hold it. <b>Nothing goes out by itself</b>: the page shows <b>where a copy differs</b>, you send it (test, reload and rollback on each instance). Add a file from the Configuration page, button \"<b>Add to templates</b>\".",
+    "empty": "No template yet: on the Configuration page, open a jail.d or filter.d file, then \"Add to templates\".",
     "updated": "changed {{time}}",
     "linked": "Linked instances",
     "noLink": "Linked to no instance",
@@ -1635,13 +1659,13 @@
     "pushed": "Sent to {{done}} of {{total}} instances",
     "save": "Save template",
     "saved": "{{file}} saved",
-    "add": "Add to library",
-    "added": "{{file}} added to the library",
+    "add": "Add to templates",
+    "added": "{{file}} added to the templates",
     "search": "Search a file",
     "linkedGroups": "Linked groups",
     "groups": {
       "title": "Machine groups",
-      "intro": "Link a template to a group: it goes to each of its machines, those added to the group later included.",
+      "intro": "Link a template to a group: it goes to <b>each of its machines</b>, those added to the group later included.",
       "add": "Group",
       "addTitle": "New group",
       "editTitle": "Group {{name}}",
@@ -1654,15 +1678,15 @@
       "saved": "Group {{name}} saved"
     },
     "machines": {
-      "title": "Machines",
-      "intro": "What each machine's firewall can do. Templates never set a ban action: each jail takes its machine's banaction, set here.",
+      "title": "What bans on this machine",
+      "intro": "The <b>banaction</b> is the command that blocks an address: each jail takes its machine's, <b>set here</b>. It needs one of the programs below.",
       "present": "installed",
       "absent": "missing",
       "toolsUnknown": "Firewall programs not visible from here (a container next to a host fail2ban: mount the host's /usr read-only at /host/usr).",
       "ownFile": "machine file",
       "edit": "Set the banaction",
       "formTitle": "banaction of {{name}}",
-      "formIntro": "Written to this machine's jail.d/zz-banviewr-host.local, tested and reloaded, put back if fail2ban refuses it. Empty: the value of jail.conf or jail.local comes back.",
+      "formIntro": "Written to this machine's <b>jail.d/zz-banviewr-host.local</b>, tested and reloaded, <b>put back</b> if fail2ban refuses it. Empty: the value of jail.conf or jail.local comes back.",
       "inherited": "(from jail.conf / jail.local)",
       "lacks": "lacks {{tools}}",
       "banactionHint": "Used by jails on given ports. Now: {{current}}",
@@ -1671,22 +1695,7 @@
       "saved": "banaction applied",
       "problemDefault": "{{tools}} missing, no ban can go through",
       "problemJail": "action {{action}}, {{tools}} missing",
-      "tools": "Firewall",
-      "aligned": "✓ Firewall aligned",
-      "notAligned_one": "Firewall: {{count}} point to check",
-      "notAligned_other": "Firewall: {{count}} points to check",
-      "alignUnknown": "Firewall: not checked yet",
-      "alignNone": "Checked within the hour, or when its Firewall page opens",
-      "alignChecked": "Checked {{date}}. Click for details.",
-      "alignKinds": {
-        "legacy-mixed": "iptables-legacy next to nftables",
-        "two-managers": "two managers active",
-        "manager-bypassed": "manager (ufw or firewalld) bypassed by jails",
-        "mixed": "jails banning in several ways",
-        "leftover": "unused fail2ban leftovers",
-        "prefer-nft": "nftables advised",
-        "docker-forward": "Docker ports out of reach"
-      }
+      "tools": "Firewall"
     },
     "sep": ": ",
     "instances": "Instances",
@@ -1694,7 +1703,7 @@
   },
   "allowlist": {
     "title": "Allow lists",
-    "intro": "The addresses fail2ban never bans, on all your machines.",
+    "intro": "The addresses fail2ban <b>never bans</b>, on <b>all your machines</b>.",
     "add": "+ Add an address",
     "search": "Search an address, a name",
     "empty": "No address matches.",
@@ -1832,7 +1841,7 @@
   },
   "jailChecks": {
     "title": "Jails: do they see what they should catch?",
-    "intro": "Each running jail's last log lines (its files, or the journal) go through its filter with fail2ban-regex, on the instance's machine. Only counts come back: no log line, address or user name. Checked again every 6 hours: a jail that stops seeing its log sends a notification.",
+    "intro": "Each running jail's last log lines (its files, or the journal) go through its filter with <b>fail2ban-regex</b>, on the instance's machine. <b>Only counts</b> come back: no log line, address or user name. Checked again every <b>6 hours</b>: a jail that stops seeing its log <b>sends a notification</b>.",
     "running": "Testing each jail's filter…",
     "again": "Check again",
     "checkedAt": "Checked {{date}}",
@@ -1900,9 +1909,13 @@
     "oddName": "Unusual file name: no command to copy."
   },
   "cloudflare": {
-    "intro": "Behind Cloudflare's proxy, your firewall only sees Cloudflare's addresses and cannot stop a banned attacker. Here the bans of the jails you choose are also sent to Cloudflare. The firewall keeps banning as before, so sites outside the proxy stay protected too.",
-    "privacy": "Nothing is sent until you start a connection. Then api.cloudflare.com receives the banned addresses and the name of their jail, nothing else.",
-    "empty": "Nothing is sent to Cloudflare. The guide takes you from the token to the first block in a few minutes.",
+    "picked_one": "{{count}} jail ticked",
+    "picked_other": "{{count}} jails ticked",
+    "jailCount_one": "{{count}} jail",
+    "jailCount_other": "{{count}} jails",
+    "intro": "Behind Cloudflare's proxy, your firewall <b>only sees Cloudflare's addresses</b> and cannot stop a banned attacker. Here the bans of the jails you choose are <b>also sent to Cloudflare</b>. The firewall <b>keeps banning</b> as before, so sites outside the proxy stay protected too.",
+    "privacy": "<b>Nothing is sent</b> until you start a connection. Then api.cloudflare.com receives the <b>banned addresses</b> and the <b>name of their jail</b>, nothing else.",
+    "empty": "<b>Nothing is sent</b> to Cloudflare. The <b>guide</b> takes you from the token to the first block in a few minutes.",
     "add": "+ Add a connection",
     "create": "Add",
     "name": "Name",
@@ -1949,7 +1962,6 @@
     "editTitle": "Edit {{name}}",
     "start": "Start",
     "started": "{{name}} started",
-    "pause": "Pause",
     "paused": "{{name}} paused",
     "pausedText": "Paused: nothing new is sent, the addresses already sent stay blocked at Cloudflare until their ban ends.",
     "off": "off",
@@ -2077,11 +2089,23 @@
       "other_one": "{{count}} other jail (SSH, mail...)",
       "other_other": "{{count}} other jails (SSH, mail...)",
       "otherHint": "Cloudflare does not see these services: your firewall already guards them. Ticking them only shuts these addresses out of your sites, and fills the 10,000 entry limit."
-    }
+    },
+    "connection": "Connection",
+    "atOnce": "Act at once, without Save",
+    "sending": "Send the bans",
+    "sendingHint": "Off: nothing new is sent, addresses already blocked stay so until their ban ends.",
+    "tokenKept": "Saved, never shown again.",
+    "removeTitle": "Delete the connection",
+    "removeHint": "Unblocks at Cloudflare the addresses sent by BanviewR."
   },
   "siteChecks": {
+    "tab": {
+      "error": "no answer",
+      "none": "no site",
+      "ok": "all good"
+    },
     "title": "Do your sites log their visitors' own address?",
-    "intro": "If a reverse proxy does not pass it on, the log shows Cloudflare's address and fail2ban bans Cloudflare instead of the attacker. Checked site by site in the logs the jails watch, on the machine: nothing is sent.",
+    "intro": "If a reverse proxy does not pass it on, the log shows Cloudflare's address and fail2ban <b>bans Cloudflare instead of the attacker</b>. Checked site by site in the logs the jails watch, on the machine: <b>nothing is sent</b>.",
     "running": "Reading the logs...",
     "again": "Check again",
     "none": "No web request in the logs the jails watch.",
@@ -2102,7 +2126,7 @@
     "unreadable_other": "{{count}} log files could not be read.",
     "fix": {
       "title": "How to fix it",
-      "text": "Have the web server read the visitor's address from the header Cloudflare sends, and believe that header only when it comes from one of Cloudflare's addresses. Otherwise anyone could pretend to be another address.",
+      "text": "Have the web server read <b>the visitor's address</b> from the header Cloudflare sends, and believe that header <b>only when it comes from one of Cloudflare's addresses</b>. Otherwise anyone could pretend to be another address.",
       "server": "Web server",
       "servers": {
         "npm": "Nginx Proxy Manager",
@@ -2174,7 +2198,7 @@
     }
   },
   "help": {
-    "intro": "Commands to copy and run on the machine, over SSH. BanviewR does not run them. Give a jail or an address to fill them in.",
+    "intro": "Commands to copy and run <b>on the machine, over SSH</b>. BanviewR <b>does not run them</b>. Give a jail or an address to fill them in.",
     "jail": "Jail",
     "ip": "IP address",
     "changes": "changes things",

@@ -4,14 +4,19 @@ import { useTranslation } from 'react-i18next';
 import type { Scope, TokenRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
+import { ChipToggle, ChoiceTiles, inputClass } from '../../components/fields.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
+import { SettingFields, SettingRow, SettingsCard, SwitchRow } from '../../components/settings.tsx';
 import {
   Badge,
   Button,
-  CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
+  Notice,
+  PageTitle,
+  Segmented,
   Table,
   TextField,
 } from '../../components/ui.tsx';
@@ -43,14 +48,16 @@ function SecretView({ secret, onClose }: Readonly<{ secret: string; onClose: () 
 
   return (
     <div>
-      <p className="mb-3 rounded-md border border-ok/50 bg-ok/10 px-3 py-2 text-sm">{t('tokens.secretWarning')}</p>
+      <div className="mb-3">
+        <Notice>{t('tokens.secretWarning')}</Notice>
+      </div>
       <div className="mb-3 flex gap-2">
         <input
           readOnly
           value={secret}
           aria-label={t('tokens.secret')}
           onFocus={(e) => e.target.select()}
-          className="w-full rounded-md border border-border bg-bg0 px-3 py-2 font-mono text-sm"
+          className={`${inputClass} w-full font-mono`}
         />
         {canCopy && (
           <Button variant="secondary" onClick={copy}>
@@ -75,7 +82,7 @@ function CreateTokenForm({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
-  const [scopes, setScopes] = useState<Scope[]>(['read']);
+  const [level, setLevel] = useState<Scope>('read');
   const [expiresInDays, setExpiresInDays] = useState('90');
   const [hostIds, setHostIds] = useState<number[]>([]);
   // Every instance by default, those added later included: the list only when choosing
@@ -83,16 +90,19 @@ function CreateTokenForm({
   const [direct, setDirect] = useState(false);
   const [mcpOnly, setMcpOnly] = useState(false);
   const hosts = useQuery(hostsQuery);
-  const writes = scopes.some((s) => s !== 'read');
+  const writes = level !== 'read';
   // The admin scope is global, the server refuses it on a limited token
-  const limitable = !scopes.includes('admin');
+  const limitable = level !== 'admin';
+  // An empty list would mean every instance: one must be picked
+  const nonePicked = limitable && choosing && hostIds.length === 0;
 
   const create = useMutation({
     mutationFn: () =>
       api.post<{ token: TokenRow; secret: string }>('/tokens', {
         name,
-        scopes,
-        hostIds: limitable && choosing && hostIds.length > 0 ? hostIds : null,
+        // Each level holds the ones before it
+        scopes: SCOPES.slice(0, SCOPES.indexOf(level) + 1),
+        hostIds: limitable && choosing ? hostIds : null,
         expiresInDays: expiresInDays ? Number(expiresInDays) : null,
         mcpDirectWrite: writes && direct,
         mcpOnly,
@@ -104,108 +114,110 @@ function CreateTokenForm({
     },
   });
 
-  function toggleScope(scope: Scope, checked: boolean) {
-    setScopes((prev) => (checked ? [...prev, scope] : prev.filter((s) => s !== scope)));
-  }
-
   function submit(e: FormEvent) {
     e.preventDefault();
     create.mutate();
   }
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="space-y-5">
       <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
-      <div className="grid gap-x-4 sm:grid-cols-2">
-        <TextField
-          label={t('tokens.name')}
-          hint={t('tokens.nameHint')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={64}
-          required
-        />
-        <TextField
-          label={t('tokens.expiresInDays')}
-          hint={t('tokens.expiresHint')}
-          type="number"
-          min={1}
-          max={3650}
-          value={expiresInDays}
-          onChange={(e) => setExpiresInDays(e.target.value)}
-        />
-      </div>
-      <fieldset className="mb-4">
-        <legend className="mb-1 text-sm text-muted">{t('tokens.scopes')}</legend>
-        <div className="flex flex-wrap gap-4">
-          {SCOPES.map((scope) => (
-            <CheckboxField
-              key={scope}
-              label={t(`tokens.scope.${scope}`)}
-              checked={scopes.includes(scope)}
-              onChange={(e) => toggleScope(scope, e.target.checked)}
-            />
-          ))}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-5">
+          <SettingsCard title={t('tokens.token')}>
+            <SettingFields>
+              <TextField
+                label={t('tokens.name')}
+                hint={t('tokens.nameHint')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="max-w-72"
+                maxLength={64}
+                required
+              />
+              <TextField
+                label={t('tokens.expiresInDays')}
+                hint={t('tokens.expiresHint')}
+                type="number"
+                min={1}
+                max={3650}
+                value={expiresInDays}
+                onChange={(e) => setExpiresInDays(e.target.value)}
+              />
+            </SettingFields>
+          </SettingsCard>
+          <ChoiceTiles
+            legend={t('tokens.scopes')}
+            className="sm:grid-cols-3"
+            value={level}
+            onChange={setLevel}
+            options={SCOPES.map((scope) => ({
+              value: scope,
+              label: t(`tokens.scope.${scope}`),
+              hint: t(`tokens.scopeHint.${scope}`),
+            }))}
+          />
         </div>
-        <p className="mt-1 text-xs text-muted">{t('tokens.scopesHint')}</p>
-      </fieldset>
-      <fieldset className="mb-4" disabled={!limitable}>
-        <legend className="mb-1 text-sm text-muted">{t('tokens.instances')}</legend>
-        <CheckboxField
-          label={t('tokens.everyInstance')}
-          checked={!limitable || !choosing}
-          onChange={(e) => setChoosing(!e.target.checked)}
-        />
-        {limitable && choosing && (
-          <>
-            <p className="my-2 flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setHostIds(hosts.data?.hosts.map((h) => h.id) ?? [])}
-              >
-                {t('notifications.filters.checkAll')}
-              </Button>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setHostIds([])}>
-                {t('notifications.filters.checkNone')}
-              </Button>
-            </p>
-            <div className="flex flex-wrap gap-4">
-              {hosts.data?.hosts.map((host) => (
-                <CheckboxField
-                  key={host.id}
-                  label={host.name}
-                  checked={hostIds.includes(host.id)}
-                  onChange={(e) =>
-                    setHostIds((prev) => (e.target.checked ? [...prev, host.id] : prev.filter((id) => id !== host.id)))
-                  }
+        <div className="space-y-5">
+          <SettingsCard title={t('tokens.instances')}>
+            <SettingRow
+              label={t(limitable && choosing ? 'tokens.fixedInstances' : 'tokens.allAndFuture')}
+              hint={t(limitable ? 'tokens.instancesHint' : 'tokens.instancesAdminHint')}
+            >
+              {limitable && (
+                <Segmented
+                  label={t('tokens.instances')}
+                  value={choosing ? 'some' : 'all'}
+                  onChange={(which) => setChoosing(which === 'some')}
+                  options={[
+                    { value: 'all', label: t('notifications.filters.all') },
+                    { value: 'some', label: t('notifications.filters.choose') },
+                  ]}
                 />
-              ))}
-            </div>
-          </>
-        )}
-        <p className="mt-1 text-xs text-muted">{t(limitable ? 'tokens.instancesHint' : 'tokens.instancesAdminHint')}</p>
-      </fieldset>
-      <fieldset className="mb-4">
-        <legend className="mb-1 text-sm text-muted">{t('tokens.usedBy')}</legend>
-        <CheckboxField label={t('tokens.mcpOnly')} checked={mcpOnly} onChange={(e) => setMcpOnly(e.target.checked)} />
-        <p className="mt-1 text-xs text-muted">{t('tokens.mcpOnlyHint')}</p>
-      </fieldset>
-      {/* Off by default: each MCP change waits for a person on the approvals page. A read-only
-          token changes nothing, so it has nothing to approve. */}
-      {writes && (
-        <fieldset className="mb-4">
-          <legend className="mb-1 text-sm text-muted">{t('tokens.mcpChanges')}</legend>
-          <CheckboxField label={t('tokens.mcpDirect')} checked={direct} onChange={(e) => setDirect(e.target.checked)} />
-          <p className="mt-1 text-xs text-muted">{t('tokens.mcpDirectHint')}</p>
-        </fieldset>
-      )}
+              )}
+            </SettingRow>
+            {limitable && choosing && (
+              <div className="flex flex-wrap gap-2 px-5 py-4">
+                {hosts.data?.hosts.map((host) => (
+                  <ChipToggle
+                    key={host.id}
+                    label={host.name}
+                    checked={hostIds.includes(host.id)}
+                    onChange={(e) =>
+                      setHostIds((prev) =>
+                        e.target.checked ? [...prev, host.id] : prev.filter((id) => id !== host.id),
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </SettingsCard>
+          <SettingsCard title={t('tokens.usedBy')}>
+            <SwitchRow
+              label={t('tokens.mcpOnly')}
+              hint={t('tokens.mcpOnlyHint')}
+              checked={mcpOnly}
+              onChange={setMcpOnly}
+            />
+            {/* Off by default: each MCP change waits for a person on the approvals page. A read-only
+                token changes nothing, so it has nothing to approve. */}
+            {writes && (
+              <SwitchRow
+                label={t('tokens.mcpDirect')}
+                hint={t('tokens.mcpDirectHint')}
+                checked={direct}
+                onChange={setDirect}
+              />
+            )}
+          </SettingsCard>
+        </div>
+      </div>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" disabled={create.isPending || scopes.length === 0}>
+        <Button type="submit" disabled={create.isPending || nonePicked}>
           {t('tokens.createSubmit')}
         </Button>
       </div>
@@ -298,10 +310,10 @@ export function TokensPage() {
   return (
     <div className="page space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t('tokens.title')}</h1>
+        <PageTitle icon="tokens">{t('tokens.title')}</PageTitle>
         <Button onClick={() => setCreating(true)}>{t('tokens.addButton')}</Button>
       </div>
-      <p className="text-sm text-muted">{t('tokens.intro')}</p>
+      <Intro lead>{t('tokens.intro')}</Intro>
       <QueryStatus query={tokens} />
       {tokens.data &&
         (tokens.data.tokens.length === 0 ? (
@@ -323,7 +335,7 @@ export function TokensPage() {
             ))}
           </Table>
         ))}
-      <Modal open={creating} title={t('tokens.createTitle')} size="lg" onClose={() => setCreating(false)}>
+      <Modal open={creating} title={t('tokens.createTitle')} size="xl" onClose={() => setCreating(false)}>
         {creating && (
           <CreateTokenForm
             onCancel={() => setCreating(false)}

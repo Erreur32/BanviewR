@@ -5,9 +5,18 @@ import type { ConfigFile } from '../../shared/config.ts';
 import type { JailCreate } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
+import { type BanRule, BanRuleFields } from '../components/BanRule.tsx';
 import { ConfigAccessNotice, useConfigAccess } from '../components/ConfigAccessNotice.tsx';
-import { DurationField } from '../components/DurationField.tsx';
-import { Button, ErrorText, Modal, Segmented, SelectField, TextAreaField, TextField } from '../components/ui.tsx';
+import {
+  Button,
+  ErrorText,
+  Intro,
+  Modal,
+  Segmented,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { notify } from '../stores/notificationStore.ts';
 
@@ -40,9 +49,7 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
   const [failregex, setFailregex] = useState('');
   const [logpath, setLogpath] = useState('');
   const [port, setPort] = useState('');
-  const [maxretry, setMaxretry] = useState('5');
-  const [findtime, setFindtime] = useState(600);
-  const [bantime, setBantime] = useState(3600);
+  const [rule, setRule] = useState<BanRule>({ maxretry: '5', findtime: 600, bantime: 3600 });
   const chosen = filter || filters[0] || '';
   const existingFilter = source === 'existing' || !newFilterAllowed;
 
@@ -53,9 +60,9 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
         ...(existingFilter ? { filter: chosen } : { failregex }),
         logpath: logpath.trim(),
         ...(port.trim() && { port: port.trim() }),
-        maxretry: Number(maxretry),
-        findtime,
-        bantime,
+        maxretry: Number(rule.maxretry),
+        findtime: rule.findtime,
+        bantime: rule.bantime,
       };
       return api.post(`/hosts/${hostId}/jails`, body);
     },
@@ -72,7 +79,7 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
 
   return (
     <form onSubmit={submit}>
-      <p className="mb-4 text-sm text-muted">{t('newJail.intro')}</p>
+      <Intro className="mb-4">{t('newJail.intro')}</Intro>
       {(listing.data || blocked) && (
         <div className="mb-4">
           <ConfigAccessNotice access={access} purpose="create" />
@@ -138,16 +145,9 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
           onChange={(e) => setPort(e.target.value)}
           placeholder="http,https"
         />
-        <TextField
-          label="maxretry"
-          type="number"
-          min={1}
-          max={1000}
-          value={maxretry}
-          onChange={(e) => setMaxretry(e.target.value)}
-        />
-        <DurationField label="findtime" value={findtime} onChange={setFindtime} disabled={false} />
-        <DurationField label="bantime" value={bantime} onChange={setBantime} permanent disabled={false} />
+        <div className="mb-3">
+          <BanRuleFields value={rule} onChange={setRule} />
+        </div>
         <p className="mb-3 text-xs text-muted">{t('newJail.after')}</p>
       </fieldset>
       <div className="flex gap-2">

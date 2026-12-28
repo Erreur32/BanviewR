@@ -33,10 +33,10 @@ export function SafeBans({ hostId, bans }: Readonly<{ hostId: number; bans: Ban[
               </span>
             ))}
           </p>
-          <p className="text-text">{t(`safeRanges.why.${safe}`)}</p>
+          <p>{t(`safeRanges.why.${safe}`)}</p>
         </div>
       ))}
-      <p className="mt-2 text-text">{t('safeRanges.bannedTodo')}</p>
+      <p className="mt-2">{t('safeRanges.bannedTodo')}</p>
     </Notice>
   );
 }

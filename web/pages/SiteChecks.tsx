@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,11 +6,13 @@ import { SAFE_RANGES } from '../../shared/safeRanges.ts';
 import type { SiteChecksResult } from '../../shared/siteChecks.ts';
 import { api } from '../api.ts';
 import { CodeBlock } from '../components/CodeBlock.tsx';
+import { MachineTabs, useHost } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, Card, Modal, Notice, Segmented, SelectField, Table } from '../components/ui.tsx';
-import { hostsQuery } from '../hosts.ts';
+import { Badge, Button, Card, Intro, Modal, Notice, Segmented, Table } from '../components/ui.tsx';
+import { ALL_HOSTS } from '../hosts.ts';
 
-const SHOWN = 8;
+const faults = ({ sites }: SiteChecksResult) =>
+  sites.filter((s) => s.state === 'masked' || s.state === 'partial').length;
 const TONES = { masked: 'danger', partial: 'warn', ok: 'ok', few: 'neutral' } as const;
 
 // What to paste in each server: the visitor's address taken from Cloudflare's header, believed only
@@ -29,7 +31,7 @@ function Fix() {
   const comment = t('siteChecks.fix.comment');
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-muted">{t('siteChecks.fix.text')}</p>
+      <Intro>{t('siteChecks.fix.text')}</Intro>
       <Segmented
         label={t('siteChecks.fix.server')}
         options={SERVERS.map((value) => ({ value, label: t(`siteChecks.fix.servers.${value}`) }))}
@@ -49,51 +51,50 @@ function Fix() {
 // Site by site, whether the web server logs its visitors' address or Cloudflare's
 export function SiteChecksCard() {
   const { t } = useTranslation();
-  const hosts = useQuery(hostsQuery).data?.hosts ?? [];
+  const { list: hosts, hostId: current } = useHost();
   // The instance a warning of the dashboard is about
   const { check } = useSearch({ strict: false });
   const [chosen, setChosen] = useState<number | null>(check ?? null);
-  const hostId = chosen ?? hosts[0]?.id ?? null;
-  const result = useQuery({
-    queryKey: ['hosts', hostId, 'site-checks'],
-    queryFn: () => api.get<{ checks: SiteChecksResult }>(`/hosts/${hostId}/site-checks`),
-    enabled: hostId !== null,
-    staleTime: 60_000,
+  const hostId = chosen ?? (current === ALL_HOSTS ? hosts[0]?.id : current);
+  // The machine of the menu alone, or a tab for each, which says where something is wrong
+  const tabs = hosts.length > 1 && (current === ALL_HOSTS || hostId !== current);
+  const results = useQueries({
+    queries: hosts.map((h) => ({
+      queryKey: ['hosts', h.id, 'site-checks'],
+      queryFn: () => api.get<{ checks: SiteChecksResult }>(`/hosts/${h.id}/site-checks`),
+      enabled: tabs || h.id === hostId,
+      staleTime: 60_000,
+    })),
   });
-  const data = result.data?.checks;
+  const resultOf = (id: number | undefined) => results[hosts.findIndex((h) => h.id === id)];
+  const result = resultOf(hostId);
+  const data = result?.data?.checks;
+  const noteOf = (id: number) => {
+    const { data: read, error } = resultOf(id) ?? {};
+    if (error) return <span className="text-danger">{t('siteChecks.tab.error')}</span>;
+    if (!read) return '…';
+    const count = faults(read.checks);
+    if (count > 0) return <span className="text-warn">{t('siteChecks.toFix', { count })}</span>;
+    return read.checks.sites.length === 0 ? t('siteChecks.tab.none') : t('siteChecks.tab.ok');
+  };
   const card = useRef<HTMLDivElement>(null);
   const linked = check !== undefined && data !== undefined;
   useEffect(() => {
     if (linked) card.current?.scrollIntoView({ block: 'start' });
   }, [linked]);
-  const toFix = data?.sites.filter((s) => s.state === 'masked' || s.state === 'partial').length ?? 0;
+  const toFix = data ? faults(data) : 0;
   const wrong = toFix > 0 || (data?.cloudflareBans.length ?? 0) > 0;
   const [fixing, setFixing] = useState(false);
   const [all, setAll] = useState(false);
-  // The server puts the faults first: they are never among the rows left out
-  const shown = all ? data?.sites : data?.sites.slice(0, Math.max(SHOWN, toFix));
+  // The server puts the faults first: only them, until the whole list is asked for
+  const shown = all ? data?.sites : data?.sites.slice(0, toFix);
 
   return (
     <Card title={t('siteChecks.title')}>
       <div ref={card} className="scroll-mt-24 space-y-3">
-        <p className="text-sm text-muted">{t('siteChecks.intro')}</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <SelectField
-            label={t('nav.instance')}
-            value={hostId ?? ''}
-            onChange={(e) => setChosen(Number(e.target.value))}
-          >
-            {hosts.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </SelectField>
-          <Button className="mb-4" variant="secondary" onClick={() => result.refetch()} disabled={result.isFetching}>
-            {t('siteChecks.again')}
-          </Button>
-        </div>
-        {hostId !== null && <QueryStatus query={result} label={t('siteChecks.running')} />}
+        {(wrong || all) && <Intro>{t('siteChecks.intro')}</Intro>}
+        {tabs && <MachineTabs list={hosts} value={hostId} onChange={setChosen} note={noteOf} />}
+        {result && <QueryStatus query={result} label={t('siteChecks.running')} />}
         {data && (
           <>
             {(wrong || data.sites.some((s) => s.state === 'ok')) && (
@@ -114,9 +115,8 @@ export function SiteChecksCard() {
               <Notice key={jail}>{t('siteChecks.banned', { jail, count: bans })}</Notice>
             ))}
             {data.unreadable > 0 && <Notice>{t('siteChecks.unreadable', { count: data.unreadable })}</Notice>}
-            {data.sites.length === 0 ? (
-              <p className="text-sm text-muted">{t('siteChecks.none')}</p>
-            ) : (
+            {data.sites.length === 0 && <p className="text-sm text-muted">{t('siteChecks.none')}</p>}
+            {shown && shown.length > 0 && (
               <Table columns={[t('siteChecks.site'), t('siteChecks.result'), t('siteChecks.requests')]}>
                 {shown?.map((s) => (
                   <tr key={s.site}>
@@ -134,11 +134,16 @@ export function SiteChecksCard() {
                 ))}
               </Table>
             )}
-            {data.sites.length > Math.max(SHOWN, toFix) && (
-              <Button size="sm" variant="secondary" onClick={() => setAll(!all)}>
-                {t(all ? 'siteChecks.showLess' : 'siteChecks.showAll', { count: data.sites.length })}
+            <div className="flex flex-wrap gap-2">
+              {data.sites.length > toFix && (
+                <Button size="sm" variant="secondary" onClick={() => setAll(!all)}>
+                  {t(all ? 'siteChecks.showLess' : 'siteChecks.showAll', { count: data.sites.length })}
+                </Button>
+              )}
+              <Button size="sm" variant="secondary" onClick={() => result?.refetch()} disabled={result?.isFetching}>
+                {t('siteChecks.again')}
               </Button>
-            )}
+            </div>
           </>
         )}
       </div>

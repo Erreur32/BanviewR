@@ -4,7 +4,7 @@ import type { GeoDbStatus } from '../../../shared/geoip.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
-import { Badge, Button, Card, CheckboxField, ConfirmButton, Table } from '../../components/ui.tsx';
+import { Badge, Button, Card, CheckboxField, ConfirmButton, Intro, PageTitle, Table } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
@@ -69,9 +69,9 @@ export function GeoIpPage() {
   if (city.isPending) cityButtonKey = 'geoip.downloading';
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <h1 className="text-xl font-semibold">{t('geoip.title')}</h1>
-      <p className="text-sm text-muted">{t('geoip.intro')}</p>
+    <div className="max-w-6xl space-y-4">
+      <PageTitle icon="geoip">{t('geoip.title')}</PageTitle>
+      <Intro lead>{t('geoip.intro')}</Intro>
       <QueryStatus query={status} />
       {status.data && (
         <Table columns={[t('geoip.database'), t('geoip.state'), t('geoip.type'), t('geoip.builtAt')]}>
@@ -92,7 +92,7 @@ export function GeoIpPage() {
         </Table>
       )}
       <Card title={t('geoip.downloadTitle')}>
-        <p className="mb-2 text-sm text-muted">{t('geoip.downloadInfo')}</p>
+        <Intro className="mb-2">{t('geoip.downloadInfo')}</Intro>
         <p className="mb-4 text-sm text-muted">
           {t('geoip.license')}{' '}
           <a className="text-accent hover:underline" href="https://db-ip.com" target="_blank" rel="noreferrer">
@@ -115,7 +115,7 @@ export function GeoIpPage() {
         )}
       </Card>
       <Card title={t('geoip.city.title')}>
-        <p className="mb-4 text-sm text-muted">{t('geoip.city.info')}</p>
+        <Intro className="mb-4">{t('geoip.city.info')}</Intro>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => city.mutate(true)} disabled={city.isPending}>
             {t(cityButtonKey)}
@@ -138,7 +138,7 @@ export function GeoIpPage() {
         )}
       </Card>
       <Card title={t('geoip.manualTitle')}>
-        <p className="text-sm text-muted">{t('geoip.manualInfo')}</p>
+        <Intro>{t('geoip.manualInfo')}</Intro>
       </Card>
     </div>
   );

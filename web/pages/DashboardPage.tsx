@@ -12,7 +12,7 @@ import { HostSwitch } from '../components/HostSwitch.tsx';
 import { HostTag, JailsByHost } from '../components/HostTag.tsx';
 import { CountryLabel } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge } from '../components/ui.tsx';
+import { Badge, ErrorText, Notice, PageTitle } from '../components/ui.tsx';
 import {
   dayColumns,
   hourColumns,
@@ -447,9 +447,9 @@ function HostDashboard({ hostId }: Readonly<{ hostId: number }>) {
       </p>
       <QueryStatus query={data.status} />
       {data.unreachable.length > 0 && (
-        <p className="text-sm text-danger">
+        <Notice tone="danger">
           {t('dashboard.partial', { names: data.unreachable.map((h) => h.name).join(', ') })}
-        </p>
+        </Notice>
       )}
       <AlertsPanel hostId={hostId} />
       <SimpleDashboard hostId={hostId} data={data} />
@@ -466,12 +466,8 @@ export function DashboardPage() {
 
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('dashboard.title')}</h1>
-      {health.isError && (
-        <p role="alert" className="rounded-md border border-danger/60 bg-danger/10 px-4 py-2 text-sm text-danger">
-          {t('dashboard.serverDown')}
-        </p>
-      )}
+      <PageTitle icon="dashboard">{t('dashboard.title')}</PageTitle>
+      <ErrorText>{health.isError && t('dashboard.serverDown')}</ErrorText>
       <HostSwitch global>{(hostId) => <HostDashboard key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );

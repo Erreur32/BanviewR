@@ -5,6 +5,7 @@ import { JailWithHost } from '../components/HostTag.tsx';
 import { IpOrigin } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
+import { Notice } from '../components/ui.tsx';
 import { ALL_HOSTS } from '../hosts.ts';
 import { bansByInstance } from '../stats.ts';
 import { axisOf, type HostData, Panel, SeverityBand, useCharts, useHostData } from './DashboardPage.tsx';
@@ -135,9 +136,9 @@ export function LiveStats({ hostId }: Readonly<{ hostId: number }>) {
     <div className="space-y-4">
       <QueryStatus query={data.status} />
       {data.unreachable.length > 0 && (
-        <p className="text-sm text-danger">
+        <Notice tone="danger">
           {t('dashboard.partial', { names: data.unreachable.map((h) => h.name).join(', ') })}
-        </p>
+        </Notice>
       )}
       <LiveGrid hostId={hostId} data={data} />
     </div>

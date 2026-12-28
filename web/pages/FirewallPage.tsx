@@ -2,11 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { type FirewallAlignment, type FirewallAudit, firewallRead, uncheckedJails } from '../../shared/firewall.ts';
 import { api } from '../api.ts';
+import { useCurrentUser } from '../auth.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, Card, Table } from '../components/ui.tsx';
+import { Badge, Button, Card, Intro, Notice, PageTitle, Table } from '../components/ui.tsx';
 import { notify } from '../stores/notificationStore.ts';
 import { IpLink } from './JailsPage.tsx';
+import { MachineFirewall } from './MachineFirewall.tsx';
 
 const BACKENDS = ['iptables', 'ipset', 'nftables'] as const;
 const ALIGN_TONE = { critical: 'danger', warning: 'warn', info: 'neutral' } as const;
@@ -51,6 +53,7 @@ function HostFirewall({ hostId }: { hostId: number }) {
     queryFn: () => api.get<{ audit: FirewallAudit }>(`/hosts/${hostId}/firewall`),
     refetchOnWindowFocus: false,
   });
+  const isAdmin = useCurrentUser().role === 'admin';
   const audit = query.data?.audit;
   const unreadable = audit && !firewallRead(audit);
   // Their tool could not be read: finding no issue says nothing about them
@@ -71,13 +74,16 @@ function HostFirewall({ hostId }: { hostId: number }) {
           ))}
       </div>
       <QueryStatus query={query} />
-      {unreadable && <p className="text-sm text-danger">{t('firewall.unreadable')}</p>}
+      {unreadable && <Notice tone="danger">{t('firewall.unreadable')}</Notice>}
 
       {audit?.alignment && <AlignmentCard alignment={audit.alignment} />}
+      {isAdmin && <MachineFirewall hostId={hostId} />}
       {audit && !unreadable && (
         <Card title={t('firewall.issuesTitle', { count: audit.issues.length })}>
           {unchecked.length > 0 && (
-            <p className="mb-2 text-sm text-warn">{t('firewall.unchecked', { jails: unchecked.join(', ') })}</p>
+            <div className="mb-3">
+              <Notice>{t('firewall.unchecked', { jails: unchecked.join(', ') })}</Notice>
+            </div>
           )}
           {audit.issues.length === 0 ? (
             unchecked.length === 0 && <p className="text-sm text-ok">{t('firewall.noIssue')}</p>
@@ -165,8 +171,8 @@ export function FirewallPage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('firewall.title')}</h1>
-      <p className="text-sm text-muted">{t('firewall.intro')}</p>
+      <PageTitle icon="firewall">{t('firewall.title')}</PageTitle>
+      <Intro lead>{t('firewall.intro')}</Intro>
       <HostSwitch>{(hostId) => <HostFirewall key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );

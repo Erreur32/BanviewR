@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type JailSettings, type JailSettingsChange, type JailStatus, USEDNS } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
+import { type BanRule, BanRuleFields } from '../components/BanRule.tsx';
 import { ConfigAccessNotice, useConfigAccess } from '../components/ConfigAccessNotice.tsx';
 import { DurationField } from '../components/DurationField.tsx';
+import { inputClass } from '../components/fields.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
+import { SettingsCard as SettingLines, SettingName, SettingRow } from '../components/settings.tsx';
 import {
   Badge,
   Button,
@@ -15,6 +18,7 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
   SelectField,
   TextField,
@@ -56,6 +60,7 @@ function ExtraFields({
   disabled,
 }: Readonly<{ value: Extras; onChange: (e: Extras) => void; disabled: boolean }>) {
   const { t } = useTranslation();
+  const factorId = useId();
   const set = (part: Partial<Extras>) => onChange({ ...value, ...part });
   return (
     <fieldset className="mb-4 rounded-md border border-border px-3 pt-2">
@@ -68,26 +73,35 @@ function ExtraFields({
       />
       <p className="mb-3 text-xs text-muted">{t('jail.incrementHint')}</p>
       {value.increment && (
-        <>
-          <TextField
-            label="bantime.factor"
-            hint={t('jail.factorHint')}
-            type="number"
-            min={1}
-            max={100}
-            step={0.1}
-            value={value.factor}
-            onChange={(e) => set({ factor: e.target.value })}
-            disabled={disabled}
-          />
-          <DurationField
-            label="bantime.maxtime"
-            value={value.maxtime ?? WEEK}
-            onChange={(maxtime) => set({ maxtime })}
-            disabled={disabled}
-          />
-          {value.maxtime === null && <p className="-mt-3 mb-3 text-xs text-muted">{t('jail.maxtimeNone')}</p>}
-        </>
+        <div className="mb-4">
+          <SettingLines>
+            <SettingRow
+              label={<SettingName label={t('jail.factor')} name="bantime.factor" />}
+              hint={t('jail.factorHint')}
+              htmlFor={factorId}
+            >
+              <input
+                id={factorId}
+                type="number"
+                min={1}
+                max={100}
+                step={0.1}
+                className={`${inputClass} w-24`}
+                value={value.factor}
+                onChange={(e) => set({ factor: e.target.value })}
+                disabled={disabled}
+              />
+            </SettingRow>
+            <DurationField
+              label={t('jail.maxtime')}
+              name="bantime.maxtime"
+              hint={value.maxtime === null ? t('jail.maxtimeNone') : undefined}
+              value={value.maxtime ?? WEEK}
+              onChange={(maxtime) => set({ maxtime })}
+              disabled={disabled}
+            />
+          </SettingLines>
+        </div>
       )}
       <SelectField
         label="usedns"
@@ -119,9 +133,12 @@ function SettingsCard({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [bantime, setBantime] = useState(data.settings.bantime);
-  const [findtime, setFindtime] = useState(data.settings.findtime);
-  const [maxretry, setMaxretry] = useState(String(data.settings.maxretry));
+  const [rule, setRule] = useState<BanRule>({
+    maxretry: String(data.settings.maxretry),
+    findtime: data.settings.findtime,
+    bantime: data.settings.bantime,
+  });
+  const { bantime, findtime, maxretry } = rule;
   const [extras, setExtras] = useState(extrasOf(data.settings));
   const change = {
     ...(bantime !== data.settings.bantime && { bantime }),
@@ -147,17 +164,9 @@ function SettingsCard({
     <Card title={t('jail.settingsTitle')}>
       <form onSubmit={submit}>
         <ErrorText>{save.error && errorText(t, save.error)}</ErrorText>
-        <DurationField label="bantime" value={bantime} onChange={setBantime} permanent disabled={!canEdit} />
-        <DurationField label="findtime" value={findtime} onChange={setFindtime} disabled={!canEdit} />
-        <TextField
-          label="maxretry"
-          type="number"
-          min={1}
-          max={1000}
-          value={maxretry}
-          onChange={(e) => setMaxretry(e.target.value)}
-          disabled={!canEdit}
-        />
+        <div className="mb-4">
+          <BanRuleFields value={rule} onChange={setRule} disabled={!canEdit} />
+        </div>
         {data.settings.increment !== undefined && (
           <ExtraFields value={extras} onChange={setExtras} disabled={!canEdit} />
         )}
@@ -213,7 +222,7 @@ function IgnoreCard({
 
   return (
     <Card title={t('jail.ignoreTitle')}>
-      <p className="mb-3 text-sm text-muted">{t('jail.ignoreIntro')}</p>
+      <Intro className="mb-3">{t('jail.ignoreIntro')}</Intro>
       {data.settings.ignoreip.length === 0 ? (
         <p className="mb-3 text-sm text-muted">{t('jail.ignoreEmpty')}</p>
       ) : (

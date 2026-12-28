@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ConfigCopyResult, ConfigFile, SplitJailLocalResult } from '../../shared/config.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
+import { inputClass } from '../components/fields.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
@@ -12,8 +13,10 @@ import {
   Card,
   ConfirmButton,
   ErrorText,
+  Intro,
   Loading,
   Modal,
+  PageTitle,
   SelectField,
   TextAreaField,
   TextField,
@@ -54,7 +57,7 @@ function SplitJailLocal({ hostId, onClose }: Readonly<{ hostId: number; onClose:
   });
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-muted">{t('config.split.intro')}</p>
+      <Intro>{t('config.split.intro')}</Intro>
       <ErrorText>{(plan.error && errorText(t, plan.error)) || (apply.error && errorText(t, apply.error))}</ErrorText>
       {plan.isPending && <Loading />}
       {plan.data && (
@@ -105,7 +108,7 @@ function CopyTo({ hostId, file, onClose }: Readonly<{ hostId: number; file: Ref;
   const results = copy.data?.results;
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-muted">{t('config.copy.intro', { file: pathOf(file) })}</p>
+      <Intro>{t('config.copy.intro', { file: pathOf(file) })}</Intro>
       <ErrorText>{copy.error && errorText(t, copy.error)}</ErrorText>
       {results ? (
         <ul className="divide-y divide-border rounded-md border border-border">
@@ -476,7 +479,7 @@ function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('config.searchFiles')}
                 aria-label={t('config.searchFiles')}
-                className="w-full rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+                className={`${inputClass} w-full`}
               />
               {writable.length > 0 && (
                 <Button size="sm" className="w-full" onClick={() => setCreating(true)}>
@@ -544,8 +547,8 @@ export function ConfigPage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('config.title')}</h1>
-      <p className="text-sm text-muted">{t('config.intro')}</p>
+      <PageTitle icon="config">{t('config.title')}</PageTitle>
+      <Intro lead>{t('config.intro')}</Intro>
       <HostSwitch>{(hostId) => <HostConfig key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );

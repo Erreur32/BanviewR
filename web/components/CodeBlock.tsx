@@ -32,7 +32,8 @@ function Line({ text }: Readonly<{ text: string }>) {
 }
 
 // A snippet to paste elsewhere: coloured with the theme's tokens, with its copy button
-export function CodeBlock({ code, label }: Readonly<{ code: string; label: string }>) {
+// wrap: a single long command, whole without scrolling sideways
+export function CodeBlock({ code, label, wrap = false }: Readonly<{ code: string; label: string; wrap?: boolean }>) {
   const { t } = useTranslation();
   const pre = useRef<HTMLPreElement>(null);
   const [copied, setCopied] = useState(false);
@@ -61,7 +62,10 @@ export function CodeBlock({ code, label }: Readonly<{ code: string; label: strin
           {t(copied ? 'instances.agent.copiedShort' : 'instances.agent.copyShort')}
         </Button>
       </div>
-      <pre ref={pre} className="max-h-[36rem] overflow-auto px-3 py-2 font-mono text-xs leading-relaxed">
+      <pre
+        ref={pre}
+        className={`max-h-[36rem] overflow-auto px-3 py-2 font-mono text-xs leading-relaxed ${wrap ? 'whitespace-pre-wrap break-all' : ''}`}
+      >
         {code.split('\n').map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: lines of a fixed text
           <Line key={i} text={line} />

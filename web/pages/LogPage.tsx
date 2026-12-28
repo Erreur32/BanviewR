@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LOGLEVELS, type Loglevel } from '../../shared/fail2ban.ts';
 import type { IpGeo } from '../../shared/geoip.ts';
@@ -7,11 +7,12 @@ import { type AllLogResult, LOG_PAGE, type LogLine, type LogResult } from '../..
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { BanTarget } from '../components/BanTarget.tsx';
+import { inputClass, Picker } from '../components/fields.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { HostTag } from '../components/HostTag.tsx';
 import { Flag, useCountryName } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, CheckboxField, Notice } from '../components/ui.tsx';
+import { Badge, Button, CheckboxField, Intro, Notice, PageTitle } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, useHostWritable } from '../hosts.ts';
 import { useSettled } from '../settled.ts';
@@ -26,8 +27,6 @@ const LEVEL_TONES: Record<string, 'danger' | 'warn' | 'accent' | 'neutral'> = {
   WARNING: 'warn',
   NOTICE: 'accent',
 };
-const inputClass =
-  'rounded-md border border-border bg-bg0 px-3 py-1.5 text-sm text-text outline-none focus:border-accent';
 
 export type LogFilters = { ip?: string; jail?: string; q?: string; level?: string; events?: boolean };
 
@@ -253,12 +252,14 @@ function LoglevelPicker({ hostId }: Readonly<{ hostId: number }>) {
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
   const level = current.data?.level;
+  const id = useId();
   if (!level) return null;
   return (
-    <label className="flex items-center gap-2 text-sm text-muted">
+    <label htmlFor={id} className="flex items-center gap-2 text-sm text-muted">
       {t('logs.loglevel')}
-      <select
-        className={inputClass}
+      <Picker
+        id={id}
+        className="w-40"
         value={level}
         disabled={!isAdmin || !configWritable || change.isPending}
         title={t('logs.loglevelHint')}
@@ -269,7 +270,7 @@ function LoglevelPicker({ hostId }: Readonly<{ hostId: number }>) {
             {l}
           </option>
         ))}
-      </select>
+      </Picker>
     </label>
   );
 }
@@ -291,18 +292,13 @@ function HostLog({ hostId }: Readonly<{ hostId: number }>) {
         <input className={inputClass} placeholder={t('logs.ip')} value={typed.ip} onChange={type('ip')} />
         <input className={inputClass} placeholder={t('logs.jail')} value={typed.jail} onChange={type('jail')} />
         <input className={inputClass} placeholder={t('logs.search')} value={typed.q} onChange={type('q')} />
-        <select
-          className={inputClass}
-          value={level}
-          onChange={(e) => setLevel(e.target.value)}
-          aria-label={t('logs.level')}
-        >
+        <Picker className="w-48" value={level} onChange={(e) => setLevel(e.target.value)} aria-label={t('logs.level')}>
           {LEVELS.map((l) => (
             <option key={l} value={l}>
               {l || t('logs.allLevels')}
             </option>
           ))}
-        </select>
+        </Picker>
         <CheckboxField label={t('logs.eventsOnly')} checked={events} onChange={(e) => setEvents(e.target.checked)} />
         <CheckboxField label={t('logs.live')} checked={live} onChange={(e) => setLive(e.target.checked)} />
         {hostId !== ALL_HOSTS && (
@@ -320,8 +316,8 @@ export function LogPage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('logs.title')}</h1>
-      <p className="text-sm text-muted">{t('logs.intro')}</p>
+      <PageTitle icon="log">{t('logs.title')}</PageTitle>
+      <Intro lead>{t('logs.intro')}</Intro>
       <HostSwitch global>{(hostId) => <HostLog key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );

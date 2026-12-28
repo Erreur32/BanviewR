@@ -7,8 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-28
+
 ### Changed
 
+- **Cloudflare page, only what matters once set up:** each connection is one card: its state, how many addresses it blocks, which machines send. Jails, token, test, pause and removal are behind Edit. The explanations show until a first connection exists.
+- **Cloudflare, one tab per machine:** to choose the jails, and to check that the sites log their visitors' address. Each tab says how many jails are ticked, or how many sites are to fix. With one machine chosen in the menu, only that one shows. The sites that are fine stay folded.
+- **Messages all look the same:** one frame on every page, with an icon and a colour that says how serious it is: red, does not work; orange, to look at; blue, good to know; green, done. Several warnings were plain coloured text.
+- **Check boxes in the colours of the theme,** on every page, no longer the browser's white ones. Lists and scroll bars follow.
+- **Texts at the top of the pages and cards:** one sentence per line, no longer cut anywhere. The words that matter (files, delays, limits) are in bold.
+- **Page titles** are larger, with the icon of their menu entry.
+- **Library is now Config templates** (`/templates`, old links still work): the files kept for several machines, and the groups. Its Machines part moved to the Firewall page of each machine: firewall programs and `banaction`.
+- **Same fields everywhere:** one height and frame, the arrow of the app on lists, an eye on every password, short fields for numbers and hours.
+- **Notifications:** one card per destination, with a switch, what is sent as buttons to tick, the last error in full; the form grouped by subject. Windows are wider, this one follows the screen.
+- **Cloudflare windows laid out again:** the connection on one side, the jails on the other; the method as two tiles, a switch to send or pause, and the name can be changed.
+- **Instances:** one card per machine instead of icons in a table: its state, what this server can do there, named buttons, a switch for automatic updates. Adding an agent uses the whole window, choices on one side, what to run on the other. The fail2ban of this server has its own tab.
+- **Jail settings in plain words:** attempts allowed, period watched and ban length, one per line, fail2ban's own names kept beside them; same in the new jail window.
+- **Users and API tokens:** the tables stay; the windows show roles and rights as tiles with what each allows. A token limited to some instances needs at least one.
+- **Preferences laid out again:** your account on top, with Sign out, which left the menu; display on one side, security on the other, sessions below. Each setting is a line with a control of the right size; language, theme and time zone apply at once; password and two-factor open in a window, with an eye to read the password back.
+- **Menu groups easier to tell apart:** their names in bold capitals with a line between them, the group and the page on screen in the accent colour.
+- **Geolocation page:** wider frames.
+- **Cloudflare and Geolocation pages, addresses that match the menu:** `/external/cloudflare` and `/external/geoip`. Old links under `/admin` still work.
 - **Jails page, bans that cut off more than an attacker:** the warning says what each one breaks and what to do, with a link to the address and its jail.
 
 ### Fixed

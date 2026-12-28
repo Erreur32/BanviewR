@@ -18,8 +18,10 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
+  Intro,
   Modal,
   Notice,
+  PageTitle,
   Segmented,
   SelectField,
   Table,
@@ -218,9 +220,7 @@ function ListDetails({
           </>
         )}
       </dl>
-      {list.lastError && (
-        <p className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-danger">{list.lastError}</p>
-      )}
+      {list.lastError && <Notice tone="danger">{list.lastError}</Notice>}
       {canWrite ? (
         <DirectionSelect
           label={t('blocklists.direction')}
@@ -307,7 +307,6 @@ function ListRow({
               checked={list.enabled}
               disabled={busy}
               onChange={(e) => toggle.mutate(e.target.checked)}
-              className="h-4 w-4 accent-[var(--color-ok)]"
             />
             <span className={list.enabled ? 'text-ok' : 'text-muted'}>
               {toggle.isPending ? t('blocklists.loading') : t(list.enabled ? 'blocklists.on' : 'blocklists.off')}
@@ -483,8 +482,8 @@ export function BlocklistsPage() {
   const { t } = useTranslation();
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('blocklists.title')}</h1>
-      <p className="max-w-4xl text-sm text-muted">{t('blocklists.intro')}</p>
+      <PageTitle icon="blocklists">{t('blocklists.title')}</PageTitle>
+      <Intro lead>{t('blocklists.intro')}</Intro>
       <HostSwitch>{(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}</HostSwitch>
     </div>
   );

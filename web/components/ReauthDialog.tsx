@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api.ts';
 import { errorText } from '../errors.ts';
 import { useReauthStore } from '../stores/reauthStore.ts';
-import { Button, ErrorText, TextField } from './ui.tsx';
+import { Button, ErrorText, Intro, TextField } from './ui.tsx';
 
 // Opens when a sensitive admin change needs the password typed again (valid 10 minutes)
 export function ReauthDialog() {
@@ -45,7 +45,7 @@ export function ReauthDialog() {
     >
       <form onSubmit={submit}>
         <h2 className="mb-2 text-base font-semibold">{t('reauth.title')}</h2>
-        <p className="mb-4 text-sm text-muted">{t('reauth.intro')}</p>
+        <Intro className="mb-4">{t('reauth.intro')}</Intro>
         <ErrorText>{confirm.error && errorText(t, confirm.error)}</ErrorText>
         {open && (
           <TextField

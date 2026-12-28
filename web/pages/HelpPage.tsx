@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CodeBlock } from '../components/CodeBlock.tsx';
-import { Badge, Tabs, TextField } from '../components/ui.tsx';
+import { Badge, Intro, PageTitle, Tabs, TextField } from '../components/ui.tsx';
 import { fillCommand, HELP_GROUPS, type HelpGroup } from '../helpCommands.ts';
 
 const GROUPS = Object.keys(HELP_GROUPS) as HelpGroup[];
@@ -14,8 +14,8 @@ export function HelpPage() {
   const [ip, setIp] = useState('');
   return (
     <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('nav.commands')}</h1>
-      <p className="text-sm text-muted">{t('help.intro')}</p>
+      <PageTitle icon="help">{t('nav.commands')}</PageTitle>
+      <Intro lead>{t('help.intro')}</Intro>
       <div className="flex flex-wrap gap-x-4">
         <TextField label={t('help.jail')} value={jail} placeholder="sshd" onChange={(e) => setJail(e.target.value)} />
         <TextField label={t('help.ip')} value={ip} placeholder="203.0.113.7" onChange={(e) => setIp(e.target.value)} />

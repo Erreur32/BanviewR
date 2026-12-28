@@ -4,21 +4,14 @@ import { useTranslation } from 'react-i18next';
 import type { ConfigTemplate, TemplatePushResult } from '../../shared/config.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
+import { inputClass } from '../components/fields.tsx';
 import { NavIcon } from '../components/NavIcon.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Button, ConfirmButton, ErrorText, Modal, TextAreaField } from '../components/ui.tsx';
+import { Button, ConfirmButton, ErrorText, Intro, Modal, PageTitle, TextAreaField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
-import {
-  CARD_GRID,
-  CardField,
-  CheckList,
-  GroupsSection,
-  groupsQuery,
-  MachinesSection,
-  Reason,
-} from './LibraryMachines.tsx';
+import { CARD_GRID, CardField, CheckList, GroupsSection, groupsQuery, Reason } from './LibraryGroups.tsx';
 
 const templatesKey = ['config', 'templates'];
 const STATE_DOT = {
@@ -229,12 +222,12 @@ export function LibraryPage() {
   return (
     <div className="page space-y-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t('library.title')}</h1>
+        <PageTitle icon="library">{t('library.title')}</PageTitle>
         <Button variant="secondary" size="sm" disabled={templates.isFetching} onClick={() => templates.refetch()}>
           {t('common.refresh')}
         </Button>
       </div>
-      <p className="text-sm text-muted">{t('library.intro')}</p>
+      <Intro lead>{t('library.intro')}</Intro>
       <QueryStatus query={templates} />
       {templates.data?.templates.length === 0 && (
         <p className="rounded-md border border-border border-dashed p-6 text-center text-sm text-muted">
@@ -248,7 +241,7 @@ export function LibraryPage() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('library.search')}
           aria-label={t('library.search')}
-          className="w-full max-w-sm rounded-md border border-border bg-bg0 px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+          className={`${inputClass} block w-full max-w-sm`}
         />
       )}
       {/* One grid per folder, small cards side by side */}
@@ -269,7 +262,6 @@ export function LibraryPage() {
         );
       })}
       <GroupsSection />
-      <MachinesSection />
     </div>
   );
 }

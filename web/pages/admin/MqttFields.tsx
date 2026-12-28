@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MqttOptions } from '../../../shared/notifications.ts';
-import { Button, CheckboxField, Segmented, SelectField, TextAreaField, TextField } from '../../components/ui.tsx';
+import { inputClass, Picker } from '../../components/fields.tsx';
+import { SettingFields, SettingRow, SettingsCard, SwitchRow } from '../../components/settings.tsx';
+import { Button, Notice, Segmented, TextAreaField, TextField } from '../../components/ui.tsx';
 
 // The broker as separate fields; the server stores them as one mqtt(s):// URL
 export type MqttBroker = {
@@ -28,14 +30,9 @@ export function MqttBrokerFields({
 }: Readonly<{ value: MqttBroker; onChange: (v: MqttBroker) => void }>) {
   const { t } = useTranslation();
   const set = (change: Partial<MqttBroker>) => onChange({ ...value, ...change });
-  // Turning TLS on or off moves the port with it, unless it was typed by hand
-  const setTls = (tls: boolean) => {
-    const usual = value.port === DEFAULT_PORT.plain || value.port === DEFAULT_PORT.tls || value.port === '';
-    set({ tls, port: usual ? DEFAULT_PORT[tls ? 'tls' : 'plain'] : value.port });
-  };
   return (
-    <div className="mb-4 space-y-1">
-      <div className="grid grid-cols-[1fr_7rem] gap-2">
+    <>
+      <div className="grid grid-cols-[1fr_7rem] gap-3">
         <TextField
           label={t('notifications.mqtt.host')}
           hint={t('notifications.mqtt.hostHint')}
@@ -52,12 +49,7 @@ export function MqttBrokerFields({
           required
         />
       </div>
-      <CheckboxField
-        label={t('notifications.mqtt.tls')}
-        checked={value.tls}
-        onChange={(e) => setTls(e.target.checked)}
-      />
-      <div className="grid grid-cols-2 gap-2 pt-2">
+      <div className="grid gap-x-3 sm:grid-cols-2">
         <TextField
           label={t('notifications.mqtt.username')}
           value={value.username}
@@ -80,7 +72,24 @@ export function MqttBrokerFields({
         onChange={(e) => set({ topic: e.target.value.trim() })}
         required
       />
-    </div>
+    </>
+  );
+}
+
+// Turning TLS on or off moves the port with it, unless it was typed by hand
+export function MqttTlsRow({ value, onChange }: Readonly<{ value: MqttBroker; onChange: (v: MqttBroker) => void }>) {
+  const { t } = useTranslation();
+  const usual = [DEFAULT_PORT.plain, DEFAULT_PORT.tls, ''].includes(value.port);
+  return (
+    <SwitchRow
+      label={t('notifications.mqtt.tls')}
+      hint={t('notifications.mqtt.tlsHint')}
+      checked={value.tls}
+      onChange={(tls) => {
+        const port = DEFAULT_PORT[tls ? 'tls' : 'plain'];
+        onChange({ ...value, tls, port: usual ? port : value.port });
+      }}
+    />
   );
 }
 
@@ -94,6 +103,8 @@ export function MqttOptionsFields({
   const set = (change: Partial<MqttOptions>) => onChange({ ...value, ...change });
   // The defaults suit most brokers: folded behind a button, with what they are now
   const [open, setOpen] = useState(false);
+  const clientId = useId();
+  const tlsCheck = useId();
   if (!open) {
     const summary = [
       `QoS ${value.qos}`,
@@ -103,19 +114,18 @@ export function MqttOptionsFields({
       tls && value.tls !== 'verify' && `TLS ${value.tls}`,
     ].filter(Boolean);
     return (
-      <div className="mb-4 flex flex-wrap items-center gap-2 border-border border-t pt-3 text-sm">
-        <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
-          {t('notifications.mqtt.showOptions')}
-        </Button>
-        <span className="text-xs text-muted">{summary.join(' · ')}</span>
-      </div>
+      <SettingsCard title={t('notifications.mqtt.options')}>
+        <SettingRow label={t('notifications.mqtt.current')} hint={summary.join(' · ')}>
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            {t('common.edit')}
+          </Button>
+        </SettingRow>
+      </SettingsCard>
     );
   }
   return (
-    <fieldset className="mb-4 space-y-2 border-border border-t pt-3">
-      <legend className="text-sm font-medium">{t('notifications.mqtt.options')}</legend>
-      <div>
-        <p className="mb-1 text-sm">{t('notifications.mqtt.qos')}</p>
+    <SettingsCard title={t('notifications.mqtt.options')}>
+      <SettingRow label={t('notifications.mqtt.qos')} stacked>
         <Segmented
           label={t('notifications.mqtt.qos')}
           value={String(value.qos) as '0' | '1'}
@@ -125,50 +135,58 @@ export function MqttOptionsFields({
             { value: '0', label: t('notifications.mqtt.qos0') },
           ]}
         />
-      </div>
-      <CheckboxField
+      </SettingRow>
+      <SwitchRow
         label={t('notifications.mqtt.retain')}
+        hint={t('notifications.mqtt.retainHint')}
         checked={value.retain}
-        onChange={(e) => set({ retain: e.target.checked })}
+        onChange={(retain) => set({ retain })}
       />
-      <p className="ml-6 text-xs text-muted">{t('notifications.mqtt.retainHint')}</p>
-      <CheckboxField
+      <SwitchRow
         label={t('notifications.mqtt.discovery')}
+        hint={t('notifications.mqtt.discoveryHint')}
         checked={value.discovery}
-        onChange={(e) => set({ discovery: e.target.checked })}
+        onChange={(discovery) => set({ discovery })}
       />
-      <p className="ml-6 text-xs text-muted">{t('notifications.mqtt.discoveryHint')}</p>
-      <TextField
+      <SettingRow
         label={t('notifications.mqtt.clientId')}
         hint={t('notifications.mqtt.clientIdHint')}
-        value={value.clientId}
-        onChange={(e) => set({ clientId: e.target.value.trim() })}
-        autoComplete="off"
-      />
+        htmlFor={clientId}
+      >
+        <input
+          id={clientId}
+          className={`${inputClass} w-56 max-w-full`}
+          value={value.clientId}
+          onChange={(e) => set({ clientId: e.target.value.trim() })}
+          autoComplete="off"
+        />
+      </SettingRow>
       {tls && (
-        <>
-          <SelectField
-            label={t('notifications.mqtt.tlsCheck')}
-            value={value.tls}
-            onChange={(e) => set({ tls: e.target.value as MqttOptions['tls'] })}
-          >
+        <SettingRow label={t('notifications.mqtt.tlsCheck')} htmlFor={tlsCheck}>
+          <Picker id={tlsCheck} value={value.tls} onChange={(e) => set({ tls: e.target.value as MqttOptions['tls'] })}>
             <option value="verify">{t('notifications.mqtt.tlsVerify')}</option>
             <option value="ca">{t('notifications.mqtt.tlsCa')}</option>
             <option value="insecure">{t('notifications.mqtt.tlsInsecure')}</option>
-          </SelectField>
-          {value.tls === 'ca' && (
-            <TextAreaField
-              label={t('notifications.mqtt.ca')}
-              hint={t('notifications.mqtt.caHint')}
-              value={value.ca ?? ''}
-              rows={6}
-              onChange={(e) => set({ ca: e.target.value || null })}
-              required
-            />
-          )}
-          {value.tls === 'insecure' && <p className="text-xs text-warn">{t('notifications.mqtt.insecureWarning')}</p>}
-        </>
+          </Picker>
+        </SettingRow>
       )}
-    </fieldset>
+      {tls && value.tls === 'ca' && (
+        <SettingFields>
+          <TextAreaField
+            label={t('notifications.mqtt.ca')}
+            hint={t('notifications.mqtt.caHint')}
+            value={value.ca ?? ''}
+            rows={6}
+            onChange={(e) => set({ ca: e.target.value || null })}
+            required
+          />
+        </SettingFields>
+      )}
+      {tls && value.tls === 'insecure' && (
+        <div className="px-5 py-4">
+          <Notice>{t('notifications.mqtt.insecureWarning')}</Notice>
+        </div>
+      )}
+    </SettingsCard>
   );
 }

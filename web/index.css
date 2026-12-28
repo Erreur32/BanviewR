@@ -111,6 +111,80 @@
   --color-cool: #1f9bb0;
 }
 
+/* Every theme is dark: what the browser draws itself (lists, dates, scroll bars) follows */
+:root {
+  color-scheme: dark;
+}
+
+/* Boxes and radios in the colours of the theme on every page, never the browser's white ones */
+@layer base {
+  input:is([type="checkbox"], [type="radio"]) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    vertical-align: middle;
+    cursor: pointer;
+    border: 1.5px solid color-mix(in srgb, var(--color-muted) 65%, transparent);
+    border-radius: 0.3rem;
+    background: var(--color-bg0);
+    transition:
+      background-color 120ms,
+      border-color 120ms;
+  }
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+  input:is([type="checkbox"], [type="radio"])::before {
+    content: "";
+    width: 0.7rem;
+    height: 0.7rem;
+    transform: scale(0);
+    transition: transform 120ms ease-out;
+    background: var(--color-on-accent);
+    clip-path: polygon(14% 47%, 4% 58%, 39% 90%, 97% 20%, 86% 10%, 38% 68%);
+  }
+  input[type="radio"]::before {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    clip-path: none;
+  }
+  input:is([type="checkbox"], [type="radio"]):checked {
+    border-color: var(--color-accent-strong);
+    background: var(--color-accent-strong);
+  }
+  input:is([type="checkbox"], [type="radio"]):checked::before {
+    transform: scale(1);
+  }
+  input:is([type="checkbox"], [type="radio"]):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  input:is([type="checkbox"], [type="radio"]):disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  input:is([type="checkbox"], [type="radio"]):enabled:hover {
+    border-color: var(--color-accent);
+  }
+  /* High contrast mode paints over backgrounds: the browser's own boxes there */
+  @media (forced-colors: active) {
+    input:is([type="checkbox"], [type="radio"]) {
+      appearance: auto;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    input:is([type="checkbox"], [type="radio"]),
+    input:is([type="checkbox"], [type="radio"])::before {
+      transition: none;
+    }
+  }
+}
+
 body {
   @apply bg-bg0 text-text antialiased;
 }
