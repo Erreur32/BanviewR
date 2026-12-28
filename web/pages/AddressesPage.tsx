@@ -6,7 +6,6 @@ import { z } from 'zod';
 import type { LocatedBan, ThreatRow } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
-import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailsByHost } from '../components/HostTag.tsx';
 import { IpOrigin, useCountryName } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
@@ -27,12 +26,13 @@ const MAX_ROWS = 100;
 const REFRESH_MS = 60_000;
 const isIp = (value: string) => z.union([z.ipv4(), z.ipv6()]).safeParse(value).success;
 
-function HostAddresses({ hostId }: { hostId: number }) {
+// Tab of the statistics: the addresses that come back
+export function HostAddresses({ hostId }: { hostId: number }) {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
   const countryName = useCountryName();
   // What a figure of the dashboard was about
-  const asked = useSearch({ from: '/app/addresses' });
+  const asked = useSearch({ from: '/app/stats' });
   const [period, setPeriod] = useState<Period>(asked.period ?? 'week');
   const [level, setLevel] = useState<Level>(asked.level ?? 'all');
   const [search, setSearch] = useState('');
@@ -176,16 +176,5 @@ function HostAddresses({ hostId }: { hostId: number }) {
         ))}
       {rows.length >= MAX_ROWS && <p className="text-xs text-muted">{t('addresses.capped', { count: MAX_ROWS })}</p>}
     </>
-  );
-}
-
-export function AddressesPage() {
-  const { t } = useTranslation();
-  return (
-    <div className="page space-y-4">
-      <h1 className="text-xl font-semibold">{t('addresses.title')}</h1>
-      <p className="text-sm text-muted">{t('addresses.intro')}</p>
-      <HostSwitch global>{(hostId) => <HostAddresses key={hostId} hostId={hostId} />}</HostSwitch>
-    </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { FirewallAlignment, FirewallAudit } from '../../shared/firewall.ts';
+import { type FirewallAlignment, type FirewallAudit, firewallRead, uncheckedJails } from '../../shared/firewall.ts';
 import { api } from '../api.ts';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
@@ -52,7 +52,9 @@ function HostFirewall({ hostId }: { hostId: number }) {
     refetchOnWindowFocus: false,
   });
   const audit = query.data?.audit;
-  const unreadable = audit && !Object.values(audit.readable).some(Boolean);
+  const unreadable = audit && !firewallRead(audit);
+  // Their tool could not be read: finding no issue says nothing about them
+  const unchecked = audit ? uncheckedJails(audit) : [];
   const issuesOf = (jail: string) => audit?.issues.filter((i) => i.jail === jail).length ?? 0;
 
   return (
@@ -72,10 +74,13 @@ function HostFirewall({ hostId }: { hostId: number }) {
       {unreadable && <p className="text-sm text-danger">{t('firewall.unreadable')}</p>}
 
       {audit?.alignment && <AlignmentCard alignment={audit.alignment} />}
-      {audit && (
+      {audit && !unreadable && (
         <Card title={t('firewall.issuesTitle', { count: audit.issues.length })}>
+          {unchecked.length > 0 && (
+            <p className="mb-2 text-sm text-warn">{t('firewall.unchecked', { jails: unchecked.join(', ') })}</p>
+          )}
           {audit.issues.length === 0 ? (
-            <p className="text-sm text-ok">{t('firewall.noIssue')}</p>
+            unchecked.length === 0 && <p className="text-sm text-ok">{t('firewall.noIssue')}</p>
           ) : (
             <Table columns={[t('firewall.severity'), t('firewall.issue'), t('jails.ip'), t('firewall.jail')]}>
               {audit.issues.map((issue, i) => (

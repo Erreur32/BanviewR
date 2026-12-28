@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Fragment, type ReactNode } from 'react';
 import { hostsQuery } from '../hosts.ts';
 
 // One colour per instance, the same on every page of the global view: its rank among the
@@ -44,24 +45,35 @@ export function JailWithHost({ name }: Readonly<{ name: string }>) {
   );
 }
 
-// Several "instance/jail" names: one tag per instance, its jails after it
-export function JailsByHost({ names }: Readonly<{ names: string[] }>) {
+// Several "instance/jail" names: one tag per instance, its jails after it.
+// jail: how to show each one, from its full name and its short one (a link, for example)
+export function JailsByHost({
+  names,
+  jail = (_, short) => short,
+}: Readonly<{ names: string[]; jail?: (name: string, short: string) => ReactNode }>) {
   const list = useQuery(hostsQuery).data?.hosts ?? [];
-  const groups = new Map<string, { hostId?: number; jails: string[] }>();
+  const groups = new Map<string, { hostId?: number; jails: { name: string; short: string }[] }>();
   for (const name of names) {
     const cut = name.lastIndexOf('/');
     const host = cut < 0 ? undefined : list.find((h) => h.name === name.slice(0, cut));
     const key = host ? String(host.id) : '';
     const group = groups.get(key) ?? { hostId: host?.id, jails: [] };
-    group.jails.push(host ? name.slice(cut + 1) : name);
+    group.jails.push({ name, short: host ? name.slice(cut + 1) : name });
     groups.set(key, group);
   }
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {[...groups].map(([key, g]) => (
-        <span key={key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span key={key} className="inline-flex flex-wrap items-center gap-x-1.5">
           {g.hostId !== undefined && <HostTag hostId={g.hostId} />}
-          {g.jails.join(', ')}
+          <span>
+            {g.jails.map(({ name, short }, i) => (
+              <Fragment key={name}>
+                {i > 0 && ', '}
+                {jail(name, short)}
+              </Fragment>
+            ))}
+          </span>
         </span>
       ))}
     </span>

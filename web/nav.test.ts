@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchLabel, NAV_GROUPS, navItems } from './nav.ts';
+import { matchLabel, navGroups, navItems } from './nav.ts';
 
 describe('menu search', () => {
   it('ignores case and accents', () => {
@@ -14,14 +14,24 @@ describe('menu search', () => {
     expect(navItems(false).map((i) => i.to)).not.toContain('/admin/notifications');
   });
 
-  it('keeps the preferences for every role, in the administration group', () => {
-    expect(navItems(false).map((i) => i.to)).toContain('/preferences');
-    const admin = NAV_GROUPS.find((group) => group.id === 'admin');
-    expect(admin?.items.at(-1)?.to).toBe('/preferences');
+  it('finds the pages that left the menu, for every role', () => {
+    for (const isAdmin of [true, false]) {
+      expect(navItems(isAdmin).map((i) => i.to)).toEqual(expect.arrayContaining(['/addresses', '/preferences']));
+    }
+  });
+});
+
+describe('menu groups', () => {
+  it('hides the groups a role can open nothing in', () => {
+    expect(navGroups(true).map((g) => g.id)).toEqual(['watch', 'ban', 'fail2ban', 'services', 'admin', 'help']);
+    expect(navGroups(false).map((g) => g.id)).toEqual(['watch', 'ban', 'fail2ban', 'help']);
   });
 
-  it('ends with the help, for every role', () => {
-    expect(NAV_GROUPS.at(-1)?.id).toBe('help');
-    expect(navItems(false).at(-1)?.to).toBe('/help');
+  it('keeps the help for every role', () => {
+    expect(
+      navGroups(false)
+        .at(-1)
+        ?.items.map((i) => i.to),
+    ).toEqual(['/help']);
   });
 });

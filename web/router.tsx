@@ -5,8 +5,7 @@ import { authStatusQuery } from './auth.ts';
 import { checkSearch } from './checkSearch.ts';
 import { Toasts } from './components/Toasts.tsx';
 import i18n from './i18n.ts';
-import { addressesSearch, jailsSearch, statsSearch } from './linkSearch.ts';
-import { AddressesPage } from './pages/AddressesPage.tsx';
+import { addressesSearch, allowSearch, blockSearch, jailsSearch, statsSearch } from './linkSearch.ts';
 import { AllowlistPage } from './pages/AllowlistPage.tsx';
 import { AppLayout } from './pages/AppLayout.tsx';
 import { ApprovalsPage } from './pages/ApprovalsPage.tsx';
@@ -135,19 +134,32 @@ const statsRoute = createRoute({
   validateSearch: statsSearch,
   component: StatsPage,
 });
+// Now a tab of the statistics: old links and bookmarks still work
 const addressesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/addresses',
   validateSearch: addressesSearch,
-  component: AddressesPage,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/stats', search: { ...search, tab: 'addresses' }, replace: true });
+  },
 });
 const liveRoute = createRoute({ getParentRoute: () => appRoute, path: '/live', component: LivePage });
 const logRoute = createRoute({ getParentRoute: () => appRoute, path: '/log', component: LogPage });
 const firewallRoute = createRoute({ getParentRoute: () => appRoute, path: '/firewall', component: FirewallPage });
-const blocklistsRoute = createRoute({ getParentRoute: () => appRoute, path: '/blocklists', component: BlocklistsPage });
+const blocklistsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/blocklists',
+  validateSearch: blockSearch,
+  component: BlocklistsPage,
+});
 const configRoute = createRoute({ getParentRoute: () => appRoute, path: '/config', component: ConfigPage });
 const libraryRoute = createRoute({ getParentRoute: () => appRoute, path: '/library', component: LibraryPage });
-const allowlistRoute = createRoute({ getParentRoute: () => appRoute, path: '/allowlist', component: AllowlistPage });
+const allowlistRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/allowlist',
+  validateSearch: allowSearch,
+  component: AllowlistPage,
+});
 const helpRoute = createRoute({ getParentRoute: () => appRoute, path: '/help', component: HelpPage });
 const approvalsRoute = createRoute({ getParentRoute: () => appRoute, path: '/approvals', component: ApprovalsPage });
 const ipRoute = createRoute({ getParentRoute: () => appRoute, path: '/hosts/$hostId/ips/$ip', component: IpPage });

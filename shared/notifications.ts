@@ -100,6 +100,7 @@ export const webhookBody = z
     enabled: z.boolean().default(true),
     onBans: z.boolean().default(true),
     onActions: z.boolean().default(false),
+    onProblems: z.boolean().default(true),
     mqtt: mqttOptions.nullable().default(null),
   })
   .superRefine((w, ctx) => {
@@ -127,6 +128,7 @@ export const webhookPatch = z
     enabled: z.boolean().optional(),
     onBans: z.boolean().optional(),
     onActions: z.boolean().optional(),
+    onProblems: z.boolean().optional(),
     jails: webhookFilters.shape.jails.removeDefault().optional(),
     activeFrom: minuteOfDay.nullable().optional(),
     activeTo: minuteOfDay.nullable().optional(),
@@ -150,6 +152,7 @@ export const webhookRow = z.object({
   enabled: z.boolean(),
   onBans: z.boolean(),
   onActions: z.boolean(),
+  onProblems: z.boolean(),
   jails: z.array(z.string()),
   activeFrom: z.number().nullable(),
   activeTo: z.number().nullable(),

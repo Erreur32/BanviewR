@@ -32,8 +32,9 @@
     "allInstances": "Toutes les instances ({{n}})",
     "groups": {
       "watch": "Surveiller",
-      "act": "Agir",
-      "configure": "Configurer",
+      "ban": "Bannir",
+      "fail2ban": "Fail2ban",
+      "services": "Services externes",
       "admin": "Administration",
       "help": "Aide"
     },
@@ -44,7 +45,7 @@
     "changelog": "Nouveautés de chaque version (CHANGELOG sur GitHub)",
     "approvals": "À valider",
     "config": "Configuration",
-    "log": "Journal",
+    "log": "Journal fail2ban",
     "library": "Bibliothèque",
     "allowlist": "Listes blanches",
     "updates": "Mises à jour",
@@ -80,11 +81,7 @@
   "dashboard": {
     "partial": "Données en direct partielles : {{names}} ne répond pas.",
     "title": "Tableau de bord",
-    "connecting": "Connexion au serveur...",
-    "serverOk": "Serveur OK",
     "serverDown": "Serveur injoignable",
-    "versionUptime": "v{{version}}, démarré depuis {{uptime}}",
-    "connected": "connecté, fail2ban {{version}}",
     "clientMissing": "fail2ban-client absent",
     "down": "injoignable",
     "statsLink": "Voir les statistiques",
@@ -451,7 +448,7 @@
         "blocklists": "Charger les blocklists de ce serveur dans son pare-feu (AGENT_BLOCKLISTS)",
         "blocklistsHint": "Demande le premier droit. Son réseau local, ses serveurs DNS et ce serveur ne sont jamais bloqués.",
         "logs": "Lire le journal de fail2ban (AGENT_LOGS)",
-        "logsHint": "Page Journal, tentatives en cours, lignes de log d'une adresse. Le journal cite des adresses et des utilisateurs.",
+        "logsHint": "Page Journal fail2ban, tentatives en cours, lignes de log d'une adresse. Le journal cite des adresses et des utilisateurs.",
         "short": {
           "none": "lecture seule",
           "write": "bans et jails",
@@ -613,7 +610,6 @@
     "tabs": {
       "jails": "Jails",
       "bans": "Bans en cours",
-      "ignore": "Liste blanche",
       "attempts": "Tentatives"
     },
     "banButton": "+ Bannir une adresse",
@@ -756,7 +752,9 @@
       "perInstance": "Par machine",
       "liveHint": "Les dernières 24 heures, mises à jour chaque minute. Choisissez « Toutes les instances » en haut pour comparer les machines.",
       "trendsHint": "L'évolution sur la période choisie : quand, combien, quelles jails.",
-      "attackersHint": "Qui attaque et d'où, sur la période choisie : types d'attaque, domaines visés, pays, adresses et réseaux."
+      "attackersHint": "Qui attaque et d'où, sur la période choisie : types d'attaque, domaines visés, pays, adresses et réseaux.",
+      "addresses": "Adresses",
+      "addressesHint": "Les adresses qui reviennent : bannies au moins deux fois sur la période, classées par niveau. Cliquez une adresse pour sa fiche complète."
     }
   },
   "geoip": {
@@ -844,7 +842,12 @@
       "mqtt": "Publie le même JSON que le webhook (MQTT 3.1.1)."
     },
     "onBans": "Nouveaux bans",
-    "onActions": "Actions manuelles (ban, déban, jails), arrêts du fail2ban embarqué et pare-feu qui se désaligne",
+    "onActions": "Actions manuelles (ban, déban, jails) et demandes à valider",
+    "onProblems": "Problèmes, au début et à la fin (machine hors ligne, firewall, jails, blocklists, agent, Cloudflare)",
+    "short": {
+      "actions": "Actions",
+      "problems": "Problèmes"
+    },
     "create": "Créer",
     "created": "Notification {{name}} créée.",
     "destination": "Destination",
@@ -941,6 +944,7 @@
     "issuesTitle_one": "{{count}} problème",
     "issuesTitle_other": "{{count}} problèmes",
     "noIssue": "Aucun problème : le firewall correspond à fail2ban.",
+    "unchecked": "Non vérifié, l'outil qui pose leurs bans n'a pas pu être lu : {{jails}}.",
     "severity": "Gravité",
     "issue": "Problème",
     "jail": "Jail",
@@ -1126,16 +1130,6 @@
     "bannedWarning_one": "{{count}} ban actif touche une plage à ne pas bannir :",
     "bannedWarning_other": "{{count}} bans actifs touchent des plages à ne pas bannir :"
   },
-  "ignore": {
-    "intro": "Les adresses et réseaux que fail2ban ne bannit jamais sur cette instance (ignoreip), toutes jails confondues. Une entrée présente dans toutes les jails vient en général de [DEFAULT]. Pour en ajouter ou en retirer, ouvre la jail concernée.",
-    "youCovered": "Ton adresse ({{ip}}) est protégée : {{by}}. Tu ne peux pas te bannir toi-même.",
-    "youNotCovered": "Ton adresse ({{ip}}) n'est dans aucune liste blanche : une erreur de saisie pourrait te bannir toi-même. Ajoute ton réseau dans ignoreip ([DEFAULT] de jail.local).",
-    "empty": "Aucune liste blanche sur cette instance.",
-    "entry": "Adresse ou réseau",
-    "jails": "Jails",
-    "allJails_one": "la jail",
-    "allJails_other": "toutes les jails ({{count}})"
-  },
   "diagnostics": {
     "button": "Diagnostic",
     "title": "Diagnostic : {{name}}",
@@ -1228,7 +1222,7 @@
     }
   },
   "logs": {
-    "title": "Journal",
+    "title": "Journal fail2ban",
     "intro": "Le journal de fail2ban lui-même (fail2ban.log) : ce que ses filtres trouvent, ses bans et débans, ses avertissements. Lu sur la machine de l'instance, du plus récent au plus ancien.",
     "ip": "Adresse ou réseau",
     "jail": "Jail",
@@ -1282,8 +1276,6 @@
     "imminent": "Ban imminent"
   },
   "addresses": {
-    "title": "Adresses",
-    "intro": "Les adresses qui reviennent : bannies au moins deux fois sur la période, classées par niveau. Cliquez une adresse pour sa fiche complète.",
     "window": "Période",
     "windows": {
       "day": "24 h",
@@ -1706,8 +1698,18 @@
     "empty": "Aucune adresse ne correspond.",
     "none": "Aucune adresse en liste blanche.",
     "unread": "liste blanche non lue ({{error}})",
+    "col": {
+      "machine": "Machine",
+      "state": "État",
+      "what": "Ce qui peut arriver",
+      "yourAddress": "Ton adresse",
+      "address": "Adresse",
+      "origin": "Origine",
+      "machines": "Machines"
+    },
     "you": {
-      "title": "Es-tu protégé ?",
+      "tab": "Ma protection",
+      "hint": "Fail2ban pourrait-il te bannir par erreur ? Réponse pour chaque machine.",
       "state": {
         "safe": "Protégé",
         "exposed": "Pas protégé",
@@ -1716,7 +1718,7 @@
       "safe": "Cette machine ne te bannira pas.",
       "exposedLocal": "Une erreur de mot de passe pourrait t'y bannir.",
       "exposedRemote": "Une erreur de mot de passe pourrait y bannir ton adresse publique.",
-      "unknown": "Cette machine est hors de ton réseau : elle te voit avec ton adresse publique. Ouvre-la dans la liste et coche « C'est mon adresse publique », ou ajoute-la.",
+      "unknown": "Hors de ton réseau : elle te voit avec ton adresse publique, à indiquer.",
       "allowed": "autorisée",
       "missing": "non autorisée",
       "optional": "non autorisée, utile seulement si tu passes par Internet pour joindre cette machine",
@@ -1735,8 +1737,6 @@
       "cloudflare": "Normal : ce sont ses serveurs relais. Les bannir couperait tous tes visiteurs.",
       "dns": "fail2ban cherche l'adresse derrière ce nom."
     },
-    "count_one": "{{count}} adresse",
-    "count_other": "{{count}} adresses",
     "mine": "mon adresse",
     "partial": "{{name}} : {{count}} jail sur {{total}}",
     "alert": {
@@ -2148,6 +2148,14 @@
       "firewall_one": "{{count}} problème grave dans le pare-feu : des bans peuvent ne rien bloquer.",
       "firewall_other": "{{count}} problèmes graves dans le pare-feu : des bans peuvent ne rien bloquer.",
       "firewallAlign": "Les couches du pare-feu ne sont pas alignées.",
+      "firewallUnread": "Firewall illisible : BanviewR ne peut pas vérifier que les bans bloquent vraiment.",
+      "f2bDatabase": "Base de données de fail2ban illisible ou gardée en mémoire seulement : l'historique et les statistiques sont incomplets.",
+      "f2bLog": "Journal de fail2ban vide ou illisible pour BanviewR : tentatives et page Journal incomplètes.",
+      "recidiveBlind": "La jail recidive ne voit rien : fail2ban n'écrit pas dans un fichier journal.",
+      "historyShort": "L'historique de fail2ban est trop court pour les bans progressifs : il oublie les récidivistes.",
+      "jailsStopped_one": "{{count}} jail activée mais arrêtée : elle ne bannit personne.",
+      "jailsStopped_other": "{{count}} jails activées mais arrêtées : elles ne bannissent personne.",
+      "geoipMissing": "Géolocalisation pas installée : pas de pays ni de carte.",
       "blocklist": "Une blocklist active signale un problème.",
       "agentOutdated": "Agent plus ancien que ce serveur.",
       "agentUpdate": "La mise à jour de l'agent a échoué.",

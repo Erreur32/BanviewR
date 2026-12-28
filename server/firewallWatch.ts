@@ -1,11 +1,13 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type {
-  AlignmentKind,
-  FirewallAlignment,
-  FirewallAudit,
-  FirewallIssue,
-  StoredAlignment,
+import {
+  type AlignmentKind,
+  type FirewallAlignment,
+  type FirewallAudit,
+  type FirewallIssue,
+  firewallRead,
+  type StoredAlignment,
+  uncheckedJails,
 } from '../shared/firewall.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
@@ -44,19 +46,24 @@ export function recordAlignment(app: FastifyInstance, hostId: number, alignment:
   if (changed) notifyFirewall(app.db, hostId, alignment.state, kinds);
 }
 
-// Critical issues of each instance's last audit (bans the firewall does not hold), for the dashboard.
-// In memory: read again a few minutes after a start
-const critical = new WeakMap<Db, Map<number, FirewallIssue[]>>();
-export const lastFirewallIssues = (app: FastifyInstance, hostId: number) => critical.get(app.db)?.get(hostId) ?? [];
+// What each instance's last audit left for the dashboard: its critical issues (bans the firewall does not
+// hold), and whether it could be read. In memory: read again a few minutes after a start
+// confirmed: its critical issues were there twice. A visit to the page reads once, not enough to alert anyone
+type LastAudit = { critical: FirewallIssue[]; unread: boolean; unchecked: string[]; confirmed: boolean };
+const last = new WeakMap<Db, Map<number, LastAudit>>();
+export const lastAudit = (app: FastifyInstance, hostId: number) => last.get(app.db)?.get(hostId);
 
-export function recordAudit(app: FastifyInstance, hostId: number, { issues, alignment }: FirewallAudit) {
-  const byHost = critical.get(app.db) ?? new Map<number, FirewallIssue[]>();
-  critical.set(app.db, byHost);
-  byHost.set(
-    hostId,
-    issues.filter((i) => i.severity === 'critical'),
-  );
-  recordAlignment(app, hostId, alignment);
+export function recordAudit(app: FastifyInstance, hostId: number, audit: FirewallAudit, confirmed = false) {
+  const byHost = last.get(app.db) ?? new Map<number, LastAudit>();
+  last.set(app.db, byHost);
+  const unchecked = uncheckedJails(audit);
+  byHost.set(hostId, {
+    critical: audit.issues.filter((i) => i.severity === 'critical'),
+    unread: !firewallRead(audit) || unchecked.length > 0,
+    unchecked,
+    confirmed,
+  });
+  recordAlignment(app, hostId, audit.alignment);
 }
 
 // A ban made or ended while the firewall was being read looks like a missing one: an issue kept until
@@ -77,7 +84,7 @@ export const checkAll = (app: FastifyInstance) =>
       .select()
       .from(hosts)
       .all()
-      .map(async (host) => recordAudit(app, host.id, await confirmedAudit(app.connect(host)))),
+      .map(async (host) => recordAudit(app, host.id, await confirmedAudit(app.connect(host)), true)),
   );
 
 export function startFirewallWatch(app: FastifyInstance) {

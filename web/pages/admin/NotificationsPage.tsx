@@ -122,6 +122,7 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
   const [chatId, setChatId] = useState('');
   const [onBans, setOnBans] = useState(true);
   const [onActions, setOnActions] = useState(false);
+  const [onProblems, setOnProblems] = useState(true);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [signed, setSigned] = useState(false);
   const [broker, setBroker] = useState<MqttBroker>(NEW_BROKER);
@@ -137,6 +138,7 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
     mqtt: isMqtt ? mqtt : null,
     onBans,
     onActions,
+    onProblems,
     ...filters,
     timezone,
     signed: kind === 'generic' && signed,
@@ -202,6 +204,11 @@ function CreateForm({ onDone, onSecret }: Readonly<{ onDone: () => void; onSecre
           checked={onActions}
           onChange={(e) => setOnActions(e.target.checked)}
         />
+        <CheckboxField
+          label={t('notifications.onProblems')}
+          checked={onProblems}
+          onChange={(e) => setOnProblems(e.target.checked)}
+        />
       </div>
       {isMqtt && <MqttOptionsFields value={mqtt} onChange={setMqtt} tls={broker.tls} />}
       <FiltersFields value={filters} onChange={setFilters} />
@@ -253,7 +260,9 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
   const [secret, setSecret] = useState<string | null>(null);
   const patch = useMutation({
     mutationFn: (
-      body: Partial<Pick<WebhookRow, 'enabled' | 'onBans' | 'onActions' | 'jails' | 'activeFrom' | 'activeTo'>> & {
+      body: Partial<
+        Pick<WebhookRow, 'enabled' | 'onBans' | 'onActions' | 'onProblems' | 'jails' | 'activeFrom' | 'activeTo'>
+      > & {
         timezone?: string;
         signed?: false;
         mqtt?: MqttOptions;
@@ -324,9 +333,16 @@ function WebhookRowView({ webhook }: { webhook: WebhookRow }) {
             onChange={(e) => patch.mutate({ onBans: e.target.checked })}
           />
           <CheckboxField
-            label={t('notifications.onActions')}
+            label={t('notifications.short.actions')}
+            title={t('notifications.onActions')}
             checked={webhook.onActions}
             onChange={(e) => patch.mutate({ onActions: e.target.checked })}
+          />
+          <CheckboxField
+            label={t('notifications.short.problems')}
+            title={t('notifications.onProblems')}
+            checked={webhook.onProblems}
+            onChange={(e) => patch.mutate({ onProblems: e.target.checked })}
           />
         </div>
       </td>

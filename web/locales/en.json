@@ -32,8 +32,9 @@
     "allInstances": "All instances ({{n}})",
     "groups": {
       "watch": "Monitor",
-      "act": "Act",
-      "configure": "Configure",
+      "ban": "Ban",
+      "fail2ban": "Fail2ban",
+      "services": "External services",
       "admin": "Administration",
       "help": "Help"
     },
@@ -44,7 +45,7 @@
     "changelog": "What changed in each version (CHANGELOG on GitHub)",
     "approvals": "Approvals",
     "config": "Configuration",
-    "log": "Log",
+    "log": "fail2ban log",
     "library": "Library",
     "allowlist": "Allow lists",
     "updates": "Updates",
@@ -80,11 +81,7 @@
   "dashboard": {
     "partial": "Live figures are partial: {{names}} does not answer.",
     "title": "Dashboard",
-    "connecting": "Connecting to the server...",
-    "serverOk": "Server OK",
     "serverDown": "Server unreachable",
-    "versionUptime": "v{{version}}, up for {{uptime}}",
-    "connected": "connected, fail2ban {{version}}",
     "clientMissing": "fail2ban-client missing",
     "down": "unreachable",
     "statsLink": "See statistics",
@@ -451,7 +448,7 @@
         "blocklists": "Load this server's blocklists into its firewall (AGENT_BLOCKLISTS)",
         "blocklistsHint": "Needs the first right. Its LAN, its DNS servers and this server are never blocked.",
         "logs": "Read fail2ban's log (AGENT_LOGS)",
-        "logsHint": "Log page, attempts in progress, log lines of an address. The log names addresses and users.",
+        "logsHint": "fail2ban log page, attempts in progress, log lines of an address. The log names addresses and users.",
         "short": {
           "none": "read only",
           "write": "bans and jails",
@@ -613,7 +610,6 @@
     "tabs": {
       "jails": "Jails",
       "bans": "Current bans",
-      "ignore": "Allow list",
       "attempts": "Attempts"
     },
     "banButton": "+ Ban an address",
@@ -756,7 +752,9 @@
       "perInstance": "Per machine",
       "liveHint": "The last 24 hours, updated every minute. Pick \"All instances\" at the top to compare machines.",
       "trendsHint": "How things change over the chosen period: when, how many, which jails.",
-      "attackersHint": "Who attacks and from where over the chosen period: attack types, targeted domains, countries, addresses and networks."
+      "attackersHint": "Who attacks and from where over the chosen period: attack types, targeted domains, countries, addresses and networks.",
+      "addresses": "Addresses",
+      "addressesHint": "Addresses that come back: banned at least twice in the period, ranked by level. Click an address for its full page."
     }
   },
   "geoip": {
@@ -844,7 +842,12 @@
       "mqtt": "Publishes the same JSON as the webhook (MQTT 3.1.1)."
     },
     "onBans": "New bans",
-    "onActions": "Manual actions (ban, unban, jails), embedded fail2ban stops and firewall drifting out of line",
+    "onActions": "Manual actions (ban, unban, jails) and requests to approve",
+    "onProblems": "Problems, when they start and end (machine offline, firewall, jails, blocklists, agent, Cloudflare)",
+    "short": {
+      "actions": "Actions",
+      "problems": "Problems"
+    },
     "create": "Create",
     "created": "Notification {{name}} created.",
     "destination": "Destination",
@@ -941,6 +944,7 @@
     "issuesTitle_one": "{{count}} issue",
     "issuesTitle_other": "{{count}} issues",
     "noIssue": "No issue: the firewall matches fail2ban.",
+    "unchecked": "Not checked, the tool that holds their bans could not be read: {{jails}}.",
     "severity": "Severity",
     "issue": "Issue",
     "jail": "Jail",
@@ -1126,16 +1130,6 @@
     "bannedWarning_one": "{{count}} active ban falls in a range not to ban:",
     "bannedWarning_other": "{{count}} active bans fall in ranges not to ban:"
   },
-  "ignore": {
-    "intro": "The addresses and networks fail2ban never bans on this instance (ignoreip), across all jails. An entry in every jail usually comes from [DEFAULT]. To add or remove one, open the jail.",
-    "youCovered": "Your address ({{ip}}) is protected: {{by}}. You cannot ban yourself.",
-    "youNotCovered": "Your address ({{ip}}) is in no allow list: a typo could ban yourself. Add your network to ignoreip ([DEFAULT] in jail.local).",
-    "empty": "No allow list on this instance.",
-    "entry": "Address or network",
-    "jails": "Jails",
-    "allJails_one": "the jail",
-    "allJails_other": "all jails ({{count}})"
-  },
   "diagnostics": {
     "button": "Diagnostics",
     "title": "Diagnostics: {{name}}",
@@ -1228,7 +1222,7 @@
     }
   },
   "logs": {
-    "title": "Log",
+    "title": "fail2ban log",
     "intro": "fail2ban's own log (fail2ban.log): what its filters find, its bans and unbans, its warnings. Read on the instance's machine, newest first.",
     "ip": "Address or network",
     "jail": "Jail",
@@ -1282,8 +1276,6 @@
     "imminent": "Ban imminent"
   },
   "addresses": {
-    "title": "Addresses",
-    "intro": "Addresses that come back: banned at least twice in the period, ranked by level. Click an address for its full page.",
     "window": "Period",
     "windows": {
       "day": "24 h",
@@ -1706,8 +1698,18 @@
     "empty": "No address matches.",
     "none": "No address is allowed.",
     "unread": "allow list not read ({{error}})",
+    "col": {
+      "machine": "Machine",
+      "state": "State",
+      "what": "What can happen",
+      "yourAddress": "Your address",
+      "address": "Address",
+      "origin": "Origin",
+      "machines": "Machines"
+    },
     "you": {
-      "title": "Are you safe?",
+      "tab": "My protection",
+      "hint": "Could fail2ban ban you by mistake? The answer for each machine.",
       "state": {
         "safe": "Safe",
         "exposed": "Not safe",
@@ -1716,7 +1718,7 @@
       "safe": "This machine will not ban you.",
       "exposedLocal": "A mistyped password could ban you there.",
       "exposedRemote": "A mistyped password could ban your public address there.",
-      "unknown": "This machine is outside your network: it sees you with your public address. Open that address in the list and tick \"This is my public address\", or add it.",
+      "unknown": "Outside your network: it sees you with your public address, to be given.",
       "allowed": "allowed",
       "missing": "not allowed",
       "optional": "not allowed, only matters if you reach this machine through the Internet",
@@ -1735,8 +1737,6 @@
       "cloudflare": "Expected: these are its proxies. Banning them would cut off all your visitors.",
       "dns": "fail2ban looks up the address behind this name."
     },
-    "count_one": "{{count}} address",
-    "count_other": "{{count}} addresses",
     "mine": "my address",
     "partial": "{{name}}: {{count}} of {{total}} jails",
     "alert": {
@@ -2148,6 +2148,14 @@
       "firewall_one": "{{count}} serious firewall issue: some bans may block nothing.",
       "firewall_other": "{{count}} serious firewall issues: some bans may block nothing.",
       "firewallAlign": "The firewall layers are not aligned.",
+      "firewallUnread": "Firewall not readable: BanviewR cannot check that bans really block.",
+      "f2bDatabase": "fail2ban's database is not readable, or kept in memory only: history and statistics are incomplete.",
+      "f2bLog": "fail2ban's log is empty or not readable by BanviewR: attempts and the log page are incomplete.",
+      "recidiveBlind": "The recidive jail sees nothing: fail2ban does not write to a log file.",
+      "historyShort": "fail2ban's history is too short for growing bans: it forgets repeat offenders.",
+      "jailsStopped_one": "{{count}} jail enabled but stopped: it bans nobody.",
+      "jailsStopped_other": "{{count}} jails enabled but stopped: they ban nobody.",
+      "geoipMissing": "Geolocation not installed: no countries, no map.",
       "blocklist": "An active blocklist reports a problem.",
       "agentOutdated": "Agent older than this server.",
       "agentUpdate": "The agent's update failed.",

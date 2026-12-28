@@ -117,9 +117,9 @@ describe('notification sending', () => {
     expect(sentBodies()[0].content).toBe('BanviewR local: alice unban 203.0.113.9 in sshd');
   });
 
-  it('tells the action destinations when a host fail2ban stopped the embedded one', async () => {
-    add({ onActions: false, onBans: true });
-    add({ kind: 'generic', target: 'https://hooks.example/x', onActions: true, onBans: false });
+  it('tells the problem destinations when a host fail2ban stopped the embedded one', async () => {
+    add({ onActions: true, onBans: true });
+    add({ kind: 'generic', target: 'https://hooks.example/x', onProblems: true, onBans: false });
     notifyEmbeddedStop(app.db, { mode: 'external', reason: 'socket' });
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     expect(sentBodies()[0]).toEqual({ event: 'embedded', state: 'stopped', reason: 'HOST_FAIL2BAN', found: 'socket' });

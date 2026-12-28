@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanStats, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
@@ -27,14 +27,16 @@ import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Card, Loading, Segmented, SelectField, Table, Tabs } from '../components/ui.tsx';
+import { Badge, Card, Loading, Segmented, SelectField, Table, Tabs } from '../components/ui.tsx';
 import { previousWindow, trend } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { STATS_TABS } from '../linkSearch.ts';
 import type en from '../locales/en.json';
+import { useNavBadges } from '../navBadges.ts';
 import { usePersisted } from '../persisted.ts';
 import { addDays, calendarWeeks, filterShares, foldSlots, localClock, weekdayOf } from '../stats.ts';
+import { HostAddresses } from './AddressesPage.tsx';
 import { IpLink } from './JailsPage.tsx';
 import { LiveStats } from './StatsLive.tsx';
 
@@ -489,10 +491,11 @@ function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
   );
 }
 
-// The tabs of the page: the live day, the trends over a period, who attacks and from where
+// The tabs of the page: the live day, the trends over a period, who attacks and from where,
+// the addresses that come back
 type Tab = (typeof STATS_TABS)[number];
 
-function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: Exclude<Tab, 'live'>; days: number }>) {
+function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: 'trends' | 'attackers'; days: number }>) {
   const { t } = useTranslation();
   const { timezone } = useCurrentUser();
   const stats = useQuery({
@@ -574,7 +577,16 @@ function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: Exclud
 
 export function StatsPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = usePersisted<Tab>('bvr.statsTab', STATS_TABS, 'live', useSearch({ from: '/app/stats' }).tab);
+  const asked = useSearch({ from: '/app/stats' });
+  const navigate = useNavigate();
+  const [remembered, remember] = usePersisted<Tab>('bvr.statsTab', STATS_TABS, 'live');
+  // The address of the page wins: a figure of one tab can link to another
+  const tab = asked.tab ?? remembered;
+  const setTab = (next: Tab) => {
+    remember(next);
+    navigate({ to: '/stats', search: { tab: next }, replace: true });
+  };
+  const critical = useNavBadges()['/stats']?.count;
   const [days, setDays] = useState(30);
   return (
     <div className="page space-y-4">
@@ -582,14 +594,22 @@ export function StatsPage() {
       <p className="text-sm text-muted">{t('stats.intro')}</p>
       <Tabs
         label={t('stats.title')}
-        tabs={STATS_TABS.map((id) => ({ id, label: t(`stats.tabs.${id}`) }))}
+        tabs={STATS_TABS.map((id) => ({
+          id,
+          label: t(`stats.tabs.${id}`),
+          extra: id === 'addresses' && critical && (
+            <span className="ml-1.5">
+              <Badge tone="danger">{critical}</Badge>
+            </span>
+          ),
+        }))}
         value={tab}
         onChange={setTab}
       />
       {/* Under the tabs, never in their row: the tab bar keeps its height whatever the tab */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-xs text-muted">{t(`stats.tabs.${tab}Hint`)}</p>
-        {tab !== 'live' && (
+        {(tab === 'trends' || tab === 'attackers') && (
           <div className="w-56 [&>div]:mb-0">
             <SelectField label={t('stats.period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {PERIODS.map((p) => (
@@ -602,13 +622,17 @@ export function StatsPage() {
         )}
       </div>
       <HostSwitch global>
-        {(hostId) =>
-          tab === 'live' ? (
-            <LiveStats key={hostId} hostId={hostId} />
-          ) : (
-            <HostStats key={hostId} hostId={hostId} tab={tab} days={days} />
-          )
-        }
+        {(hostId) => {
+          if (tab === 'live') return <LiveStats key={hostId} hostId={hostId} />;
+          if (tab === 'addresses') {
+            return (
+              <div key={`${hostId}-${asked.period}-${asked.level}`} className="space-y-4">
+                <HostAddresses hostId={hostId} />
+              </div>
+            );
+          }
+          return <HostStats key={hostId} hostId={hostId} tab={tab} days={days} />;
+        }}
       </HostSwitch>
     </div>
   );

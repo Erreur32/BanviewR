@@ -2,9 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
+import type { HostRow } from '../../shared/hosts.ts';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, hostsQuery, placeOf } from '../hosts.ts';
-import { ErrorText, Tabs } from './ui.tsx';
+import { useHostLook } from './HostTag.tsx';
+import { ErrorText } from './ui.tsx';
 
 const HOST_KEY = 'bvr.host';
 
@@ -65,6 +67,44 @@ export function HostPicker() {
   );
 }
 
+// Which machine the page is about: large tabs in the colour of each machine (the one of its tag), the
+// chosen one filled. Not the underlined Tabs, which the pages use for their own parts just below
+function MachineTabs({
+  list,
+  value,
+  onChange,
+}: Readonly<{ list: HostRow[]; value: number | undefined; onChange: (id: number) => void }>) {
+  const { t } = useTranslation();
+  const lookOf = useHostLook();
+  return (
+    <div role="tablist" aria-label={t('nav.instance')} className="flex flex-wrap gap-2">
+      {list.map((host) => {
+        const { color } = lookOf(host.id);
+        const chosen = host.id === value;
+        return (
+          <button
+            key={host.id}
+            type="button"
+            role="tab"
+            aria-selected={chosen}
+            onClick={() => onChange(host.id)}
+            className={`flex min-w-40 items-center gap-3 rounded-lg border-2 px-4 py-2.5 text-left transition-colors ${chosen ? '' : 'border-border bg-bg1 hover:bg-bg2'}`}
+            style={
+              chosen ? { borderColor: color, background: `color-mix(in srgb, ${color} 18%, transparent)` } : undefined
+            }
+          >
+            <span className="size-3 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className={`truncate font-semibold ${chosen ? 'text-text' : 'text-muted'}`}>{host.name}</span>
+              <span className="text-xs text-muted">{t(`instances.place.${placeOf(host)}`)}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // Per-instance pages render for the instance chosen in the sidebar.
 // children should key on hostId, to drop the state of the previous instance.
 // In the global view, a page with `global` gets ALL_HOSTS (its data comes from /api/all);
@@ -83,16 +123,7 @@ export function HostSwitch({
     const shown = list.find((h) => h.id === tab) ?? list[0];
     return (
       <div className="space-y-4">
-        <Tabs
-          label={t('nav.instance')}
-          tabs={list.map((host) => ({
-            id: host.id,
-            label: host.name,
-            extra: <span className="ml-2 text-xs text-muted">{t(`instances.place.${placeOf(host)}`)}</span>,
-          }))}
-          value={shown?.id}
-          onChange={setTab}
-        />
+        <MachineTabs list={list} value={shown?.id} onChange={setTab} />
         {shown && children(shown.id)}
       </div>
     );

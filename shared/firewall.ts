@@ -88,3 +88,10 @@ export const firewallAudit = z.object({
   alignment: firewallAlignment,
 });
 export type FirewallAudit = z.infer<typeof firewallAudit>;
+
+// Whether anything could be read: with nothing, the lack of issues proves nothing
+export const firewallRead = ({ readable }: Pick<FirewallAudit, 'readable'>) => Object.values(readable).some(Boolean);
+
+// Jails that ban through a tool BanviewR could not read: their bans were not checked
+export const uncheckedJails = ({ readable, jails }: Pick<FirewallAudit, 'readable' | 'jails'>) =>
+  jails.filter((j) => j.actions.some(({ kind }) => kind !== 'other' && !readable[kind])).map((j) => j.jail);

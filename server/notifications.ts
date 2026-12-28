@@ -38,10 +38,29 @@ export type Notice =
   | { event: 'firewall'; instance: string; state: 'aligned' | 'issues'; issues: string[] }
   | { event: 'jails'; instance: string; state: 'healthy' | 'issues'; issues: string[] }
   | { event: 'cloudflare'; target: string; state: 'ok' | 'held' | 'full' | 'error'; detail: string }
+  | { event: 'problem'; instance: string; state: 'issues' | 'resolved'; issues: string[] }
   | { event: 'test' };
 
 const cloudflareText = ({ target, state, detail }: Extract<Notice, { event: 'cloudflare' }>) =>
   `BanviewR, Cloudflare ${target}: ${state === 'ok' ? 'bans sent again' : detail}. See its Cloudflare page.`;
+
+const PROBLEM_TEXT: Record<string, string> = {
+  offline: 'machine or fail2ban not answering for 5 minutes',
+  bansMissing: 'bans missing from the firewall',
+  firewallUnread: 'firewall not readable, bans cannot be checked',
+  blocklist: 'blocklist in trouble',
+  agentUpdate: 'agent update failed',
+};
+
+// "blocklist:spamhaus" reads "blocklist in trouble (spamhaus)"
+function problemText({ instance, state, issues }: Extract<Notice, { event: 'problem' }>) {
+  const list = issues.map((issue) => {
+    const [kind = '', ...name] = issue.split(':');
+    return `${PROBLEM_TEXT[kind] ?? kind}${name.length ? ` (${name.join(':')})` : ''}`;
+  });
+  if (list.length > MAX_LINES) list.splice(MAX_LINES, list.length, `and ${issues.length - MAX_LINES} more`);
+  return `BanviewR ${instance}: ${state === 'resolved' ? 'back to normal, was ' : ''}${list.join(', ')}`;
+}
 
 function bansText(n: Extract<Notice, { event: 'bans' }>) {
   const lines = n.bans.slice(0, MAX_LINES).map((b) => `${b.ip}${b.country ? ` (${b.country})` : ''} in ${b.jail}`);
@@ -60,6 +79,7 @@ function text(n: Notice) {
       ? `BanviewR ${n.instance}: every jail sees its log again`
       : `BanviewR ${n.instance}: jails to check (${n.issues.join(', ')}). See Instances, Diagnostics.`;
   if (n.event === 'cloudflare') return cloudflareText(n);
+  if (n.event === 'problem') return problemText(n);
   if (n.event === 'embedded')
     return `BanviewR: embedded fail2ban stopped, a fail2ban appeared on the machine (${n.found}). Never both at once.`;
   // The model's reason stays out of chat messages: it is text a page could have planted
@@ -214,7 +234,7 @@ export function forChannel(w: Pick<Webhook, 'jails'>, n: Notice): Notice | null 
 
 // Fire and forget: a broken webhook never stops a sync or an action. Outside its hours a channel
 // gets nothing; the bans stay in BanviewR's history.
-function dispatch(db: Db, on: 'onBans' | 'onActions', n: Notice) {
+function dispatch(db: Db, on: 'onBans' | 'onActions' | 'onProblems', n: Notice) {
   const targets = db
     .select()
     .from(webhooks)
@@ -279,24 +299,29 @@ export function notifyApproval(
   });
 }
 
-// Sent with the manual actions: the machine's firewall drifted, or came back in line
+// Sent with the problems: the machine's firewall drifted, or came back in line
 export function notifyFirewall(db: Db, hostId: number, state: 'aligned' | 'issues', issues: string[]) {
-  dispatch(db, 'onActions', { event: 'firewall', instance: instanceName(db, hostId), state, issues });
+  dispatch(db, 'onProblems', { event: 'firewall', instance: instanceName(db, hostId), state, issues });
 }
 
-// Sent with the manual actions: a jail stopped seeing its log (blind filter, file gone, filter
+// Sent with the problems: a jail stopped seeing its log (blind filter, file gone, filter
 // refused) or a package left a newer config next to the one kept; or all of it got fixed
 export function notifyJails(db: Db, hostId: number, issues: string[]) {
   const state = issues.length > 0 ? 'issues' : 'healthy';
-  dispatch(db, 'onActions', { event: 'jails', instance: instanceName(db, hostId), state, issues });
+  dispatch(db, 'onProblems', { event: 'jails', instance: instanceName(db, hostId), state, issues });
 }
 
-// Sent with the manual actions: sending bans to Cloudflare stopped, needs a decision, or works again
+// Sent with the problems: sending bans to Cloudflare stopped, needs a decision, or works again
 export function notifyCloudflare(db: Db, target: string, state: 'ok' | 'held' | 'full' | 'error', detail: string) {
-  dispatch(db, 'onActions', { event: 'cloudflare', target, state, detail });
+  dispatch(db, 'onProblems', { event: 'cloudflare', target, state, detail });
 }
 
-// Sent with the manual actions: it is a change nobody asked for in the UI
+// Sent with the problems: it is a change nobody asked for in the UI
 export function notifyEmbeddedStop(db: Db, detection: LocalDetection) {
-  dispatch(db, 'onActions', { event: 'embedded', state: 'stopped', reason: 'HOST_FAIL2BAN', found: detection.reason });
+  dispatch(db, 'onProblems', { event: 'embedded', state: 'stopped', reason: 'HOST_FAIL2BAN', found: detection.reason });
+}
+
+// Sent with the problems: what appeared on an instance, or ended (problemWatch.ts)
+export function notifyProblem(db: Db, hostId: number, state: 'issues' | 'resolved', issues: string[]) {
+  dispatch(db, 'onProblems', { event: 'problem', instance: instanceName(db, hostId), state, issues });
 }
