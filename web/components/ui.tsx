@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDismissed } from '../persisted.ts';
 import { boldParts, sentences } from '../sentences.ts';
-import { SelectField, TextAreaField, TextField } from './fields.tsx';
 import { type IconName, NavIcon } from './NavIcon.tsx';
 
-export { SelectField, TextAreaField, TextField };
+export { SelectField, TextAreaField, TextField } from './fields.tsx';
 
 export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
   return (

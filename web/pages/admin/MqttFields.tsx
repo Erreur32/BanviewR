@@ -85,7 +85,10 @@ export function MqttTlsRow({ value, onChange }: Readonly<{ value: MqttBroker; on
       label={t('notifications.mqtt.tls')}
       hint={t('notifications.mqtt.tlsHint')}
       checked={value.tls}
-      onChange={(tls) => onChange({ ...value, tls, port: usual ? DEFAULT_PORT[tls ? 'tls' : 'plain'] : value.port })}
+      onChange={(tls) => {
+        const port = DEFAULT_PORT[tls ? 'tls' : 'plain'];
+        onChange({ ...value, tls, port: usual ? port : value.port });
+      }}
     />
   );
 }

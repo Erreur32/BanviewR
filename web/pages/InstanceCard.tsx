@@ -18,7 +18,7 @@ import { notify } from '../stores/notificationStore.ts';
 import { type AgentHost, isAgentHost, rightsSummary } from './AgentSetup.tsx';
 import { DiagnosticsModal } from './Diagnostics.tsx';
 
-function StatusBadge({ host }: { host: HostRow }) {
+function StatusBadge({ host }: Readonly<{ host: HostRow }>) {
   const { t } = useTranslation();
   const { reachable, version, error } = host.status;
   if (reachable) return <Badge tone="ok">{t('instances.reachable', { version })}</Badge>;
@@ -153,13 +153,13 @@ export function InstanceCard({
   onEdit,
   onDeleted,
   onReplace,
-}: {
+}: Readonly<{
   host: HostRow;
   isAdmin: boolean;
   onEdit: () => void;
   onDeleted: () => void;
   onReplace: (host: AgentHost) => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const { color } = useHostLook()(host.id);
   const queryClient = useQueryClient();

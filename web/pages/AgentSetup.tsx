@@ -150,7 +150,9 @@ export function rightsSummary(t: TFunction, rights: AgentRights, way: AgentWay) 
   ].filter(Boolean);
   const list = on.length > 0 ? on.join(', ') : t('instances.agent.rights.short.none');
   const preset = presetOf(rights, way);
-  return preset === 'custom' ? list : `${t(`instances.agent.rights.preset.${preset}`)} (${list})`;
+  if (preset === 'custom') return list;
+  const name = t(`instances.agent.rights.preset.${preset}`);
+  return `${name} (${list})`;
 }
 
 type AgentTls = { port: number; fingerprint: string };
@@ -266,7 +268,7 @@ function AgentSyncStatus({ hostId, name, expiresAt }: Readonly<{ hostId: number;
 
 // Shown once: the server only keeps the code's hash. A new code from an instance row comes
 // without choices: they are asked here, open.
-function AgentCodeCard({ agent, onClose }: { agent: AgentCode; onClose: () => void }) {
+function AgentCodeCard({ agent, onClose }: Readonly<{ agent: AgentCode; onClose: () => void }>) {
   const { t } = useTranslation();
   const formatDateTime = useFormatDateTime();
   const [centralChoice, setCentralChoice] = useState<CentralChoice>({
@@ -369,11 +371,11 @@ function AgentForm({
   replace,
   onCreated,
   onCancel,
-}: {
+}: Readonly<{
   replace: AgentHost | null;
   onCreated: (agent: AgentCode) => void;
   onCancel: () => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const agentHosts = (useQuery(hostsQuery).data?.hosts ?? []).filter(isAgentHost);
@@ -492,11 +494,11 @@ export function AgentDialog({
   open,
   replace,
   onClose,
-}: {
+}: Readonly<{
   open: boolean;
   replace: AgentHost | null;
   onClose: () => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const [agent, setAgent] = useState<AgentCode | null>(null);
   function close() {
