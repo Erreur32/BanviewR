@@ -398,6 +398,9 @@ SystemCallErrorNumber=EPERM
 WantedBy=multi-user.target
 EOF
 
+# No secret in it (they are in agent.env). A first install wrote it 600, and systemd warns about
+# that each time it reads the file
+chmod 644 "$UNIT"
 systemctl daemon-reload
 systemctl enable "$SERVICE" >/dev/null 2>&1
 secret_sum() { sha256sum "$SECRET_FILE" 2>/dev/null || true; }
