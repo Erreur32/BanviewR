@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.70.1] - 2026-12-31
+
+### Fixed
+
+- **Binary agent, warning repeated in the journal:** systemd said that `banviewr-agent.service` was "marked world-inaccessible". The installer now makes this file readable by all (it holds no secret; `agent.env` stays root only). An installed agent gets it with `install-agent.sh --upgrade`, or at once with `chmod 644 /etc/systemd/system/banviewr-agent.service`.
+
 ## [0.70.0] - 2026-12-28
 
 ### Changed
