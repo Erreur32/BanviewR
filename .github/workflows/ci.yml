@@ -26,7 +26,9 @@ jobs:
       # The agent without Docker: its single binary must still build (no native module, no web
       # server dragged in by an import) and start, and its installer must stay clean
       - run: npm run build:agent && dist-agent/banviewr-agent --version
-      - run: shellcheck scripts/install-agent.sh
+      - run: shellcheck scripts/install-agent.sh scripts/check-agent-install.sh
+      # A first install for real, on this throwaway runner: the service file must be 644, agent.env 600
+      - run: scripts/check-agent-install.sh
 
   docker:
     runs-on: ubuntu-latest
