@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **glob 15 and minimatch 11.0.31:** known moderate and low severity flaws of two libraries used to list the files of the web interface at startup. `@fastify/static` still asks for glob 14, so the fixed version is forced in `package.json`.
+
 ## [0.70.1] - 2026-12-31
 
 ### Fixed
