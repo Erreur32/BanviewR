@@ -8,11 +8,11 @@ import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { BanTarget } from '../components/BanTarget.tsx';
 import { inputClass, Picker } from '../components/fields.tsx';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { HostPage, useHost } from '../components/HostSwitch.tsx';
 import { HostTag } from '../components/HostTag.tsx';
 import { Flag, useCountryName } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, CheckboxField, Intro, Notice, PageTitle } from '../components/ui.tsx';
+import { Badge, Button, CheckboxField, frameClass, Notice } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { ALL_HOSTS, useHostWritable } from '../hosts.ts';
 import { useSettled } from '../settled.ts';
@@ -101,9 +101,9 @@ export function LogTable({
   const head = 'whitespace-nowrap px-3 py-2 font-medium';
   const merged = lines.some((l) => l.hostId !== undefined);
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div className={`${frameClass} overflow-x-auto`}>
       <table className="w-full text-left text-sm">
-        <thead className="bg-bg1 text-xs text-muted">
+        <thead className="border-border border-b bg-bg2/60 text-muted text-xs">
           <tr>
             <th className={head}>{t('logs.time')}</th>
             {merged && <th className={head}>{t('logs.instance')}</th>}
@@ -275,8 +275,12 @@ function LoglevelPicker({ hostId }: Readonly<{ hostId: number }>) {
   );
 }
 
-function HostLog({ hostId }: Readonly<{ hostId: number }>) {
+function HostLog({ hostId: chosen }: Readonly<{ hostId: number }>) {
   const { t } = useTranslation();
+  const { list } = useHost();
+  // In the global view: one machine's log, the other filters kept. One removed since reads as all
+  const [machine, setMachine] = useState(ALL_HOSTS);
+  const hostId = chosen === ALL_HOSTS && list.some((h) => h.id === machine) ? machine : chosen;
   const [typed, setTyped] = useState({ ip: '', jail: '', q: '' });
   const [level, setLevel] = useState('');
   const [events, setEvents] = useState(false);
@@ -289,6 +293,21 @@ function HostLog({ hostId }: Readonly<{ hostId: number }>) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
+        {chosen === ALL_HOSTS && (
+          <Picker
+            className="w-52"
+            value={hostId}
+            onChange={(e) => setMachine(Number(e.target.value))}
+            aria-label={t('logs.instance')}
+          >
+            <option value={ALL_HOSTS}>{t('nav.allInstances', { n: list.length })}</option>
+            {list.map((host) => (
+              <option key={host.id} value={host.id}>
+                {host.name}
+              </option>
+            ))}
+          </Picker>
+        )}
         <input className={inputClass} placeholder={t('logs.ip')} value={typed.ip} onChange={type('ip')} />
         <input className={inputClass} placeholder={t('logs.jail')} value={typed.jail} onChange={type('jail')} />
         <input className={inputClass} placeholder={t('logs.search')} value={typed.q} onChange={type('q')} />
@@ -303,7 +322,7 @@ function HostLog({ hostId }: Readonly<{ hostId: number }>) {
         <CheckboxField label={t('logs.live')} checked={live} onChange={(e) => setLive(e.target.checked)} />
         {hostId !== ALL_HOSTS && (
           <div className="ml-auto">
-            <LoglevelPicker hostId={hostId} />
+            <LoglevelPicker key={hostId} hostId={hostId} />
           </div>
         )}
       </div>
@@ -315,10 +334,8 @@ function HostLog({ hostId }: Readonly<{ hostId: number }>) {
 export function LogPage() {
   const { t } = useTranslation();
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="log">{t('logs.title')}</PageTitle>
-      <Intro lead>{t('logs.intro')}</Intro>
-      <HostSwitch global>{(hostId) => <HostLog key={hostId} hostId={hostId} />}</HostSwitch>
-    </div>
+    <HostPage icon="log" title={t('logs.title')} intro={t('logs.intro')} global>
+      {(hostId) => <HostLog key={hostId} hostId={hostId} />}
+    </HostPage>
   );
 }

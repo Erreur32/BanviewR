@@ -4,7 +4,7 @@ import type { AuditRow } from '../../../shared/auth.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
-import { Badge, Button, Intro, PageTitle, Table } from '../../components/ui.tsx';
+import { Badge, Button, Page, Table } from '../../components/ui.tsx';
 
 const PAGE_SIZE = 100;
 
@@ -22,14 +22,16 @@ export function AuditPage() {
   const entries = audit.data?.pages.flatMap((p) => p.entries) ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <PageTitle icon="audit">{t('audit.title')}</PageTitle>
+    <Page
+      icon="audit"
+      title={t('audit.title')}
+      intro={t('audit.intro')}
+      actions={
         <Button variant="secondary" size="sm" onClick={() => audit.refetch()} disabled={audit.isFetching}>
           {t('common.refresh')}
         </Button>
-      </div>
-      <Intro lead>{t('audit.intro')}</Intro>
+      }
+    >
       <QueryStatus query={audit} />
       {audit.data &&
         (entries.length === 0 ? (
@@ -70,6 +72,6 @@ export function AuditPage() {
           {t('audit.loadMore')}
         </Button>
       )}
-    </div>
+    </Page>
   );
 }

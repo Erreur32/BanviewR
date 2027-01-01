@@ -51,8 +51,7 @@ export function AttackedDomains({ hostId, days }: Readonly<{ hostId: number; day
   if (!data) return null;
   const max = Math.max(1, ...data.domains.map((d) => d.bans));
   return (
-    <Card title={t('domains.title')}>
-      <p className="mb-3 text-xs text-muted">{t('domains.hint')}</p>
+    <Card title={t('domains.title')} help={t('domains.hint')}>
       {data.domains.length === 0 ? (
         <p className="text-sm text-muted">{t('domains.none')}</p>
       ) : (

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanStats, JailRow, LocatedBan } from '../../shared/fail2ban.ts';
@@ -22,12 +22,13 @@ import {
   Swatch,
   sum,
 } from '../components/charts.tsx';
+import { Picker } from '../components/fields.tsx';
 import { HostSwitch } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
-import { CountryLabel, IpOrigin } from '../components/IpOrigin.tsx';
+import { CountryLabel, IpOrigin, PlaceCell } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Badge, Card, Intro, Loading, PageTitle, Segmented, SelectField, Table, Tabs } from '../components/ui.tsx';
+import { Card, Fact, HelpTitle, Loading, Page, Segmented, Table, TabPanel } from '../components/ui.tsx';
 import { previousWindow, trend } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
@@ -36,7 +37,8 @@ import type en from '../locales/en.json';
 import { useNavBadges } from '../navBadges.ts';
 import { usePersisted } from '../persisted.ts';
 import { addDays, calendarWeeks, filterShares, foldSlots, localClock, weekdayOf } from '../stats.ts';
-import { HostAddresses } from './AddressesPage.tsx';
+import { useTab } from '../tabs.ts';
+import { AddressFilters, HostAddresses, type Period } from './AddressesPage.tsx';
 import { IpLink } from './JailsPage.tsx';
 import { LiveStats } from './StatsLive.tsx';
 
@@ -81,8 +83,9 @@ function ChartCard<T extends ChartFormat>({
     <section className="min-w-0 rounded-md border border-border bg-bg1 p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          {hint && <p className="text-xs text-muted">{hint}</p>}
+          <h2 className="text-base font-semibold">
+            <HelpTitle help={hint}>{title}</HelpTitle>
+          </h2>
         </div>
         <Segmented
           label={t('stats.formatLabel', { chart: title })}
@@ -421,18 +424,6 @@ function Year({ hostId, days, current }: { hostId: number; days: number; current
   );
 }
 
-function Tile({ label, value, extra }: { label: string; value: number; extra?: ReactNode }) {
-  const { i18n } = useTranslation();
-  return (
-    <Card>
-      <p className="flex items-baseline gap-2 text-2xl font-semibold">
-        {value.toLocaleString(i18n.language)} {extra}
-      </p>
-      <p className="text-sm text-muted">{label}</p>
-    </Card>
-  );
-}
-
 // Bans per filter of the jails: what kind of attack, when several jails watch the same service
 // Ranked horizontal bars: one filter a row, its bans and its share of the total.
 // A long tail is the usual shape (one filter holds most bans), so a row never drops under a sliver
@@ -484,8 +475,7 @@ function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
   const shares = filterShares(stats.topJails, jails.data?.jails ?? []);
   if (shares.length === 0) return null;
   return (
-    <Card title={t('stats.attackTypes')}>
-      <p className="mb-3 text-xs text-muted">{t('stats.attackTypesHint')}</p>
+    <Card title={t('stats.attackTypes')} help={t('stats.attackTypesHint')}>
       <AttackBars shares={shares} />
     </Card>
   );
@@ -496,7 +486,7 @@ function AttackTypes({ stats, hostId }: { stats: BanStats; hostId: number }) {
 type Tab = (typeof STATS_TABS)[number];
 
 function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: 'trends' | 'attackers'; days: number }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { timezone } = useCurrentUser();
   const stats = useQuery({
     queryKey: ['hosts', hostId, 'stats', days],
@@ -525,14 +515,14 @@ function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: 'trend
   if (tab === 'trends') {
     return (
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Tile
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Fact
             label={previous ? t('stats.totalBansBefore', { count: previous }) : t('stats.totalBans')}
-            value={data.totalBans}
+            value={data.totalBans.toLocaleString(i18n.language)}
             extra={previous === undefined ? undefined : <Trend change={trend(data.totalBans, previous)} />}
           />
-          <Tile label={t('stats.uniqueIps')} value={data.uniqueIps} />
-          <Tile label={t('stats.jailsSeen')} value={new Set(data.slots.map((s) => s.jail)).size} />
+          <Fact label={t('stats.uniqueIps')} value={data.uniqueIps.toLocaleString(i18n.language)} />
+          <Fact label={t('stats.jailsSeen')} value={new Set(data.slots.map((s) => s.jail)).size} />
         </div>
         <OverTime stats={data} fold={fold} />
         <div className="grid gap-4 lg:grid-cols-2">
@@ -550,12 +540,13 @@ function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: 'trend
       <Where stats={data} hostId={hostId} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('stats.topIps')}>
-          <Table columns={[t('jails.ip'), t('geoip.origin'), t('jails.banned')]}>
+          <Table columns={[t('jails.ip'), t('geoip.place'), t('geoip.origin'), t('jails.banned')]}>
             {data.topIps.map((row) => (
               <tr key={row.ip}>
                 <td className="font-mono text-xs">
                   <IpLink hostId={hostId} ip={row.ip} />
                 </td>
+                <PlaceCell ip={row.ip} code={row.geo?.country} />
                 <td>
                   <IpOrigin geo={row.geo} />
                 </td>
@@ -564,8 +555,8 @@ function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: 'trend
             ))}
           </Table>
           <Link
-            to="/stats"
-            search={{ tab: 'addresses' }}
+            to="/stats/{-$tab}"
+            params={{ tab: 'addresses' }}
             className="mt-3 inline-block text-sm text-accent hover:underline"
           >
             {t('stats.allAddresses')}
@@ -584,63 +575,74 @@ function HostStats({ hostId, tab, days }: Readonly<{ hostId: number; tab: 'trend
 
 export function StatsPage() {
   const { t } = useTranslation();
-  const asked = useSearch({ from: '/app/stats' });
-  const navigate = useNavigate();
+  const asked = useSearch({ from: '/app/stats/{-$tab}' });
   const [remembered, remember] = usePersisted<Tab>('bvr.statsTab', STATS_TABS, 'live');
-  // The address of the page wins: a figure of one tab can link to another
-  const tab = asked.tab ?? remembered;
+  const [tab, open] = useTab('/stats', STATS_TABS, remembered);
   const setTab = (next: Tab) => {
     remember(next);
-    navigate({ to: '/stats', search: { tab: next }, replace: true });
+    open(next);
   };
   const critical = useNavBadges()['/stats']?.count;
   const [days, setDays] = useState(30);
+  const [period, setPeriod] = useState<Period>(asked.period ?? 'week');
+  const [search, setSearch] = useState('');
+  // A figure of the dashboard opened while the page is up asks for its own period
+  const [seen, setSeen] = useState(asked);
+  if (seen.period !== asked.period || seen.level !== asked.level) {
+    setSeen(asked);
+    setPeriod(asked.period ?? 'week');
+    setSearch('');
+  }
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="stats">{t('stats.title')}</PageTitle>
-      <Intro lead>{t('stats.intro')}</Intro>
-      <Tabs
+    <Page icon="stats" title={t('stats.title')} intro={t('stats.intro')}>
+      <TabPanel
         label={t('stats.title')}
         tabs={STATS_TABS.map((id) => ({
           id,
           label: t(`stats.tabs.${id}`),
-          extra: id === 'addresses' && critical && (
-            <span className="ml-1.5">
-              <Badge tone="danger">{critical}</Badge>
-            </span>
-          ),
+          help: t(`stats.tabs.${id}Hint`),
+          badge: (id === 'addresses' && critical) || undefined,
+          tone: 'danger',
         }))}
         value={tab}
         onChange={setTab}
-      />
-      {/* Under the tabs, never in their row: the tab bar keeps its height whatever the tab */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-xs text-muted">{t(`stats.tabs.${tab}Hint`)}</p>
-        {(tab === 'trends' || tab === 'attackers') && (
-          <div className="w-56 [&>div]:mb-0">
-            <SelectField label={t('stats.period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              {PERIODS.map((p) => (
-                <option key={p} value={p}>
-                  {p === 0 ? t('stats.allTime') : t('stats.lastDays', { count: p })}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-        )}
-      </div>
-      <HostSwitch global>
-        {(hostId) => {
-          if (tab === 'live') return <LiveStats key={hostId} hostId={hostId} />;
-          if (tab === 'addresses') {
-            return (
-              <div key={`${hostId}-${asked.period}-${asked.level}`} className="space-y-4">
-                <HostAddresses hostId={hostId} />
-              </div>
-            );
-          }
-          return <HostStats key={hostId} hostId={hostId} tab={tab} days={days} />;
-        }}
-      </HostSwitch>
-    </div>
+        tools={
+          <>
+            {(tab === 'trends' || tab === 'attackers') && (
+              <Picker
+                className="w-56"
+                aria-label={t('stats.period')}
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value))}
+              >
+                {PERIODS.map((p) => (
+                  <option key={p} value={p}>
+                    {p === 0 ? t('stats.allTime') : t('stats.lastDays', { count: p })}
+                  </option>
+                ))}
+              </Picker>
+            )}
+            {tab === 'addresses' && (
+              <AddressFilters period={period} onPeriod={setPeriod} search={search} onSearch={setSearch} />
+            )}
+          </>
+        }
+        split
+      >
+        <HostSwitch>
+          {(hostId) => {
+            if (tab === 'live') return <LiveStats key={hostId} hostId={hostId} />;
+            if (tab === 'addresses') {
+              return (
+                <div key={`${hostId}-${asked.period}-${asked.level}`} className="space-y-4">
+                  <HostAddresses hostId={hostId} period={period} search={search} />
+                </div>
+              );
+            }
+            return <HostStats key={hostId} hostId={hostId} tab={tab} days={days} />;
+          }}
+        </HostSwitch>
+      </TabPanel>
+    </Page>
   );
 }

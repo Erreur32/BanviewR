@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.71.0] - 2027-01-01
+
+### Added
+
+- **Comments and tags on addresses:** on the allow lists, the running bans and an address's own page, write a comment and sort it with coloured tags, created from the same window. The same note shows on all three. Every table of addresses now has a location column, a country flag or an icon for a local network, the addresses close to a ban included. Kept in BanviewR only, and found by the search.
+
 ### Changed
 
+- **One frame for the whole interface:** cards, tables and settings share the same corners, title bar and header row; every page starts with the same header, and its tabs are the title bar of the frame, with its search, buttons and refresh on the same line. In the global view, the machines are next to the title.
+- **Less text on the pages:** what a tab, a table or a chart is about now shows when the pointer is on its title.
+- **Fail2ban log, one machine at a time:** in the global view, a filter picks the machine whose log is shown; the other filters stay as they are.
+- **Key figures, one low box everywhere:** dashboard, statistics, live page and an address's page, all the same height.
+- **Every tab has its own address** (`/allowlist/public`, `/jails/bans`, `/stats/addresses`): it can be linked and bookmarked, and the back button returns to it. Old `?tab=` links still work.
+- **Allow lists, My protection:** the address each machine sees you with comes first, in bold.
+- **Blocklists page:** one tab per view, with its search and buttons on the tab line; the figures that repeated the table are gone.
+- **Firewall page:** the issues card only shows when there is an issue.
 - **Binary agent, first install checked before every merge:** the CI installs the agent for real, then refuses the change unless `banviewr-agent.service` is 644 and `agent.env` is 600.
 
 ### Security

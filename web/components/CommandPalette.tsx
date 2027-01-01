@@ -86,7 +86,7 @@ export function CommandPalette({
       ref={dialog}
       aria-label={t('search.title')}
       onClose={() => setOpen(false)}
-      className="mx-auto mt-[15vh] w-full max-w-md rounded-lg border border-border bg-bg1 p-0 text-text backdrop:bg-black/60"
+      className="mx-auto mt-[15vh] w-full max-w-md rounded-md border border-border bg-bg1 p-0 text-text backdrop:bg-black/60"
     >
       <div className="flex items-center gap-2 border-border border-b px-3">
         <NavIcon name="search" className="text-muted" />

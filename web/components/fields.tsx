@@ -14,6 +14,32 @@ const FRAME =
   'rounded-lg border border-border bg-bg0 text-sm text-text outline-none transition-colors hover:border-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger';
 export const inputClass = `${FRAME} h-10 px-3`;
 
+// In the bar of a TabPanel: as high as its buttons, its label is the placeholder
+export function BarInput({
+  label,
+  value,
+  onChange,
+  type = 'search',
+  className = 'w-56',
+}: Readonly<{
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: 'search' | 'text';
+  className?: string;
+}>) {
+  return (
+    <input
+      type={type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={label}
+      aria-label={label}
+      className={`${FRAME} h-8 min-w-24 max-w-full px-3 ${className}`}
+    />
+  );
+}
+
 type Labels = { label: string; hint?: string; error?: string };
 type InputProps = Labels & InputHTMLAttributes<HTMLInputElement>;
 

@@ -1,6 +1,7 @@
 import { ALLOW_GROUPS } from './allowGroups.ts';
+import { HELP_GROUPS, type HelpGroup } from './helpCommands.ts';
 
-// Search params of the pages a figure links to, so that they open on what was clicked
+// The tabs of each page, the end of its address, and the search params a figure links with
 
 export const ADDRESS_PERIODS = ['day', 'week', 'month'] as const;
 // serious: high and critical together, as the dashboard counts them
@@ -12,6 +13,33 @@ export const ALLOW_TABS = ['you', ...ALLOW_GROUPS] as const;
 // What the firewall holds first, then the lists that fill it
 export const BLOCK_TABS = ['sets', 'lists'] as const;
 
+export const INSTANCE_TABS = ['machines', 'local'] as const;
+export const HELP_TABS = Object.keys(HELP_GROUPS) as HelpGroup[];
+
+export const PAGE_TABS = {
+  '/allowlist': ALLOW_TABS,
+  '/blocklists': BLOCK_TABS,
+  '/help': HELP_TABS,
+  '/instances': INSTANCE_TABS,
+  '/jails': JAIL_TABS,
+  '/stats': STATS_TABS,
+} as const satisfies Record<string, readonly string[]>;
+export type TabPath = keyof typeof PAGE_TABS;
+
+// The address of a page on its usual tab. A plain string: the router types only know the form with a tab
+export const pagePath = (page: TabPath): string => page;
+
+// What to do with the tab an address asks for. Until v0.70.1 it was ?tab=: old links still work.
+// undefined: nothing, the address is right
+export function tabRedirect(page: TabPath, tab: string | undefined, oldTab: unknown) {
+  const exists = (value: unknown) => PAGE_TABS[page].find((t) => t === value);
+  if (tab === undefined) {
+    const moved = exists(oldTab);
+    return moved && { tab: moved };
+  }
+  return exists(tab) ? undefined : { tab: undefined };
+}
+
 type Search = Record<string, unknown>;
 const known = <T extends string>(allowed: readonly T[], value: unknown) => allowed.find((v) => v === value);
 
@@ -20,16 +48,3 @@ export function addressesSearch(search: Search) {
   const level = known(ADDRESS_LEVELS, search.level);
   return { ...(period && { period }), ...(level && { level }) };
 }
-
-const tabSearch =
-  <T extends string>(tabs: readonly T[]) =>
-  (search: Search): { tab?: T } => {
-    const tab = known(tabs, search.tab);
-    return tab ? { tab } : {};
-  };
-export const jailsSearch = tabSearch(JAIL_TABS);
-export const allowSearch = tabSearch(ALLOW_TABS);
-export const blockSearch = tabSearch(BLOCK_TABS);
-const statsTab = tabSearch(STATS_TABS);
-// period and level: for the addresses tab
-export const statsSearch = (search: Search) => ({ ...statsTab(search), ...addressesSearch(search) });

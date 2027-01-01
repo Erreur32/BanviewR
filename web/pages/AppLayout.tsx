@@ -82,7 +82,7 @@ function NavGroup({
   const [fold, setFold] = usePersisted(`bvr.nav.${group.id}`, FOLDS, SHUT_AT_FIRST.has(group.id) ? 'shut' : 'open');
   const { items } = group;
   // The group of the page on screen stays open, and the rail always shows every icon
-  const current = items.some((item) => item.to === path);
+  const current = items.some((item) => path === item.to || path.startsWith(`${item.to}/`));
   const shut = fold === 'shut' && !rail && !current;
 
   return (
@@ -104,9 +104,10 @@ function NavGroup({
         {items.map((item) => (
           <Link
             key={item.to}
-            to={item.to}
+            to={item.to as string}
             title={rail ? t(item.label) : undefined}
-            activeOptions={{ exact: true, includeSearch: false }}
+            // A page's tabs are under its address: its menu line stays lit on each
+            activeOptions={{ exact: item.to === '/', includeSearch: false }}
             className={`${linkClass} relative ${rail ? 'md:justify-center md:px-0' : ''}`}
             activeProps={{
               className: 'bg-accent/15 font-semibold text-accent shadow-[inset_3px_0_0_var(--color-accent)]',

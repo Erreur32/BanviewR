@@ -8,13 +8,14 @@ import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { BanTarget } from '../components/BanTarget.tsx';
 import { IpIdentity } from '../components/IpIdentity.tsx';
+import { NoteCard } from '../components/IpNote.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, Card, Modal, Notice, Table } from '../components/ui.tsx';
+import { Badge, Button, Card, Fact, Modal, Notice, Table } from '../components/ui.tsx';
 import { ALL_HOSTS, hostBase, hostsQuery, parseHostParam } from '../hosts.ts';
 import { repeatOffence, stripPosition } from '../ipHistory.ts';
 import { useJailColors } from '../jailColors.ts';
 import { BanEverywhere } from './BanEverywhere.tsx';
-import { BanForm, BanRowView, bansKey, formatDuration } from './JailsPage.tsx';
+import { BanForm, BansTable, bansKey, formatDuration } from './JailsPage.tsx';
 import { IpLog } from './LogPage.tsx';
 import { IpBlocklistsCard } from './ManualBlocklist.tsx';
 
@@ -87,15 +88,6 @@ function BanThisAddress({ hostId, ip }: Readonly<{ hostId: number; ip: string }>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <Card>
-      <p className="text-lg font-semibold">{value}</p>
-      <p className="text-sm text-muted">{label}</p>
-    </Card>
-  );
-}
-
 // One address on one instance: where it comes from, what is banned now, everything before
 export function IpPage() {
   const { t } = useTranslation();
@@ -149,12 +141,13 @@ export function IpPage() {
         </Notice>
       )}
       <IpIdentity ip={ip} />
+      <NoteCard ip={ip} />
 
       {hostId !== ALL_HOSTS && <IpBlocklistsCard hostId={hostId} ip={ip} />}
 
       <QueryStatus query={history} />
       {history.data && past.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <Fact label={t('ip.totalBans')} value={total} />
           <Fact label={t('ip.jails')} value={jails.join(', ')} />
           <Fact label={t('ip.firstBan')} value={formatDate(past.at(-1)?.bannedAt ?? null)} />
@@ -170,21 +163,7 @@ export function IpPage() {
         (current.length === 0 ? (
           <p className="text-sm text-muted">{t('ip.notBanned')}</p>
         ) : (
-          <Table
-            columns={[
-              t('jails.ip'),
-              t('geoip.origin'),
-              t('jails.jail'),
-              t('jails.bannedAt'),
-              t('jails.expires'),
-              t('jails.failures'),
-              '',
-            ]}
-          >
-            {current.map((ban) => (
-              <BanRowView key={`${ban.hostId}-${ban.jail}`} hostId={hostId} ban={ban} canWrite={canWrite} />
-            ))}
-          </Table>
+          <BansTable hostId={hostId} bans={current} canUnban={() => canWrite} notes={false} />
         ))}
 
       <h2 className="pt-2 text-base font-semibold">{t('ip.history')}</h2>

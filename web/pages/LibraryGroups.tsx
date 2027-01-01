@@ -6,7 +6,7 @@ import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { NavIcon } from '../components/NavIcon.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Button, ConfirmButton, ErrorText, Intro, Modal, TextField } from '../components/ui.tsx';
+import { Button, ConfirmButton, ErrorText, HelpTitle, Modal, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -191,14 +191,15 @@ export function GroupsSection() {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{t('library.groups.title')}</h2>
+        <h2 className="text-sm font-semibold">
+          <HelpTitle help={t('library.groups.intro')}>{t('library.groups.title')}</HelpTitle>
+        </h2>
         {canWrite && (
           <Button size="sm" onClick={() => setAdding(true)}>
             + {t('library.groups.add')}
           </Button>
         )}
       </div>
-      <Intro>{t('library.groups.intro')}</Intro>
       <QueryStatus query={groups} />
       <div className={CARD_GRID}>
         {groups.data?.groups.map((g) => (

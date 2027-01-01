@@ -228,3 +228,8 @@ body {
     animation: none;
   }
 }
+
+/* The place of the page's scrollbar is always kept: a short tab after a long one must not widen the page */
+html {
+  scrollbar-gutter: stable;
+}

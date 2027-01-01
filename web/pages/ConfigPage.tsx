@@ -5,7 +5,7 @@ import type { ConfigCopyResult, ConfigFile, SplitJailLocalResult } from '../../s
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { inputClass } from '../components/fields.tsx';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { HostPage } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
@@ -16,7 +16,6 @@ import {
   Intro,
   Loading,
   Modal,
-  PageTitle,
   SelectField,
   TextAreaField,
   TextField,
@@ -466,7 +465,7 @@ function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
         <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
           <aside
             aria-label={t('config.files')}
-            className="overflow-hidden rounded-lg border border-border bg-bg1 lg:sticky lg:top-4"
+            className="overflow-hidden rounded-md border border-border bg-bg1 lg:sticky lg:top-4"
           >
             <div className="space-y-2 border-border border-b p-3">
               <div className="flex items-center justify-between gap-2">
@@ -518,7 +517,7 @@ function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
               onOpen={(f) => setOpen({ ...f, isNew: false })}
             />
           ) : (
-            <div className="rounded-lg border border-border border-dashed p-8 text-center">
+            <div className="rounded-md border border-border border-dashed p-8 text-center">
               <p className="text-sm">{t('config.pick')}</p>
               <p className="mt-2 text-xs text-muted">
                 {t('config.summary', {
@@ -546,10 +545,8 @@ function HostConfig({ hostId }: Readonly<{ hostId: number }>) {
 export function ConfigPage() {
   const { t } = useTranslation();
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="config">{t('config.title')}</PageTitle>
-      <Intro lead>{t('config.intro')}</Intro>
-      <HostSwitch>{(hostId) => <HostConfig key={hostId} hostId={hostId} />}</HostSwitch>
-    </div>
+    <HostPage icon="config" title={t('config.title')} intro={t('config.intro')}>
+      {(hostId) => <HostConfig key={hostId} hostId={hostId} />}
+    </HostPage>
   );
 }

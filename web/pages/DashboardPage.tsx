@@ -8,11 +8,11 @@ import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { AlertsPanel } from '../components/AlertsPanel.tsx';
 import { BarAxis, Ring, StackedBars, sum } from '../components/charts.tsx';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { HostPage } from '../components/HostSwitch.tsx';
 import { HostTag, JailsByHost } from '../components/HostTag.tsx';
 import { CountryLabel } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, ErrorText, Notice, PageTitle } from '../components/ui.tsx';
+import { Badge, ErrorText, factClass, factValueClass, Notice } from '../components/ui.tsx';
 import {
   dayColumns,
   hourColumns,
@@ -28,6 +28,7 @@ import {
 import { ALL_HOSTS, hostBase, hostsQuery, jailTarget, plainJail } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import type { addressesSearch, JAIL_TABS, STATS_TABS } from '../linkSearch.ts';
+import { pagePath } from '../linkSearch.ts';
 import { bansKey, IpLink, JailLink } from './JailsPage.tsx';
 
 const REFRESH_MS = 60_000;
@@ -115,13 +116,14 @@ export function useHostData(hostId: number, withHistory: boolean) {
 }
 export type HostData = ReturnType<typeof useHostData>;
 
-type Target = Pick<LinkProps, 'to' | 'search'>;
+type Target = Pick<LinkProps, 'to' | 'params' | 'search'>;
 const addresses = (level: NonNullable<ReturnType<typeof addressesSearch>['level']>): Target => ({
-  to: '/stats',
-  search: { tab: 'addresses', period: 'day', level },
+  to: '/stats/{-$tab}',
+  params: { tab: 'addresses' },
+  search: { period: 'day', level },
 });
-const toStats = (tab: (typeof STATS_TABS)[number]): Target => ({ to: '/stats', search: { tab } });
-const jailsTab = (tab: (typeof JAIL_TABS)[number]): Target => ({ to: '/jails', search: { tab } });
+const toStats = (tab: (typeof STATS_TABS)[number]): Target => ({ to: '/stats/{-$tab}', params: { tab } });
+const jailsTab = (tab: (typeof JAIL_TABS)[number]): Target => ({ to: '/jails/{-$tab}', params: { tab } });
 
 export function Panel({
   title,
@@ -138,7 +140,7 @@ export function Panel({
   children: ReactNode;
 }>) {
   return (
-    <section className={`min-w-0 rounded-lg border border-border bg-bg1 p-4 ${className}`}>
+    <section className={`min-w-0 rounded-md border border-border bg-bg1 p-4 ${className}`}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">
           {link ? (
@@ -161,14 +163,14 @@ export function SeverityBand({ levels }: Readonly<{ levels: Severity }>) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
       {SEVERITY_LEVELS.map((level) => {
-        const look = `flex items-center justify-between gap-2 rounded-md px-3 py-2.5 ${LEVEL_STYLE[level]}`;
+        const look = `flex min-h-16 items-center justify-between gap-2 rounded-md px-3 py-2 ${LEVEL_STYLE[level]}`;
         const content = (
           <>
             <span className="flex flex-col">
               <span className="text-xs font-bold uppercase tracking-wider">{t(`dashboard.levels.${level}`)}</span>
               <span className="text-xs opacity-85">{t(`dashboard.levelRules.${level}`)}</span>
             </span>
-            <span className="text-2xl font-bold tabular-nums">{levels[level]}</span>
+            <span className={factValueClass}>{levels[level]}</span>
           </>
         );
         // The addresses page lists those banned at least twice: info has no row there
@@ -223,10 +225,10 @@ function KeyFigure({
   return (
     <Link
       {...link}
-      className={`group flex min-w-0 flex-col gap-1 rounded-lg border bg-bg1 px-4 py-3 transition-colors ${tone === 'danger' ? 'border-danger/60 hover:border-danger' : 'border-border hover:border-accent'} ${className}`}
+      className={`group ${factClass} border bg-bg1 transition-colors ${tone === 'danger' ? 'border-danger/60 hover:border-danger' : 'border-border hover:border-accent'} ${className}`}
     >
-      <span className={`text-3xl font-bold tabular-nums ${TILE_TONE[tone]}`}>{value}</span>
-      <span className="text-sm leading-tight text-muted group-hover:text-text">{label}</span>
+      <span className="text-xs text-muted group-hover:text-text">{label}</span>
+      <span className={`${factValueClass} ${TILE_TONE[tone]}`}>{value}</span>
     </Link>
   );
 }
@@ -453,7 +455,7 @@ function HostDashboard({ hostId }: Readonly<{ hostId: number }>) {
       )}
       <AlertsPanel hostId={hostId} />
       <SimpleDashboard hostId={hostId} data={data} />
-      <Link to="/stats" className="inline-block text-sm text-accent hover:underline">
+      <Link to={pagePath('/stats')} className="inline-block text-sm text-accent hover:underline">
         {t('dashboard.statsLink')}
       </Link>
     </div>
@@ -465,10 +467,11 @@ export function DashboardPage() {
   const health = useQuery({ ...healthQuery, refetchInterval: 5000 });
 
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="dashboard">{t('dashboard.title')}</PageTitle>
+    <div className="space-y-4">
       <ErrorText>{health.isError && t('dashboard.serverDown')}</ErrorText>
-      <HostSwitch global>{(hostId) => <HostDashboard key={hostId} hostId={hostId} />}</HostSwitch>
+      <HostPage icon="dashboard" title={t('dashboard.title')} global>
+        {(hostId) => <HostDashboard key={hostId} hostId={hostId} />}
+      </HostPage>
     </div>
   );
 }

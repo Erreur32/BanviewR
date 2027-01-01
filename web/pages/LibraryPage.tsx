@@ -7,7 +7,7 @@ import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { inputClass } from '../components/fields.tsx';
 import { NavIcon } from '../components/NavIcon.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Button, ConfirmButton, ErrorText, Intro, Modal, PageTitle, TextAreaField } from '../components/ui.tsx';
+import { Button, ConfirmButton, EmptyState, ErrorText, Modal, Page, TextAreaField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -220,20 +220,18 @@ export function LibraryPage() {
   const needle = search.trim().toLowerCase();
   const shown = (templates.data?.templates ?? []).filter((tpl) => !needle || tpl.name.toLowerCase().includes(needle));
   return (
-    <div className="page space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <PageTitle icon="library">{t('library.title')}</PageTitle>
+    <Page
+      icon="library"
+      title={t('library.title')}
+      intro={t('library.intro')}
+      actions={
         <Button variant="secondary" size="sm" disabled={templates.isFetching} onClick={() => templates.refetch()}>
           {t('common.refresh')}
         </Button>
-      </div>
-      <Intro lead>{t('library.intro')}</Intro>
+      }
+    >
       <QueryStatus query={templates} />
-      {templates.data?.templates.length === 0 && (
-        <p className="rounded-md border border-border border-dashed p-6 text-center text-sm text-muted">
-          {t('library.empty')}
-        </p>
-      )}
+      {templates.data?.templates.length === 0 && <EmptyState>{t('library.empty')}</EmptyState>}
       {(templates.data?.templates.length ?? 0) > 0 && (
         <input
           type="search"
@@ -262,6 +260,6 @@ export function LibraryPage() {
         );
       })}
       <GroupsSection />
-    </div>
+    </Page>
   );
 }

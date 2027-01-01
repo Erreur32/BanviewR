@@ -14,6 +14,7 @@ import { SwitchRow } from '../components/settings.tsx';
 import { Badge, Button, ConfirmButton, Notice } from '../components/ui.tsx';
 import { conflictText, errorText } from '../errors.ts';
 import { hostsQuery, placeOf } from '../hosts.ts';
+import { pagePath } from '../linkSearch.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { type AgentHost, isAgentHost, rightsSummary } from './AgentSetup.tsx';
 import { DiagnosticsModal } from './Diagnostics.tsx';
@@ -204,7 +205,7 @@ export function InstanceCard({
   const linked = useSearch({ strict: false }).check === host.id && isAdmin;
   const closeDiagnostics = () => {
     setDiagnosing(false);
-    if (linked) navigate({ to: '/instances', search: {}, replace: true });
+    if (linked) navigate({ to: pagePath('/instances'), search: {}, replace: true });
   };
   const remove = useMutation({
     mutationFn: () => api.delete(`/hosts/${host.id}`),
@@ -218,7 +219,7 @@ export function InstanceCard({
 
   const { agent } = host;
   return (
-    <section className="flex flex-col divide-y divide-border rounded-xl border border-border bg-bg1">
+    <section className="flex flex-col divide-y divide-border rounded-md border border-border bg-bg1">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
         <span
           className="grid size-11 shrink-0 place-items-center rounded-xl"

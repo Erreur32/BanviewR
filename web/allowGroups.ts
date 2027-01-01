@@ -14,7 +14,9 @@ export function groupOf({ info }: Pick<AllowEntry, 'info'>): AllowGroup {
 export function groupEntries(entries: AllowEntry[], search: string) {
   const needle = search.trim().toLowerCase();
   const found = entries.filter((e) =>
-    [e.entry, e.name, e.info.org, e.info.provider].some((v) => v?.toLowerCase().includes(needle)),
+    [e.entry, e.name, e.comment, ...e.tags.map((tag) => tag.name), e.info.org, e.info.provider].some((v) =>
+      v?.toLowerCase().includes(needle),
+    ),
   );
   const rank = (e: AllowEntry) => {
     if (e.mine) return 0;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { unbanTarget } from './fail2ban.ts';
+import { ipNoteFields, ipTag, noteEntry } from './ipNotes.ts';
 
 // The allow lists (ignoreip) of every instance side by side: what each entry is, where it is set,
 // whether the reader is safe from their own bans, and changes on several instances at once.
@@ -71,6 +71,9 @@ export const allowCompare = z.object({
       name: z.string(),
       // Marked as a public address of the people using this BanviewR
       mine: z.boolean(),
+      // Written in BanviewR about this address (shared/ipNotes.ts)
+      comment: z.string(),
+      tags: z.array(ipTag),
       // Per instance holding it: the jails ignoring it, all of them when every running jail does
       on: z.array(z.object({ hostId: z.number().int(), jails: z.array(z.string()), all: z.boolean() })),
     }),
@@ -87,9 +90,11 @@ const hostIds = z.array(z.number().int().positive()).max(100).default([]);
 export const allowChange = z
   .object({
     // A host name already in a list can be named or removed, not added
-    entry: z.union([unbanTarget, z.hostname()]),
+    entry: noteEntry,
     name: nameText.default(''),
     mine: z.boolean().default(false),
+    // Left out: its comment and tags stay as they are
+    note: ipNoteFields.optional(),
     addTo: hostIds,
     removeFrom: hostIds,
   })

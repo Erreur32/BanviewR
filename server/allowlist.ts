@@ -83,6 +83,7 @@ export type HostAllowList = {
 };
 
 export type AllowName = { entry: string; name: string; mine: boolean };
+export type AllowNote = Pick<Entry, 'comment' | 'tags'>;
 type Entry = AllowCompare['entries'][number];
 
 // One form per address or network, whoever wrote it: fail2ban, a person, the names table
@@ -102,6 +103,7 @@ export function compareAllowLists(
   callerIp: string,
   locate: Locate,
   names: AllowName[] = [],
+  notes: ReadonlyMap<string, AllowNote> = new Map(),
 ): AllowCompare {
   const read = lists.filter((l): l is HostAllowList & { overview: IgnoreOverview } => l.overview !== null);
   const named = new Map(names.map((n) => [n.entry, n]));
@@ -115,8 +117,11 @@ export function compareAllowLists(
   }
   const entries = [...byEntry]
     .map(([entry, on]) => {
-      const known = named.get(allowKey(entry));
-      return { entry, info: allowInfo(entry, locate), name: known?.name ?? '', mine: known?.mine ?? false, on };
+      const key = allowKey(entry);
+      const known = named.get(key);
+      const { comment, tags } = notes.get(key) ?? { comment: '', tags: [] };
+      const given = { name: known?.name ?? '', mine: known?.mine ?? false, comment, tags };
+      return { entry, info: allowInfo(entry, locate), ...given, on };
     })
     .sort((a, b) => b.on.length - a.on.length || (a.entry < b.entry ? -1 : 1));
 

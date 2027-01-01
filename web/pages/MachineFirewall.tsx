@@ -116,9 +116,8 @@ export function MachineFirewall({ hostId }: Readonly<{ hostId: number }>) {
   const machine = machines.data?.machines.find((m) => m.hostId === hostId);
   const profile = machine?.profile;
   return (
-    <Card title={t('library.machines.title')}>
+    <Card title={t('library.machines.title')} help={t('library.machines.intro')}>
       <div className="space-y-3">
-        <Intro>{t('library.machines.intro')}</Intro>
         <QueryStatus query={machines} />
         {machine?.error && <Notice>{machine.error}</Notice>}
         {machine && profile && (

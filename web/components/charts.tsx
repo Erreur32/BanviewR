@@ -276,7 +276,7 @@ export function Spark({
 }) {
   const max = Math.max(1, ...values.map((v) => v.value));
   return (
-    <div aria-hidden="true" className="flex h-5 items-end gap-px">
+    <div aria-hidden="true" className="flex h-9 items-end gap-px">
       {values.map((v) => (
         <span
           key={v.key}

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { Role, Scope } from '../../shared/auth.ts';
 import type { CloudflareEntry, CloudflareSources } from '../../shared/cloudflare.ts';
+import { TAG_COLORS } from '../../shared/ipNotes.ts';
 import type { MqttOptions } from '../../shared/notifications.ts';
 
 const createdAt = () => integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`);
@@ -493,3 +494,37 @@ export const allowNames = sqliteTable('allow_names', {
   mine: integer('mine', { mode: 'boolean' }).notNull().default(false),
   createdAt: createdAt(),
 });
+
+// Labels people create to sort addresses (Office, Supplier...), shared by every page showing notes
+export const ipTags = sqliteTable(
+  'ip_tags',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    color: text('color', { enum: TAG_COLORS }).notNull(),
+    createdAt: createdAt(),
+  },
+  // 'Office' and 'office' are the same tag
+  (t) => [uniqueIndex('ip_tags_name_nocase').on(sql`lower(${t.name})`)],
+);
+
+// What people wrote about an address or a network, the same on every instance. entry: as allowKey writes it.
+export const ipNotes = sqliteTable('ip_notes', {
+  entry: text('entry').primaryKey(),
+  comment: text('comment').notNull().default(''),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+});
+
+export const ipNoteTags = sqliteTable(
+  'ip_note_tags',
+  {
+    entry: text('entry')
+      .notNull()
+      .references(() => ipNotes.entry, { onDelete: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => ipTags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [uniqueIndex('ip_note_tags_pair').on(t.entry, t.tagId)],
+);

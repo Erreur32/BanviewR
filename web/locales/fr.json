@@ -770,6 +770,7 @@
   "geoip": {
     "title": "Géolocalisation",
     "intro": "Pays et opérateur des adresses bannies, lus dans des <b>bases locales</b> : <b>aucune adresse n'est envoyée</b> à un service en ligne. Sans base, BanviewR fonctionne normalement, sans pays.",
+    "place": "Lieu",
     "origin": "Origine",
     "country": "Pays",
     "database": "Base",
@@ -959,7 +960,6 @@
     "unreadable": "BanviewR n'a pas pu lire le firewall. Il doit tourner en root et, sous Docker, avoir la capacité NET_ADMIN (voir le README).",
     "issuesTitle_one": "{{count}} problème",
     "issuesTitle_other": "{{count}} problèmes",
-    "noIssue": "Aucun problème : le firewall correspond à fail2ban.",
     "unchecked": "Non vérifié, l'outil qui pose leurs bans n'a pas pu être lu : {{jails}}.",
     "severity": "Gravité",
     "issue": "Problème",
@@ -1080,7 +1080,6 @@
     "left": "Écartées",
     "details": "Détails",
     "state": "État",
-    "summary": "{{active}} listes actives sur {{total}} · {{blocked}} adresses bloquées",
     "autoRefresh": "Les listes actives se mettent à jour seules : au démarrage, puis toutes les 6 heures depuis leur site. « Recharger » le fait tout de suite.",
     "addOn": "Ajouter et activer"
   },
@@ -1299,7 +1298,6 @@
       "week": "7 jours",
       "month": "30 jours"
     },
-    "search": "Filtrer",
     "searchHint": "Adresse, pays, opérateur ou jail",
     "open": "Ouvrir la fiche de {{ip}}",
     "all": "Toutes",
@@ -1701,11 +1699,28 @@
     "instances": "Instances",
     "groupsLabel": "Groupes"
   },
+  "ipNote": {
+    "title": "Note sur {{entry}}",
+    "comment": "Commentaire",
+    "commentHint": "Gardé dans BanviewR seulement, le même sur toutes les machines.",
+    "tags": "Tags",
+    "newTag": "+ Nouveau tag",
+    "tagName": "Nom du tag",
+    "color": "Couleur {{number}}",
+    "createTag": "Créer le tag",
+    "deleteTags": "Supprimer des tags",
+    "deleteHint": "Un tag supprimé est retiré de toutes les adresses.",
+    "none": "Aucun commentaire ni tag sur cette adresse.",
+    "add": "+ Commentaire ou tag",
+    "addComment": "+ Commentaire",
+    "addTag": "+ Tag",
+    "saved": "Note enregistrée"
+  },
   "allowlist": {
     "title": "Listes blanches",
     "intro": "Les adresses que fail2ban <b>ne bannit jamais</b>, sur <b>toutes tes machines</b>.",
     "add": "+ Ajouter une adresse",
-    "search": "Chercher une adresse, un nom",
+    "search": "Chercher une adresse, un nom, un tag",
     "empty": "Aucune adresse ne correspond.",
     "none": "Aucune adresse en liste blanche.",
     "unread": "liste blanche non lue ({{error}})",

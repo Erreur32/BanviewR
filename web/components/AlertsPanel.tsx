@@ -104,11 +104,9 @@ function AlertLine({ alert, isAdmin }: Readonly<{ alert: Shown; isAdmin: boolean
       </p>
       {(isAdmin || !page.admin) && (
         <Link
-          to={page.to}
-          search={{
-            ...(page.opens === 'check' && hostId !== null && { check: hostId }),
-            ...(page.tab && { tab: page.tab }),
-          }}
+          to={(page.tab ? `${page.to}/{-$tab}` : page.to) as string}
+          params={{ tab: page.tab }}
+          search={page.opens === 'check' && hostId !== null ? { check: hostId } : {}}
           onClick={() => page.opens === 'pick' && hostId !== null && choose(hostId)}
           className="shrink-0 text-accent hover:underline"
         >

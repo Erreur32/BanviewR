@@ -259,6 +259,42 @@ describe('global view', () => {
       expect(allowed[1]).toEqual(['127.0.0.1/8', '203.0.113.7']);
     });
 
+    it('keeps a comment and tags on an entry, hidden from a token kept to one instance', async () => {
+      await start();
+      const send = (method: 'POST' | 'PUT' | 'DELETE', url: string, payload?: object, headers: object = { cookie }) =>
+        app
+          .inject({ method, url: `/api${url}`, headers: { ...ORIGIN, ...headers }, payload })
+          .then((r) => r.json().result);
+      const first = async (headers?: Record<string, string>) =>
+        (await get('/api/all/ignoreip', headers)).compare.entries[0];
+
+      const { tag } = await send('POST', '/ip-tags', { name: ' Office ', color: 'cat-2' });
+      expect(tag).toMatchObject({ name: 'Office', color: 'cat-2' });
+      expect((await send('POST', '/ip-tags', { name: 'office', color: 'cat-1' })).code).toBe('CONFLICT');
+      // Written another way than fail2ban does: the same network
+      const note = { entry: '127.0.0.0/8', comment: 'Itself', tagIds: [tag.id] };
+      expect((await send('PUT', '/ip-notes', note)).ok).toBe(true);
+      expect(await first()).toMatchObject({ entry: '127.0.0.1/8', comment: 'Itself', tags: [tag] });
+      expect((await send('PUT', '/ip-notes', { ...note, tagIds: [99] })).code).toBe('NOT_FOUND');
+      expect((await get('/api/ip-notes')).notes).toEqual([{ entry: '127.0.0.0/8', comment: 'Itself', tags: [tag] }]);
+      // A change that says nothing of the note leaves it
+      await change({ entry: '127.0.0.0/8', name: 'Loop' });
+      expect(await first()).toMatchObject({ name: 'Loop', comment: 'Itself', tags: [tag] });
+      await change({ entry: '127.0.0.0/8', note: { comment: 'Changed', tagIds: [tag.id] } });
+      expect(await first()).toMatchObject({ comment: 'Changed', tags: [tag] });
+
+      const payload = { name: 'one', scopes: ['write'], hostIds: [1] };
+      const { secret } = await send('POST', '/tokens', payload);
+      const asToken = { authorization: `Bearer ${secret}` };
+      expect(await first(asToken)).toMatchObject({ comment: '', tags: [] });
+      expect((await get('/api/ip-tags', asToken)).tags).toEqual([]);
+      expect((await get('/api/ip-notes', asToken)).notes).toEqual([]);
+      expect((await send('PUT', '/ip-notes', note, asToken)).code).toBe('FORBIDDEN');
+
+      expect((await send('DELETE', `/ip-tags/${tag.id}`)).ok).toBe(true);
+      expect(await first()).toMatchObject({ comment: 'Changed', tags: [] });
+    });
+
     it('takes an entry out as fail2ban wrote it, and forgets an empty name', async () => {
       await start();
       await change({ entry: '127.0.0.0/8', name: 'Itself' });

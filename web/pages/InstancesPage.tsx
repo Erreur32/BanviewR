@@ -6,10 +6,12 @@ import { api } from '../api.ts';
 import { useCurrentUser } from '../auth.ts';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { SettingFields, SettingsCard } from '../components/settings.tsx';
-import { Badge, Button, ErrorText, Intro, Modal, PageTitle, Tabs, TextField } from '../components/ui.tsx';
+import { Button, ErrorText, Modal, Page, TabPanel, TextField } from '../components/ui.tsx';
 import { conflictText } from '../errors.ts';
 import { hostsQuery } from '../hosts.ts';
+import { INSTANCE_TABS } from '../linkSearch.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { useTab } from '../tabs.ts';
 import { AgentDialog, type AgentHost } from './AgentSetup.tsx';
 import { DetectionCard, EmbeddedCard, useEmbedded } from './EmbeddedCard.tsx';
 import { InstanceCard } from './InstanceCard.tsx';
@@ -107,67 +109,64 @@ export function InstancesPage() {
   // The add-agent window: 'new', or the instance whose agent is replaced
   const [agentFor, setAgentFor] = useState<AgentHost | 'new' | null>(null);
   const edited = editing === 'new' ? null : editing;
-  const [tab, setTab] = useState<'machines' | 'local'>('machines');
+  const [tab, setTab] = useTab('/instances', INSTANCE_TABS, 'machines');
   // A trial to confirm within minutes must show from the other tab too
   const trial = useEmbedded(isAdmin).data?.embedded.trialUntil;
 
   return (
-    <div className="page space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle icon="instances">{t('instances.title')}</PageTitle>
-        <div className="flex flex-wrap gap-2">
-          {isAdmin && (
-            <>
-              <Button onClick={() => setEditing('new')}>{t('instances.newButton')}</Button>
-              <Button variant="secondary" onClick={() => setAgentFor('new')}>
-                {t('instances.agentButton')}
-              </Button>
-            </>
-          )}
-          <Button variant="secondary" onClick={() => hosts.refetch()} disabled={hosts.isFetching}>
-            {t('common.refresh')}
-          </Button>
-        </div>
-      </div>
-      <Intro lead>{t('instances.intro')}</Intro>
-      <Tabs
+    <Page icon="instances" title={t('instances.title')} intro={t('instances.intro')}>
+      <TabPanel
         label={t('instances.title')}
         tabs={[
-          { id: 'machines', label: t('instances.tabs.machines') },
+          { id: 'machines', label: t('instances.tabs.machines'), badge: hosts.data?.hosts.length },
           {
             id: 'local',
             label: t('instances.tabs.local'),
-            extra: trial && (
-              <span className="ml-1.5">
-                <Badge tone="warn">{t('instances.tabs.trial')}</Badge>
-              </span>
-            ),
+            badge: trial ? t('instances.tabs.trial') : undefined,
+            tone: 'warn',
           },
         ]}
         value={tab}
         onChange={setTab}
-      />
-      {tab === 'machines' && <QueryStatus query={hosts} />}
-      {tab === 'machines' && hosts.data && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] gap-4">
-          {hosts.data.hosts.map((host) => (
-            <InstanceCard
-              key={host.id}
-              host={host}
-              isAdmin={isAdmin}
-              onEdit={() => setEditing(host)}
-              onDeleted={() => setEditing((current) => (current !== 'new' && current?.id === host.id ? null : current))}
-              onReplace={setAgentFor}
-            />
-          ))}
-        </div>
-      )}
-      {tab === 'local' && (
-        <div className="space-y-5">
-          <DetectionCard />
-          {isAdmin && <EmbeddedCard />}
-        </div>
-      )}
+        tools={
+          isAdmin && (
+            <>
+              <Button size="icon" onClick={() => setEditing('new')}>
+                {t('instances.newButton')}
+              </Button>
+              <Button variant="secondary" size="icon" onClick={() => setAgentFor('new')}>
+                {t('instances.agentButton')}
+              </Button>
+            </>
+          )
+        }
+        refresh={hosts}
+        split
+      >
+        {tab === 'machines' && <QueryStatus query={hosts} />}
+        {tab === 'machines' && hosts.data && (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] gap-4">
+            {hosts.data.hosts.map((host) => (
+              <InstanceCard
+                key={host.id}
+                host={host}
+                isAdmin={isAdmin}
+                onEdit={() => setEditing(host)}
+                onDeleted={() =>
+                  setEditing((current) => (current !== 'new' && current?.id === host.id ? null : current))
+                }
+                onReplace={setAgentFor}
+              />
+            ))}
+          </div>
+        )}
+        {tab === 'local' && (
+          <div className="space-y-5">
+            <DetectionCard />
+            {isAdmin && <EmbeddedCard />}
+          </div>
+        )}
+      </TabPanel>
       {isAdmin && (
         <>
           <Modal
@@ -186,6 +185,6 @@ export function InstancesPage() {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }

@@ -308,7 +308,7 @@ export function TargetCard({ target, onGuide }: Readonly<{ target: CloudflareRow
   const tone = target.enabled ? TONES[target.state] : 'neutral';
 
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-bg1 p-5">
+    <section className="space-y-4 rounded-md border border-border bg-bg1 p-5">
       <div className="flex flex-wrap items-center gap-4">
         <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
           <NavIcon name="cloud" size={26} />

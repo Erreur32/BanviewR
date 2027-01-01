@@ -770,6 +770,7 @@
   "geoip": {
     "title": "Geolocation",
     "intro": "Country and network operator of banned addresses, read from <b>local databases</b>: <b>no address is sent</b> to an online service. Without a database BanviewR works as usual, without countries.",
+    "place": "Location",
     "origin": "Origin",
     "country": "Country",
     "database": "Database",
@@ -959,7 +960,6 @@
     "unreadable": "BanviewR could not read the firewall. It needs to run as root and, in Docker, the NET_ADMIN capability (see the README).",
     "issuesTitle_one": "{{count}} issue",
     "issuesTitle_other": "{{count}} issues",
-    "noIssue": "No issue: the firewall matches fail2ban.",
     "unchecked": "Not checked, the tool that holds their bans could not be read: {{jails}}.",
     "severity": "Severity",
     "issue": "Issue",
@@ -1080,7 +1080,6 @@
     "left": "Left out",
     "details": "Details",
     "state": "State",
-    "summary": "{{active}} of {{total}} lists on · {{blocked}} addresses blocked",
     "autoRefresh": "Lists that are on update by themselves: at start, then every 6 hours from their site. \"Reload now\" does it at once.",
     "addOn": "Add and turn on"
   },
@@ -1299,7 +1298,6 @@
       "week": "7 days",
       "month": "30 days"
     },
-    "search": "Filter",
     "searchHint": "Address, country, operator or jail",
     "open": "Open the page of {{ip}}",
     "all": "All",
@@ -1701,11 +1699,28 @@
     "instances": "Instances",
     "groupsLabel": "Groups"
   },
+  "ipNote": {
+    "title": "Note on {{entry}}",
+    "comment": "Comment",
+    "commentHint": "Kept in BanviewR only, the same on every machine.",
+    "tags": "Tags",
+    "newTag": "+ New tag",
+    "tagName": "Tag name",
+    "color": "Colour {{number}}",
+    "createTag": "Create the tag",
+    "deleteTags": "Delete tags",
+    "deleteHint": "A deleted tag is taken off every address.",
+    "none": "No comment or tag on this address.",
+    "add": "+ Comment or tag",
+    "addComment": "+ Comment",
+    "addTag": "+ Tag",
+    "saved": "Note saved"
+  },
   "allowlist": {
     "title": "Allow lists",
     "intro": "The addresses fail2ban <b>never bans</b>, on <b>all your machines</b>.",
     "add": "+ Add an address",
-    "search": "Search an address, a name",
+    "search": "Search an address, a name, a tag",
     "empty": "No address matches.",
     "none": "No address is allowed.",
     "unread": "allow list not read ({{error}})",

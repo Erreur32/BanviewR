@@ -18,13 +18,13 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
-  Intro,
   Modal,
   SelectField,
   TextField,
 } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery, useHostWritable } from '../hosts.ts';
+import { pagePath } from '../linkSearch.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { FilterTester } from './FilterTester.tsx';
 import { SourceCard } from './JailSource.tsx';
@@ -221,8 +221,7 @@ function IgnoreCard({
   }
 
   return (
-    <Card title={t('jail.ignoreTitle')}>
-      <Intro className="mb-3">{t('jail.ignoreIntro')}</Intro>
+    <Card title={t('jail.ignoreTitle')} help={t('jail.ignoreIntro')}>
       {data.settings.ignoreip.length === 0 ? (
         <p className="mb-3 text-sm text-muted">{t('jail.ignoreEmpty')}</p>
       ) : (
@@ -349,7 +348,7 @@ export function JailPage() {
   return (
     <div className="page space-y-4">
       <div>
-        <Link to="/jails" className="text-sm text-accent hover:underline">
+        <Link to={pagePath('/jails')} className="text-sm text-accent hover:underline">
           ← {t('nav.jails')}
         </Link>
         <h1 className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xl font-semibold">

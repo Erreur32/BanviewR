@@ -13,7 +13,7 @@ import { ChoiceTiles } from '../../components/fields.tsx';
 import { NavIcon } from '../../components/NavIcon.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
 import { SettingFields, SettingRow, SettingsCard } from '../../components/settings.tsx';
-import { Button, ErrorText, Intro, Modal, PageTitle, Segmented, TextField } from '../../components/ui.tsx';
+import { Button, ErrorText, Intro, Modal, Page, Segmented, TextField } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 import { SiteChecksCard } from '../SiteChecks.tsx';
@@ -154,18 +154,20 @@ export function CloudflarePage() {
     refetchInterval: 30_000,
   });
   return (
-    <div className="page space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle icon="cloud">Cloudflare</PageTitle>
-        <div className="flex flex-wrap gap-2">
+    <Page
+      icon="cloud"
+      title="Cloudflare"
+      actions={
+        <>
           <Button variant="secondary" onClick={openGuide}>
             {t('cloudflare.guide.button')}
           </Button>
           <Button variant={list.data?.targets.length ? 'secondary' : 'primary'} onClick={() => setCreating(true)}>
             {t('cloudflare.add')}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       <QueryStatus query={list} />
       {list.data?.targets.length === 0 && (
         <section className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border bg-bg1 px-6 py-8 text-center">
@@ -185,6 +187,6 @@ export function CloudflarePage() {
       </Modal>
       {/* Last: opened from the form, it comes on top of it */}
       <CloudflareGuide at={guide} onClose={() => setGuide(null)} />
-    </div>
+    </Page>
   );
 }

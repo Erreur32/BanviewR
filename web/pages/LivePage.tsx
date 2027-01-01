@@ -6,11 +6,11 @@ import { api } from '../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { BanTarget } from '../components/BanTarget.tsx';
 import { BarAxis, Legend, StackedBars, Swatch } from '../components/charts.tsx';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { HostPage } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
-import { IpOrigin } from '../components/IpOrigin.tsx';
+import { IpOrigin, PlaceCell } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Button, Card, Intro, PageTitle, Table } from '../components/ui.tsx';
+import { Button, Card, Fact, HelpTitle, Table } from '../components/ui.tsx';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { banKey, mergeFeed, minuteColumns, minuteKey } from '../live.ts';
@@ -101,25 +101,15 @@ function HostLive({ hostId }: { hostId: number }) {
         query={{ error, isPending: active.isPending, isFetching: active.isFetching || history.isFetching }}
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <p className="text-2xl font-semibold">{active.data?.bans.length ?? '-'}</p>
-          <p className="text-sm text-muted">{t('live.bannedNow')}</p>
-        </Card>
-        <Card>
-          <p className="text-2xl font-semibold">{lastHour}</p>
-          <p className="text-sm text-muted">{t('live.lastHour')}</p>
-        </Card>
-        <Card>
-          <p className="text-base font-semibold">{feed[0] ? formatDate(feed[0].bannedAt) : '-'}</p>
-          <p className="text-sm text-muted">{t('live.lastBan')}</p>
-        </Card>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Fact label={t('live.bannedNow')} value={active.data?.bans.length ?? '-'} />
+        <Fact label={t('live.lastHour')} value={lastHour} />
+        <Fact label={t('live.lastBan')} value={feed[0] ? formatDate(feed[0].bannedAt) : '-'} />
       </div>
 
-      <Card title={t('live.perMinute')}>
+      <Card title={t('live.perMinute')} help={t('live.chartHint')}>
         <div className="space-y-3">
           <Legend items={jails.map((name) => ({ name, color: colorOf(name) }))} />
-          <p className="text-xs text-muted">{t('live.chartHint')}</p>
           <StackedBars
             columns={columns}
             height={110}
@@ -133,8 +123,9 @@ function HostLive({ hostId }: { hostId: number }) {
       </Card>
 
       <div className="space-y-2">
-        <h2 className="text-base font-semibold">{t('live.feed')}</h2>
-        <p className="text-xs text-muted">{t('live.feedHint')}</p>
+        <h2 className="text-base font-semibold">
+          <HelpTitle help={t('live.feedHint')}>{t('live.feed')}</HelpTitle>
+        </h2>
         {picked && (
           <p className="flex items-center gap-2 text-sm">
             {t('live.minuteFilter', {
@@ -157,6 +148,7 @@ function HostLive({ hostId }: { hostId: number }) {
                 t('live.when'),
                 t('jails.jail'),
                 t('jails.ip'),
+                t('geoip.place'),
                 t('geoip.origin'),
                 t('domains.target'),
                 t('jails.bantime'),
@@ -186,6 +178,7 @@ function HostLive({ hostId }: { hostId: number }) {
                   <td className="font-mono text-xs">
                     <IpLink hostId={hostId} ip={ban.ip} />
                   </td>
+                  <PlaceCell ip={ban.ip} code={ban.geo?.country} />
                   <td>
                     <IpOrigin geo={ban.geo} safe={ban.safe} />
                   </td>
@@ -213,10 +206,8 @@ function HostLive({ hostId }: { hostId: number }) {
 export function LivePage() {
   const { t } = useTranslation();
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="live">{t('live.title')}</PageTitle>
-      <Intro lead>{t('live.intro')}</Intro>
-      <HostSwitch global>{(hostId) => <HostLive key={hostId} hostId={hostId} />}</HostSwitch>
-    </div>
+    <HostPage icon="live" title={t('live.title')} intro={t('live.intro')} global>
+      {(hostId) => <HostLive key={hostId} hostId={hostId} />}
+    </HostPage>
   );
 }

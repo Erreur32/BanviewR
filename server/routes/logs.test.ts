@@ -58,6 +58,7 @@ describe('log routes', () => {
       ok: true,
       readable: true,
       attempts: [{ jail: 'sshd', ip: '203.0.113.5', count: 4, last: 2000, maxretry: 5, findtime: 600 }],
+      geo: {},
     });
     expect(attempts).toHaveBeenCalledWith({ sshd: 600 });
   });

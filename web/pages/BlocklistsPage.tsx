@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearch } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,7 +9,8 @@ import {
 } from '../../shared/blocklists.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { BarInput, Switch } from '../components/fields.tsx';
+import { HostPage } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
@@ -18,19 +18,20 @@ import {
   CheckboxField,
   ConfirmButton,
   ErrorText,
-  Intro,
+  HelpTitle,
   Modal,
   Notice,
-  PageTitle,
-  Segmented,
+  PanelEmpty,
   SelectField,
   Table,
+  TabPanel,
   TextField,
 } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { hostsQuery, useHostWritable } from '../hosts.ts';
-import type { BLOCK_TABS } from '../linkSearch.ts';
+import { BLOCK_TABS } from '../linkSearch.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { useTab } from '../tabs.ts';
 import { FirewallSets, firewallSetsQuery, SetEntries } from './FirewallSets.tsx';
 import { ManualBlocklist } from './ManualBlocklist.tsx';
 
@@ -301,9 +302,9 @@ function ListRow({
       </td>
       <td>
         {canWrite ? (
-          <label className="inline-flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
+          <span className="inline-flex items-center gap-2 text-xs">
+            <Switch
+              aria-label={name}
               checked={list.enabled}
               disabled={busy}
               onChange={(e) => toggle.mutate(e.target.checked)}
@@ -311,7 +312,7 @@ function ListRow({
             <span className={list.enabled ? 'text-ok' : 'text-muted'}>
               {toggle.isPending ? t('blocklists.loading') : t(list.enabled ? 'blocklists.on' : 'blocklists.off')}
             </span>
-          </label>
+          </span>
         ) : (
           <Badge tone={list.enabled ? 'ok' : 'neutral'}>{t(list.enabled ? 'blocklists.on' : 'blocklists.off')}</Badge>
         )}
@@ -344,7 +345,7 @@ function ListRow({
 }
 
 function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const roleCanWrite = useCanChangeFail2ban('admin');
   const hostWritable = useHostWritable(hostId, 'blocklists');
   const canWrite = roleCanWrite && hostWritable;
@@ -353,24 +354,22 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
     queryKey: listsKey(hostId),
     queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),
   });
+  const [filter, setFilter] = useState('');
   const [adding, setAdding] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [detailsId, setDetailsId] = useState<number | null>(null);
   const [addressesOf, setAddressesOf] = useState<BlocklistRow | null>(null);
-  const [view, setView] = useState<(typeof BLOCK_TABS)[number]>(useSearch({ from: '/app/blocklists' }).tab ?? 'sets');
+  const [view, setView] = useTab('/blocklists', BLOCK_TABS, 'sets');
   // Without ipset on the machine no list can load: said before anyone tries
   const sets = useQuery(firewallSetsQuery(hostId));
   const noIpset = sets.data?.readable.ipset === false;
   const rows = lists.data?.blocklists ?? [];
   const details = rows.find((l) => l.id === detailsId);
-  const manual = rows.find((l) => l.kind === 'manual');
   const listName = (id: number | null) => {
     const list = rows.find((l) => l.id === id);
     if (!list) return null;
     return list.kind === 'manual' ? t('manual.title') : list.name;
   };
-  const active = rows.filter((l) => l.enabled);
-  const blocked = active.reduce((n, l) => n + l.entries, 0);
   const columns = [
     t('blocklists.list'),
     <span key="n" className="block text-right">
@@ -382,73 +381,78 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
     '',
   ];
 
-  const tabs = (
-    <Segmented
-      label={t('firewallSets.view')}
-      value={view}
-      onChange={setView}
-      options={[
-        { value: 'sets', label: t('firewallSets.tabSets') },
-        { value: 'lists', label: t('firewallSets.tabLists') },
-      ]}
-    />
-  );
-  if (view === 'sets') {
-    return (
-      <div className="space-y-3">
-        {tabs}
-        <FirewallSets hostId={hostId} listName={listName} canCopy={canWrite} />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-3">
-      {tabs}
+    <div className="space-y-4">
       <QueryStatus query={lists} />
-      {noIpset && <Notice>{t('firewallSets.noIpset')}</Notice>}
-      {isAgent && !hostWritable && (
-        <p className="rounded-md border border-border bg-bg1 p-3 text-sm text-muted">{t('blocklists.agentOff')}</p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          {t('blocklists.summary', {
-            active: active.length,
-            total: rows.length,
-            blocked: blocked.toLocaleString(i18n.language),
-          })}
-          <span className="block text-xs">{t('blocklists.autoRefresh')}</span>
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setManualOpen(true)}>
-            {t('manual.title')}
-            {manual ? ` (${manual.entries.toLocaleString(i18n.language)})` : ''}
-          </Button>
-          {canWrite && <Button onClick={() => setAdding(true)}>{t('blocklists.addButton')}</Button>}
-        </div>
-      </div>
-      {rows.length === 0 ? (
-        <p className="rounded-lg border border-border border-dashed p-6 text-center text-sm text-muted">
-          {t('blocklists.none')}
-        </p>
-      ) : (
-        <Table columns={columns}>
-          {rows.map((list) => (
-            <ListRow
-              key={list.id}
-              hostId={hostId}
-              list={list}
-              canWrite={canWrite}
-              onDetails={() => setDetailsId(list.id)}
-              onAddresses={() => setAddressesOf(list)}
-            />
-          ))}
-        </Table>
-      )}
+      {view === 'lists' && noIpset && <Notice>{t('firewallSets.noIpset')}</Notice>}
+      {isAgent && !hostWritable && <Notice tone="accent">{t('blocklists.agentOff')}</Notice>}
+      <TabPanel
+        label={t('firewallSets.view')}
+        value={view}
+        onChange={setView}
+        tools={
+          view === 'sets' ? (
+            <BarInput label={t('firewallSets.filter')} value={filter} onChange={setFilter} />
+          ) : (
+            <>
+              <Button variant="secondary" size="icon" onClick={() => setManualOpen(true)}>
+                {t('manual.title')}
+              </Button>
+              {canWrite && (
+                <Button size="icon" onClick={() => setAdding(true)}>
+                  {t('blocklists.addButton')}
+                </Button>
+              )}
+            </>
+          )
+        }
+        refresh={view === 'sets' ? sets : lists}
+        tabs={[
+          {
+            id: 'sets',
+            label: t('firewallSets.tabSets'),
+            badge: sets.data?.sets.length,
+            help: t('firewallSets.intro'),
+          },
+          {
+            id: 'lists',
+            label: t('firewallSets.tabLists'),
+            badge: lists.data?.blocklists.length,
+            help: t('blocklists.autoRefresh'),
+          },
+        ]}
+      >
+        {view === 'sets' ? (
+          <FirewallSets filter={filter} hostId={hostId} listName={listName} canCopy={canWrite} />
+        ) : (
+          <>
+            {lists.data && rows.length === 0 && <PanelEmpty>{t('blocklists.none')}</PanelEmpty>}
+            {rows.length > 0 && (
+              <Table columns={columns} flush>
+                {rows.map((list) => (
+                  <ListRow
+                    key={list.id}
+                    hostId={hostId}
+                    list={list}
+                    canWrite={canWrite}
+                    onDetails={() => setDetailsId(list.id)}
+                    onAddresses={() => setAddressesOf(list)}
+                  />
+                ))}
+              </Table>
+            )}
+          </>
+        )}
+      </TabPanel>
       <Modal open={adding} title={t('blocklists.addTitle')} size="lg" onClose={() => setAdding(false)}>
         <AddForm hostId={hostId} onDone={() => setAdding(false)} />
       </Modal>
-      <Modal open={manualOpen} title={t('manual.title')} size="xl" onClose={() => setManualOpen(false)}>
+      <Modal
+        open={manualOpen}
+        title={<HelpTitle help={t('manual.intro')}>{t('manual.title')}</HelpTitle>}
+        size="xl"
+        onClose={() => setManualOpen(false)}
+      >
         <ManualBlocklist hostId={hostId} />
       </Modal>
       <Modal
@@ -481,10 +485,8 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
 export function BlocklistsPage() {
   const { t } = useTranslation();
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="blocklists">{t('blocklists.title')}</PageTitle>
-      <Intro lead>{t('blocklists.intro')}</Intro>
-      <HostSwitch>{(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}</HostSwitch>
-    </div>
+    <HostPage icon="blocklists" title={t('blocklists.title')} intro={t('blocklists.intro')}>
+      {(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}
+    </HostPage>
   );
 }
