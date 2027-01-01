@@ -3,10 +3,12 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ConfigFile } from '../../shared/config.ts';
 import type { JailCreate } from '../../shared/fail2ban.ts';
+import type { HostRow } from '../../shared/hosts.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban } from '../auth.ts';
 import { type BanRule, BanRuleFields } from '../components/BanRule.tsx';
 import { ConfigAccessNotice, useConfigAccess } from '../components/ConfigAccessNotice.tsx';
+import { PickMachine } from '../components/Machines.tsx';
 import {
   Button,
   ErrorText,
@@ -164,7 +166,7 @@ function NewJailForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () =
 
 // Admins, outside read-only mode. On an instance that cannot take a new jail (agent without
 // AGENT_WRITE or AGENT_CONFIG=true, jail.d read-only) the window says why instead of the button hiding.
-export function NewJailButton({ hostId }: Readonly<{ hostId: number }>) {
+export function NewJailButton({ hosts }: Readonly<{ hosts: HostRow[] }>) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const isAdmin = useCanChangeFail2ban('admin');
@@ -175,7 +177,9 @@ export function NewJailButton({ hostId }: Readonly<{ hostId: number }>) {
         {`+ ${t('newJail.button')}`}
       </Button>
       <Modal open={open} title={t('newJail.title')} onClose={() => setOpen(false)}>
-        <NewJailForm hostId={hostId} onDone={() => setOpen(false)} />
+        <PickMachine hosts={hosts}>
+          {(hostId) => <NewJailForm key={hostId} hostId={hostId} onDone={() => setOpen(false)} />}
+        </PickMachine>
       </Modal>
     </>
   );

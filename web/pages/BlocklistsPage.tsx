@@ -119,7 +119,7 @@ function AddForm({ hosts, onDone }: Readonly<{ hosts: HostRow[]; onDone: () => v
           onChange={(e) => setHostId(e.target.value ? Number(e.target.value) : undefined)}
           required
         >
-          <option value="">{t('blocklists.chooseInstance')}</option>
+          <option value="">{t('nav.chooseInstance')}</option>
           {hosts.map((h) => (
             <option key={h.id} value={h.id}>
               {h.name}

@@ -174,7 +174,7 @@ export function LogTable({
 }
 
 // Why there is nothing to show: the log is not a file, or not reachable from here
-export function LogUnreadable({ path }: Readonly<{ path: string | null }>) {
+function LogUnreadable({ path }: Readonly<{ path: string | null }>) {
   const { t } = useTranslation();
   return <Notice>{path ? t('logs.unreadable', { path }) : t('logs.notFile')}</Notice>;
 }
