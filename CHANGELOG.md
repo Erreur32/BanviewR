@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.73.0] - 2027-01-01
+
+### Added
+
+- **Blocklists, all machines at once:** a tab shows the lists and the firewall sets of every machine in one table, with the machine of each row; every button acts on the machine of its row. The page opens on it when the menu is on all instances. Adding a list then asks which machine gets it, and a machine that does not answer is named.
+
 ## [0.72.0] - 2027-01-01
 
 ### Changed

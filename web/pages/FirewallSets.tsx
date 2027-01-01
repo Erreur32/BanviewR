@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ManualAddResult } from '../../shared/blocklists.ts';
@@ -10,6 +10,8 @@ import {
   type SetEntriesResult,
 } from '../../shared/firewallSets.ts';
 import { api } from '../api.ts';
+import { HostTag, useHostLook } from '../components/HostTag.tsx';
+import { MachinesNotice, MachinesStatus } from '../components/Machines.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
@@ -174,36 +176,93 @@ function CopyButton({ hostId, set }: Readonly<{ hostId: number; set: FirewallSet
   );
 }
 
-// Every set of the machine, whoever made it, with what blocks through it
-export function FirewallSets({
+type HostSet = { hostId: number; set: FirewallSet };
+
+function SetRow({
   hostId,
+  set,
+  several,
+  listName,
+  canCopy,
+  onOpen,
+}: Readonly<
+  HostSet & { several: boolean; listName: string | null; canCopy: boolean; onOpen: (row: HostSet) => void }
+>) {
+  const { t, i18n } = useTranslation();
+  return (
+    <tr>
+      <td>
+        <span className="font-mono text-sm">{set.name}</span>
+        <p className="text-xs text-muted">
+          {set.source === 'nft' ? `nftables ${set.table}` : 'ipset'}
+          {set.type && ` · ${set.type}`}
+        </p>
+      </td>
+      {several && (
+        <td>
+          <HostTag hostId={hostId} />
+        </td>
+      )}
+      <td>
+        <OwnerBadge owner={set.owner} listName={listName} />
+      </td>
+      <td className="text-xs">{set.family && FAMILY_LABELS[set.family]}</td>
+      <td className="text-right tabular-nums">{set.entries.toLocaleString(i18n.language)}</td>
+      <td className="text-xs">
+        <RulesCell set={set} />
+      </td>
+      <td className="whitespace-nowrap text-right">
+        {canCopy && canCopySet(set) && (
+          <>
+            <CopyButton hostId={hostId} set={set} />{' '}
+          </>
+        )}
+        <Button size="sm" variant="secondary" disabled={set.entries === 0} onClick={() => onOpen({ hostId, set })}>
+          {t('firewallSets.addresses')}
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+// Every set of the machines shown, whoever made it, with what blocks through it
+export function FirewallSets({
+  hostIds,
   filter,
   listName,
   canCopy,
 }: Readonly<{
-  hostId: number;
+  hostIds: number[];
   filter: string;
-  listName: (blocklistId: number | null) => string | null;
-  canCopy: boolean;
+  listName: (hostId: number, blocklistId: number | null) => string | null;
+  canCopy: (hostId: number) => boolean;
 }>) {
-  const { t, i18n } = useTranslation();
-  const sets = useQuery(firewallSetsQuery(hostId));
-  const [open, setOpen] = useState<FirewallSet | null>(null);
-  const data = sets.data;
+  const { t } = useTranslation();
+  const several = hostIds.length > 1;
+  const nameOf = useHostLook();
+  const queries = useQueries({ queries: hostIds.map(firewallSetsQuery) });
+  const [open, setOpen] = useState<HostSet | null>(null);
+  const answers = hostIds.flatMap((hostId, i) => {
+    const data = queries[i]?.data;
+    return data ? [{ hostId, data }] : [];
+  });
+  const all = answers.flatMap(({ hostId, data }) => data.sets.map((set) => ({ hostId, set })));
   const needle = filter.trim().toLowerCase();
-  const shown = (data?.sets ?? []).filter(
-    (s) => !needle || `${s.name} ${s.table ?? ''} ${s.owner.label ?? ''}`.toLowerCase().includes(needle),
-  );
-  const unreadable = data ? (['nftables', 'iptables'] as const).filter((tool) => !data.readable[tool]) : [];
-  // Nothing to filter nor to list: only the reason is shown
-  const empty = data?.sets.length === 0;
-  const blind = data && !data.readable.ipset && !data.readable.nftables;
+  const shown = all.filter(({ hostId, set }) => {
+    if (!needle) return true;
+    const machine = several ? nameOf(hostId).name : '';
+    return `${set.name} ${set.table ?? ''} ${set.owner.label ?? ''} ${machine}`.toLowerCase().includes(needle);
+  });
+  // Neither ipset nor nftables: nothing could be listed there
+  const isBlind = ({ data }: (typeof answers)[number]) => !data.readable.ipset && !data.readable.nftables;
+  const blind = answers.filter(isBlind);
   const nothing = () => {
-    if (blind) return 'firewallSets.unreadable';
-    return empty ? 'firewallSets.none' : 'firewallSets.noMatch';
+    if (blind.length === answers.length) return 'firewallSets.unreadable';
+    return all.length === 0 ? 'firewallSets.none' : 'firewallSets.noMatch';
   };
   const columns = [
     t('firewallSets.set'),
+    ...(several ? [t('nav.instance')] : []),
     t('firewallSets.owner'),
     t('firewallSets.family'),
     <span key="n" className="block text-right">
@@ -216,48 +275,41 @@ export function FirewallSets({
   return (
     <>
       <div className="space-y-3 border-border border-b px-4 py-3 empty:hidden">
-        <QueryStatus query={sets} />
-        {data && !data.readable.ipset && <Notice>{t('firewallSets.noIpset')}</Notice>}
-        {unreadable.length > 0 && !blind && (
-          <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>
-        )}
+        <MachinesStatus hostIds={hostIds} queries={queries} />
+        <MachinesNotice
+          hostIds={answers.filter(({ data }) => !data.readable.ipset).map((a) => a.hostId)}
+          several={several}
+        >
+          {t('firewallSets.noIpset')}
+        </MachinesNotice>
+        {(['nftables', 'iptables'] as const).map((tool) => (
+          <MachinesNotice
+            key={tool}
+            hostIds={answers.filter((a) => !isBlind(a) && !a.data.readable[tool]).map((a) => a.hostId)}
+            several={several}
+          >
+            {t('firewallSets.toolsUnreadable', { tools: tool })}
+          </MachinesNotice>
+        ))}
       </div>
-      {data && shown.length === 0 && <PanelEmpty>{t(nothing())}</PanelEmpty>}
+      {answers.length > 0 && shown.length === 0 && <PanelEmpty>{t(nothing())}</PanelEmpty>}
       {shown.length > 0 && (
         <Table columns={columns} flush>
-          {shown.map((s) => (
-            <tr key={s.id}>
-              <td>
-                <span className="font-mono text-sm">{s.name}</span>
-                <p className="text-xs text-muted">
-                  {s.source === 'nft' ? `nftables ${s.table}` : 'ipset'}
-                  {s.type && ` · ${s.type}`}
-                </p>
-              </td>
-              <td>
-                <OwnerBadge owner={s.owner} listName={listName(s.owner.blocklistId)} />
-              </td>
-              <td className="text-xs">{s.family && FAMILY_LABELS[s.family]}</td>
-              <td className="text-right tabular-nums">{s.entries.toLocaleString(i18n.language)}</td>
-              <td className="text-xs">
-                <RulesCell set={s} />
-              </td>
-              <td className="whitespace-nowrap text-right">
-                {canCopy && canCopySet(s) && (
-                  <>
-                    <CopyButton hostId={hostId} set={s} />{' '}
-                  </>
-                )}
-                <Button size="sm" variant="secondary" disabled={s.entries === 0} onClick={() => setOpen(s)}>
-                  {t('firewallSets.addresses')}
-                </Button>
-              </td>
-            </tr>
+          {shown.map(({ hostId, set }) => (
+            <SetRow
+              key={`${hostId}-${set.id}`}
+              hostId={hostId}
+              set={set}
+              several={several}
+              listName={listName(hostId, set.owner.blocklistId)}
+              canCopy={canCopy(hostId)}
+              onOpen={setOpen}
+            />
           ))}
         </Table>
       )}
-      <Modal open={open !== null} title={open?.name ?? ''} size="lg" onClose={() => setOpen(null)}>
-        {open && <SetEntries hostId={hostId} ids={[open.id]} />}
+      <Modal open={open !== null} title={open?.set.name ?? ''} size="lg" onClose={() => setOpen(null)}>
+        {open && <SetEntries hostId={open.hostId} ids={[open.set.id]} />}
       </Modal>
     </>
   );

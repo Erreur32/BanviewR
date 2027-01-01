@@ -122,7 +122,7 @@ export function MachineTabs({
 
 // A page about one machine, with a tab per machine next to its title, whatever the menu says: the page
 // starts on the menu's choice, and a click changes this page only, until the menu changes.
-// global: the page can also show every machine together (children get ALL_HOSTS and read /api/all).
+// global: the page can also show every machine together (children get ALL_HOSTS: they read /api/all, or ask each machine).
 // withMenu: a click changes the menu too, for a page whose links open others on the same machine.
 // children should key on hostId, to drop the state of the previous machine.
 export function HostPage({
