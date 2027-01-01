@@ -56,13 +56,12 @@ export function SiteChecksCard() {
   const { check } = useSearch({ strict: false });
   const [chosen, setChosen] = useState<number | null>(check ?? null);
   const hostId = chosen ?? (current === ALL_HOSTS ? hosts[0]?.id : current);
-  // The machine of the menu alone, or a tab for each, which says where something is wrong
-  const tabs = hosts.length > 1 && (current === ALL_HOSTS || hostId !== current);
+  // A tab per machine, which says where something is wrong
+  const tabs = hosts.length > 1;
   const results = useQueries({
     queries: hosts.map((h) => ({
       queryKey: ['hosts', h.id, 'site-checks'],
       queryFn: () => api.get<{ checks: SiteChecksResult }>(`/hosts/${h.id}/site-checks`),
-      enabled: tabs || h.id === hostId,
       staleTime: 60_000,
     })),
   });

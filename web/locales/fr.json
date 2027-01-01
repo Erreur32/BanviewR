@@ -129,7 +129,6 @@
       "recidivists": "récidivistes",
       "jails": "jails actifs",
       "alerts": "Dernières alertes",
-      "noAlerts": "Aucune adresse revenue sur 24 h.",
       "alertWhat_one": "{{count}} ban :",
       "alertWhat_other": "{{count}} bans :",
       "health": "Santé",
@@ -1599,10 +1598,6 @@
     "created": "Jail {{name}} créée et démarrée."
   },
   "configAccess": {
-    "full": {
-      "edit": "Accès complet : les changements s'appliquent tout de suite et restent après un rechargement de fail2ban (fichier propre à BanviewR, jail.d/zz-banviewr.local).",
-      "create": "Accès complet : BanviewR peut écrire la jail dans jail.d et un nouveau filtre dans filter.d, puis recharger fail2ban."
-    },
     "blocked": {
       "edit": "Ces réglages ne peuvent pas être modifiés ici :",
       "create": "Pas de nouvelle jail sur cette instance :"
@@ -1842,7 +1837,6 @@
   "domains": {
     "title": "Domaines les plus attaqués",
     "hint": "Lu localement dans les lignes de journal que fail2ban garde avec chaque ban (jails web). Rien n’est envoyé.",
-    "none": "Aucun ban de la période ne nomme un site (jails ssh, mail…).",
     "domain": "Domaine",
     "bans": "Bans",
     "ips": "Adresses",
@@ -2164,7 +2158,6 @@
   },
   "alerts": {
     "title": "À vérifier",
-    "none": "Rien à signaler dans les derniers contrôles.",
     "unchecked": "Non vérifié, pas de réponse : {{names}}.",
     "open": "Voir",
     "by": "par",

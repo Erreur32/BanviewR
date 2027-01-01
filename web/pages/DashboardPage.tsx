@@ -340,33 +340,34 @@ function SimpleDashboard({ hostId, data }: { hostId: number; data: HostData }) {
               )}
             </ul>
           </Panel>
-          <Panel title={t('dashboard.simple.alerts')} link={addresses('all')}>
-            {data.threats.length === 0 && <p className="text-sm text-muted">{t('dashboard.simple.noAlerts')}</p>}
-            <ul className="space-y-4">
-              {data.threats.slice(0, 3).map((threat) => {
-                const level = severityOf(threat);
-                return (
-                  <li key={threat.ip} className="space-y-1.5">
-                    <p className="flex items-center gap-2 text-xs">
-                      <span
-                        className={`rounded px-2 py-0.5 font-bold uppercase tracking-wide ${level === 'critical' || level === 'high' ? 'bg-text text-bg0' : 'border border-border bg-bg2'}`}
-                      >
-                        {t(`dashboard.levels.${level}`)}
-                      </span>
-                      <span className="text-muted">{formatDate(threat.lastBanAt)}</span>
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted">
-                      <span className="font-mono text-text">
-                        <IpLink hostId={hostId} ip={threat.ip} />
-                      </span>
-                      <span>{t('dashboard.simple.alertWhat', { count: threat.bans })}</span>
-                      <JailsByHost names={threat.jails} linkFrom={hostId} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
+          {data.threats.length > 0 && (
+            <Panel title={t('dashboard.simple.alerts')} link={addresses('all')}>
+              <ul className="space-y-4">
+                {data.threats.slice(0, 3).map((threat) => {
+                  const level = severityOf(threat);
+                  return (
+                    <li key={threat.ip} className="space-y-1.5">
+                      <p className="flex items-center gap-2 text-xs">
+                        <span
+                          className={`rounded px-2 py-0.5 font-bold uppercase tracking-wide ${level === 'critical' || level === 'high' ? 'bg-text text-bg0' : 'border border-border bg-bg2'}`}
+                        >
+                          {t(`dashboard.levels.${level}`)}
+                        </span>
+                        <span className="text-muted">{formatDate(threat.lastBanAt)}</span>
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted">
+                        <span className="font-mono text-text">
+                          <IpLink hostId={hostId} ip={threat.ip} />
+                        </span>
+                        <span>{t('dashboard.simple.alertWhat', { count: threat.bans })}</span>
+                        <JailsByHost names={threat.jails} linkFrom={hostId} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          )}
           <Panel title={t('dashboard.simple.worst')} link={toStats('attackers')} hint={t('dashboard.simple.last24h')}>
             {(stats?.topIps.length ?? 0) === 0 && <p className="text-sm text-muted">{t('dashboard.empty')}</p>}
             <ul className="space-y-3">
@@ -469,7 +470,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-4">
       <ErrorText>{health.isError && t('dashboard.serverDown')}</ErrorText>
-      <HostPage icon="dashboard" title={t('dashboard.title')} global>
+      <HostPage icon="dashboard" title={t('dashboard.title')} global withMenu>
         {(hostId) => <HostDashboard key={hostId} hostId={hostId} />}
       </HostPage>
     </div>

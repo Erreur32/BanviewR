@@ -48,45 +48,42 @@ export function AttackedDomains({ hostId, days }: Readonly<{ hostId: number; day
     refetchInterval: 60_000,
   });
   const data = query.data?.stats;
-  if (!data) return null;
+  // No ban names a site (ssh, mail...): no card
+  if (!data || data.domains.length === 0) return null;
   const max = Math.max(1, ...data.domains.map((d) => d.bans));
   return (
     <Card title={t('domains.title')} help={t('domains.hint')}>
-      {data.domains.length === 0 ? (
-        <p className="text-sm text-muted">{t('domains.none')}</p>
-      ) : (
-        <Table
-          columns={[t('domains.domain'), t('domains.bans'), t('domains.ips'), t('domains.jails'), t('domains.paths')]}
-        >
-          {data.domains.map((d) => (
-            <tr key={d.domain}>
-              <td className="relative min-w-48">
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-1 left-0 rounded bg-danger/15"
-                  style={{ width: `${(d.bans / max) * 100}%` }}
-                />
-                <span className="relative inline-flex items-center gap-2 font-mono text-xs font-semibold">
-                  <SiteIcon domain={d.domain} />
-                  {d.domain}
+      <Table
+        columns={[t('domains.domain'), t('domains.bans'), t('domains.ips'), t('domains.jails'), t('domains.paths')]}
+      >
+        {data.domains.map((d) => (
+          <tr key={d.domain}>
+            <td className="relative min-w-48">
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-1 left-0 rounded bg-danger/15"
+                style={{ width: `${(d.bans / max) * 100}%` }}
+              />
+              <span className="relative inline-flex items-center gap-2 font-mono text-xs font-semibold">
+                <SiteIcon domain={d.domain} />
+                {d.domain}
+              </span>
+            </td>
+            <td className="font-mono text-xs">{d.bans}</td>
+            <td className="font-mono text-xs text-muted">{d.ips}</td>
+            <td className="text-xs">
+              <JailsByHost names={d.jails} />
+            </td>
+            <td className="!w-[45%] min-w-80 max-w-0 text-xs text-muted">
+              {d.paths.map((p) => (
+                <span key={p.path} className="block truncate font-mono" title={p.path}>
+                  {p.path} <span className="text-[10px]">×{p.bans}</span>
                 </span>
-              </td>
-              <td className="font-mono text-xs">{d.bans}</td>
-              <td className="font-mono text-xs text-muted">{d.ips}</td>
-              <td className="text-xs">
-                <JailsByHost names={d.jails} />
-              </td>
-              <td className="!w-[45%] min-w-80 max-w-0 text-xs text-muted">
-                {d.paths.map((p) => (
-                  <span key={p.path} className="block truncate font-mono" title={p.path}>
-                    {p.path} <span className="text-[10px]">×{p.bans}</span>
-                  </span>
-                ))}
-              </td>
-            </tr>
-          ))}
-        </Table>
-      )}
+              ))}
+            </td>
+          </tr>
+        ))}
+      </Table>
       {isAdmin && <FaviconSwitch />}
     </Card>
   );

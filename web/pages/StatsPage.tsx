@@ -23,12 +23,12 @@ import {
   sum,
 } from '../components/charts.tsx';
 import { Picker } from '../components/fields.tsx';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { HostPage } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
 import { CountryLabel, IpOrigin, PlaceCell } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Card, Fact, HelpTitle, Loading, Page, Segmented, Table, TabPanel } from '../components/ui.tsx';
+import { Card, Fact, HelpTitle, Loading, Segmented, Table, TabPanel } from '../components/ui.tsx';
 import { previousWindow, trend } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
@@ -594,55 +594,53 @@ export function StatsPage() {
     setSearch('');
   }
   return (
-    <Page icon="stats" title={t('stats.title')} intro={t('stats.intro')}>
-      <TabPanel
-        label={t('stats.title')}
-        tabs={STATS_TABS.map((id) => ({
-          id,
-          label: t(`stats.tabs.${id}`),
-          help: t(`stats.tabs.${id}Hint`),
-          badge: (id === 'addresses' && critical) || undefined,
-          tone: 'danger',
-        }))}
-        value={tab}
-        onChange={setTab}
-        tools={
-          <>
-            {(tab === 'trends' || tab === 'attackers') && (
-              <Picker
-                className="w-56"
-                aria-label={t('stats.period')}
-                value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
-              >
-                {PERIODS.map((p) => (
-                  <option key={p} value={p}>
-                    {p === 0 ? t('stats.allTime') : t('stats.lastDays', { count: p })}
-                  </option>
-                ))}
-              </Picker>
-            )}
-            {tab === 'addresses' && (
-              <AddressFilters period={period} onPeriod={setPeriod} search={search} onSearch={setSearch} />
-            )}
-          </>
-        }
-        split
-      >
-        <HostSwitch>
-          {(hostId) => {
-            if (tab === 'live') return <LiveStats key={hostId} hostId={hostId} />;
-            if (tab === 'addresses') {
-              return (
-                <div key={`${hostId}-${asked.period}-${asked.level}`} className="space-y-4">
-                  <HostAddresses hostId={hostId} period={period} search={search} />
-                </div>
-              );
-            }
-            return <HostStats key={hostId} hostId={hostId} tab={tab} days={days} />;
-          }}
-        </HostSwitch>
-      </TabPanel>
-    </Page>
+    <HostPage icon="stats" title={t('stats.title')} intro={t('stats.intro')} global>
+      {(hostId) => (
+        <TabPanel
+          label={t('stats.title')}
+          tabs={STATS_TABS.map((id) => ({
+            id,
+            label: t(`stats.tabs.${id}`),
+            help: t(`stats.tabs.${id}Hint`),
+            badge: (id === 'addresses' && critical) || undefined,
+            tone: 'danger',
+          }))}
+          value={tab}
+          onChange={setTab}
+          tools={
+            <>
+              {(tab === 'trends' || tab === 'attackers') && (
+                <Picker
+                  className="w-56"
+                  aria-label={t('stats.period')}
+                  value={days}
+                  onChange={(e) => setDays(Number(e.target.value))}
+                >
+                  {PERIODS.map((p) => (
+                    <option key={p} value={p}>
+                      {p === 0 ? t('stats.allTime') : t('stats.lastDays', { count: p })}
+                    </option>
+                  ))}
+                </Picker>
+              )}
+              {tab === 'addresses' && (
+                <AddressFilters period={period} onPeriod={setPeriod} search={search} onSearch={setSearch} />
+              )}
+            </>
+          }
+          split
+        >
+          {tab === 'live' && <LiveStats key={hostId} hostId={hostId} />}
+          {tab === 'addresses' && (
+            <div key={`${hostId}-${asked.period}-${asked.level}`} className="space-y-4">
+              <HostAddresses hostId={hostId} period={period} search={search} />
+            </div>
+          )}
+          {(tab === 'trends' || tab === 'attackers') && (
+            <HostStats key={hostId} hostId={hostId} tab={tab} days={days} />
+          )}
+        </TabPanel>
+      )}
+    </HostPage>
   );
 }

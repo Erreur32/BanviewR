@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.72.0] - 2027-01-01
+
+### Changed
+
+- **The machine is always there to choose:** with several machines, the pages about them show a tab per machine next to the title, even when the menu is set on one. The log, live, statistics and dashboard pages also have a tab for all of them. A click changes that page only, except on the dashboard, where the menu follows so that its links open on the same machine.
+- **Nothing to report, nothing on screen:** on the dashboard, "To check" only shows when there is something to look at or when a check failed, and the addresses that came back only when there are some. The same goes for the attacked sites in the statistics, and for the message saying that a jail can be changed.
+
 ## [0.71.1] - 2027-01-01
 
 ### Changed

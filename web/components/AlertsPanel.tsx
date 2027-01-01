@@ -139,6 +139,8 @@ export function AlertsPanel({ hostId }: Readonly<{ hostId: number }>) {
   const rank = { danger: 0, warn: 1, info: 2 };
   alerts.sort((a, b) => rank[a.level] - rank[b.level]);
   const unchecked = data?.unchecked.map((id) => nameOf(id) ?? `#${id}`) ?? [];
+  // Nothing to look at, or not known yet: no block. A failed check still shows
+  if (!query.error && alerts.length === 0 && unchecked.length === 0) return null;
 
   return (
     <section
@@ -149,9 +151,6 @@ export function AlertsPanel({ hostId }: Readonly<{ hostId: number }>) {
         {alerts.length > 0 && <span className="ml-2 text-muted">{alerts.length}</span>}
       </h2>
       <QueryStatus query={query} />
-      {data && alerts.length === 0 && unchecked.length === 0 && (
-        <p className="mt-1 text-sm text-ok">{t('alerts.none')}</p>
-      )}
       {unchecked.length > 0 && (
         <p className="mt-1 text-sm text-muted">{t('alerts.unchecked', { names: unchecked.join(', ') })}</p>
       )}
