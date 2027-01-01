@@ -15,6 +15,7 @@
     "edit": "Modifier"
   },
   "nav": {
+    "chooseInstance": "Choisir une instance",
     "dashboard": "Tableau de bord",
     "instances": "Instances et agents",
     "jails": "Jails",
@@ -569,7 +570,7 @@
     "totalBanned": "Bans au total",
     "failed": "Échecs en cours",
     "reload": "Recharger",
-    "empty": "Aucun jail actif sur cette instance.",
+    "empty": "Aucun jail actif.",
     "banTitle": "Bannir une adresse",
     "target": "Adresse IP ou réseau",
     "targetHint": "Par exemple 203.0.113.7 ou 203.0.113.0/24. Réseau de /8 minimum en IPv4, /16 en IPv6.",
@@ -950,6 +951,7 @@
     "switch": "Envoyer à {{name}}"
   },
   "firewall": {
+    "state": "État",
     "title": "Audit du firewall",
     "intro": "Compare ce que fail2ban <b>dit bannir</b> avec ce qu'iptables, ipset et nftables <b>bloquent vraiment</b>. En <b>lecture seule</b> : rien n'est modifié.",
     "running": "Vérification...",
@@ -1026,7 +1028,6 @@
     }
   },
   "blocklists": {
-    "chooseInstance": "Choisir une instance",
     "title": "Blocklists",
     "intro": "<b>Listes publiques</b> d'adresses et de réseaux IPv4 et IPv6, bloqués par le <b>firewall de la machine</b> de cette instance (un ipset par famille, des règles iptables et ip6tables, aussi dans la chaîne <b>DOCKER-USER</b> quand Docker est là, pour les ports publiés des conteneurs). Les <b>plages privées et locales</b>, les adresses des utilisateurs connectés et les réseaux plus larges qu'un <b>/8</b> en IPv4 ou un <b>/20</b> en IPv6 sont écartés.",
     "privacy": "Désactivées par défaut. Une liste activée est téléchargée depuis son URL à l'activation puis toutes les 6 heures : le site qui la sert voit l'adresse de ce serveur. Rien d'autre n'est envoyé. Le dernier téléchargement est gardé sur le disque : au redémarrage, la liste revient depuis cette copie si elle a moins de 6 heures, ou si le site ne répond pas.",

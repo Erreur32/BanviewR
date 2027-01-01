@@ -10,14 +10,17 @@ import {
   type JailAction,
   type JailRow,
   type LocatedBan,
+  type UnreachableHost,
 } from '../../shared/fail2ban.ts';
+import type { HostRow } from '../../shared/hosts.ts';
 import type { IpNote } from '../../shared/ipNotes.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { HostPage } from '../components/HostSwitch.tsx';
-import { JailWithHost } from '../components/HostTag.tsx';
+import { HostTag, JailWithHost } from '../components/HostTag.tsx';
 import { NoteCells, NoteModal, useCanWriteNotes, useNoteOf } from '../components/IpNote.tsx';
 import { IpOrigin, PlaceCell } from '../components/IpOrigin.tsx';
+import { PickMachine } from '../components/Machines.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
@@ -36,7 +39,16 @@ import {
 } from '../components/ui.tsx';
 import { hourColumns } from '../dashboard.ts';
 import { conflictText, errorText } from '../errors.ts';
-import { ALL_HOSTS, hostParam, hostsQuery, jailTarget, plainJail, useHostWritable } from '../hosts.ts';
+import {
+  ALL_HOSTS,
+  hostBase,
+  hostParam,
+  hostsQuery,
+  hostWritable,
+  jailTarget,
+  plainJail,
+  useHostWritable,
+} from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { JAIL_TABS, pagePath } from '../linkSearch.ts';
 import { usePersisted } from '../persisted.ts';
@@ -264,11 +276,14 @@ export function JailLink({
 }
 
 // Reload, stop or start a jail: the same buttons on the card and in the table
-function JailActions({ hostId, jail }: { hostId: number; jail: JailRow }) {
+// In the global view the jail says its machine: the action goes there, with fail2ban's jail name
+function JailActions({ hostId, jail }: Readonly<{ hostId: number; jail: JailRow }>) {
   const { t } = useTranslation();
-  const refresh = useRefreshHost(hostId);
+  const owner = jail.hostId ?? hostId;
+  const refresh = useRefreshHost(owner);
+  const writable = useHostWritable(owner);
   const act = useMutation({
-    mutationFn: (action: JailAction) => api.post(`/hosts/${hostId}/jails/${jail.name}/${action}`),
+    mutationFn: (action: JailAction) => api.post(`/hosts/${owner}/jails/${plainJail(jail.name)}/${action}`),
     onSuccess: (_, action) => {
       notify('success', t(`jails.done.${action}`, { name: jail.name }));
       refresh();
@@ -276,6 +291,7 @@ function JailActions({ hostId, jail }: { hostId: number; jail: JailRow }) {
     onError: (err: Error) => notify('error', errorText(t, err)),
   });
 
+  if (!writable) return null;
   if (!jail.running) {
     return (
       <Button size="sm" onClick={() => act.mutate('start')} disabled={act.isPending}>
@@ -308,7 +324,10 @@ function JailRowView({ hostId, jail, canWrite }: { hostId: number; jail: JailRow
   return (
     <tr>
       <td className="font-medium">
-        <JailLink hostId={hostId} name={jail.name} /> {!jail.running && <Badge>{t('jails.stopped')}</Badge>}
+        <JailLink hostId={hostId} name={jail.name}>
+          <JailWithHost name={jail.name} />
+        </JailLink>{' '}
+        {!jail.running && <Badge>{t('jails.stopped')}</Badge>}
       </td>
       <td>
         <Badge tone={jail.currentlyBanned > 0 ? 'danger' : 'neutral'}>{jail.currentlyBanned}</Badge>
@@ -400,9 +419,12 @@ function JailCard({
         <h3 className="flex min-w-0 items-center gap-2 font-mono text-sm font-semibold">
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />
           <span className="truncate">
-            <JailLink hostId={hostId} name={jail.name} />
+            <JailLink hostId={hostId} name={jail.name}>
+              {plainJail(jail.name)}
+            </JailLink>
           </span>
         </h3>
+        {jail.hostId !== undefined && <HostTag hostId={jail.hostId} />}
         <Badge tone={jail.running ? 'ok' : 'neutral'}>{t(jail.running ? 'jails.running' : 'jails.stopped')}</Badge>
       </header>
       <div className="flex gap-6">
@@ -555,10 +577,10 @@ export function BansTable({
   );
 }
 
-function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrite: boolean }) {
+// The jails and bans of one machine (hosts holds it alone), or of every one: hostId is then ALL_HOSTS,
+// the names read "machine/jail", and each row acts on its own machine
+function Jails({ hostId, hosts, canWrite }: Readonly<{ hostId: number; hosts: HostRow[]; canWrite: boolean }>) {
   const { t, i18n } = useTranslation();
-  const hostWritable = useHostWritable(hostId);
-  const canWrite = roleCanWrite && hostWritable;
   const { timezone } = useCurrentUser();
   const [view, setView] = usePersisted('bvr.jails.view', VIEWS, 'cards');
   // Jails or current bans, one at a time
@@ -572,22 +594,27 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
   // Same query as the dashboard: hourly bans per jail over the last 24 hours, from the local history
   const day = useQuery({
     queryKey: ['hosts', hostId, 'stats', 1],
-    queryFn: () => api.get<{ stats: BanStats }>(`/hosts/${hostId}/stats?days=1`),
+    queryFn: () => api.get<{ stats: BanStats }>(`${hostBase(hostId)}/stats?days=1`),
     refetchInterval: 60_000,
     enabled: tab === 'jails' && view === 'cards',
   });
   const jails = useQuery({
     queryKey: jailsKey(hostId),
-    queryFn: () => api.get<{ jails: JailRow[] }>(`/hosts/${hostId}/jails`),
+    queryFn: () => api.get<{ jails: JailRow[]; unreachable?: UnreachableHost[] }>(`${hostBase(hostId)}/jails`),
     refetchInterval: REFRESH_MS,
   });
   const bans = useQuery({
     queryKey: bansKey(hostId),
-    queryFn: () => api.get<{ bans: LocatedBan[] }>(`/hosts/${hostId}/bans`),
+    queryFn: () => api.get<{ bans: LocatedBan[] }>(`${hostBase(hostId)}/bans`),
     refetchInterval: REFRESH_MS,
   });
   const running = jails.data?.jails.filter((j) => j.running) ?? [];
   const list = jails.data?.jails ?? [];
+  const silent = jails.data?.unreachable ?? [];
+  const runningOn = (id: number) =>
+    running.filter((j) => (j.hostId ?? hostId) === id).map((j) => ({ ...j, name: plainJail(j.name) }));
+  // Where an address can be banned from here
+  const bannable = canWrite ? hosts.filter((h) => hostWritable(h) && runningOn(h.id).length > 0) : [];
   const colors = useJailColors(
     list.map((j) => j.name),
     hostId,
@@ -608,9 +635,14 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
   return (
     <>
       <QueryStatus query={jails} />
+      {silent.length > 0 && (
+        <Notice tone="danger">{t('dashboard.partial', { names: silent.map((h) => h.name).join(', ') })}</Notice>
+      )}
       <SafeBans hostId={hostId} bans={bans.data?.bans ?? []} />
       <Modal open={banning} title={t('jails.banTitle')} onClose={() => setBanning(false)}>
-        <BanForm hostId={hostId} jails={running} onDone={() => setBanning(false)} />
+        <PickMachine hosts={bannable}>
+          {(id) => <BanForm key={id} hostId={id} jails={runningOn(id)} onDone={() => setBanning(false)} />}
+        </PickMachine>
       </Modal>
       <TabPanel
         label={t('jails.show')}
@@ -636,8 +668,8 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
             <Link to={pagePath('/allowlist')} className="mr-2 text-sm text-accent hover:underline">
               {t('nav.allowlist')}
             </Link>
-            <NewJailButton hostId={hostId} />
-            {canWrite && running.length > 0 && (
+            <NewJailButton hosts={hosts} />
+            {bannable.length > 0 && (
               <Button variant="danger" size="icon" onClick={() => setBanning(true)}>
                 {t('jails.banButton')}
               </Button>
@@ -678,7 +710,7 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
             ))}
           </Table>
         )}
-        {tab === 'attempts' && <Attempts hostId={hostId} />}
+        {tab === 'attempts' && <Attempts hostIds={hosts.map((h) => h.id)} />}
         {tab === 'bans' && !bans.data && (
           <div className="p-4">
             <QueryStatus query={bans} />
@@ -705,10 +737,18 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
 export function JailsPage() {
   const { t } = useTranslation();
   const canWrite = useCanChangeFail2ban();
+  const hosts = useQuery(hostsQuery).data?.hosts ?? [];
 
   return (
-    <HostPage icon="jails" title={t('jails.title')} intro={t('jails.intro')}>
-      {(hostId) => <HostJails key={hostId} hostId={hostId} canWrite={canWrite} />}
+    <HostPage icon="jails" title={t('jails.title')} intro={t('jails.intro')} global>
+      {(hostId) => (
+        <Jails
+          key={hostId}
+          hostId={hostId}
+          hosts={hostId === ALL_HOSTS ? hosts : hosts.filter((h) => h.id === hostId)}
+          canWrite={canWrite}
+        />
+      )}
     </HostPage>
   );
 }

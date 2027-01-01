@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { HostRow } from '../../shared/hosts.ts';
+import { MachineTabs } from './HostSwitch.tsx';
 import { HostTag } from './HostTag.tsx';
 import { QueryStatus } from './QueryStatus.tsx';
 import { Loading, Notice } from './ui.tsx';
@@ -41,7 +44,7 @@ export function MachinesNotice({
   several,
   tone,
   children,
-}: Readonly<{ hostIds: number[]; several: boolean; tone?: 'accent'; children: ReactNode }>) {
+}: Readonly<{ hostIds: number[]; several: boolean; tone?: 'accent' | 'danger'; children: ReactNode }>) {
   if (hostIds.length === 0) return null;
   return (
     <Notice tone={tone}>
@@ -54,5 +57,25 @@ export function MachinesNotice({
       )}
       {children}
     </Notice>
+  );
+}
+
+// A form about one machine: with several, none is chosen ahead, so that nothing lands on the wrong one
+export function PickMachine({
+  hosts,
+  children,
+}: Readonly<{ hosts: HostRow[]; children: (hostId: number) => ReactNode }>) {
+  const { t } = useTranslation();
+  const [chosen, setChosen] = useState(hosts.length === 1 ? hosts[0]?.id : undefined);
+  return (
+    <>
+      {hosts.length > 1 && (
+        <div className="mb-4 space-y-2">
+          <p className="text-muted text-sm">{t('nav.chooseInstance')}</p>
+          <MachineTabs list={hosts} value={chosen} onChange={setChosen} />
+        </div>
+      )}
+      {chosen !== undefined && children(chosen)}
+    </>
   );
 }

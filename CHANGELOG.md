@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.74.0] - 2027-01-01
+
+### Added
+
+- **Jails and firewall, all machines at once:** both pages have a tab for every machine together, and open on it when the menu is on all instances. Jails, running bans and ongoing attempts say their machine, and each button acts there; a ban or a new jail first asks for the machine. The firewall page starts with one line per machine, then shows the details of those with a problem.
+
 ## [0.73.0] - 2027-01-01
 
 ### Added
