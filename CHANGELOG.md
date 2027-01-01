@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.71.1] - 2027-01-01
+
+### Changed
+
+- **Quieter red buttons:** grey with red text, filled red on hover, when asking to confirm, and at the end of a window that bans. The button on the jails page now just says "+ Ban".
+
 ## [0.71.0] - 2027-01-01
 
 ### Added

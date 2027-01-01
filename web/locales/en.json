@@ -621,7 +621,7 @@
       "bans": "Current bans",
       "attempts": "Attempts"
     },
-    "banButton": "+ Ban an address",
+    "banButton": "+ Ban",
     "pills": {
       "failing": "Failing now",
       "totalFailed": "Failures since start",

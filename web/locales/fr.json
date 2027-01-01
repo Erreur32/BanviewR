@@ -621,7 +621,7 @@
       "bans": "Bans en cours",
       "attempts": "Tentatives"
     },
-    "banButton": "+ Bannir une adresse",
+    "banButton": "+ Bannir",
     "pills": {
       "failing": "Échecs en cours",
       "totalFailed": "Échecs depuis le démarrage",

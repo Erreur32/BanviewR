@@ -125,7 +125,7 @@ function BanEverywhereForm({ ip, onDone }: Readonly<{ ip: string; onDone: () => 
         </ul>
       )}
       <div className="flex gap-2">
-        <Button type="submit" variant="danger" disabled={on.length === 0 || ban.isPending}>
+        <Button type="submit" variant="dangerStrong" disabled={on.length === 0 || ban.isPending}>
           {t('banEverywhere.submit', { count: on.length })}
         </Button>
         <Button type="button" variant="secondary" onClick={onDone}>
