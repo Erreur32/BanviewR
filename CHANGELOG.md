@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Dependencies:** `@fastify/static` 11, TypeScript 7.1, TanStack Query and Router, i18next, Biome and the other minor updates; the CI actions too, SonarCloud's scan in version 9.
+
 ## [0.74.0] - 2027-01-01
 
 ### Added
