@@ -16,12 +16,18 @@ export const placeOf = (host: Pick<HostRow, 'mode'>) => (host.mode === 'agent' ?
 // Whether BanviewR may change this instance's fail2ban, role and read-only mode aside. An agent only
 // bans, unbans and runs jail actions with AGENT_WRITE=true on its machine, and never loads blocklists.
 // Config: jail settings and fail2ban's files, also AGENT_CONFIG=true there.
-export function useHostWritable(hostId: number, what: 'bans' | 'blocklists' | 'config' = 'bans') {
-  const host = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId);
+export function hostWritable(host: HostRow | undefined, what: 'bans' | 'blocklists' | 'config' = 'bans') {
   if (host?.mode !== 'agent') return true;
   if (host.agent?.write !== true) return false;
   if (what === 'config') return host.agent.configWrite;
   return what === 'bans' || host.agent.blocklists;
+}
+
+export function useHostWritable(hostId: number, what: 'bans' | 'blocklists' | 'config' = 'bans') {
+  return hostWritable(
+    useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId),
+    what,
+  );
 }
 
 // The global view stands in the place of an instance id: 0 is never a real one

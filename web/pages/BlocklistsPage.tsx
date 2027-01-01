@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,11 +7,13 @@ import {
   type BlocklistRow,
   blocklistDirection,
 } from '../../shared/blocklists.ts';
+import type { HostRow } from '../../shared/hosts.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { BarInput, Switch } from '../components/fields.tsx';
-import { HostPage } from '../components/HostSwitch.tsx';
-import { QueryStatus } from '../components/QueryStatus.tsx';
+import { HostPage, MachineTabs } from '../components/HostSwitch.tsx';
+import { HostTag } from '../components/HostTag.tsx';
+import { MachinesNotice, MachinesStatus, together } from '../components/Machines.tsx';
 import {
   Badge,
   Button,
@@ -28,7 +30,7 @@ import {
   TextField,
 } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
-import { hostsQuery, useHostWritable } from '../hosts.ts';
+import { ALL_HOSTS, hostsQuery, hostWritable } from '../hosts.ts';
 import { BLOCK_TABS } from '../linkSearch.ts';
 import { notify } from '../stores/notificationStore.ts';
 import { useTab } from '../tabs.ts';
@@ -36,6 +38,10 @@ import { FirewallSets, firewallSetsQuery, SetEntries } from './FirewallSets.tsx'
 import { ManualBlocklist } from './ManualBlocklist.tsx';
 
 const listsKey = (hostId: number) => ['hosts', hostId, 'blocklists'];
+const listsQuery = (hostId: number) => ({
+  queryKey: listsKey(hostId),
+  queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),
+});
 
 // Down into the machine, up out of it: the arrow reads before the word
 const DIRECTION_ARROWS: Record<BlocklistDirection, string> = { in: '↓', out: '↑', both: '⇅' };
@@ -72,10 +78,11 @@ function DirectionSelect({
   );
 }
 
-// Added off unless asked, then loaded at once
-function AddForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () => void }>) {
+// Added off unless asked, then loaded at once. Several machines: the form asks which one
+function AddForm({ hosts, onDone }: Readonly<{ hosts: HostRow[]; onDone: () => void }>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const [hostId, setHostId] = useState(hosts.length === 1 ? hosts[0]?.id : undefined);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [direction, setDirection] = useState<BlocklistDirection>('in');
@@ -89,7 +96,7 @@ function AddForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () => vo
       notify('success', t('blocklists.added', { name }));
       onDone();
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: listsKey(hostId) }),
+    onSettled: () => hostId !== undefined && queryClient.invalidateQueries({ queryKey: listsKey(hostId) }),
   });
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -105,6 +112,21 @@ function AddForm({ hostId, onDone }: Readonly<{ hostId: number; onDone: () => vo
   return (
     <form onSubmit={submit}>
       <ErrorText>{create.error && errorText(t, create.error)}</ErrorText>
+      {hosts.length > 1 && (
+        <SelectField
+          label={t('nav.instance')}
+          value={hostId ?? ''}
+          onChange={(e) => setHostId(e.target.value ? Number(e.target.value) : undefined)}
+          required
+        >
+          <option value="">{t('blocklists.chooseInstance')}</option>
+          {hosts.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
       <SelectField label={t('blocklists.preset')} value="" onChange={(e) => pick(e.target.value)}>
         <option value="">{t('blocklists.custom')}</option>
         {BLOCKLIST_PRESETS.map((p, i) => (
@@ -258,11 +280,13 @@ function ListDetails({
 function ListRow({
   hostId,
   list,
+  several,
   canWrite,
   onDetails,
   onAddresses,
 }: Readonly<{
   hostId: number;
+  several: boolean;
   list: BlocklistRow;
   canWrite: boolean;
   onDetails: () => void;
@@ -286,6 +310,11 @@ function ListRow({
           </p>
         )}
       </td>
+      {several && (
+        <td>
+          <HostTag hostId={hostId} />
+        </td>
+      )}
       <td className="whitespace-nowrap text-right tabular-nums">
         {list.entries.toLocaleString(i18n.language)}
         {list.entries6 > 0 && (
@@ -344,34 +373,51 @@ function ListRow({
   );
 }
 
-function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
+type HostList = { hostId: number; list: BlocklistRow };
+
+// The manual list belongs to one machine: several shown, a tab for each
+function ManualLists({ hosts }: Readonly<{ hosts: HostRow[] }>) {
+  const [chosen, setChosen] = useState(hosts[0]?.id);
+  return (
+    <div className="space-y-4">
+      {hosts.length > 1 && <MachineTabs list={hosts} value={chosen} onChange={setChosen} />}
+      {chosen !== undefined && <ManualBlocklist key={chosen} hostId={chosen} />}
+    </div>
+  );
+}
+
+// The lists and sets of one machine, or of all of them in one table: each row acts on its own machine
+function Blocklists({ hosts }: Readonly<{ hosts: HostRow[] }>) {
   const { t } = useTranslation();
+  const several = hosts.length > 1;
+  const hostIds = hosts.map((h) => h.id);
   const roleCanWrite = useCanChangeFail2ban('admin');
-  const hostWritable = useHostWritable(hostId, 'blocklists');
-  const canWrite = roleCanWrite && hostWritable;
-  const isAgent = useQuery(hostsQuery).data?.hosts.find((h) => h.id === hostId)?.mode === 'agent';
-  const lists = useQuery({
-    queryKey: listsKey(hostId),
-    queryFn: () => api.get<{ blocklists: BlocklistRow[] }>(`/hosts/${hostId}/blocklists`),
-  });
+  const writable = roleCanWrite ? hosts.filter((h) => hostWritable(h, 'blocklists')) : [];
+  const canWrite = (hostId: number) => writable.some((h) => h.id === hostId);
+  const lists = useQueries({ queries: hostIds.map(listsQuery) });
+  // Without ipset on the machine no list can load: said before anyone tries
+  const sets = useQueries({ queries: hostIds.map(firewallSetsQuery) });
   const [filter, setFilter] = useState('');
   const [adding, setAdding] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
-  const [detailsId, setDetailsId] = useState<number | null>(null);
-  const [addressesOf, setAddressesOf] = useState<BlocklistRow | null>(null);
+  const [detailsOf, setDetailsOf] = useState<{ hostId: number; id: number } | null>(null);
+  const [addressesOf, setAddressesOf] = useState<HostList | null>(null);
   const [view, setView] = useTab('/blocklists', BLOCK_TABS, 'sets');
-  // Without ipset on the machine no list can load: said before anyone tries
-  const sets = useQuery(firewallSetsQuery(hostId));
-  const noIpset = sets.data?.readable.ipset === false;
-  const rows = lists.data?.blocklists ?? [];
-  const details = rows.find((l) => l.id === detailsId);
-  const listName = (id: number | null) => {
-    const list = rows.find((l) => l.id === id);
-    if (!list) return null;
-    return list.kind === 'manual' ? t('manual.title') : list.name;
+  const rows: HostList[] = hostIds.flatMap((hostId, i) =>
+    (lists[i]?.data?.blocklists ?? []).map((list) => ({ hostId, list })),
+  );
+  const find = (hostId: number, id: number | null) => rows.find((r) => r.hostId === hostId && r.list.id === id)?.list;
+  const nameOf = (list: BlocklistRow) => (list.kind === 'manual' ? t('manual.title') : list.name);
+  const listName = (hostId: number, id: number | null) => {
+    const list = find(hostId, id);
+    return list ? nameOf(list) : null;
   };
+  const details = detailsOf ? find(detailsOf.hostId, detailsOf.id) : undefined;
+  const listsRead = lists.some((q) => q.data);
+  const setCount = sets.reduce((total, q) => total + (q.data?.sets.length ?? 0), 0);
   const columns = [
     t('blocklists.list'),
+    ...(several ? [t('nav.instance')] : []),
     <span key="n" className="block text-right">
       {t('blocklists.entries')}
     </span>,
@@ -383,9 +429,21 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
 
   return (
     <div className="space-y-4">
-      <QueryStatus query={lists} />
-      {view === 'lists' && noIpset && <Notice>{t('firewallSets.noIpset')}</Notice>}
-      {isAgent && !hostWritable && <Notice tone="accent">{t('blocklists.agentOff')}</Notice>}
+      {view === 'lists' && (
+        <>
+          <MachinesStatus hostIds={hostIds} queries={lists} />
+          <MachinesNotice hostIds={hostIds.filter((_, i) => sets[i]?.data?.readable.ipset === false)} several={several}>
+            {t('firewallSets.noIpset')}
+          </MachinesNotice>
+        </>
+      )}
+      <MachinesNotice
+        hostIds={hosts.filter((h) => h.mode === 'agent' && !hostWritable(h, 'blocklists')).map((h) => h.id)}
+        several={several}
+        tone="accent"
+      >
+        {t('blocklists.agentOff')}
+      </MachinesNotice>
       <TabPanel
         label={t('firewallSets.view')}
         value={view}
@@ -398,7 +456,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
               <Button variant="secondary" size="icon" onClick={() => setManualOpen(true)}>
                 {t('manual.title')}
               </Button>
-              {canWrite && (
+              {writable.length > 0 && (
                 <Button size="icon" onClick={() => setAdding(true)}>
                   {t('blocklists.addButton')}
                 </Button>
@@ -406,37 +464,38 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
             </>
           )
         }
-        refresh={view === 'sets' ? sets : lists}
+        refresh={together(view === 'sets' ? sets : lists)}
         tabs={[
           {
             id: 'sets',
             label: t('firewallSets.tabSets'),
-            badge: sets.data?.sets.length,
+            badge: sets.some((q) => q.data) ? setCount : undefined,
             help: t('firewallSets.intro'),
           },
           {
             id: 'lists',
             label: t('firewallSets.tabLists'),
-            badge: lists.data?.blocklists.length,
+            badge: listsRead ? rows.length : undefined,
             help: t('blocklists.autoRefresh'),
           },
         ]}
       >
         {view === 'sets' ? (
-          <FirewallSets filter={filter} hostId={hostId} listName={listName} canCopy={canWrite} />
+          <FirewallSets filter={filter} hostIds={hostIds} listName={listName} canCopy={canWrite} />
         ) : (
           <>
-            {lists.data && rows.length === 0 && <PanelEmpty>{t('blocklists.none')}</PanelEmpty>}
+            {listsRead && rows.length === 0 && <PanelEmpty>{t('blocklists.none')}</PanelEmpty>}
             {rows.length > 0 && (
               <Table columns={columns} flush>
-                {rows.map((list) => (
+                {rows.map((row) => (
                   <ListRow
-                    key={list.id}
-                    hostId={hostId}
-                    list={list}
-                    canWrite={canWrite}
-                    onDetails={() => setDetailsId(list.id)}
-                    onAddresses={() => setAddressesOf(list)}
+                    key={`${row.hostId}-${row.list.id}`}
+                    hostId={row.hostId}
+                    list={row.list}
+                    several={several}
+                    canWrite={canWrite(row.hostId)}
+                    onDetails={() => setDetailsOf({ hostId: row.hostId, id: row.list.id })}
+                    onAddresses={() => setAddressesOf(row)}
                   />
                 ))}
               </Table>
@@ -445,7 +504,7 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
         )}
       </TabPanel>
       <Modal open={adding} title={t('blocklists.addTitle')} size="lg" onClose={() => setAdding(false)}>
-        <AddForm hostId={hostId} onDone={() => setAdding(false)} />
+        <AddForm hosts={writable} onDone={() => setAdding(false)} />
       </Modal>
       <Modal
         open={manualOpen}
@@ -453,29 +512,33 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
         size="xl"
         onClose={() => setManualOpen(false)}
       >
-        <ManualBlocklist hostId={hostId} />
+        <ManualLists hosts={hosts} />
       </Modal>
       <Modal
         open={addressesOf !== null}
-        title={addressesOf ? t('firewallSets.addressesOf', { name: listName(addressesOf.id) }) : ''}
+        title={addressesOf ? t('firewallSets.addressesOf', { name: nameOf(addressesOf.list) }) : ''}
         size="lg"
         onClose={() => setAddressesOf(null)}
       >
-        {addressesOf && <SetEntries hostId={hostId} ids={[`ipset:${addressesOf.set}`, `ipset:${addressesOf.set}-6`]} />}
-      </Modal>
-      <Modal
-        open={details !== undefined}
-        title={details ? (details.kind === 'manual' ? t('manual.title') : details.name) : ''}
-        onClose={() => setDetailsId(null)}
-      >
-        {details && (
-          <ListDetails
-            hostId={hostId}
-            list={details}
-            name={details.kind === 'manual' ? t('manual.title') : details.name}
-            canWrite={canWrite}
-            onDone={() => setDetailsId(null)}
+        {addressesOf && (
+          <SetEntries
+            hostId={addressesOf.hostId}
+            ids={[`ipset:${addressesOf.list.set}`, `ipset:${addressesOf.list.set}-6`]}
           />
+        )}
+      </Modal>
+      <Modal open={details !== undefined} title={details ? nameOf(details) : ''} onClose={() => setDetailsOf(null)}>
+        {detailsOf && details && (
+          <div className="space-y-4">
+            {several && <HostTag hostId={detailsOf.hostId} />}
+            <ListDetails
+              hostId={detailsOf.hostId}
+              list={details}
+              name={nameOf(details)}
+              canWrite={canWrite(detailsOf.hostId)}
+              onDone={() => setDetailsOf(null)}
+            />
+          </div>
         )}
       </Modal>
     </div>
@@ -484,9 +547,12 @@ function HostBlocklists({ hostId }: Readonly<{ hostId: number }>) {
 
 export function BlocklistsPage() {
   const { t } = useTranslation();
+  const hosts = useQuery(hostsQuery).data?.hosts ?? [];
   return (
-    <HostPage icon="blocklists" title={t('blocklists.title')} intro={t('blocklists.intro')}>
-      {(hostId) => <HostBlocklists key={hostId} hostId={hostId} />}
+    <HostPage icon="blocklists" title={t('blocklists.title')} intro={t('blocklists.intro')} global>
+      {(hostId) => (
+        <Blocklists key={hostId} hosts={hostId === ALL_HOSTS ? hosts : hosts.filter((h) => h.id === hostId)} />
+      )}
     </HostPage>
   );
 }

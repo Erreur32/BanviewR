@@ -1026,6 +1026,7 @@
     }
   },
   "blocklists": {
+    "chooseInstance": "Choose an instance",
     "title": "Blocklists",
     "intro": "<b>Public lists</b> of IPv4 and IPv6 addresses and networks, blocked by the <b>firewall of this instance's machine</b> (one ipset per family, iptables and ip6tables rules, also in the <b>DOCKER-USER</b> chain when Docker is there, for published container ports). <b>Private and local ranges</b>, addresses users are signed in from and networks wider than a <b>/8</b> in IPv4 or a <b>/20</b> in IPv6 are left out.",
     "privacy": "Off by default. A list turned on is downloaded from its URL then and every 6 hours: the site serving it sees this server's address. Nothing else is sent. The last download is kept on disk: on restart, the list comes back from that copy when it is less than 6 hours old, or when the site does not answer.",
