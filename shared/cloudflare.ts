@@ -54,8 +54,8 @@ export const cloudflarePatch = z.object({
 });
 
 // held: many blocks would go at once although their bans had not ended, waiting for a person;
-// full: 80 % of what Cloudflare takes
-export const cloudflareState = z.enum(['never', 'ok', 'held', 'full', 'error']);
+// full: 80 % of what Cloudflare takes; waiting: it asked to slow down, sent again a little later
+export const cloudflareState = z.enum(['never', 'ok', 'held', 'full', 'waiting', 'error']);
 export type CloudflareState = z.infer<typeof cloudflareState>;
 
 export const cloudflareRow = z.object({

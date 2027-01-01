@@ -1920,6 +1920,7 @@
     "oddName": "Nom de fichier inhabituel : pas de commande à copier."
   },
   "cloudflare": {
+    "waitingText": "Cloudflare a reçu trop de demandes et demande d'attendre. Rien n'est en panne : les adresses déjà envoyées restent bloquées, et BanviewR enverra les nouvelles tout seul dans quelques minutes.",
     "picked_one": "{{count}} jail cochée",
     "picked_other": "{{count}} jails cochées",
     "jailCount_one": "{{count}} jail",
@@ -1985,6 +1986,7 @@
     "removeConfirm": "Tout débloquer et supprimer ?",
     "removeKeep": "Supprimer quand même, laisser les blocages",
     "state": {
+      "waiting": "en attente de Cloudflare",
       "never": "pas encore envoyé",
       "ok": "à jour",
       "held": "à confirmer",
@@ -2195,6 +2197,7 @@
       "blocklist": "Une blocklist active signale un problème.",
       "agentOutdated": "Agent plus ancien que ce serveur.",
       "agentUpdate": "La mise à jour de l'agent a échoué.",
+      "cloudflareWaiting": "Cloudflare demande d'attendre depuis plus de 15 minutes : les nouveaux bans ne sont pas encore envoyés, ceux déjà envoyés restent bloqués.",
       "cloudflareError": "L'envoi des bans à Cloudflare échoue.",
       "cloudflareHeld": "Cloudflare : des retraits de blocages attendent votre confirmation.",
       "cloudflareFull": "Cloudflare : la liste est presque pleine.",

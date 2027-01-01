@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { CloudflareEntry, CloudflareState } from '../shared/cloudflare.ts';
 import { checkEntry, guardedRanges } from './blocklistGuards.ts';
-import { type CloudflareClient, cloudflareClient, type RemoteItem } from './cloudflareApi.ts';
+import { CloudflareBusy, type CloudflareClient, cloudflareClient, type RemoteItem } from './cloudflareApi.ts';
 import { ACTIVE_BANS_MAX } from './connectors/sqliteReader.ts';
 import type { Db } from './db/index.ts';
 import { cloudflareEntries, cloudflareTargets, hosts } from './db/schema.ts';
@@ -18,6 +18,11 @@ import { safeRangeOf } from './safeRanges.ts';
 const SYNC_MS = 60_000;
 // Cloudflare's own content is read again this often, in case someone changed it there
 const RECHECK_MS = 60 * 60 * 1000;
+// Asked to slow down: 2 minutes, then twice as long each time, or what Cloudflare says
+const WAIT_FIRST_MS = 2 * 60_000;
+const WAIT_MAX_MS = 15 * 60_000;
+// Waiting longer than this is worth telling
+const WAIT_LONG_MS = 15 * 60_000;
 const IGNORE_KEPT_MS = 10 * 60 * 1000;
 // More blocks than this, and more than half of them, gone before their ban ended: fail2ban lost its
 // database or a jail is down, a person decides
@@ -46,6 +51,20 @@ async function ignoredOn(app: FastifyInstance, host: typeof hosts.$inferSelect) 
   const entries = (await ignoreOverview(app.connect(host), '127.0.0.1')).entries.map((e) => e.entry);
   ignoreKept.set(host.id, { at: Date.now(), entries });
   return entries;
+}
+
+// The targets Cloudflare asked to slow down: since when, and the next try. Lost on a restart, which tries at once
+const waits = new Map<number, { since: number; until: number; delay: number; told: boolean }>();
+export const forgetWaits = () => waits.clear();
+const mustWait = (id: number) => Date.now() < (waits.get(id)?.until ?? 0);
+export const waitsForLong = (id: number) => Date.now() - (waits.get(id)?.since ?? Date.now()) >= WAIT_LONG_MS;
+
+function waitFor(id: number, retryAfterMs: number) {
+  const before = waits.get(id);
+  const delay = Math.min(WAIT_MAX_MS, Math.max(retryAfterMs, before ? before.delay * 2 : WAIT_FIRST_MS));
+  const wait = { since: before?.since ?? Date.now(), until: Date.now() + delay, delay, told: before?.told ?? false };
+  waits.set(id, wait);
+  return wait;
 }
 
 // A ban ending within a minute counts as ended: the next round would come too late
@@ -129,8 +148,15 @@ function saveOutcome(db: Db, target: TargetRow, { state, detail }: Outcome, more
     .set({ state, lastSyncAt: new Date(), lastError: state === 'error' ? detail : '', ...more })
     .where(eq(cloudflareTargets.id, target.id))
     .run();
-  // Once per change, and nothing for a first round that works
-  if (state === target.state || state === 'never' || (state === 'ok' && target.state === 'never')) return;
+  // Once per change, and nothing for a first round that works nor for a short wait
+  if (
+    state === target.state ||
+    state === 'never' ||
+    state === 'waiting' ||
+    (target.state === 'waiting' && state === 'ok') ||
+    (state === 'ok' && target.state === 'never')
+  )
+    return;
   notifyCloudflare(db, target.name, state, detail);
 }
 
@@ -227,7 +253,19 @@ async function syncNow(app: FastifyInstance, id: number, force: boolean) {
     }
     const { held, ...outcome } = await exchange(db, target, client, { wanted, known, force });
     saveOutcome(db, target, outcome, { ...seen, held, checkedAt: new Date() });
+    waits.delete(id);
   } catch (err) {
+    if (err instanceof CloudflareBusy) {
+      const wait = waitFor(id, err.retryAfterMs);
+      app.log.warn({ target: id, retryInS: Math.round(wait.delay / 1000) }, 'Cloudflare asked to slow down');
+      saveOutcome(db, target, { state: 'waiting', detail: '' }, { checkedAt: null, lastError: '' });
+      if (waitsForLong(id) && !wait.told) {
+        wait.told = true;
+        notifyCloudflare(db, target.name, 'waiting', 'Cloudflare asks to slow down, new bans wait to be sent');
+      }
+      return;
+    }
+    waits.delete(id);
     if (!(err instanceof AppError)) app.log.error({ err, target: id }, 'Cloudflare sync failed');
     const detail = err instanceof AppError ? err.message : 'Internal error';
     // Part of the change may have gone through: read Cloudflare again next time
@@ -269,6 +307,7 @@ export function startCloudflareSync(app: FastifyInstance) {
   async function round() {
     for (const { id } of app.db.select({ id: cloudflareTargets.id }).from(cloudflareTargets).all()) {
       if (stopped) return;
+      if (mustWait(id)) continue;
       await syncTarget(app, id).catch((err) => app.log.error({ err }, 'Cloudflare sync failed'));
     }
     if (!stopped) timer = setTimeout(round, SYNC_MS);

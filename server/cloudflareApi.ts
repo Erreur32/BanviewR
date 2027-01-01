@@ -26,6 +26,15 @@ export type Target = Pick<
 export type RemoteItem = { id: string; entry: string; ours: boolean };
 export type Change = { entry: string; comment: string };
 
+// Too many calls on the account, whoever made them: nothing is broken, the next try must come later
+export class CloudflareBusy extends AppError {
+  readonly retryAfterMs: number;
+  constructor(retryAfterMs: number) {
+    super('RATE_LIMITED', 'Cloudflare: too many requests on this account, try again in a few minutes');
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 type Envelope = {
   success?: boolean;
   result?: unknown;
@@ -53,6 +62,7 @@ async function call(token: string, method: string, path: string, body?: unknown)
   }
   const answer = (await res.json().catch(() => null)) as Envelope | null;
   if (res.ok && answer?.success) return answer;
+  if (res.status === 429) throw new CloudflareBusy((Number(res.headers.get('retry-after')) || 0) * 1000);
   // Cloudflare's own words (they never repeat the token), or the status
   const said = (answer?.errors ?? [])
     .map((e) => `${e.message ?? ''} (${e.code ?? '?'})`.trim())

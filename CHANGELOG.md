@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.74.1] - 2027-01-01
+
+### Fixed
+
+- **Cloudflare asking to wait is no longer shown as a failure:** when its limit of requests is reached, the connection says it is waiting and that nothing is broken, and BanviewR tries again after 2 minutes, then less and less often. The dashboard only mentions it past 15 minutes. Real failures, a refused token for one, still show at once.
+
 ### Changed
 
 - **Dependencies:** `@fastify/static` 11, TypeScript 7.1, TanStack Query and Router, i18next, Biome and the other minor updates; the CI actions too, SonarCloud's scan in version 9.

@@ -37,7 +37,7 @@ export type Notice =
     }
   | { event: 'firewall'; instance: string; state: 'aligned' | 'issues'; issues: string[] }
   | { event: 'jails'; instance: string; state: 'healthy' | 'issues'; issues: string[] }
-  | { event: 'cloudflare'; target: string; state: 'ok' | 'held' | 'full' | 'error'; detail: string }
+  | { event: 'cloudflare'; target: string; state: 'ok' | 'held' | 'full' | 'waiting' | 'error'; detail: string }
   | { event: 'problem'; instance: string; state: 'issues' | 'resolved'; issues: string[] }
   | { event: 'test' };
 
@@ -315,7 +315,12 @@ export function notifyJails(db: Db, hostId: number, issues: string[]) {
 }
 
 // Sent with the problems: sending bans to Cloudflare stopped, needs a decision, or works again
-export function notifyCloudflare(db: Db, target: string, state: 'ok' | 'held' | 'full' | 'error', detail: string) {
+export function notifyCloudflare(
+  db: Db,
+  target: string,
+  state: 'ok' | 'held' | 'full' | 'waiting' | 'error',
+  detail: string,
+) {
   dispatch(db, 'onProblems', { event: 'cloudflare', target, state, detail });
 }
 

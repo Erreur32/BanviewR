@@ -22,6 +22,7 @@ const TONES: Record<CloudflareState, 'neutral' | 'ok' | 'warn' | 'danger'> = {
   ok: 'ok',
   held: 'warn',
   full: 'warn',
+  waiting: 'warn',
   error: 'danger',
 };
 
@@ -76,6 +77,7 @@ function Problems({ target, actions }: Readonly<{ target: CloudflareRow; actions
       {target.cappedHosts.length > 0 && (
         <Notice>{t('cloudflare.capped', { names: target.cappedHosts.map(nameOf).join(', ') })}</Notice>
       )}
+      {target.enabled && target.state === 'waiting' && <Notice tone="accent">{t('cloudflare.waitingText')}</Notice>}
       {target.state === 'full' && <Notice>{t('cloudflare.fullText')}</Notice>}
       {target.enabled && target.state === 'held' && (
         <Notice>

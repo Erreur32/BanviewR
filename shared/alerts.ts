@@ -27,8 +27,9 @@ const ALERT_KINDS = [
   'blocklist',
   'agentOutdated',
   'agentUpdate',
-  // Bans sent to Cloudflare: failed, removals waiting for a person, nearly full, bans left out
+  // Bans sent to Cloudflare: failed, asked to slow down for long, removals waiting for a person, nearly full, bans left out
   'cloudflareError',
+  'cloudflareWaiting',
   'cloudflareHeld',
   'cloudflareFull',
   'cloudflareCapped',
