@@ -4,6 +4,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { olderThan } from '../shared/agents.ts';
 import { ALERT_LEVELS, type AlertRow, type AlertsResult } from '../shared/alerts.ts';
 import type { MachineFacts } from '../shared/diagnostics.ts';
+import { waitsForLong } from './cloudflareSync.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
 import { agents, blocklists, cloudflareTargets, type hosts, jailHealth, webhooks } from './db/schema.ts';
@@ -93,6 +94,12 @@ function adminAlerts(app: FastifyInstance): AlertRow[] {
   const inState = (state: string) => targets.filter((t) => t.state === state).map((t) => t.name);
   return [
     ...row('cloudflareError', 'danger', null, inState('error')),
+    ...row(
+      'cloudflareWaiting',
+      'warn',
+      null,
+      targets.filter((t) => t.state === 'waiting' && waitsForLong(t.id)).map((t) => t.name),
+    ),
     ...row('cloudflareHeld', 'warn', null, inState('held')),
     ...row('cloudflareFull', 'warn', null, inState('full')),
     ...row(

@@ -1920,6 +1920,7 @@
     "oddName": "Unusual file name: no command to copy."
   },
   "cloudflare": {
+    "waitingText": "Cloudflare received too many requests and asks to wait. Nothing is broken: the addresses already sent stay blocked, and BanviewR sends the new ones by itself in a few minutes.",
     "picked_one": "{{count}} jail ticked",
     "picked_other": "{{count}} jails ticked",
     "jailCount_one": "{{count}} jail",
@@ -1985,6 +1986,7 @@
     "removeConfirm": "Unblock all and delete?",
     "removeKeep": "Delete anyway, leave the blocks",
     "state": {
+      "waiting": "waiting for Cloudflare",
       "never": "not sent yet",
       "ok": "up to date",
       "held": "to confirm",
@@ -2195,6 +2197,7 @@
       "blocklist": "An active blocklist reports a problem.",
       "agentOutdated": "Agent older than this server.",
       "agentUpdate": "The agent's update failed.",
+      "cloudflareWaiting": "Cloudflare has been asking to wait for more than 15 minutes: new bans are not sent yet, those already sent stay blocked.",
       "cloudflareError": "Sending bans to Cloudflare fails.",
       "cloudflareHeld": "Cloudflare: block removals wait for your confirmation.",
       "cloudflareFull": "Cloudflare: the list is nearly full.",

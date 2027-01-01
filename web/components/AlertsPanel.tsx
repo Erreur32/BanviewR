@@ -36,6 +36,7 @@ const PAGES = {
   agentOutdated: { to: '/instances', admin: false },
   agentUpdate: { to: '/instances', admin: false },
   cloudflareError: { to: '/external/cloudflare', admin: true },
+  cloudflareWaiting: { to: '/external/cloudflare', admin: true },
   cloudflareHeld: { to: '/external/cloudflare', admin: true },
   cloudflareFull: { to: '/external/cloudflare', admin: true },
   cloudflareCapped: { to: '/external/cloudflare', admin: true },

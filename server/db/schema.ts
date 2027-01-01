@@ -454,7 +454,7 @@ export const cloudflareTargets = sqliteTable('cloudflare_targets', {
   tag: text('tag').notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
   sources: text('sources', { mode: 'json' }).$type<CloudflareSources>().notNull().default([]),
-  state: text('state', { enum: ['never', 'ok', 'held', 'full', 'error'] })
+  state: text('state', { enum: ['never', 'ok', 'held', 'full', 'waiting', 'error'] })
     .notNull()
     .default('never'),
   skipped: integer('skipped').notNull().default(0),

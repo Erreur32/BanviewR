@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BanRow } from '../shared/fail2ban.ts';
-import { forgetIgnored, syncTarget } from './cloudflareSync.ts';
+import { forgetIgnored, forgetWaits, syncTarget, waitsForLong } from './cloudflareSync.ts';
 import { ACTIVE_BANS_MAX } from './connectors/sqliteReader.ts';
 import { cloudflareTargets } from './db/schema.ts';
 import { addUser, buildTestApp, fakeConnector, pw, TEST_ORIGIN } from './test-utils.ts';
@@ -132,6 +132,7 @@ beforeEach(async () => {
   offline = false;
   unbanned.length = 0;
   forgetIgnored();
+  forgetWaits();
   vi.stubGlobal('fetch', vi.fn(fakeCloudflare));
   app = await buildTestApp({ connect: connector });
   const res = await app.inject({
@@ -325,13 +326,31 @@ describe('Cloudflare sync', () => {
   it('says an error, then catches up', async () => {
     const id = await connection();
     bans = [ban('198.51.100.1')];
-    failing = 429;
+    failing = 403;
     await syncTarget(app, id);
     expect((await rowOf(id)).state).toBe('error');
     failing = null;
     await syncTarget(app, id);
     expect(values()).toEqual(['198.51.100.1']);
     expect((await rowOf(id)).state).toBe('ok');
+  });
+
+  it('waits when asked to slow down, and only tells when it lasts', async () => {
+    const id = await connection();
+    bans = [ban('198.51.100.1')];
+    failing = 429;
+    await syncTarget(app, id);
+    expect(await rowOf(id)).toMatchObject({ state: 'waiting', lastError: '' });
+    expect(waitsForLong(id)).toBe(false);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 16 * 60_000);
+    expect(waitsForLong(id)).toBe(true);
+    clock.mockRestore();
+    failing = null;
+    await syncTarget(app, id);
+    expect(values()).toEqual(['198.51.100.1']);
+    expect((await rowOf(id)).state).toBe('ok');
+    expect(waitsForLong(id)).toBe(false);
   });
 
   it('unblocks in fail2ban and at Cloudflare', async () => {
