@@ -26,8 +26,8 @@ export function playCloudflare() {
     const url = new URL(input instanceof Request ? input.url : input);
     // The test server's blocklist and webhooks: example.com is played too, one webhook always failing
     if (url.hostname === 'broken.example.com') return new Response('down', { status: 500 });
-    if (url.pathname === '/drop.txt') return new Response(DROP_LIST);
-    if (url.hostname.endsWith('example.com')) return Response.json({ ok: true });
+    if (url.hostname === 'lists.example.com') return new Response(DROP_LIST);
+    if (url.hostname === 'chat.example.com') return Response.json({ ok: true });
     if (url.hostname !== 'api.cloudflare.com') return real(input, init);
     const result = answer(url.pathname, init?.method ?? 'GET', typeof init?.body === 'string' ? init.body : '');
     return Response.json({ success: true, result });
