@@ -1298,7 +1298,6 @@
       "week": "7 days",
       "month": "30 days"
     },
-    "search": "Filter",
     "searchHint": "Address, country, operator or jail",
     "open": "Open the page of {{ip}}",
     "all": "All",
