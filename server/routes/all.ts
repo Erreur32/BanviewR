@@ -33,6 +33,7 @@ import { getHost, listHosts } from '../db/queries.ts';
 import { agents, type hosts } from '../db/schema.ts';
 import { geoOfLines, located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, ok } from '../http.ts';
+import { listNotes, setNote } from '../ipNotes.ts';
 import { changeBan, listJailRows } from '../jailOps.ts';
 import { ignoreOverview } from '../jailSettings.ts';
 
@@ -101,8 +102,10 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
       );
       // A token kept to some instances is not told of addresses that may belong to the others
-      const names = req.principal?.hostIds ? [] : listAllowNames(app.db);
-      return ok({ compare: compareAllowLists(lists, req.ip, app.geo.locate, names) });
+      const kept = Boolean(req.principal?.hostIds);
+      const names = kept ? [] : listAllowNames(app.db);
+      const notes = kept ? undefined : listNotes(app.db);
+      return ok({ compare: compareAllowLists(lists, req.ip, app.geo.locate, names, notes) });
     },
   );
 
@@ -115,7 +118,7 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: { body: allowChange, response: { 200: okResponse(allowChangeResult.shape) } },
     },
     async (req) => {
-      const { entry, name, mine, addTo, removeFrom } = req.body;
+      const { entry, name, mine, note, addTo, removeFrom } = req.body;
       const targets = visible(req).filter((h) => addTo.includes(h.id) || removeFrom.includes(h.id));
       if (targets.length < new Set([...addTo, ...removeFrom]).size) throw new AppError('NOT_FOUND', 'Unknown instance');
       const info = allowInfo(entry, app.geo.locate);
@@ -125,6 +128,8 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
       if (addTo.length > 0 && info.wide) {
         throw new AppError('VALIDATION', 'Too wide: a large part of the Internet would never be banned');
       }
+      // First: refused as a whole when one of its tags is gone
+      if (note) setNote(app.db, req, { entry, ...note });
       setAllowName(app.db, { entry, name, mine });
       audit(req, { action: 'allowlist.name', ok: true, target: entry, detail: mine ? `${name} (own address)` : name });
       const results = await Promise.all(

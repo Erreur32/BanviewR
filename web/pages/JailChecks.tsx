@@ -9,6 +9,7 @@ import { CodeBlock } from '../components/CodeBlock.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Badge, Button, Intro, Notice } from '../components/ui.tsx';
 import { hostsQuery } from '../hosts.ts';
+import { pagePath } from '../linkSearch.ts';
 import { staleCommands } from '../staleFilter.ts';
 
 const TONES = {
@@ -87,7 +88,7 @@ function StaleFilter({ stale, host }: Readonly<{ stale: StaleConfig; host: strin
         {name === 'sshd.conf' && (
           <Notice>
             {t('jailChecks.sshdFirst')}{' '}
-            <Link to="/allowlist" className="text-accent hover:underline">
+            <Link to={pagePath('/allowlist')} className="text-accent hover:underline">
               {t('nav.allowlist')}
             </Link>
           </Notice>

@@ -1,10 +1,11 @@
 import { type ReactNode, useId } from 'react';
 import { Switch } from './fields.tsx';
+import { frameClass } from './ui.tsx';
 
 // Settings as lines: what it is on the left, its control on the right, only as wide as what it holds
 
 export function SettingsCard({ title, children }: Readonly<{ title?: string; children: ReactNode }>) {
-  const card = <div className="divide-y divide-border rounded-xl border border-border bg-bg1">{children}</div>;
+  const card = <div className={`${frameClass} divide-y divide-border`}>{children}</div>;
   if (!title) return card;
   return (
     <section className="space-y-2">

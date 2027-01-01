@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ApprovalRow, ApprovalStatus } from '../../shared/approvals.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
-import { Badge, Button, Card, ErrorText, Intro, PageTitle, Table } from '../components/ui.tsx';
+import { Badge, Button, Card, ErrorText, Page, Table } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { notify } from '../stores/notificationStore.ts';
 
@@ -91,9 +91,7 @@ export function ApprovalsPage() {
   const decided = (history.data?.approvals ?? []).filter((a) => a.status !== 'pending');
 
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="approvals">{t('approvals.title')}</PageTitle>
-      <Intro lead>{t('approvals.intro')}</Intro>
+    <Page icon="approvals" title={t('approvals.title')} intro={t('approvals.intro')}>
       <ErrorText>{(pending.error ?? history.error) && errorText(t, pending.error ?? history.error)}</ErrorText>
 
       <Card title={t('approvals.pendingTitle')}>
@@ -149,6 +147,6 @@ export function ApprovalsPage() {
           </Table>
         </Card>
       )}
-    </div>
+    </Page>
   );
 }

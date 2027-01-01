@@ -150,9 +150,9 @@ export function WebhookCard({ webhook }: Readonly<{ webhook: WebhookRow }>) {
   });
 
   return (
-    <section className="flex flex-col divide-y divide-border rounded-xl border border-border bg-bg1">
+    <section className="flex flex-col divide-y divide-border rounded-md border border-border bg-bg1">
       <div className="flex items-center gap-4 px-5 py-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-bg0">
+        <span className="grid size-11 shrink-0 place-items-center rounded-md border border-border bg-bg0">
           <KindIcon kind={webhook.kind} />
         </span>
         <div className="min-w-0 flex-1">

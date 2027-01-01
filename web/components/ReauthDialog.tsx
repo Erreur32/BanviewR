@@ -41,7 +41,7 @@ export function ReauthDialog() {
       ref={dialog}
       // Escape key
       onCancel={() => close(false)}
-      className="m-auto w-full max-w-sm rounded-lg border border-border bg-bg1 p-6 text-text backdrop:bg-black/60"
+      className="m-auto w-full max-w-sm rounded-md border border-border bg-bg1 p-6 text-text backdrop:bg-black/60"
     >
       <form onSubmit={submit}>
         <h2 className="mb-2 text-base font-semibold">{t('reauth.title')}</h2>

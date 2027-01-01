@@ -79,5 +79,7 @@ export const attemptsResult = z.object({
       findtime: z.number(),
     }),
   ),
+  // Where each address comes from, filled by the central (local GeoIP files)
+  geo: z.record(z.string(), ipGeo).optional(),
 });
 export type AttemptsResult = z.infer<typeof attemptsResult>;

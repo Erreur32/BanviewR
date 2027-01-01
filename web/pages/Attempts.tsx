@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { AttemptsResult } from '../../shared/logs.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
+import { PlaceCell } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Intro, Table } from '../components/ui.tsx';
+import { Badge, PanelEmpty, Table } from '../components/ui.tsx';
 import { IpLink } from './JailsPage.tsx';
 import { LogUnreadable } from './LogPage.tsx';
 
@@ -46,20 +47,25 @@ export function Attempts({ hostId }: Readonly<{ hostId: number }>) {
   );
 
   return (
-    <div className="space-y-3">
-      <Intro>{t('attempts.intro')}</Intro>
-      <QueryStatus query={result} />
-      {data && !data.readable && <LogUnreadable path={null} />}
+    <>
+      <div className="space-y-3 border-border border-b px-4 py-3 empty:hidden">
+        <QueryStatus query={result} />
+        {data && !data.readable && <LogUnreadable path={null} />}
+      </div>
       {data?.readable &&
         (rows.length === 0 ? (
-          <p className="text-sm text-muted">{t('attempts.empty')}</p>
+          <PanelEmpty>{t('attempts.empty')}</PanelEmpty>
         ) : (
-          <Table columns={[t('jails.ip'), t('jails.jail'), t('attempts.progress'), t('attempts.last'), '']}>
+          <Table
+            flush
+            columns={[t('jails.ip'), t('geoip.place'), t('jails.jail'), t('attempts.progress'), t('attempts.last'), '']}
+          >
             {rows.map((a) => (
               <tr key={`${a.jail} ${a.ip}`}>
                 <td>
                   <IpLink hostId={hostId} ip={a.ip} />
                 </td>
+                <PlaceCell ip={a.ip} code={data.geo?.[a.ip]?.country} />
                 <td className="text-sm">{a.jail}</td>
                 <td>
                   <Gauge count={a.count} max={a.maxretry} />
@@ -72,6 +78,6 @@ export function Attempts({ hostId }: Readonly<{ hostId: number }>) {
             ))}
           </Table>
         ))}
-    </div>
+    </>
   );
 }

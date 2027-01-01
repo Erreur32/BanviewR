@@ -17,6 +17,8 @@ const entry = (text: string, info: Partial<AllowInfo>, more: Partial<AllowEntry>
   },
   name: '',
   mine: false,
+  comment: '',
+  tags: [],
   on: [],
   ...more,
 });
@@ -25,7 +27,7 @@ const ENTRIES = [
   entry('104.16.0.0/13', { provider: 'Cloudflare', wide: true }),
   entry('198.51.100.1', { org: 'Example ISP' }),
   entry('198.51.100.2', {}, { name: 'Office' }),
-  entry('198.51.100.3', {}, { mine: true }),
+  entry('198.51.100.3', {}, { mine: true, comment: 'Fibre box', tags: [{ id: 1, name: 'Family', color: 'cat-1' }] }),
 ];
 
 describe('groupEntries', () => {
@@ -40,6 +42,8 @@ describe('groupEntries', () => {
     const found = (search: string) => groupEntries(ENTRIES, search).flatMap((g) => g.entries.map((e) => e.entry));
     expect(found(' office ')).toEqual(['198.51.100.2']);
     expect(found('example')).toEqual(['198.51.100.1']);
+    expect(found('fibre')).toEqual(['198.51.100.3']);
+    expect(found('family')).toEqual(['198.51.100.3']);
     expect(found('nothing')).toEqual([]);
   });
 });

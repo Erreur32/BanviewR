@@ -100,6 +100,11 @@ const PATHS = {
   logout: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
   collapse: <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />,
   expand: <path d="M13 17l5-5-5-5M6 17l5-5-5-5" />,
+  // Where a local address is (PlaceCell)
+  machine: <path d="M3 4h18v12H3zM8 20h8M12 16v4" />,
+  house: <path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6" />,
+  link: <path d="M9 15l6-6M11 6l2-2a4 4 0 0 1 6 6l-2 2M13 18l-2 2a4 4 0 0 1-6-6l2-2" />,
+  tunnel: <path d="M3 20v-8a9 9 0 0 1 18 0v8zM8 20v-7a4 4 0 0 1 8 0v7" />,
   // Row actions (Instances page)
   star: <path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />,
   autoUpdate: <path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8M18.5 2v3.8h-3.8M5.5 22v-3.8h3.8" />,

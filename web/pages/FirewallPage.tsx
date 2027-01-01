@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { type FirewallAlignment, type FirewallAudit, firewallRead, uncheckedJails } from '../../shared/firewall.ts';
 import { api } from '../api.ts';
 import { useCurrentUser } from '../auth.ts';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { HostPage } from '../components/HostSwitch.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, Card, Intro, Notice, PageTitle, Table } from '../components/ui.tsx';
+import { Badge, Button, Card, Notice, Table } from '../components/ui.tsx';
 import { notify } from '../stores/notificationStore.ts';
 import { IpLink } from './JailsPage.tsx';
 import { MachineFirewall } from './MachineFirewall.tsx';
@@ -78,37 +78,31 @@ function HostFirewall({ hostId }: { hostId: number }) {
 
       {audit?.alignment && <AlignmentCard alignment={audit.alignment} />}
       {isAdmin && <MachineFirewall hostId={hostId} />}
-      {audit && !unreadable && (
+      {audit && !unreadable && unchecked.length > 0 && (
+        <Notice>{t('firewall.unchecked', { jails: unchecked.join(', ') })}</Notice>
+      )}
+      {audit && !unreadable && audit.issues.length > 0 && (
         <Card title={t('firewall.issuesTitle', { count: audit.issues.length })}>
-          {unchecked.length > 0 && (
-            <div className="mb-3">
-              <Notice>{t('firewall.unchecked', { jails: unchecked.join(', ') })}</Notice>
-            </div>
-          )}
-          {audit.issues.length === 0 ? (
-            unchecked.length === 0 && <p className="text-sm text-ok">{t('firewall.noIssue')}</p>
-          ) : (
-            <Table columns={[t('firewall.severity'), t('firewall.issue'), t('jails.ip'), t('firewall.jail')]}>
-              {audit.issues.map((issue, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the list is replaced as a whole on each run
-                <tr key={i}>
-                  <td>
-                    <Badge tone={issue.severity === 'critical' ? 'danger' : 'neutral'}>
-                      {t(`firewall.severities.${issue.severity}`)}
-                    </Badge>
-                  </td>
-                  <td>
-                    {t(`firewall.kinds.${issue.kind}`, { target: issue.target })}
-                    {issue.fix && <FixCommand command={issue.fix} />}
-                  </td>
-                  <td className="font-mono text-xs">
-                    {issue.ip?.includes('/') ? issue.ip : issue.ip && <IpLink hostId={hostId} ip={issue.ip} />}
-                  </td>
-                  <td className="text-muted">{issue.jail ?? '-'}</td>
-                </tr>
-              ))}
-            </Table>
-          )}
+          <Table columns={[t('firewall.severity'), t('firewall.issue'), t('jails.ip'), t('firewall.jail')]}>
+            {audit.issues.map((issue, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the list is replaced as a whole on each run
+              <tr key={i}>
+                <td>
+                  <Badge tone={issue.severity === 'critical' ? 'danger' : 'neutral'}>
+                    {t(`firewall.severities.${issue.severity}`)}
+                  </Badge>
+                </td>
+                <td>
+                  {t(`firewall.kinds.${issue.kind}`, { target: issue.target })}
+                  {issue.fix && <FixCommand command={issue.fix} />}
+                </td>
+                <td className="font-mono text-xs">
+                  {issue.ip?.includes('/') ? issue.ip : issue.ip && <IpLink hostId={hostId} ip={issue.ip} />}
+                </td>
+                <td className="text-muted">{issue.jail ?? '-'}</td>
+              </tr>
+            ))}
+          </Table>
         </Card>
       )}
 
@@ -170,10 +164,8 @@ function FixCommand({ command }: Readonly<{ command: string }>) {
 export function FirewallPage() {
   const { t } = useTranslation();
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="firewall">{t('firewall.title')}</PageTitle>
-      <Intro lead>{t('firewall.intro')}</Intro>
-      <HostSwitch>{(hostId) => <HostFirewall key={hostId} hostId={hostId} />}</HostSwitch>
-    </div>
+    <HostPage icon="firewall" title={t('firewall.title')} intro={t('firewall.intro')}>
+      {(hostId) => <HostFirewall key={hostId} hostId={hostId} />}
+    </HostPage>
   );
 }

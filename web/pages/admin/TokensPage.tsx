@@ -12,10 +12,9 @@ import {
   Button,
   ConfirmButton,
   ErrorText,
-  Intro,
   Modal,
   Notice,
-  PageTitle,
+  Page,
   Segmented,
   Table,
   TextField,
@@ -308,12 +307,12 @@ export function TokensPage() {
   const tokens = useQuery({ queryKey: tokensKey, queryFn: () => api.get<{ tokens: TokenRow[] }>('/tokens') });
 
   return (
-    <div className="page space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle icon="tokens">{t('tokens.title')}</PageTitle>
-        <Button onClick={() => setCreating(true)}>{t('tokens.addButton')}</Button>
-      </div>
-      <Intro lead>{t('tokens.intro')}</Intro>
+    <Page
+      icon="tokens"
+      title={t('tokens.title')}
+      intro={t('tokens.intro')}
+      actions={<Button onClick={() => setCreating(true)}>{t('tokens.addButton')}</Button>}
+    >
       <QueryStatus query={tokens} />
       {tokens.data &&
         (tokens.data.tokens.length === 0 ? (
@@ -355,6 +354,6 @@ export function TokensPage() {
       >
         {created && <SecretView secret={created.secret} onClose={() => setCreated(null)} />}
       </Modal>
-    </div>
+    </Page>
   );
 }

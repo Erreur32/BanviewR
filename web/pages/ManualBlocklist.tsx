@@ -5,17 +5,7 @@ import type { BlocklistRow, HoldingResult, ManualAddResult, ManualEntryRow } fro
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useFormatDateTime } from '../auth.ts';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import {
-  Badge,
-  Button,
-  Card,
-  ErrorText,
-  Intro,
-  SelectField,
-  Table,
-  TextAreaField,
-  TextField,
-} from '../components/ui.tsx';
+import { Badge, Button, Card, ErrorText, SelectField, Table, TextAreaField, TextField } from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { useHostWritable } from '../hosts.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -172,7 +162,6 @@ export function ManualBlocklist({ hostId }: Readonly<{ hostId: number }>) {
 
   return (
     <>
-      <Intro className="mb-3">{t('manual.intro')}</Intro>
       {list && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-xs">
           <Badge tone={list.enabled ? 'ok' : 'neutral'}>{t(list.enabled ? 'blocklists.on' : 'blocklists.off')}</Badge>

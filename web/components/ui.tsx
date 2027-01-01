@@ -7,13 +7,73 @@ import { type IconName, NavIcon } from './NavIcon.tsx';
 
 export { SelectField, TextAreaField, TextField } from './fields.tsx';
 
-export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
+// The one frame of the app: cards, tables and settings all take it from here
+export const frameClass = 'rounded-md border border-border bg-bg1';
+
+// What a tab, a table or a chart is about: said on hover, so that no text piles up above the content
+const helpText = (help: string | undefined) => help?.replace(/<\/?b>/g, '');
+
+export function HelpTitle({ help, children }: Readonly<{ help?: string; children: ReactNode }>) {
+  if (!help) return <>{children}</>;
   return (
-    <section className="rounded-md border border-border bg-bg1 p-5">
-      {title && <h2 className="mb-4 text-base font-semibold">{title}</h2>}
+    <span title={helpText(help)} className="cursor-help">
       {children}
+    </span>
+  );
+}
+
+export function Card({ title, help, children }: Readonly<{ title?: ReactNode; help?: string; children: ReactNode }>) {
+  return (
+    <section className={`${frameClass} min-w-0 overflow-hidden`}>
+      {title && (
+        <h2 className="border-border border-b bg-bg2/40 px-5 py-3 font-semibold text-base">
+          <HelpTitle help={help}>{title}</HelpTitle>
+        </h2>
+      )}
+      <div className="p-5">{children}</div>
     </section>
   );
+}
+
+// A key figure: one low box, the same height on every page, also worn by links and buttons
+export const factClass = 'flex min-h-16 min-w-0 flex-col justify-center rounded-md px-3 py-2 text-left';
+export const factValueClass = 'font-bold text-xl tabular-nums';
+
+// One figure and what it counts. extra: next to the figure, a trend for instance. chart: a small one
+// filling the right of the box
+export function Fact({
+  label,
+  value,
+  extra,
+  chart,
+}: Readonly<{ label: string; value: ReactNode; extra?: ReactNode; chart?: ReactNode }>) {
+  const figure = (
+    <>
+      <span className="text-muted text-xs">{label}</span>
+      <span className="flex flex-wrap items-baseline gap-x-2">
+        <span className={factValueClass}>{value}</span>
+        {extra}
+      </span>
+    </>
+  );
+  return (
+    <div className={`${factClass} border border-border bg-bg1`}>
+      {chart ? (
+        <div className="flex items-end gap-4">
+          <div className="flex shrink-0 flex-col">{figure}</div>
+          {/* Stands on the line of the figure */}
+          <div className="mb-1.5 min-w-0 flex-1">{chart}</div>
+        </div>
+      ) : (
+        figure
+      )}
+    </div>
+  );
+}
+
+// Nothing to list, and why
+export function EmptyState({ children }: Readonly<{ children: ReactNode }>) {
+  return <p className="rounded-md border border-border border-dashed p-6 text-center text-muted text-sm">{children}</p>;
 }
 
 const BUTTON_VARIANTS = {
@@ -75,6 +135,8 @@ export function ConfirmButton({
 
 const BADGE_TONES = {
   neutral: 'border-border text-muted',
+  // A figure, read at a glance even on a tab that is not chosen
+  count: 'border-border bg-bg2 font-medium text-text tabular-nums',
   ok: 'border-ok/50 text-ok',
   danger: 'border-danger/50 text-danger',
   warn: 'border-warn/50 text-warn',
@@ -89,41 +151,96 @@ export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof BADG
   );
 }
 
-// Sub pages of one page, or the instances of a page, as tabs over a bottom line
-export function Tabs<T extends string | number>({
+// Nothing to list in a TabPanel, and why
+export function PanelEmpty({ children }: Readonly<{ children: ReactNode }>) {
+  return <p className="p-6 text-center text-muted text-sm">{children}</p>;
+}
+
+// A query, or several behind one button
+export type Refreshable = { isFetching: boolean; refetch: () => unknown };
+
+export type TabItem<T> = { id: T; label: string; badge?: ReactNode; tone?: keyof typeof BADGE_TONES; help?: string };
+
+// The parts of a page: the tabs are the title bar of the frame holding the content. Search,
+// buttons and refresh are in that same bar, on the right.
+// An accent line closes the bar. The chosen tab, 2 px taller, covers it and takes the colour of what is
+// below: it reads as open onto the content, which a strip keeps off the bar.
+// Every tab has the same bar: 48 px, its controls 32 px whatever they are. In a wide window it stays on
+// one line, the search field giving the room that misses.
+// split: the content is made of cards, which stay out of the frame, below it
+export function TabPanel<T extends string>({
   label,
   tabs,
   value,
   onChange,
+  tools,
+  refresh,
+  split = false,
+  children,
 }: Readonly<{
   label: string;
-  tabs: { id: T; label: string; extra?: ReactNode }[];
-  value: T | undefined;
+  tabs: TabItem<T>[];
+  value: T;
   onChange: (value: T) => void;
+  tools?: ReactNode;
+  // Its button ends the bar
+  refresh?: Refreshable;
+  split?: boolean;
+  children: ReactNode;
 }>) {
+  const { t } = useTranslation();
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 border-border border-b">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          role="tab"
-          aria-selected={tab.id === value}
-          onClick={() => onChange(tab.id)}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm transition-colors ${
-            tab.id === value ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'
-          }`}
-        >
-          {/* The bold copy, hidden, keeps the width: the tabs do not move when the chosen one turns bold */}
-          <span className="inline-grid">
-            <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
-              {tab.label}
-            </span>
-            <span className={`col-start-1 row-start-1 ${tab.id === value ? 'font-semibold' : ''}`}>{tab.label}</span>
-          </span>
-          {tab.extra}
-        </button>
-      ))}
+    <div className={split ? 'space-y-4' : `${frameClass} min-w-0 overflow-hidden`}>
+      <div className={split ? 'overflow-hidden rounded-t-md border border-border border-b-0' : ''}>
+        <div className="flex min-h-12 flex-wrap items-stretch justify-between border-accent/50 2xl:flex-nowrap border-b-2 bg-bg2">
+          <div role="tablist" aria-label={label} className="flex min-w-0 flex-wrap 2xl:shrink-0">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={tab.id === value}
+                title={helpText(tab.help)}
+                onClick={() => onChange(tab.id)}
+                className={`inline-flex items-center gap-2 border-border border-r -mb-0.5 h-12.5 px-5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 ${
+                  tab.id === value
+                    ? `${split ? 'bg-bg0' : 'bg-bg1'} text-text shadow-[inset_0_2px_0_var(--color-accent)]`
+                    : 'text-muted hover:bg-bg1/50 hover:text-text'
+                }`}
+              >
+                {/* The bold copy, hidden, keeps the width: the tabs do not move when the chosen one turns bold */}
+                <span className="inline-grid">
+                  <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
+                    {tab.label}
+                  </span>
+                  <span className={`col-start-1 row-start-1 ${tab.id === value ? 'font-semibold' : ''}`}>
+                    {tab.label}
+                  </span>
+                </span>
+                {tab.badge !== undefined && <Badge tone={tab.tone ?? 'count'}>{tab.badge}</Badge>}
+              </button>
+            ))}
+          </div>
+          {(tools || refresh) && (
+            <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 2xl:flex-nowrap [&>:not(input)]:shrink-0 [&_button]:whitespace-nowrap [&_fieldset>button]:h-full [&_fieldset>button]:py-0 [&_fieldset]:h-8 [&_select]:h-8 [&_select]:py-0">
+              {tools}
+              {refresh && (
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="gap-1.5"
+                  disabled={refresh.isFetching}
+                  onClick={() => refresh.refetch()}
+                >
+                  <NavIcon name="autoUpdate" className={refresh.isFetching ? 'animate-spin' : ''} />
+                  {t('common.refresh')}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      {split ? children : <div className="pt-3">{children}</div>}
     </div>
   );
 }
@@ -255,7 +372,7 @@ export function Intro({
 }
 
 // The title of a page, with its icon of the menu
-export function PageTitle({ icon, children }: Readonly<{ icon: IconName; children: ReactNode }>) {
+function PageTitle({ icon, children }: Readonly<{ icon: IconName; children: ReactNode }>) {
   return (
     <h1 className="flex items-center gap-3 font-semibold text-2xl tracking-tight">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
@@ -266,16 +383,40 @@ export function PageTitle({ icon, children }: Readonly<{ icon: IconName; childre
   );
 }
 
-// Horizontal scroll on small screens, header cells from `columns`
-export function Table({ columns, children }: { columns: ReactNode[]; children: ReactNode }) {
+// Every page starts the same way: icon and title, buttons or machines on the right, what it is for, its content
+export function Page({
+  icon,
+  title,
+  intro,
+  actions,
+  children,
+}: Readonly<{ icon: IconName; title: string; intro?: string; actions?: ReactNode; children: ReactNode }>) {
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div className="page space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle icon={icon}>{title}</PageTitle>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </header>
+      {intro && <Intro lead>{intro}</Intro>}
+      {children}
+    </div>
+  );
+}
+
+// Horizontal scroll on small screens, header cells from `columns`. flush: inside a TabPanel, which is the frame
+export function Table({
+  columns,
+  flush = false,
+  children,
+}: Readonly<{ columns: ReactNode[]; flush?: boolean; children: ReactNode }>) {
+  return (
+    <div className={`overflow-x-auto ${flush ? '' : frameClass}`}>
       <table className="w-full text-left text-sm">
-        <thead className="bg-bg1 text-xs text-muted">
+        <thead className={`border-border ${flush ? 'border-y' : 'border-b'} bg-bg2/60 text-muted text-xs`}>
           <tr>
             {columns.map((col, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static header list
-              <th key={i} className="whitespace-nowrap px-3 py-2 font-medium">
+              <th key={i} className="whitespace-nowrap px-4 py-2.5 font-medium">
                 {col}
               </th>
             ))}
@@ -283,7 +424,7 @@ export function Table({ columns, children }: { columns: ReactNode[]; children: R
         </thead>
         {/* Cells on one line, the table scrolls sideways when the window is too narrow; the last column
             (actions) only takes the room it needs */}
-        <tbody className="divide-y divide-border [&_td:last-child]:w-px [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle">
+        <tbody className="divide-y divide-border [&_td:last-child]:w-px [&_td]:whitespace-nowrap [&_td]:px-4 [&_td]:py-2.5 [&_td]:align-middle [&_tr]:transition-colors [&_tr:hover]:bg-bg2/40">
           {children}
         </tbody>
       </table>
@@ -333,7 +474,7 @@ export function Modal({
     <dialog
       ref={dialog}
       onClose={onClose}
-      className={`m-auto max-h-[90vh] w-full ${MODAL_WIDTHS[size]} rounded-lg border border-border bg-bg1 p-6 text-text backdrop:bg-black/60`}
+      className={`m-auto max-h-[90vh] w-full ${MODAL_WIDTHS[size]} rounded-md border border-border bg-bg1 p-6 text-text backdrop:bg-black/60`}
     >
       {open && (
         <>

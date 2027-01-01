@@ -4,7 +4,7 @@ import type { GeoDbStatus } from '../../../shared/geoip.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
-import { Badge, Button, Card, CheckboxField, ConfirmButton, Intro, PageTitle, Table } from '../../components/ui.tsx';
+import { Badge, Button, Card, CheckboxField, ConfirmButton, Intro, Page, Table } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
@@ -69,9 +69,7 @@ export function GeoIpPage() {
   if (city.isPending) cityButtonKey = 'geoip.downloading';
 
   return (
-    <div className="max-w-6xl space-y-4">
-      <PageTitle icon="geoip">{t('geoip.title')}</PageTitle>
-      <Intro lead>{t('geoip.intro')}</Intro>
+    <Page icon="geoip" title={t('geoip.title')} intro={t('geoip.intro')}>
       <QueryStatus query={status} />
       {status.data && (
         <Table columns={[t('geoip.database'), t('geoip.state'), t('geoip.type'), t('geoip.builtAt')]}>
@@ -140,6 +138,6 @@ export function GeoIpPage() {
       <Card title={t('geoip.manualTitle')}>
         <Intro>{t('geoip.manualInfo')}</Intro>
       </Card>
-    </div>
+    </Page>
   );
 }

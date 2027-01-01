@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,24 +11,26 @@ import {
   type JailRow,
   type LocatedBan,
 } from '../../shared/fail2ban.ts';
+import type { IpNote } from '../../shared/ipNotes.ts';
 import { api } from '../api.ts';
 import { useCanChangeFail2ban, useCurrentUser, useFormatDateTime } from '../auth.ts';
-import { HostSwitch } from '../components/HostSwitch.tsx';
+import { HostPage } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
-import { IpOrigin } from '../components/IpOrigin.tsx';
+import { NoteCells, NoteModal, useCanWriteNotes, useNoteOf } from '../components/IpNote.tsx';
+import { IpOrigin, PlaceCell } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import {
   Badge,
   Button,
   ConfirmButton,
   ErrorText,
-  Intro,
   Modal,
   Notice,
-  PageTitle,
+  PanelEmpty,
   Segmented,
   SelectField,
   Table,
+  TabPanel,
   TextAreaField,
   TextField,
 } from '../components/ui.tsx';
@@ -36,9 +38,10 @@ import { hourColumns } from '../dashboard.ts';
 import { conflictText, errorText } from '../errors.ts';
 import { ALL_HOSTS, hostParam, hostsQuery, jailTarget, plainJail, useHostWritable } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
-import { JAIL_TABS } from '../linkSearch.ts';
+import { JAIL_TABS, pagePath } from '../linkSearch.ts';
 import { usePersisted } from '../persisted.ts';
 import { notify } from '../stores/notificationStore.ts';
+import { useTab } from '../tabs.ts';
 import { Attempts } from './Attempts.tsx';
 import { NewJailButton } from './NewJail.tsx';
 import { SafeBans } from './SafeBans.tsx';
@@ -446,7 +449,12 @@ function JailCard({
 }
 
 // In the global view the row says its instance: the unban goes there, with fail2ban's jail name
-export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: LocatedBan; canWrite: boolean }) {
+function BanRowView({
+  hostId,
+  ban,
+  canWrite,
+  note,
+}: Readonly<{ hostId: number; ban: LocatedBan; canWrite: boolean; note: ReactNode }>) {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
   const owner = ban.hostId ?? hostId;
@@ -467,9 +475,11 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
       <td className="font-mono text-xs">
         <IpLink hostId={hostId} ip={ban.ip} />
       </td>
+      <PlaceCell ip={ban.ip} code={ban.geo?.country} />
       <td>
         <IpOrigin geo={ban.geo} safe={ban.safe} />
       </td>
+      {note}
       <td>
         <JailWithHost name={ban.jail} />
       </td>
@@ -496,6 +506,55 @@ export function BanRowView({ hostId, ban, canWrite }: { hostId: number; ban: Loc
   );
 }
 
+// Bans running now. notes: a comment and tags per address, left out on the address's own page
+export function BansTable({
+  hostId,
+  bans,
+  canUnban,
+  notes = true,
+  flush,
+}: Readonly<{
+  hostId: number;
+  bans: LocatedBan[];
+  canUnban: (ban: LocatedBan) => boolean;
+  notes?: boolean;
+  flush?: boolean;
+}>) {
+  const { t } = useTranslation();
+  const noteOf = useNoteOf();
+  const canNote = useCanWriteNotes();
+  const [note, setNote] = useState<IpNote | null>(null);
+  return (
+    <>
+      <Table
+        flush={flush}
+        columns={[
+          t('jails.ip'),
+          t('geoip.place'),
+          t('geoip.origin'),
+          ...(notes ? [t('ipNote.comment'), t('ipNote.tags')] : []),
+          t('jails.jail'),
+          t('jails.bannedAt'),
+          t('jails.expires'),
+          t('jails.failures'),
+          '',
+        ]}
+      >
+        {bans.map((ban) => (
+          <BanRowView
+            key={`${ban.hostId}-${ban.jail}-${ban.ip}`}
+            hostId={hostId}
+            ban={ban}
+            canWrite={canUnban(ban)}
+            note={notes && <NoteCells note={noteOf(ban.ip)} onEdit={canNote ? setNote : null} />}
+          />
+        ))}
+      </Table>
+      <NoteModal note={note} onClose={() => setNote(null)} />
+    </>
+  );
+}
+
 function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrite: boolean }) {
   const { t, i18n } = useTranslation();
   const hostWritable = useHostWritable(hostId);
@@ -503,7 +562,12 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
   const { timezone } = useCurrentUser();
   const [view, setView] = usePersisted('bvr.jails.view', VIEWS, 'cards');
   // Jails or current bans, one at a time
-  const [tab, setTab] = usePersisted('bvr.jails.tab', JAIL_TABS, 'jails', useSearch({ from: '/app/jails' }).tab);
+  const [remembered, remember] = usePersisted('bvr.jails.tab', JAIL_TABS, 'jails');
+  const [tab, open] = useTab('/jails', JAIL_TABS, remembered);
+  const setTab = (next: typeof tab) => {
+    remember(next);
+    open(next);
+  };
   const [banning, setBanning] = useState(false);
   // Same query as the dashboard: hourly bans per jail over the last 24 hours, from the local history
   const day = useQuery({
@@ -536,115 +600,104 @@ function HostJails({ hostId, canWrite: roleCanWrite }: { hostId: number; canWrit
     colorOf: () => '',
   });
   // The jails and bans tabs show how many they hold
-  const tabLabel = (v: (typeof JAIL_TABS)[number]) => {
-    const name = t(`jails.tabs.${v}`);
-    if (v === 'attempts') return name;
-    const count = v === 'jails' ? list.length : bans.data?.bans.length;
-    return `${name} (${count ?? '…'})`;
-  };
+  const counts = { jails: jails.data && list.length, bans: bans.data?.bans.length, attempts: undefined };
+  const cards = tab === 'jails' && list.length > 0 && view === 'cards';
   const hoursOf = (jail: string) =>
     columns.map((c) => ({ key: c.key, label: c.label, bans: c.parts.find((p) => p.name === jail)?.value ?? 0 }));
 
   return (
     <>
       <QueryStatus query={jails} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <Segmented
-            label={t('jails.show')}
-            options={JAIL_TABS.map((v) => ({
-              value: v,
-              label: tabLabel(v),
-            }))}
-            value={tab}
-            onChange={setTab}
-          />
-          {tab === 'jails' && list.length > 0 && (
-            <Segmented
-              label={t('jails.view')}
-              options={VIEWS.map((v) => ({ value: v, label: t(`jails.views.${v}`) }))}
-              value={view}
-              onChange={setView}
-            />
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to="/allowlist" className="mr-2 text-sm text-accent hover:underline">
-            {t('nav.allowlist')}
-          </Link>
-          <NewJailButton hostId={hostId} />
-          {canWrite && running.length > 0 && (
-            <Button variant="danger" size="sm" onClick={() => setBanning(true)}>
-              {t('jails.banButton')}
-            </Button>
-          )}
-        </div>
-      </div>
       <SafeBans hostId={hostId} bans={bans.data?.bans ?? []} />
       <Modal open={banning} title={t('jails.banTitle')} onClose={() => setBanning(false)}>
         <BanForm hostId={hostId} jails={running} onDone={() => setBanning(false)} />
       </Modal>
-      {tab === 'jails' && jails.data && list.length === 0 && <p className="text-sm text-muted">{t('jails.empty')}</p>}
-      {tab === 'jails' && list.length > 0 && view === 'cards' && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {list.map((jail) => (
-            <JailCard
-              key={jail.name}
-              hostId={hostId}
-              jail={jail}
-              color={colors(jail.name)}
-              hours={hoursOf(jail.name)}
-              canWrite={canWrite}
-            />
-          ))}
-        </div>
-      )}
-      {tab === 'jails' && list.length > 0 && view === 'table' && (
-        <Table
-          columns={[
-            t('jails.name'),
-            t('jails.banned'),
-            t('jails.totalBanned'),
-            t('jails.failed'),
-            t('jails.bantime'),
-            t('jails.maxretry'),
-            '',
-          ]}
-        >
-          {list.map((jail) => (
-            <JailRowView key={jail.name} hostId={hostId} jail={jail} canWrite={canWrite} />
-          ))}
-        </Table>
-      )}
-      {tab === 'attempts' && <Attempts hostId={hostId} />}
-      {tab === 'bans' && <QueryStatus query={bans} />}
-      {tab === 'bans' &&
-        bans.data &&
-        (bans.data.bans.length === 0 ? (
-          <p className="text-sm text-muted">{t('jails.noBans')}</p>
-        ) : (
+      <TabPanel
+        label={t('jails.show')}
+        tabs={JAIL_TABS.map((id) => ({
+          id,
+          label: t(`jails.tabs.${id}`),
+          badge: counts[id],
+          help: id === 'attempts' ? t('attempts.intro') : undefined,
+        }))}
+        value={tab}
+        onChange={setTab}
+        split={cards}
+        tools={
+          <>
+            {tab === 'jails' && list.length > 0 && (
+              <Segmented
+                label={t('jails.view')}
+                options={VIEWS.map((v) => ({ value: v, label: t(`jails.views.${v}`) }))}
+                value={view}
+                onChange={setView}
+              />
+            )}
+            <Link to={pagePath('/allowlist')} className="mr-2 text-sm text-accent hover:underline">
+              {t('nav.allowlist')}
+            </Link>
+            <NewJailButton hostId={hostId} />
+            {canWrite && running.length > 0 && (
+              <Button variant="danger" size="icon" onClick={() => setBanning(true)}>
+                {t('jails.banButton')}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {tab === 'jails' && jails.data && list.length === 0 && <PanelEmpty>{t('jails.empty')}</PanelEmpty>}
+        {cards && (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {list.map((jail) => (
+              <JailCard
+                key={jail.name}
+                hostId={hostId}
+                jail={jail}
+                color={colors(jail.name)}
+                hours={hoursOf(jail.name)}
+                canWrite={canWrite}
+              />
+            ))}
+          </div>
+        )}
+        {tab === 'jails' && list.length > 0 && view === 'table' && (
           <Table
+            flush
             columns={[
-              t('jails.ip'),
-              t('geoip.origin'),
-              t('jails.jail'),
-              t('jails.bannedAt'),
-              t('jails.expires'),
-              t('jails.failures'),
+              t('jails.name'),
+              t('jails.banned'),
+              t('jails.totalBanned'),
+              t('jails.failed'),
+              t('jails.bantime'),
+              t('jails.maxretry'),
               '',
             ]}
           >
-            {bans.data.bans.map((ban) => (
-              <BanRowView
-                key={`${ban.jail}-${ban.ip}`}
-                hostId={hostId}
-                ban={ban}
-                // fail2ban only unbans from a running jail
-                canWrite={canWrite && running.some((j) => j.name === ban.jail)}
-              />
+            {list.map((jail) => (
+              <JailRowView key={jail.name} hostId={hostId} jail={jail} canWrite={canWrite} />
             ))}
           </Table>
-        ))}
+        )}
+        {tab === 'attempts' && <Attempts hostId={hostId} />}
+        {tab === 'bans' && !bans.data && (
+          <div className="p-4">
+            <QueryStatus query={bans} />
+          </div>
+        )}
+        {tab === 'bans' &&
+          bans.data &&
+          (bans.data.bans.length === 0 ? (
+            <PanelEmpty>{t('jails.noBans')}</PanelEmpty>
+          ) : (
+            <BansTable
+              flush
+              hostId={hostId}
+              bans={bans.data.bans}
+              // fail2ban only unbans from a running jail
+              canUnban={(ban) => canWrite && running.some((j) => j.name === ban.jail)}
+            />
+          ))}
+      </TabPanel>
     </>
   );
 }
@@ -654,10 +707,8 @@ export function JailsPage() {
   const canWrite = useCanChangeFail2ban();
 
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="jails">{t('jails.title')}</PageTitle>
-      <Intro lead>{t('jails.intro')}</Intro>
-      <HostSwitch>{(hostId) => <HostJails key={hostId} hostId={hostId} canWrite={canWrite} />}</HostSwitch>
-    </div>
+    <HostPage icon="jails" title={t('jails.title')} intro={t('jails.intro')}>
+      {(hostId) => <HostJails key={hostId} hostId={hostId} canWrite={canWrite} />}
+    </HostPage>
   );
 }

@@ -22,7 +22,7 @@ Every setting (ports, paths, switches) is listed in [Installation, Settings](ins
 The embedded fail2ban only starts inside a container (`/.dockerenv`) with `EMBEDDED_ALLOWED=true`, and never next to a host fail2ban. Never run fail2ban on the development machine itself: use the dev container, which has its own network namespace (`NET_ADMIN` and `NET_RAW`, no host network), so its bans and firewall rules stay inside it.
 
 ```bash
-npm run dev:demo                # real server and pages, made-up machines: no fail2ban needed, login from TEST_LOGIN_* in .env
+npm run dev:demo                # test server with data on every page, one machine per kind of agent, login from TEST_LOGIN_* in .env
 npm run dev:embedded -- start   # BanviewR from this checkout, embedded mode allowed, on 127.0.0.1:3027
 npm run dev:embedded -- logs
 npm run dev:embedded -- stop    # removes the container, data-dev/ is kept

@@ -171,8 +171,8 @@ export function NewJailButton({ hostId }: Readonly<{ hostId: number }>) {
   if (!isAdmin) return null;
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        + {t('newJail.button')}
+      <Button size="icon" onClick={() => setOpen(true)}>
+        {`+ ${t('newJail.button')}`}
       </Button>
       <Modal open={open} title={t('newJail.title')} onClose={() => setOpen(false)}>
         <NewJailForm hostId={hostId} onDone={() => setOpen(false)} />

@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AllowChange, AllowChangeResult, AllowCompare } from '../../shared/allowlist.ts';
 import { type AllowEntry, hostChanges } from '../allowGroups.ts';
 import { ApiError, api } from '../api.ts';
+import { NoteInputs, noteFields, useRefreshNotes } from '../components/IpNote.tsx';
 import { Button, CheckboxField, ErrorText, Notice, TextField } from '../components/ui.tsx';
 import { configAccess } from '../configAccess.ts';
 import { errorText } from '../errors.ts';
@@ -19,13 +20,14 @@ export function AllowlistForm({
   onDone,
 }: Readonly<{ draft: AllowDraft; hosts: AllowCompare['hosts']; onDone: () => void }>) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshNotes();
   const rows = useQuery(hostsQuery).data?.hosts;
   const { known } = draft;
   const on = known?.on ?? [];
   const [entry, setEntry] = useState(draft.entry);
   const [name, setName] = useState(known?.name ?? '');
   const [mine, setMine] = useState(draft.mine ?? known?.mine ?? false);
+  const [note, setNote] = useState(() => noteFields(known));
   const [ticked, setTicked] = useState(() => new Set([...on.map((o) => o.hostId), ...draft.hostIds]));
   const [touched, setTouched] = useState(() => new Set(draft.hostIds));
   const changes = hostChanges(on, ticked, touched);
@@ -42,7 +44,7 @@ export function AllowlistForm({
       }
       onDone();
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['all', 'ignoreip'] }),
+    onSettled: refresh,
   });
 
   const refused = save.error instanceof ApiError && save.error.code === 'VALIDATION';
@@ -58,7 +60,7 @@ export function AllowlistForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate({ entry: entry.trim(), name: name.trim(), mine, ...changes });
+        save.mutate({ entry: entry.trim(), name: name.trim(), mine, note, ...changes });
       }}
     >
       <ErrorText>{save.error && (refused ? t('allowlist.form.refused') : errorText(t, save.error))}</ErrorText>
@@ -81,6 +83,7 @@ export function AllowlistForm({
         maxLength={60}
         autoComplete="off"
       />
+      <NoteInputs value={note} onChange={setNote} />
       {(!known || known.info.kind === 'public') && (
         <div className="mb-4">
           <CheckboxField label={t('allowlist.form.mine')} checked={mine} onChange={(e) => setMine(e.target.checked)} />

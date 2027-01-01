@@ -33,7 +33,10 @@ export const logRoutes: FastifyPluginCallbackZod = (app, _opts, done) => {
   app.get(
     '/hosts/:hostId/attempts',
     { config: LOG_READ, schema: { params: hostParams, response: { 200: okResponse(attemptsResult.shape) } } },
-    async (req) => ok(await readAttempts(connector(req.params.hostId))),
+    async (req) => {
+      const result = await readAttempts(connector(req.params.hostId));
+      return ok({ ...result, geo: geoOfLines(app.geo.locate, result.attempts) });
+    },
   );
   app.get(
     '/hosts/:hostId/loglevel',

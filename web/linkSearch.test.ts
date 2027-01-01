@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { jailTarget } from './hosts.ts';
-import { addressesSearch, allowSearch, blockSearch, jailsSearch, statsSearch } from './linkSearch.ts';
+import { addressesSearch, tabRedirect } from './linkSearch.ts';
 
 describe('link search params', () => {
   it('keeps the known values, and drops the rest', () => {
     expect(addressesSearch({ period: 'day', level: 'serious', x: 1 })).toEqual({ period: 'day', level: 'serious' });
     expect(addressesSearch({ period: 'year', level: 3 })).toEqual({});
-    expect(jailsSearch({ tab: 'bans' })).toEqual({ tab: 'bans' });
-    expect(jailsSearch({ tab: 'trends' })).toEqual({});
+  });
+});
+
+describe('the tab at the end of an address', () => {
+  it('stays when the page has it, and goes when it does not', () => {
+    expect(tabRedirect('/allowlist', 'public', undefined)).toBeUndefined();
+    expect(tabRedirect('/allowlist', undefined, undefined)).toBeUndefined();
+    expect(tabRedirect('/jails', 'public', undefined)).toEqual({ tab: undefined });
+  });
+  it('replaces the old ?tab=', () => {
+    expect(tabRedirect('/stats', undefined, 'addresses')).toEqual({ tab: 'addresses' });
     // Its allow list tab is gone: an old link opens the jails
-    expect(jailsSearch({ tab: 'ignore' })).toEqual({});
-    expect(allowSearch({ tab: 'you' })).toEqual({ tab: 'you' });
-    expect(allowSearch({ tab: 'bans' })).toEqual({});
-    expect(blockSearch({ tab: 'lists' })).toEqual({ tab: 'lists' });
-    expect(statsSearch({ tab: 'attackers' })).toEqual({ tab: 'attackers' });
-    expect(statsSearch({ tab: 'addresses', period: 'day', level: 'high', x: 1 })).toEqual({
-      tab: 'addresses',
-      period: 'day',
-      level: 'high',
-    });
+    expect(tabRedirect('/jails', undefined, 'ignore')).toBeUndefined();
+    expect(tabRedirect('/jails', 'bans', 'jails')).toBeUndefined();
   });
 });
 

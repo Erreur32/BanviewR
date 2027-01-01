@@ -6,17 +6,18 @@ import { z } from 'zod';
 import type { LocatedBan, ThreatRow } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useFormatDateTime } from '../auth.ts';
+import { BarInput } from '../components/fields.tsx';
 import { JailsByHost } from '../components/HostTag.tsx';
-import { IpOrigin, useCountryName } from '../components/IpOrigin.tsx';
+import { IpOrigin, PlaceCell, useCountryName } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Card, Segmented, Table, TextField } from '../components/ui.tsx';
+import { Card, factClass, factValueClass, Segmented, Table } from '../components/ui.tsx';
 import { LEVEL_STYLE, SEVERITY_LEVELS, severityOf } from '../dashboard.ts';
 import { hostBase } from '../hosts.ts';
 import type { ADDRESS_LEVELS } from '../linkSearch.ts';
 import { bansKey, IpLink } from './JailsPage.tsx';
 
 const WINDOWS = { day: 24, week: 168, month: 720 } as const;
-type Period = keyof typeof WINDOWS;
+export type Period = keyof typeof WINDOWS;
 type Level = (typeof ADDRESS_LEVELS)[number];
 const SERIOUS = new Set<Level>(['high', 'critical']);
 const inLevel = (level: Level, of: Level) =>
@@ -26,16 +27,39 @@ const MAX_ROWS = 100;
 const REFRESH_MS = 60_000;
 const isIp = (value: string) => z.union([z.ipv4(), z.ipv6()]).safeParse(value).success;
 
+// In the bar of the tabs, next to the other tools of the page
+export function AddressFilters({
+  period,
+  onPeriod,
+  search,
+  onSearch,
+}: Readonly<{ period: Period; onPeriod: (period: Period) => void; search: string; onSearch: (text: string) => void }>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <BarInput label={t('addresses.searchHint')} value={search} onChange={onSearch} className="w-72" />
+      <Segmented
+        label={t('addresses.window')}
+        options={(Object.keys(WINDOWS) as Period[]).map((value) => ({ value, label: t(`addresses.windows.${value}`) }))}
+        value={period}
+        onChange={onPeriod}
+      />
+    </>
+  );
+}
+
 // Tab of the statistics: the addresses that come back
-export function HostAddresses({ hostId }: { hostId: number }) {
+export function HostAddresses({
+  hostId,
+  period,
+  search,
+}: Readonly<{ hostId: number; period: Period; search: string }>) {
   const { t } = useTranslation();
   const formatDate = useFormatDateTime();
   const countryName = useCountryName();
   // What a figure of the dashboard was about
-  const asked = useSearch({ from: '/app/stats' });
-  const [period, setPeriod] = useState<Period>(asked.period ?? 'week');
+  const asked = useSearch({ from: '/app/stats/{-$tab}' });
   const [level, setLevel] = useState<Level>(asked.level ?? 'all');
-  const [search, setSearch] = useState('');
   const threats = useQuery({
     queryKey: ['hosts', hostId, 'threats', WINDOWS[period]],
     queryFn: () => api.get<{ threats: ThreatRow[] }>(`${hostBase(hostId)}/threats?hours=${WINDOWS[period]}`),
@@ -64,25 +88,6 @@ export function HostAddresses({ hostId }: { hostId: number }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-end gap-4">
-        <Segmented
-          label={t('addresses.window')}
-          options={(Object.keys(WINDOWS) as Period[]).map((value) => ({
-            value,
-            label: t(`addresses.windows.${value}`),
-          }))}
-          value={period}
-          onChange={setPeriod}
-        />
-        <div className="w-full max-w-sm [&>div]:mb-0">
-          <TextField
-            label={t('addresses.search')}
-            placeholder={t('addresses.searchHint')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-      </div>
       {isIp(typed) && (
         <p className="text-sm">
           <Link
@@ -101,10 +106,10 @@ export function HostAddresses({ hostId }: { hostId: number }) {
           type="button"
           aria-pressed={level === 'all'}
           onClick={() => setLevel('all')}
-          className={`rounded-md border px-3 py-2 text-left ${level === 'all' ? 'border-text' : 'border-border'} bg-bg1`}
+          className={`${factClass} border ${level === 'all' ? 'border-text' : 'border-border'} bg-bg1`}
         >
           <span className="block text-xs text-muted">{t('addresses.all')}</span>
-          <span className="text-xl font-bold tabular-nums">{rows.length}</span>
+          <span className={factValueClass}>{rows.length}</span>
         </button>
         {SEVERITY_LEVELS.filter((l) => l !== 'info').map((l) => (
           <button
@@ -112,11 +117,11 @@ export function HostAddresses({ hostId }: { hostId: number }) {
             type="button"
             aria-pressed={picked(l)}
             onClick={() => setLevel(level === l ? 'all' : l)}
-            className={`rounded-md px-3 py-2 text-left outline-offset-2 ${LEVEL_STYLE[l]} ${picked(l) ? 'outline outline-2 outline-text' : ''}`}
+            className={`${factClass} outline-offset-2 ${LEVEL_STYLE[l]} ${picked(l) ? 'outline outline-2 outline-text' : ''}`}
           >
             <span className="block text-xs font-bold uppercase tracking-wider">{t(`dashboard.levels.${l}`)}</span>
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-xl font-bold tabular-nums">{counts[l]}</span>
+              <span className={factValueClass}>{counts[l]}</span>
               <span className="text-[11px] opacity-85">{t(`dashboard.levelRules.${l}`)}</span>
             </span>
           </button>
@@ -133,6 +138,7 @@ export function HostAddresses({ hostId }: { hostId: number }) {
             columns={[
               t('addresses.level'),
               t('jails.ip'),
+              t('geoip.place'),
               t('geoip.origin'),
               t('jails.banned'),
               t('addresses.jails'),
@@ -153,6 +159,7 @@ export function HostAddresses({ hostId }: { hostId: number }) {
                   <td className="font-mono text-xs">
                     <IpLink hostId={hostId} ip={row.ip} />
                   </td>
+                  <PlaceCell ip={row.ip} code={row.geo?.country} />
                   <td>
                     <IpOrigin geo={row.geo} />
                   </td>

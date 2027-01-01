@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { useFormatDateTime } from '../auth.ts';
 import { BarAxis, BarList, Donut, Legend, Spark, StackedBars, Swatch, sum } from '../components/charts.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
-import { IpOrigin } from '../components/IpOrigin.tsx';
+import { IpOrigin, PlaceCell } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
 import { Trend } from '../components/Trend.tsx';
-import { Notice } from '../components/ui.tsx';
+import { Fact, Notice } from '../components/ui.tsx';
 import { ALL_HOSTS } from '../hosts.ts';
 import { bansByInstance } from '../stats.ts';
 import { axisOf, type HostData, Panel, SeverityBand, useCharts, useHostData } from './DashboardPage.tsx';
@@ -19,8 +19,14 @@ function LiveGrid({ hostId, data }: Readonly<{ hostId: number; data: HostData }>
   const { hours, jailParts } = useCharts(data);
   const stats = data.stats;
   const n = (value: number | undefined) => (value === undefined ? '-' : value.toLocaleString(i18n.language));
+  const perHour = hours.map((c) => ({ key: c.key, value: sum(c.parts.map((p) => p.value)) }));
   const kpis = [
-    { label: t('dashboard.kpi.bans'), value: n(stats?.totalBans), extra: <Trend change={data.change} /> },
+    {
+      label: t('dashboard.kpi.bans'),
+      value: n(stats?.totalBans),
+      extra: <Trend change={data.change} />,
+      chart: <Spark values={perHour} />,
+    },
     { label: t('dashboard.kpi.ips'), value: n(stats?.uniqueIps) },
     { label: t('dashboard.kpi.active'), value: n(data.active?.length) },
     { label: t('dashboard.kpi.recidivists'), value: n(stats && data.threats.length) },
@@ -31,16 +37,9 @@ function LiveGrid({ hostId, data }: Readonly<{ hostId: number; data: HostData }>
 
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 lg:col-span-12 lg:grid-cols-6">
-        {kpis.map((kpi, i) => (
-          <div key={kpi.label} className="flex flex-col gap-1.5 bg-bg1 px-4 py-3">
-            <span className="text-xs uppercase tracking-wider text-muted">{kpi.label}</span>
-            <span className="flex items-baseline gap-2">
-              <span className="text-2xl font-semibold tabular-nums">{kpi.value}</span>
-              {kpi.extra}
-            </span>
-            {i === 0 && <Spark values={hours.map((c) => ({ key: c.key, value: sum(c.parts.map((p) => p.value)) }))} />}
-          </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:col-span-12 lg:grid-cols-6">
+        {kpis.map((kpi) => (
+          <Fact key={kpi.label} {...kpi} />
         ))}
       </div>
 
@@ -113,6 +112,7 @@ function LiveGrid({ hostId, data }: Readonly<{ hostId: number; data: HostData }>
                       <JailWithHost name={ban.jail} />
                     </span>
                   </td>
+                  <PlaceCell ip={ban.ip} code={ban.geo?.country} className="py-1.5 pr-3" />
                   <td className="py-1.5 pr-3">
                     <IpOrigin geo={ban.geo} safe={ban.safe} />
                   </td>

@@ -8,17 +8,7 @@ import { Avatar } from '../../components/Avatar.tsx';
 import { ChoiceTiles, Picker } from '../../components/fields.tsx';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
 import { SettingFields, SettingsCard } from '../../components/settings.tsx';
-import {
-  Badge,
-  Button,
-  ConfirmButton,
-  ErrorText,
-  Intro,
-  Modal,
-  PageTitle,
-  Table,
-  TextField,
-} from '../../components/ui.tsx';
+import { Badge, Button, ConfirmButton, ErrorText, Modal, Page, Table, TextField } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 
@@ -293,12 +283,12 @@ export function UsersPage() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <div className="page space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle icon="users">{t('users.title')}</PageTitle>
-        <Button onClick={() => setCreating(true)}>{t('users.addButton')}</Button>
-      </div>
-      <Intro lead>{t('users.intro')}</Intro>
+    <Page
+      icon="users"
+      title={t('users.title')}
+      intro={t('users.intro')}
+      actions={<Button onClick={() => setCreating(true)}>{t('users.addButton')}</Button>}
+    >
       <QueryStatus query={users} />
       {users.data && (
         <Table columns={[t('auth.username'), t('users.role'), t('users.createdAt'), t('users.lastLogin'), '']}>
@@ -310,6 +300,6 @@ export function UsersPage() {
       <Modal open={creating} title={t('users.createTitle')} size="lg" onClose={() => setCreating(false)}>
         {creating && <CreateUserForm onDone={() => setCreating(false)} />}
       </Modal>
-    </div>
+    </Page>
   );
 }

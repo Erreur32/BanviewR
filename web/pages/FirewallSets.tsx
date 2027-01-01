@@ -11,7 +11,17 @@ import {
 } from '../../shared/firewallSets.ts';
 import { api } from '../api.ts';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Badge, Button, ConfirmButton, Intro, Modal, Notice, Table, TextField } from '../components/ui.tsx';
+import {
+  Badge,
+  Button,
+  ConfirmButton,
+  EmptyState,
+  Modal,
+  Notice,
+  PanelEmpty,
+  Table,
+  TextField,
+} from '../components/ui.tsx';
 import { errorText } from '../errors.ts';
 import { useSettled } from '../settled.ts';
 import { notify } from '../stores/notificationStore.ts';
@@ -66,9 +76,7 @@ export function SetEntries({ hostId, ids }: Readonly<{ hostId: number; ids: stri
               : t('firewallSets.total', { total: n(data.total) })}
           </p>
           {data.entries.length === 0 ? (
-            <p className="rounded-md border border-border border-dashed p-4 text-center text-muted">
-              {t('firewallSets.noMatch')}
-            </p>
+            <EmptyState>{t('firewallSets.noMatch')}</EmptyState>
           ) : (
             <ul className="grid max-h-[50vh] grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-0.5 overflow-y-auto rounded-md border border-border bg-bg0 p-3 font-mono text-xs">
               {data.entries.map((entry) => (
@@ -169,12 +177,17 @@ function CopyButton({ hostId, set }: Readonly<{ hostId: number; set: FirewallSet
 // Every set of the machine, whoever made it, with what blocks through it
 export function FirewallSets({
   hostId,
+  filter,
   listName,
   canCopy,
-}: Readonly<{ hostId: number; listName: (blocklistId: number | null) => string | null; canCopy: boolean }>) {
+}: Readonly<{
+  hostId: number;
+  filter: string;
+  listName: (blocklistId: number | null) => string | null;
+  canCopy: boolean;
+}>) {
   const { t, i18n } = useTranslation();
   const sets = useQuery(firewallSetsQuery(hostId));
-  const [filter, setFilter] = useState('');
   const [open, setOpen] = useState<FirewallSet | null>(null);
   const data = sets.data;
   const needle = filter.trim().toLowerCase();
@@ -201,29 +214,17 @@ export function FirewallSets({
   ];
 
   return (
-    <div className="space-y-3">
-      <Intro>{t('firewallSets.intro')}</Intro>
-      <QueryStatus query={sets} />
-      {data && !data.readable.ipset && <Notice>{t('firewallSets.noIpset')}</Notice>}
-      {unreadable.length > 0 && !blind && (
-        <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="w-full max-w-xs">
-          {!empty && (
-            <TextField label={t('firewallSets.filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />
-          )}
-        </div>
-        <Button variant="secondary" disabled={sets.isFetching} onClick={() => void sets.refetch()}>
-          {sets.isFetching ? t('common.loading') : t('common.refresh')}
-        </Button>
+    <>
+      <div className="space-y-3 border-border border-b px-4 py-3 empty:hidden">
+        <QueryStatus query={sets} />
+        {data && !data.readable.ipset && <Notice>{t('firewallSets.noIpset')}</Notice>}
+        {unreadable.length > 0 && !blind && (
+          <Notice>{t('firewallSets.toolsUnreadable', { tools: unreadable.join(', ') })}</Notice>
+        )}
       </div>
-      {data && shown.length === 0 ? (
-        <p className="rounded-lg border border-border border-dashed p-6 text-center text-sm text-muted">
-          {t(nothing())}
-        </p>
-      ) : (
-        <Table columns={columns}>
+      {data && shown.length === 0 && <PanelEmpty>{t(nothing())}</PanelEmpty>}
+      {shown.length > 0 && (
+        <Table columns={columns} flush>
           {shown.map((s) => (
             <tr key={s.id}>
               <td>
@@ -258,6 +259,6 @@ export function FirewallSets({
       <Modal open={open !== null} title={open?.name ?? ''} size="lg" onClose={() => setOpen(null)}>
         {open && <SetEntries hostId={hostId} ids={[open.id]} />}
       </Modal>
-    </div>
+    </>
   );
 }

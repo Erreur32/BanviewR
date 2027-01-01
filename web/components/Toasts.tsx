@@ -37,7 +37,7 @@ function ToastItem({ toast }: { toast: Toast }) {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="toast-in pointer-events-auto relative overflow-hidden rounded-lg border border-border bg-bg1 shadow-xl shadow-black/40"
+      className="toast-in pointer-events-auto relative overflow-hidden rounded-md border border-border bg-bg1 shadow-xl shadow-black/40"
     >
       <span className={`absolute inset-y-0 left-0 w-1 ${look.bar}`} />
       <div className="flex items-start gap-3 py-3 pr-3 pl-4">

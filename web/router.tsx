@@ -5,7 +5,7 @@ import { authStatusQuery } from './auth.ts';
 import { checkSearch } from './checkSearch.ts';
 import { Toasts } from './components/Toasts.tsx';
 import i18n from './i18n.ts';
-import { addressesSearch, allowSearch, blockSearch, jailsSearch, statsSearch } from './linkSearch.ts';
+import { addressesSearch, type TabPath, tabRedirect } from './linkSearch.ts';
 import { AllowlistPage } from './pages/AllowlistPage.tsx';
 import { AppLayout } from './pages/AppLayout.tsx';
 import { ApprovalsPage } from './pages/ApprovalsPage.tsx';
@@ -115,23 +115,34 @@ const changePasswordRoute = createRoute({
   component: ChangePasswordPage,
 });
 
+// Sends an unknown tab to the page itself, and ?tab= to the tab's own address
+const checkTab =
+  (page: TabPath) =>
+  ({ params, location }: { params: { tab?: string }; location: { search: object } }) => {
+    const { tab: oldTab, ...search } = location.search as Record<string, unknown>;
+    const moved = tabRedirect(page, params.tab, oldTab);
+    if (moved) throw redirect({ to: `${page}/{-$tab}`, params: moved, search, replace: true });
+  };
+
 const dashboardRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: DashboardPage });
 const instancesRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/instances',
+  path: '/instances/{-$tab}',
+  beforeLoad: checkTab('/instances'),
   validateSearch: checkSearch,
   component: InstancesPage,
 });
 const jailsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/jails',
-  validateSearch: jailsSearch,
+  path: '/jails/{-$tab}',
+  beforeLoad: checkTab('/jails'),
   component: JailsPage,
 });
 const statsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/stats',
-  validateSearch: statsSearch,
+  path: '/stats/{-$tab}',
+  beforeLoad: checkTab('/stats'),
+  validateSearch: addressesSearch,
   component: StatsPage,
 });
 // Now a tab of the statistics: old links and bookmarks still work
@@ -140,7 +151,7 @@ const addressesRoute = createRoute({
   path: '/addresses',
   validateSearch: addressesSearch,
   beforeLoad: ({ search }) => {
-    throw redirect({ to: '/stats', search: { ...search, tab: 'addresses' }, replace: true });
+    throw redirect({ to: '/stats/{-$tab}', params: { tab: 'addresses' }, search, replace: true });
   },
 });
 const liveRoute = createRoute({ getParentRoute: () => appRoute, path: '/live', component: LivePage });
@@ -148,8 +159,8 @@ const logRoute = createRoute({ getParentRoute: () => appRoute, path: '/log', com
 const firewallRoute = createRoute({ getParentRoute: () => appRoute, path: '/firewall', component: FirewallPage });
 const blocklistsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/blocklists',
-  validateSearch: blockSearch,
+  path: '/blocklists/{-$tab}',
+  beforeLoad: checkTab('/blocklists'),
   component: BlocklistsPage,
 });
 const configRoute = createRoute({ getParentRoute: () => appRoute, path: '/config', component: ConfigPage });
@@ -164,11 +175,16 @@ const oldLibraryRoute = createRoute({
 });
 const allowlistRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: '/allowlist',
-  validateSearch: allowSearch,
+  path: '/allowlist/{-$tab}',
+  beforeLoad: checkTab('/allowlist'),
   component: AllowlistPage,
 });
-const helpRoute = createRoute({ getParentRoute: () => appRoute, path: '/help', component: HelpPage });
+const helpRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/help/{-$tab}',
+  beforeLoad: checkTab('/help'),
+  component: HelpPage,
+});
 const approvalsRoute = createRoute({ getParentRoute: () => appRoute, path: '/approvals', component: ApprovalsPage });
 const ipRoute = createRoute({ getParentRoute: () => appRoute, path: '/hosts/$hostId/ips/$ip', component: IpPage });
 const jailRoute = createRoute({

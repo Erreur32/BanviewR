@@ -1,42 +1,44 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CodeBlock } from '../components/CodeBlock.tsx';
-import { Badge, Intro, PageTitle, Tabs, TextField } from '../components/ui.tsx';
-import { fillCommand, HELP_GROUPS, type HelpGroup } from '../helpCommands.ts';
-
-const GROUPS = Object.keys(HELP_GROUPS) as HelpGroup[];
+import { BarInput } from '../components/fields.tsx';
+import { Badge, Page, TabPanel } from '../components/ui.tsx';
+import { fillCommand, HELP_GROUPS } from '../helpCommands.ts';
+import { HELP_TABS } from '../linkSearch.ts';
+import { useTab } from '../tabs.ts';
 
 // Commands to copy and run on the machine itself: BanviewR never runs them
 export function HelpPage() {
   const { t } = useTranslation();
-  const [group, setGroup] = useState<HelpGroup>('fail2ban');
+  const [group, setGroup] = useTab('/help', HELP_TABS, 'fail2ban');
   const [jail, setJail] = useState('');
   const [ip, setIp] = useState('');
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="help">{t('nav.commands')}</PageTitle>
-      <Intro lead>{t('help.intro')}</Intro>
-      <div className="flex flex-wrap gap-x-4">
-        <TextField label={t('help.jail')} value={jail} placeholder="sshd" onChange={(e) => setJail(e.target.value)} />
-        <TextField label={t('help.ip')} value={ip} placeholder="203.0.113.7" onChange={(e) => setIp(e.target.value)} />
-      </div>
-      <Tabs
+    <Page icon="help" title={t('nav.commands')} intro={t('help.intro')}>
+      <TabPanel
         label={t('nav.commands')}
-        tabs={GROUPS.map((id) => ({ id, label: t(`help.groups.${id}`) }))}
+        tabs={HELP_TABS.map((id) => ({ id, label: t(`help.groups.${id}`) }))}
         value={group}
         onChange={setGroup}
-      />
-      <ul className="space-y-4">
-        {HELP_GROUPS[group].map((command) => (
-          <li key={command.id} className="space-y-1.5">
-            <p className="flex flex-wrap items-center gap-2 text-sm">
-              {t(`help.cmd.${command.id}`)}
-              {'changes' in command && <Badge tone="warn">{t('help.changes')}</Badge>}
-            </p>
-            <CodeBlock label="shell" code={fillCommand(command.code, jail.trim(), ip.trim())} />
-          </li>
-        ))}
-      </ul>
-    </div>
+        tools={
+          <>
+            <BarInput type="text" label={`${t('help.jail')} (sshd)`} value={jail} onChange={setJail} />
+            <BarInput type="text" label={`${t('help.ip')} (203.0.113.7)`} value={ip} onChange={setIp} />
+          </>
+        }
+      >
+        <ul className="space-y-4 p-5">
+          {HELP_GROUPS[group].map((command) => (
+            <li key={command.id} className="space-y-1.5">
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                {t(`help.cmd.${command.id}`)}
+                {'changes' in command && <Badge tone="warn">{t('help.changes')}</Badge>}
+              </p>
+              <CodeBlock label="shell" code={fillCommand(command.code, jail.trim(), ip.trim())} />
+            </li>
+          ))}
+        </ul>
+      </TabPanel>
+    </Page>
   );
 }

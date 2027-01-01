@@ -137,7 +137,7 @@ export function SourcesField({
         />
       )}
       {shown && (
-        <div className="max-h-[55vh] space-y-5 overflow-y-auto rounded-xl border border-border bg-bg1 p-5">
+        <div className="max-h-[55vh] space-y-5 overflow-y-auto rounded-md border border-border bg-bg1 p-5">
           {shown.error && <p className="text-xs text-danger">{errorText(t, shown.error)}</p>}
           {KIND_ORDER.filter((kind) => shown.byKind[kind].length > 0).map((kind) => (
             <JailGroup

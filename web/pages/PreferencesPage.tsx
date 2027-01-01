@@ -21,7 +21,7 @@ import {
   Intro,
   Modal,
   Notice,
-  PageTitle,
+  Page,
   Segmented,
   Table,
 } from '../components/ui.tsx';
@@ -186,7 +186,7 @@ function ProfileCard() {
   const busy = upload.isPending || remove.isPending;
   const error = upload.error ?? remove.error;
   return (
-    <section className="rounded-xl border border-border bg-bg1 p-6">
+    <section className="rounded-md border border-border bg-bg1 p-6">
       <div className="flex flex-wrap items-center gap-5">
         <Avatar user={user} size={88} />
         <div className="min-w-0 flex-1 space-y-1">
@@ -354,8 +354,7 @@ function SessionsCard() {
   const error = list.error ?? revoke.error ?? revokeOthers.error;
 
   return (
-    <Card title={t('prefs.sessionsTitle')}>
-      <Intro className="mb-4">{t('prefs.sessionsIntro')}</Intro>
+    <Card title={t('prefs.sessionsTitle')} help={t('prefs.sessionsIntro')}>
       <ErrorText>{error && errorText(t, error)}</ErrorText>
       <Table columns={[t('prefs.sessionDevice'), t('prefs.sessionSince'), '']}>
         {sessions.map((session) => (
@@ -409,8 +408,7 @@ function Section({ title, children }: Readonly<{ title: string; children: ReactN
 export function PreferencesPage() {
   const { t } = useTranslation();
   return (
-    <div className="page space-y-4">
-      <PageTitle icon="preferences">{t('prefs.title')}</PageTitle>
+    <Page icon="preferences" title={t('prefs.title')}>
       <ProfileCard />
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Section title={t('prefs.display')}>
@@ -424,6 +422,6 @@ export function PreferencesPage() {
         </Section>
       </div>
       <SessionsCard />
-    </div>
+    </Page>
   );
 }

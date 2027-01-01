@@ -11,7 +11,7 @@ import {
 import { api } from '../../api.ts';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
 import { SettingFields, SettingsCard, SwitchRow } from '../../components/settings.tsx';
-import { Button, ErrorText, Intro, Modal, Notice, PageTitle, TextField } from '../../components/ui.tsx';
+import { Button, ErrorText, Modal, Notice, Page, TextField } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 import { type MqttBroker, MqttBrokerFields, MqttOptionsFields, MqttTlsRow, NEW_BROKER } from './MqttFields.tsx';
@@ -178,12 +178,12 @@ export function NotificationsPage() {
   const [secret, setSecret] = useState<string | null>(null);
 
   return (
-    <div className="page space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle icon="notifications">{t('notifications.title')}</PageTitle>
-        <Button onClick={() => setCreating(true)}>{t('notifications.addButton')}</Button>
-      </div>
-      <Intro lead>{t('notifications.intro')}</Intro>
+    <Page
+      icon="notifications"
+      title={t('notifications.title')}
+      intro={t('notifications.intro')}
+      actions={<Button onClick={() => setCreating(true)}>{t('notifications.addButton')}</Button>}
+    >
       <Notice tone="accent" dismiss="notifications.privacy">
         {t('notifications.privacy')}
       </Notice>
@@ -204,6 +204,6 @@ export function NotificationsPage() {
       <Modal open={secret !== null} title={t('notifications.signing.title')} onClose={() => setSecret(null)}>
         {secret && <SecretView secret={secret} onDone={() => setSecret(null)} />}
       </Modal>
-    </div>
+    </Page>
   );
 }

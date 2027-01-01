@@ -4,7 +4,7 @@ import type { UpdateStatus } from '../../../shared/updates.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
 import { QueryStatus } from '../../components/QueryStatus.tsx';
-import { Badge, Button, Card, CheckboxField, PageTitle } from '../../components/ui.tsx';
+import { Badge, Button, Card, CheckboxField, Page } from '../../components/ui.tsx';
 import { errorText } from '../../errors.ts';
 import { notify } from '../../stores/notificationStore.ts';
 import { updatesQuery } from '../../updates.ts';
@@ -31,8 +31,7 @@ export function UpdatesPage() {
   const s = status.data;
 
   return (
-    <div className="max-w-6xl space-y-4">
-      <PageTitle icon="download">{t('updates.title')}</PageTitle>
+    <Page icon="download" title={t('updates.title')}>
       <QueryStatus query={status} />
       {s && (
         <Card title={t('updates.cardTitle')}>
@@ -67,6 +66,6 @@ export function UpdatesPage() {
           <p className="mt-4 text-xs text-muted">{t('updates.how')}</p>
         </Card>
       )}
-    </div>
+    </Page>
   );
 }
