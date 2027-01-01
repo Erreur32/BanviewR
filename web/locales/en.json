@@ -129,7 +129,6 @@
       "recidivists": "repeat offenders",
       "jails": "jails running",
       "alerts": "Latest alerts",
-      "noAlerts": "No address came back in the last 24 h.",
       "alertWhat_one": "{{count}} ban:",
       "alertWhat_other": "{{count}} bans:",
       "health": "Health",
@@ -1599,10 +1598,6 @@
     "created": "Jail {{name}} created and started."
   },
   "configAccess": {
-    "full": {
-      "edit": "Full access: changes apply at once and are kept when fail2ban reloads (BanviewR's own file, jail.d/zz-banviewr.local).",
-      "create": "Full access: BanviewR can write the jail in jail.d and a new filter in filter.d, then reload fail2ban."
-    },
     "blocked": {
       "edit": "These settings cannot be changed here:",
       "create": "No new jail on this instance:"
@@ -1842,7 +1837,6 @@
   "domains": {
     "title": "Most attacked domains",
     "hint": "Read locally from the log lines fail2ban keeps with each ban (web jails). Nothing is sent.",
-    "none": "No ban of the period names a site (ssh, mail jails…).",
     "domain": "Domain",
     "bans": "Bans",
     "ips": "Addresses",
@@ -2164,7 +2158,6 @@
   },
   "alerts": {
     "title": "To check",
-    "none": "Nothing to report from the latest checks.",
     "unchecked": "Not checked, no answer: {{names}}.",
     "open": "Open",
     "by": "by",

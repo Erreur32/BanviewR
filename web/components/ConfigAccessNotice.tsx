@@ -17,20 +17,14 @@ export function useConfigAccess(
 }
 
 // Says whether a jail can be changed or created here, and if not fully, what is missing and how to
-// fix it: green when everything is in place, amber otherwise
+// fix it. Nothing when everything is in place
 export function ConfigAccessNotice({
   access,
   purpose,
 }: Readonly<{ access: ConfigAccess; purpose: 'edit' | 'create' }>) {
   const { t } = useTranslation();
   const issues = access.blocked.length > 0 ? access.blocked : access.warnings;
-  if (issues.length === 0) {
-    return (
-      <Notice tone="ok" dismiss={`configAccess.full.${purpose}`}>
-        {t(`configAccess.full.${purpose}`)}
-      </Notice>
-    );
-  }
+  if (issues.length === 0) return null;
   const title = access.blocked.length > 0 ? `configAccess.blocked.${purpose}` : 'configAccess.partial';
   return (
     <Notice>
