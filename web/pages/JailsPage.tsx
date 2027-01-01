@@ -204,7 +204,7 @@ export function BanForm({
       <div className="flex gap-2">
         <Button
           type="submit"
-          variant="danger"
+          variant="dangerStrong"
           disabled={
             pending || !selected || (many === 'many' && (targets.length === 0 || targets.length > BAN_MANY_MAX))
           }

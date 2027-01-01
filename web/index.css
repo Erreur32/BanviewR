@@ -12,6 +12,9 @@
   --color-muted: #8d9bb0;
   --color-ok: #3fb950;
   --color-danger: #f85149;
+  /* Destructive buttons: soft is the text at rest, strong the filled button under white text */
+  --color-danger-soft: #ff7b72;
+  --color-danger-strong: #c93a36;
   --color-accent: #5b9bff;
   --color-accent-strong: #2f6fe0;
   --color-on-accent: #ffffff;

@@ -79,7 +79,11 @@ export function EmptyState({ children }: Readonly<{ children: ReactNode }>) {
 const BUTTON_VARIANTS = {
   primary: 'border-accent-strong bg-accent-strong text-on-accent hover:brightness-110',
   secondary: 'border-border bg-bg2 text-text hover:bg-border',
-  danger: 'border-danger/40 bg-danger/10 text-danger hover:bg-danger/20',
+  // Quiet until hovered: tables hold one per row
+  danger:
+    'border-border bg-bg2 text-danger-soft enabled:hover:border-danger-strong enabled:hover:bg-danger-strong enabled:hover:text-white',
+  // The click that does it: end of a form, or a ConfirmButton once armed
+  dangerStrong: 'border-danger-strong bg-danger-strong text-white enabled:hover:brightness-90',
   // A switch in its on position: green frame
   on: 'border-ok bg-ok/10 text-ok hover:bg-ok/20',
 };
@@ -99,7 +103,7 @@ export function Button({ className = '', variant = 'primary', size = 'md', ...pr
   return (
     <button
       type="button"
-      className={`rounded-md border font-medium disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]} ${className}`}
+      className={`rounded-md border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]} ${className}`}
       {...props}
     />
   );
@@ -110,6 +114,7 @@ export function ConfirmButton({
   confirmLabel,
   onConfirm,
   children,
+  variant = 'danger',
   ...props
 }: Omit<ButtonProps, 'onClick'> & { confirmLabel: string; onConfirm: () => void }) {
   const [armed, setArmed] = useState(false);
@@ -120,7 +125,7 @@ export function ConfirmButton({
   }, [armed]);
   return (
     <Button
-      variant="danger"
+      variant={armed && variant === 'danger' ? 'dangerStrong' : variant}
       {...props}
       onClick={() => {
         if (!armed) return setArmed(true);
