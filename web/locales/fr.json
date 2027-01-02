@@ -238,6 +238,10 @@
     }
   },
   "tokens": {
+    "allowedIps": "Adresses autorisées",
+    "allowedIpsHint": "Facultatif : le jeton est refusé depuis toute autre adresse. Adresses ou réseaux, séparés par une virgule. Derrière un proxy, régler TRUST_PROXY, sinon c'est l'adresse du proxy qui compte.",
+    "allowedIpsBad": "« {{entry}} » n'est pas une adresse ou un réseau accepté.",
+    "onlyFrom": "Seulement depuis {{ips}}",
     "title": "Jetons d'API",
     "intro": "Pour les <b>scripts</b> et le <b>serveur MCP</b>. Un jeton ne gère ni les utilisateurs ni les autres jetons : ces pages <b>exigent une session</b>.",
     "createTitle": "Nouveau jeton",

@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **API tokens can no longer cut you off:** a ban asked with a token over the REST API is refused for private, local and link-local addresses and for those of signed-in users, as it already was over MCP. A person can still do it from the web interface.
 - **Refused tokens leave a trace:** an unknown, expired or revoked token, or one that tries something outside its rights, is written to the audit log (`token.refused`, `token.denied`), once every 10 minutes for the same cause, never with its secret.
 - **MCP tools that start processes on a machine have their own limit,** per token: a firewall audit could be asked 60 times a minute over MCP against 10 over the REST API.
+- **A token can be bound to addresses:** refused from anywhere else, so a stolen one is useless on another machine. Set when it is created; existing tokens keep working from anywhere.
+- **A token can no longer ban a very wide network:** /16 (IPv4) or /32 (IPv6) at most, in a jail as in the manual blocklist.
+- **A token created over the API without an end date lasts 90 days,** as the form already proposed. `expiresInDays: null` still makes one that never ends.
 
 ### Added
 

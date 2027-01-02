@@ -164,6 +164,8 @@ export const apiTokens = sqliteTable('api_tokens', {
   // For an AI: refused by the whole REST API, so the approvals above cannot be walked around with a
   // plain HTTP call holding the same token
   mcpOnly: integer('mcp_only', { mode: 'boolean' }).notNull().default(false),
+  // Addresses and networks the token is accepted from. NULL = anywhere
+  allowedIps: text('allowed_ips', { mode: 'json' }).$type<string[]>(),
 });
 
 // A change asked through MCP, waiting for a person (approvals page) or decided. reason is the model's

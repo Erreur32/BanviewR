@@ -73,6 +73,7 @@ BanviewR drives your firewall, so it is built to be hard to misuse:
 - no default password, and two-factor sign-in for every account;
 - three roles, and a log of every change;
 - a read-only mode to look before letting it change anything.
+- **API tokens kept on a short leash:** a scope, chosen instances, an end date and the addresses they may call from. Behind a reverse proxy, set [`TRUST_PROXY`](docs/installation.md#behind-a-reverse-proxy-trust_proxy) first, so BanviewR sees the real addresses.
 
 Details in [Security](docs/security.md) and [Privacy](docs/privacy.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

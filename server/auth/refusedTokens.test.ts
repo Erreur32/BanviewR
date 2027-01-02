@@ -9,9 +9,9 @@ let cookie: string;
 afterEach(() => app.close());
 
 const ban = vi.fn(async (_jail: string, _target: string) => {});
-async function start() {
+async function start(parts: Parameters<typeof fakeConnector>[0] = {}) {
   ban.mockClear();
-  app = await buildTestApp({ connect: () => fakeConnector({ ban }) });
+  app = await buildTestApp({ connect: () => fakeConnector({ ban, ...parts }) });
   const res = await app.inject({
     method: 'POST',
     url: '/api/auth/setup',
@@ -53,6 +53,39 @@ describe('tokens refused or used past their rights', () => {
     expect(log).not.toContain(wrong);
   });
 
+  it('accepts a token bound to addresses from there only', async () => {
+    await start();
+    const secret = await newToken({ scopes: ['read'], allowedIps: ['192.0.2.0/28', '2001:db8::7'] });
+    const from = async (remoteAddress: string, headers = {}) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/hosts',
+          remoteAddress,
+          headers: { ...bearer(secret), ...headers },
+        })
+      ).json().result;
+    expect((await from('203.0.113.9')).code).toBe('UNAUTHORIZED');
+    // Claiming another address does not help: only a trusted proxy may say who the client is
+    expect((await from('203.0.113.9', { 'x-forwarded-for': '192.0.2.5' })).code).toBe('UNAUTHORIZED');
+    expect(app.db.select().from(apiTokens).get()?.lastUsedAt).toBeNull();
+    for (const ip of ['192.0.2.5', '::ffff:192.0.2.5', '2001:db8::7']) expect((await from(ip)).ok).toBe(true);
+    expect((await from('192.0.2.16')).code).toBe('UNAUTHORIZED');
+    expect(traces()[0]).toMatchObject({ detail: 'address not allowed', actorName: 'script', ip: '203.0.113.9' });
+  });
+
+  it('ends a token after 90 days unless asked otherwise, and refuses a bad address', async () => {
+    await start();
+    const create = (body: object) =>
+      send('POST', '/api/tokens', { ...TEST_ORIGIN, cookie }, { name: 'x', scopes: ['read'], ...body });
+    const days = (Date.parse((await create({})).token.expiresAt) - Date.now()) / 86400_000;
+    expect(Math.round(days)).toBe(90);
+    expect((await create({ expiresInDays: null })).token.expiresAt).toBeNull();
+    for (const allowedIps of [[], ['everywhere'], ['0.0.0.0/0']]) {
+      expect((await create({ allowedIps })).code).toBe('VALIDATION');
+    }
+  });
+
   it('takes the secret of an agent, on its own public routes, for no API token', async () => {
     await start();
     await send('POST', '/api/agents/enroll', bearer('wrong-code'), {});
@@ -92,5 +125,20 @@ describe('bans by a token', () => {
     // A person still may ban a machine of the LAN
     expect((await send('POST', `${jail}/ban`, { ...TEST_ORIGIN, cookie }, { target: '192.168.1.50' })).ok).toBe(true);
     expect(ban.mock.calls.map((c) => c[1])).toEqual(['203.0.113.7', '192.168.1.50']);
+  });
+
+  it('never cover a whole operator, in a jail or in the manual list', async () => {
+    const addToBlocklist = vi.fn(async () => {});
+    await start({ addToBlocklist, assertBlocklists: () => {} });
+    const headers = bearer(await newToken({ scopes: ['write'] }));
+    const entries = '/api/hosts/1/blocklists/manual/entries';
+    for (const target of ['8.0.0.0/8', '8.8.0.0/15', '::ffff:8.0.0.0/104', '2600::/24']) {
+      expect((await send('POST', '/api/hosts/1/jails/sshd/ban', headers, { target })).code).toBe('FORBIDDEN');
+      expect((await send('POST', entries, headers, { text: target })).refused[0].problem).toBe('tooWide');
+    }
+    expect(ban).not.toHaveBeenCalled();
+    expect(addToBlocklist).not.toHaveBeenCalled();
+    expect((await send('POST', '/api/hosts/1/jails/sshd/ban', headers, { target: '8.8.0.0/16' })).ok).toBe(true);
+    expect((await send('POST', entries, { ...TEST_ORIGIN, cookie }, { text: '8.0.0.0/8' })).added).toBe(1);
   });
 });

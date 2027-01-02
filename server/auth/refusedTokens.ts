@@ -23,11 +23,16 @@ function firstInAWhile(db: Db, key: string) {
   return true;
 }
 
+function refusal({ revokedAt, expiresAt }: { revokedAt: Date | null; expiresAt: Date | null }) {
+  if (revokedAt) return 'revoked';
+  if (expiresAt && expiresAt <= new Date()) return 'expired';
+  return 'address not allowed';
+}
+
 // An Authorization header that gave no principal. The secret itself is never written.
 export function auditUnknownToken(db: Db, ip: string, secret: string) {
   const token = findApiToken(db, secret);
-  const ended = token?.revokedAt ? 'revoked' : 'expired';
-  const why = token ? ended : 'unknown';
+  const why = token ? refusal(token) : 'unknown';
   if (!firstInAWhile(db, `${clientKey(ip)} ${token?.id ?? ''} ${why}`)) return;
   recordAudit(
     db,

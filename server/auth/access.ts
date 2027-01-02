@@ -83,7 +83,7 @@ const bearerOf = (header: string) => (header.startsWith('Bearer ') ? header.slic
 function resolvePrincipal(db: Db, req: FastifyRequest, reply: FastifyReply): Principal | null {
   const header = req.headers.authorization;
   if (header) {
-    const token = resolveApiToken(db, bearerOf(header));
+    const token = resolveApiToken(db, bearerOf(header), req.ip);
     return token && tokenPrincipal(token);
   }
 

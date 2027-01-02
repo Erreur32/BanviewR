@@ -24,10 +24,13 @@ const db = openDb(join(config.dataDir, 'banviewr.db'), {
   confPath: config.f2bConf,
 });
 
+const LOCAL_IP = '127.0.0.1';
+
 function caller(): { principal: Principal; ip: string } {
-  const token = resolveApiToken(db, secret as string);
-  if (!token) throw new AppError('UNAUTHORIZED', 'API token invalid, revoked or expired');
-  return { principal: tokenPrincipal(token), ip: '127.0.0.1' };
+  const token = resolveApiToken(db, secret as string, LOCAL_IP);
+  if (!token)
+    throw new AppError('UNAUTHORIZED', 'API token invalid, revoked, expired or not allowed from this machine');
+  return { principal: tokenPrincipal(token), ip: LOCAL_IP };
 }
 
 try {

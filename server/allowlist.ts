@@ -1,7 +1,7 @@
 import type { AllowAlert, AllowCompare, AllowInfo, AllowYou } from '../shared/allowlist.ts';
 import type { IgnoreOverview } from '../shared/fail2ban.ts';
 import type { Locate } from './geoip.ts';
-import { formatRange, type IpRange, ipRange, MAX_BITS, overlaps } from './ipRange.ts';
+import { formatRange, type IpRange, ipRange, isWide, MAX_BITS, overlaps } from './ipRange.ts';
 import known from './knownRanges.json' with { type: 'json' };
 
 const parse = (list: string[]) => list.map((text) => ipRange(text) as IpRange);
@@ -63,7 +63,7 @@ export function allowInfo(entry: string, locate: Locate): AllowInfo {
   // The owner of its first address: a network's owner is that of its addresses
   const geo = locate(formatRange({ ...range, bits: MAX_BITS[range.version] }));
   const asn = geo?.asn ?? null;
-  const wide = range.bits < (range.version === 4 ? 16 : 32);
+  const wide = isWide(range);
   let provider = asn ? (PROVIDERS[asn] ?? null) : null;
   // Cloudflare's only when it lies inside one of its ranges. A range that merely holds one (0.0.0.0/0,
   // 104.0.0.0/8) allows far more than its proxies, and a very large one starting at an address of
