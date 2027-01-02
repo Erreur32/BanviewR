@@ -6,6 +6,7 @@ import type { Db } from '../db/index.ts';
 import type { apiTokens } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { resolveApiToken } from './apiTokens.ts';
+import { auditDeniedToken, auditUnknownToken } from './refusedTokens.ts';
 import { resolveSession, SESSION_COOKIE, SESSION_TTL_MS } from './sessions.ts';
 
 export type Principal =
@@ -77,10 +78,12 @@ export const tokenPrincipal = (token: typeof apiTokens.$inferSelect): Principal 
   mcpOnly: token.mcpOnly,
 });
 
+const bearerOf = (header: string) => (header.startsWith('Bearer ') ? header.slice(7).trim() : '');
+
 function resolvePrincipal(db: Db, req: FastifyRequest, reply: FastifyReply): Principal | null {
   const header = req.headers.authorization;
   if (header) {
-    const token = header.startsWith('Bearer ') ? resolveApiToken(db, header.slice(7).trim()) : null;
+    const token = resolveApiToken(db, bearerOf(header));
     return token && tokenPrincipal(token);
   }
 
@@ -115,6 +118,32 @@ function assertSameOrigin(req: FastifyRequest) {
   }
 }
 
+// What the route asks of whoever calls it
+function assertAllowed(req: FastifyRequest, principal: Principal) {
+  const { access = 'admin', sessionOnly, recentAuth, passwordPending, mcp } = req.routeOptions.config;
+  if (access === 'public') return;
+  if (sessionOnly && principal.kind !== 'user') throw new AppError('FORBIDDEN', 'Only available to signed-in users');
+  if (principal.kind === 'token' && principal.mcpOnly && !mcp) {
+    throw new AppError('FORBIDDEN', 'This token only works with the MCP endpoint');
+  }
+  if (principal.kind === 'user' && principal.mustChangePassword && !passwordPending) {
+    throw new AppError('PASSWORD_CHANGE_REQUIRED', 'Choose a new password first');
+  }
+  if (!hasScope(principal.scopes, access)) throw new AppError('FORBIDDEN', `Requires the ${access} scope`);
+
+  if (recentAuth) {
+    const at = principal.kind === 'user' ? principal.confirmedAt : null;
+    if (!at || Date.now() - at.getTime() > RECENT_AUTH_MS) {
+      throw new AppError('REAUTH_REQUIRED', 'Type your password again to confirm');
+    }
+  }
+
+  const hostId = (req.params as { hostId?: string }).hostId;
+  if (hostId !== undefined && !canAccessHost(principal, Number(hostId))) {
+    throw new AppError('FORBIDDEN', 'No access to this instance');
+  }
+}
+
 export async function registerAccessControl(app: FastifyInstance) {
   await app.register(cookie);
   app.decorateRequest('principal', null);
@@ -122,14 +151,7 @@ export async function registerAccessControl(app: FastifyInstance) {
   app.addHook('onRequest', async (req, reply) => {
     // Unknown routes go to the not-found handler
     if (!req.routeOptions.url) return;
-    const {
-      access = 'admin',
-      sessionOnly,
-      recentAuth,
-      passwordPending,
-      changesFail2ban,
-      mcp,
-    } = req.routeOptions.config;
+    const { access, changesFail2ban } = req.routeOptions.config;
 
     // Browsers attach cookies on their own: every unsafe request without a Bearer token
     // must come from our origin, including public ones (login CSRF, setup)
@@ -139,26 +161,16 @@ export async function registerAccessControl(app: FastifyInstance) {
     req.principal = principal;
     if (access === 'public') return;
 
-    if (!principal) throw new AppError('UNAUTHORIZED', 'Authentication required');
-    if (sessionOnly && principal.kind !== 'user') throw new AppError('FORBIDDEN', 'Only available to signed-in users');
-    if (principal.kind === 'token' && principal.mcpOnly && !mcp) {
-      throw new AppError('FORBIDDEN', 'This token only works with the MCP endpoint');
+    if (!principal) {
+      // Not on public routes: agents come there with a secret of their own, which is no API token
+      if (req.headers.authorization) auditUnknownToken(app.db, req.ip, bearerOf(req.headers.authorization));
+      throw new AppError('UNAUTHORIZED', 'Authentication required');
     }
-    if (principal.kind === 'user' && principal.mustChangePassword && !passwordPending) {
-      throw new AppError('PASSWORD_CHANGE_REQUIRED', 'Choose a new password first');
-    }
-    if (!hasScope(principal.scopes, access)) throw new AppError('FORBIDDEN', `Requires the ${access} scope`);
-
-    if (recentAuth) {
-      const at = principal.kind === 'user' ? principal.confirmedAt : null;
-      if (!at || Date.now() - at.getTime() > RECENT_AUTH_MS) {
-        throw new AppError('REAUTH_REQUIRED', 'Type your password again to confirm');
-      }
-    }
-
-    const hostId = (req.params as { hostId?: string }).hostId;
-    if (hostId !== undefined && !canAccessHost(principal, Number(hostId))) {
-      throw new AppError('FORBIDDEN', 'No access to this instance');
+    try {
+      assertAllowed(req, principal);
+    } catch (err) {
+      auditDeniedToken(app.db, req, `${req.method} ${req.routeOptions.url}`);
+      throw err;
     }
 
     // Said before the route runs; the connector refuses the change all the same

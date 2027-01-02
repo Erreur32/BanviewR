@@ -2,8 +2,10 @@ import { and, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import pkg from '../package.json' with { type: 'json' };
 import { olderThan } from '../shared/agents.ts';
-import { ALERT_LEVELS, type AlertRow, type AlertsResult } from '../shared/alerts.ts';
+import { ALERT_LEVELS, type AlertRow, type AlertsResult, alertPath } from '../shared/alerts.ts';
 import type { MachineFacts } from '../shared/diagnostics.ts';
+import { datedAlerts, type FoundAlert } from './alertSince.ts';
+import type { Principal } from './auth/access.ts';
 import { waitsForLong } from './cloudflareSync.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
@@ -23,13 +25,13 @@ function row(
   names: string[],
   ips: string[] = [],
   count = names.length,
-): AlertRow[] {
+): FoundAlert[] {
   if (count === 0) return [];
   return [{ kind, level, hostId, count, names: names.slice(0, SHOWN), ips: ips.slice(0, SHOWN) }];
 }
 
 // Kept by the background checks: no fail2ban asked
-function storedAlerts(app: FastifyInstance, ids: number[]): AlertRow[] {
+function storedAlerts(app: FastifyInstance, ids: number[]): FoundAlert[] {
   const { db } = app;
   const health = db.select().from(jailHealth).where(inArray(jailHealth.hostId, ids)).all();
   const failed = db
@@ -84,7 +86,7 @@ function storedAlerts(app: FastifyInstance, ids: number[]): AlertRow[] {
 }
 
 // Settings of BanviewR itself, only shown to admins on their own pages
-function adminAlerts(app: FastifyInstance): AlertRow[] {
+function adminAlerts(app: FastifyInstance): FoundAlert[] {
   const targets = app.db.select().from(cloudflareTargets).where(eq(cloudflareTargets.enabled, true)).all();
   const channels = app.db
     .select({ name: webhooks.name })
@@ -129,7 +131,7 @@ function adminAlerts(app: FastifyInstance): AlertRow[] {
 }
 
 // null: this instance's fail2ban did not answer
-async function cloudflareBans(app: FastifyInstance, host: Host): Promise<AlertRow[] | null> {
+async function cloudflareBans(app: FastifyInstance, host: Host): Promise<FoundAlert[] | null> {
   try {
     const bans = onCloudflare(await app.connect(host).activeBans());
     const ips = [...new Set(bans.map((b) => b.ip))];
@@ -139,7 +141,7 @@ async function cloudflareBans(app: FastifyInstance, host: Host): Promise<AlertRo
   }
 }
 
-async function maskedSites(app: FastifyInstance, host: Host): Promise<AlertRow[]> {
+async function maskedSites(app: FastifyInstance, host: Host): Promise<FoundAlert[]> {
   try {
     const { sites } = await recentSiteChecks(app.db, host.id, app.connect(host));
     const wrong = sites.filter((s) => s.state === 'masked' || s.state === 'partial');
@@ -181,7 +183,7 @@ const FROM_CHECK = {
   purge: 'historyShort',
 } as const;
 
-async function machineAlerts(app: FastifyInstance, host: Host): Promise<AlertRow[]> {
+async function machineAlerts(app: FastifyInstance, host: Host): Promise<FoundAlert[]> {
   const connector = app.connect(host);
   const jails = await listJailRows(connector).catch(() => null);
   // Not answering, or an agent too old: said elsewhere
@@ -209,7 +211,19 @@ async function machineAlerts(app: FastifyInstance, host: Host): Promise<AlertRow
   return [...found, ...stopped];
 }
 
-export async function readAlerts(app: FastifyInstance, list: Host[], admin: boolean): Promise<AlertsResult> {
+// Cloudflare and the notifications belong to signed-in admins, tokens are refused there too
+export const alertRights = (p: Principal | null) => ({
+  admin: p?.kind === 'user' && p.role === 'admin',
+  wholeView: p !== null && p.hostIds === null,
+});
+
+// A machine that did not answer gives no warning of its own: what was known of it keeps its date
+export async function readAlerts(
+  app: FastifyInstance,
+  list: Host[],
+  // wholeView: may know that BanviewR's own settings have warnings, without reading them
+  { admin, wholeView }: { admin: boolean; wholeView: boolean },
+): Promise<AlertsResult> {
   const [bans, machines, sites] = await Promise.all([
     // One entry per instance, in the order of the list
     Promise.all(list.map((h) => cloudflareBans(app, h))),
@@ -217,19 +231,24 @@ export async function readAlerts(app: FastifyInstance, list: Host[], admin: bool
     // The sites' names come from an admin page
     admin ? Promise.all(list.map((h) => maskedSites(app, h))) : [],
   ]);
-  const alerts = [
+  const ids = list.map((h) => h.id);
+  const own = admin || wholeView ? adminAlerts(app) : [];
+  const found = [
     ...bans.flatMap((b) => b ?? []),
     ...machines.flat(),
     ...sites.flat(),
-    ...storedAlerts(
-      app,
-      list.map((h) => h.id),
-    ),
-    ...(admin ? adminAlerts(app) : []),
+    ...storedAlerts(app, ids),
+    ...(admin ? own : []),
   ];
-  alerts.sort((a, b) => ALERT_LEVELS.indexOf(a.level) - ALERT_LEVELS.indexOf(b.level));
+  found.sort((a, b) => ALERT_LEVELS.indexOf(a.level) - ALERT_LEVELS.indexOf(b.level));
+  const unchecked = ids.filter((_, i) => bans[i] === null);
+  const dated = datedAlerts(app.db, found, (kind, hostId) => {
+    if (hostId === null) return admin;
+    return ids.includes(hostId) && !unchecked.includes(hostId) && (kind !== 'sitesMasked' || admin);
+  });
   return {
-    alerts,
-    unchecked: list.filter((_, i) => bans[i] === null).map((h) => h.id),
+    alerts: dated.map((a) => ({ ...a, path: alertPath(a.kind, a.hostId) })),
+    unchecked,
+    reserved: admin ? 0 : own.length,
   };
 }

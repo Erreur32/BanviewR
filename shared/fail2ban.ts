@@ -277,6 +277,21 @@ export const locatedBan = banRow.extend({
 });
 export type LocatedBan = z.infer<typeof locatedBan>;
 
+// The ban history, newest first. A caller that keeps up reads from its last bannedAt (since, included,
+// so it drops the rows it has already); a page further back is the same window with an offset.
+export const historyQuery = z.object({
+  ip: z.union([z.ipv4(), z.ipv6()]).optional(),
+  jail: jailName.optional(),
+  since: z.iso.datetime({ offset: true }).optional(),
+  // Excluded
+  before: z.iso.datetime({ offset: true }).optional(),
+  limit: z.coerce.number().int().min(1).max(1000).default(100),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
+export type HistoryQuery = z.infer<typeof historyQuery>;
+// more: older rows match too
+export const historyResult = z.object({ bans: z.array(locatedBan), more: z.boolean() });
+
 export const banStats = z.object({
   totalBans: z.number(),
   uniqueIps: z.number(),
@@ -287,9 +302,16 @@ export const banStats = z.object({
   places: z.array(placeCount).default([]),
   // Top network operators, same rule as countries
   orgs: z.array(orgCount),
-  topJails: z.array(z.object({ jail: z.string(), bans: z.number(), failures: z.number() })),
+  // hostId, here and in slots: global view only, so nobody has to split `<instance>/<jail>`
+  topJails: z.array(
+    z.object({ jail: z.string(), bans: z.number(), failures: z.number(), hostId: z.number().int().optional() }),
+  ),
+  // Global view: the totals of each instance, those without a ban included
+  hosts: z
+    .array(z.object({ hostId: z.number().int(), name: z.string(), bans: z.number(), uniqueIps: z.number() }))
+    .optional(),
   // Hourly slots per jail, `at` in unix seconds: the reader folds them in its own time zone
-  slots: z.array(z.object({ at: z.number(), jail: z.string(), bans: z.number() })),
+  slots: z.array(z.object({ at: z.number(), jail: z.string(), bans: z.number(), hostId: z.number().int().optional() })),
   // Oldest ban kept for the instance, unix seconds, null without any: a comparison with an earlier
   // window only means something when the history reaches back that far
   firstBanAt: z.number().nullable(),

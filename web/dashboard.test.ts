@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ThreatRow } from '../shared/fail2ban.ts';
-import { dayColumns, hourColumns, previousWindow, severity, trend, verdict } from './dashboard.ts';
+import { severity, severityOf, trend, verdict } from '../shared/severity.ts';
+import { dayColumns, hourColumns, previousWindow } from './dashboard.ts';
 
 const NOW = Date.UTC(2026, 10, 5, 14, 30) / 1000;
 const H = 3600;
@@ -62,6 +63,8 @@ describe('dashboard figures', () => {
     const levels = severity([threat(2), threat(5), threat(12), threat(3, ['sshd', 'recidive'])], 10);
     expect(levels).toEqual({ info: 6, low: 1, medium: 1, high: 1, critical: 1 });
     expect(verdict(levels, 5, 5)).toBe('busy');
+    // The global view prefixes the jail with its instance
+    expect(severityOf(threat(2, ['Remote/recidive']))).toBe('critical');
     expect(verdict({ info: 3, low: 0, medium: 0, high: 0, critical: 0 }, 30, 10)).toBe('rising');
     expect(verdict({ info: 3, low: 0, medium: 0, high: 0, critical: 0 }, 5, 10)).toBe('calm');
   });

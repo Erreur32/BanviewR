@@ -58,12 +58,12 @@ export const signedInIps = (db: Db) =>
 // Two networks overlap when one holds the start of the other
 const overlaps = (a: string, b: string) => covers(a, b.split('/')[0] ?? '') || covers(b, a.split('/')[0] ?? '');
 
-// Extra rules for bans asked by an AI agent, on top of changeBan's. Refusals are audited:
-// they may be the trace of a prompt injection.
+// Extra rules for bans no person clicked (an API token, an AI). Refusals are audited: they may be the
+// trace of a stolen token or of a prompt injection.
 export function checkAgentBan(db: Db, caller: Caller, { hostId, jail, target }: BanChange) {
   let reason: string | undefined;
   if (PRIVATE_RANGES.some((range) => overlaps(target, range))) {
-    reason = 'Agents cannot ban private, local or link-local addresses';
+    reason = 'API tokens and agents cannot ban private, local or link-local addresses';
   } else {
     if (signedInIps(db).some((ip) => covers(target, ip))) reason = 'A user is signed in from this address';
   }
@@ -87,6 +87,8 @@ export async function changeBan(
 ) {
   // Whoever bans their own address loses the UI and has to fix it from the machine
   if (verb === 'ban' && covers(target, caller.ip)) throw new AppError('CONFLICT', 'This would ban your own address');
+  // A token could otherwise cut off the LAN, the reverse proxy or the admins, over REST as over MCP
+  if (verb === 'ban' && caller.principal?.kind === 'token') checkAgentBan(db, caller, { hostId, jail, target });
   // fail2ban deletes the bans of an address from its database when it is unbanned: copy them first, or a ban
   // younger than one sync round never reaches the history. A failed copy must not block the unban.
   if (verb === 'unban') await syncBans(db, host, hostId).catch(() => 0);

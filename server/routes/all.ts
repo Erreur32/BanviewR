@@ -8,16 +8,21 @@ import {
   banEverywhereResult,
   banStats,
   domainStats,
+  historyQuery,
+  historyResult,
   jailRow,
   locatedBan,
   threatRow,
   type UnreachableHost,
   unreachableHost,
 } from '../../shared/fail2ban.ts';
-import { allLogResult, logQuery } from '../../shared/logs.ts';
+import { allFirewallResult } from '../../shared/firewall.ts';
+import { allAttemptsResult, allLogResult, logQuery } from '../../shared/logs.ts';
+import { summary } from '../../shared/summary.ts';
 import { allowInfo, compareAllowLists } from '../allowlist.ts';
 import { changeAllowed, listAllowNames, setAllowName } from '../allowlistChanges.ts';
 import { AppError } from '../appError.ts';
+import { readAttempts } from '../attempts.ts';
 import { audit } from '../audit.ts';
 import { canAccessHost } from '../auth/access.ts';
 import {
@@ -31,14 +36,17 @@ import {
 import { forgetIgnored } from '../cloudflareSync.ts';
 import { getHost, listHosts } from '../db/queries.ts';
 import { agents, type hosts } from '../db/schema.ts';
+import { lastAudit } from '../firewallWatch.ts';
 import { geoOfLines, located } from '../geoip.ts';
 import { CLIENT_RATE_LIMIT, ok } from '../http.ts';
 import { listNotes, setNote } from '../ipNotes.ts';
 import { changeBan, listJailRows } from '../jailOps.ts';
 import { ignoreOverview } from '../jailSettings.ts';
+import { summaryOf } from '../summary.ts';
 
 const READ = { access: 'read', rateLimit: CLIENT_RATE_LIMIT } as const;
 const MAX_ACTIVE = 5000;
+const MAX_ATTEMPTS = 1000;
 
 const unreachable = z.array(unreachableHost);
 
@@ -152,6 +160,46 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  // One call for a monitoring tool, in place of stats, threats, bans, jails and hosts
+  app.get('/all/summary', { config: READ, schema: { response: { 200: okResponse({ summary }) } } }, async (req) =>
+    ok({ summary: await summaryOf(app, visible(req)) }),
+  );
+
+  // The last audit of each instance, kept by the hourly watch: nothing is started on the machines, so it
+  // can be read often. checkedAt null: none yet since BanviewR started
+  app.get(
+    '/all/firewall',
+    { config: READ, schema: { response: { 200: okResponse(allFirewallResult.shape) } } },
+    async (req) =>
+      ok({
+        firewalls: visible(req).map(({ id, name }) => {
+          const last = lastAudit(app, id);
+          return { hostId: id, name, checkedAt: last?.at.toISOString() ?? null, audit: last?.audit ?? null };
+        }),
+      }),
+  );
+
+  // Failures being counted on every instance: who is about to be banned, the closest first
+  app.get(
+    '/all/attempts',
+    {
+      // A read per jail and the log, on each instance
+      config: { access: 'read', rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: { response: { 200: okResponse(allAttemptsResult.shape) } },
+    },
+    async (req) => {
+      const unreadable: { hostId: number; name: string }[] = [];
+      const { rows, unreachable } = await fromEach(req, async (host) => {
+        const { readable, attempts } = await readAttempts(app.connect(host));
+        if (!readable) unreadable.push({ hostId: host.id, name: host.name });
+        return attempts.map((a) => ({ ...a, jail: `${host.name}/${a.jail}`, hostId: host.id }));
+      });
+      const attempts = rows.sort((a, b) => a.maxretry - a.count - (b.maxretry - b.count) || b.last - a.last);
+      const shown = attempts.slice(0, MAX_ATTEMPTS);
+      return ok({ attempts: shown, geo: geoOfLines(app.geo.locate, shown), unreadable, unreachable });
+    },
+  );
+
   app.get(
     '/all/stats',
     {
@@ -172,14 +220,11 @@ export const allRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       config: READ,
       schema: {
-        querystring: z.object({
-          ip: z.union([z.ipv4(), z.ipv6()]).optional(),
-          limit: z.coerce.number().int().min(1).max(1000).default(100),
-        }),
-        response: { 200: okResponse({ bans: z.array(locatedBan) }) },
+        querystring: historyQuery,
+        response: { 200: okResponse(historyResult.shape) },
       },
     },
-    async (req) => ok({ bans: readBanHistory(app.db, scopeOf(req), req.query, app.geo.locate) }),
+    async (req) => ok(readBanHistory(app.db, scopeOf(req), req.query, app.geo.locate)),
   );
 
   app.get(

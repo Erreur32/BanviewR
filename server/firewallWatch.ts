@@ -46,10 +46,17 @@ export function recordAlignment(app: FastifyInstance, hostId: number, alignment:
   if (changed) notifyFirewall(app.db, hostId, alignment.state, kinds);
 }
 
-// What each instance's last audit left for the dashboard: its critical issues (bans the firewall does not
-// hold), and whether it could be read. In memory: read again a few minutes after a start
+// What each instance's last audit left: the whole of it for the global view, and for the dashboard its
+// critical issues (bans the firewall does not hold), and whether it could be read. In memory: read again a few minutes after a start
 // confirmed: its critical issues were there twice. A visit to the page reads once, not enough to alert anyone
-type LastAudit = { critical: FirewallIssue[]; unread: boolean; unchecked: string[]; confirmed: boolean };
+type LastAudit = {
+  at: Date;
+  audit: FirewallAudit;
+  critical: FirewallIssue[];
+  unread: boolean;
+  unchecked: string[];
+  confirmed: boolean;
+};
 const last = new WeakMap<Db, Map<number, LastAudit>>();
 export const lastAudit = (app: FastifyInstance, hostId: number) => last.get(app.db)?.get(hostId);
 
@@ -58,6 +65,8 @@ export function recordAudit(app: FastifyInstance, hostId: number, audit: Firewal
   last.set(app.db, byHost);
   const unchecked = uncheckedJails(audit);
   byHost.set(hostId, {
+    at: new Date(),
+    audit,
     critical: audit.issues.filter((i) => i.severity === 'critical'),
     unread: !firewallRead(audit) || unchecked.length > 0,
     unchecked,

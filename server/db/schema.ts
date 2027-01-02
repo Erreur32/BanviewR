@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { Role, Scope } from '../../shared/auth.ts';
 import type { CloudflareEntry, CloudflareSources } from '../../shared/cloudflare.ts';
 import { TAG_COLORS } from '../../shared/ipNotes.ts';
@@ -437,6 +437,20 @@ export const hostProblems = sqliteTable('host_problems', {
   // Its fail2ban answered once: one that never did is not a breakdown
   seen: integer('seen', { mode: 'boolean' }).notNull().default(false),
 });
+
+// Since when each dashboard warning is there (alertSince.ts)
+export const alertSince = sqliteTable(
+  'alert_since',
+  {
+    kind: text('kind').notNull(),
+    // 0: about BanviewR itself, not one instance
+    hostId: integer('host_id').notNull(),
+    since: integer('since', { mode: 'timestamp' }).notNull(),
+    // When it was no longer found, null while it is there
+    goneAt: integer('gone_at', { mode: 'timestamp' }),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.hostId] })],
+);
 
 // Where bans are also sent at Cloudflare (cloudflareSync.ts): nothing leaves while this is empty or
 // disabled. token is a secret, never returned by the API.

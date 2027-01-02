@@ -9,6 +9,8 @@ import {
   domainStats,
   filterTestBody,
   filterTestResult,
+  historyQuery,
+  historyResult,
   ignoreOverview,
   jailAction,
   jailCreateBody,
@@ -264,16 +266,13 @@ export const jailRoutes: FastifyPluginAsyncZod = async (app) => {
       config: READ,
       schema: {
         params: hostParams,
-        querystring: z.object({
-          ip: z.union([z.ipv4(), z.ipv6()]).optional(),
-          limit: z.coerce.number().int().min(1).max(1000).default(100),
-        }),
-        response: { 200: okResponse({ bans: z.array(locatedBan) }) },
+        querystring: historyQuery,
+        response: { 200: okResponse(historyResult.shape) },
       },
     },
     async (req) => {
       getHost(app.db, req.params.hostId);
-      return ok({ bans: readBanHistory(app.db, req.params.hostId, req.query, app.geo.locate) });
+      return ok(readBanHistory(app.db, req.params.hostId, req.query, app.geo.locate));
     },
   );
 

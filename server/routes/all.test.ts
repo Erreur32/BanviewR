@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { FirewallAudit } from '../../shared/firewall.ts';
 import { AppError } from '../appError.ts';
 import { auditLog, banEvents, hosts } from '../db/schema.ts';
+import { recordAudit as recordFirewall } from '../firewallWatch.ts';
 import { buildTestApp, fakeConnector, pw } from '../test-utils.ts';
 
 const ORIGIN = { host: 'bvr.test', origin: 'http://bvr.test' };
@@ -43,7 +45,11 @@ async function start() {
         jail: async (name) => jail(name, []),
         jailConfigs: async () => [],
         // Only the allow list matters to the global allow list view
-        jailSettings: async () => ({ ignoreip: allowed[host.id] ?? [] }) as never,
+        jailSettings: async () => ({ ignoreip: allowed[host.id] ?? [], maxretry: 5, findtime: 600 }) as never,
+        attempts: async () => ({
+          readable: true,
+          attempts: [{ jail: 'sshd', ip: '192.0.2.9', count: host.id === 2 ? 4 : 1, last: 1000 }],
+        }),
         setJailSettings: async (_jail, { ignoreipAdd = [], ignoreipRemove = [] }) => {
           const kept = (allowed[host.id] ?? []).filter((ip) => !ignoreipRemove.includes(ip));
           allowed[host.id] = [...kept, ...ignoreipAdd];
@@ -99,6 +105,16 @@ async function start() {
     ])
     .run();
 }
+
+const limitedToken = async (hostIds: number[]) => {
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/tokens',
+    headers: { ...ORIGIN, cookie },
+    payload: { name: 'limited', scopes: ['read'], hostIds },
+  });
+  return { authorization: `Bearer ${created.json().result.secret}` };
+};
 
 const get = (url: string, headers: Record<string, string> = { cookie }) =>
   app.inject({ method: 'GET', url, headers }).then((r) => r.json().result);
@@ -217,6 +233,93 @@ describe('global view', () => {
     expect(threats).toEqual([]);
     const { compare } = await get('/api/all/ignoreip', asToken);
     expect(compare.hosts.map((h: { hostId: number }) => h.hostId)).toEqual([2]);
+  });
+
+  it('sums every instance up in one call, a token seeing only its own', async () => {
+    await start();
+    app.db
+      .insert(banEvents)
+      .values({ hostId: 2, ip: '198.51.100.2', jail: 'recidive', bannedAt: now - 30, bantime: 600, failures: 1 })
+      .run();
+    const { summary } = await get('/api/all/summary');
+    expect(summary).toMatchObject({
+      day: { bans: 4, uniqueIps: 2, previousBans: null, change: null },
+      week: { bans: 4 },
+      levels: { info: 0, low: 1, medium: 0, high: 0, critical: 1 },
+      verdict: 'busy',
+      lastBan: { ip: '198.51.100.2', jail: 'recidive', hostId: 2 },
+      bannedNow: 1,
+      jails: { running: 2, total: 2 },
+      unreachable: [{ hostId: 3, name: 'Away' }],
+    });
+    expect(summary.hosts).toMatchObject([
+      { hostId: 1, answers: true, bannedNow: 0, dayBans: 1, agent: null },
+      { hostId: 2, answers: true, bannedNow: 1, dayBans: 3 },
+      { hostId: 3, answers: false, bannedNow: null, jails: null, dayBans: 0, agent: { online: false } },
+    ]);
+    const asToken = await limitedToken([2]);
+    const mine = (await get('/api/all/summary', asToken)).summary;
+    expect(mine.hosts.map((h: { hostId: number }) => h.hostId)).toEqual([2]);
+    expect(mine.day.bans).toBe(3);
+  });
+
+  it('reads the history by date, jail and page, each page apart', async () => {
+    await start();
+    const at = (ago: number) => encodeURIComponent(new Date((now - ago) * 1000).toISOString());
+    const ips = async (query: string) => {
+      const { bans, more } = await get(`/api/all/history?${query}`);
+      return [bans.map((b: { jail: string }) => b.jail), more];
+    };
+    // since is included, before is not
+    expect(await ips(`since=${at(120)}`)).toEqual([['local/sshd', 'Remote/sshd'], false]);
+    expect(await ips(`before=${at(120)}`)).toEqual([['Remote/nginx'], false]);
+    expect(await ips('jail=sshd&limit=1')).toEqual([['local/sshd'], true]);
+    expect(await ips('jail=sshd&limit=1&offset=1')).toEqual([['Remote/sshd'], false]);
+    expect((await get('/api/all/history?since=yesterday')).code).toBe('VALIDATION');
+    expect((await get("/api/all/history?jail=sshd'%20OR%201=1")).code).toBe('VALIDATION');
+  });
+
+  it('gives the instance of each jail of the statistics, and the totals of each', async () => {
+    await start();
+    const { stats } = await get('/api/all/stats?days=1');
+    expect(stats.topJails).toContainEqual({ jail: 'Remote/nginx', bans: 1, failures: 3, hostId: 2 });
+    expect(stats.slots.every((s: { hostId?: number }) => s.hostId)).toBe(true);
+    expect(stats.hosts).toEqual([
+      { hostId: 1, name: 'local', bans: 1, uniqueIps: 1 },
+      { hostId: 2, name: 'Remote', bans: 2, uniqueIps: 2 },
+      { hostId: 3, name: 'Away', bans: 0, uniqueIps: 0 },
+    ]);
+  });
+
+  it('serves the last firewall audits without touching a machine', async () => {
+    await start();
+    const audit: FirewallAudit = {
+      readable: { iptables: true, ipset: true, nftables: true },
+      jails: [],
+      issues: [],
+      alignment: { state: 'unknown', managers: [], docker: false, legacy: null, mechanisms: [], issues: [] },
+    };
+    recordFirewall(app, 2, audit);
+    const { firewalls } = await get('/api/all/firewall');
+    expect(firewalls).toMatchObject([
+      { hostId: 1, checkedAt: null, audit: null },
+      { hostId: 2, name: 'Remote', audit: { issues: [] } },
+      { hostId: 3, checkedAt: null },
+    ]);
+    const mine = await get('/api/all/firewall', await limitedToken([1]));
+    expect(mine.firewalls.map((f: { hostId: number }) => f.hostId)).toEqual([1]);
+  });
+
+  it('lists who is about to be banned on every instance, the closest first', async () => {
+    await start();
+    const { attempts, unreachable } = await get('/api/all/attempts');
+    expect(attempts).toMatchObject([
+      { hostId: 2, jail: 'Remote/sshd', ip: '192.0.2.9', count: 4, maxretry: 5 },
+      { hostId: 1, jail: 'local/sshd', ip: '192.0.2.9', count: 1, maxretry: 5 },
+    ]);
+    expect(unreachable).toEqual([{ hostId: 3, name: 'Away' }]);
+    const mine = await get('/api/all/attempts', await limitedToken([1]));
+    expect(mine.attempts.map((a: { hostId: number }) => a.hostId)).toEqual([1]);
   });
 
   it('puts the allow lists side by side, an instance that cannot answer listed with why', async () => {

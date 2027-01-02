@@ -1,11 +1,12 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PENDING_MAX } from '../approvals.ts';
 import type { Fail2banConnector } from '../connectors/connector.ts';
 import { serverOnlyConnector } from '../connectors/serverOnly.ts';
-import { approvals, auditLog, banEvents, sessions } from '../db/schema.ts';
+import { approvals, auditLog, banEvents, hosts, sessions } from '../db/schema.ts';
 import { buildTestApp, fakeConnector, pw } from '../test-utils.ts';
 
 const ORIGIN = { host: 'bvr.test', origin: 'http://bvr.test' };
@@ -227,6 +228,54 @@ describe('MCP over HTTP', () => {
     expect(threats).toMatchObject([{ ip: '203.0.113.1', bans: 2, jails: ['sshd'] }]);
     const resource = await (client as Client).readResource({ uri: 'banviewr://threats' });
     expect((resource.contents[0] as { text: string }).text).toContain('203.0.113.1');
+  });
+
+  it('covers every instance when none is given, never more than the token may see', async () => {
+    await start({ activeBans: async () => [], listJails: async () => [], jailConfigs: async () => [] });
+    const other = app.db
+      .insert(hosts)
+      .values({ name: 'Other', socketPath: '/o', dbPath: '/o', confPath: '/o' })
+      .returning()
+      .get();
+    const bannedAt = Math.floor(Date.now() / 1000) - 60;
+    const row = { jail: 'sshd', bantime: 600, failures: 3, bannedAt, domain: 'shop.example.com' };
+    app.db
+      .insert(banEvents)
+      .values([
+        { ...row, hostId: 1, ip: '203.0.113.1' },
+        { ...row, hostId: other.id, ip: '203.0.113.2' },
+      ])
+      .run();
+    await connect(await token({ scopes: ['read'] }));
+    expect((await call('ban_history', {})).bans).toHaveLength(2);
+    const { stats } = await call('ban_stats', {});
+    expect(stats).toMatchObject({ totalBans: 2, slots: [] });
+    expect((await call('ban_stats', { slots: true })).stats.slots).toHaveLength(2);
+    await client?.close();
+
+    await connect(await token({ scopes: ['read'], hostIds: [1] }));
+    expect((await call('ban_history', {})).bans).toMatchObject([{ ip: '203.0.113.1' }]);
+    expect((await call('ban_stats', {})).stats.totalBans).toBe(1);
+    expect((await call('attacked_sites', {})).stats.domains).toMatchObject([{ bans: 1 }]);
+    expect((await call('overview', {})).summary.hosts).toMatchObject([{ hostId: 1 }]);
+    expect((await call('alerts', {})).reserved).toBe(0);
+    for (const name of ['ban_history', 'ban_stats', 'attacked_sites', 'active_threats', 'alerts']) {
+      expect((await call(name, { hostId: other.id })).error).toContain('FORBIDDEN');
+    }
+    const denied = app.db.select().from(auditLog).where(eq(auditLog.action, 'token.denied')).all();
+    expect(denied.map((d) => d.target)).toContain('MCP ban_history');
+  });
+
+  it('limits the tools that start processes on the machines, token by token', async () => {
+    const firewall = vi.fn(async () => ({ iptables: null, ipsets: null, nftables: null }) as never);
+    await start({ firewall, listJails: async () => [] });
+    await connect(await token({ scopes: ['read'] }));
+    for (let i = 0; i < 10; i++) await call('firewall_audit', { hostId: 1 });
+    expect((await call('firewall_audit', { hostId: 1 })).error).toContain('RATE_LIMITED');
+    expect(firewall).toHaveBeenCalledTimes(10);
+    await client?.close();
+    await connect(await token({ scopes: ['read'] }));
+    expect((await call('firewall_audit', { hostId: 1 })).error ?? '').not.toContain('RATE_LIMITED');
   });
 
   it('hides internal errors', async () => {
