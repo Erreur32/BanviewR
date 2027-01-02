@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Simpler dashboard:** the five tiles and "In one word" become one frame, with the bans of the last 24 hours as a chart next to the verdict and the other figures. The latest alerts are a table with aligned columns, one line each, the most recent first. Jails with nobody banned are no longer drawn, only counted. The "Health" rings are gone: they repeated the running jails, and a missing geolocation already has its warning.
+- **Live page:** its three tiles and its chart become the same frame as the dashboard, the chart on the left and the figures on its right; the last ban now says its address.
+
 ## [0.74.1] - 2027-01-01
 
 ### Fixed
