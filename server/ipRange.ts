@@ -113,4 +113,7 @@ export function clientKey(ip: string) {
   return range.version === 4 ? formatRange(range) : formatRange(ipRange(`${formatRange(range)}/64`) ?? range);
 }
 
+// More than a /16 of IPv4 or a /32 of IPv6: whole operators
+export const isWide = ({ version, bits }: IpRange) => bits < (version === 4 ? 16 : 32);
+
 export const overlaps = (a: IpRange, b: IpRange) => a.version === b.version && a.first <= b.last && b.first <= a.last;

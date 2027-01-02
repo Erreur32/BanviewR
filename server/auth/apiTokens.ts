@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { apiTokens } from '../db/schema.ts';
+import { ipRange, overlaps } from '../ipRange.ts';
 import { newSecret, sha256 } from './crypto.ts';
 
 const TOKEN_PREFIX = 'bvr_';
@@ -22,10 +23,24 @@ export function findApiToken(db: Db, secret: string) {
     .get();
 }
 
-export function resolveApiToken(db: Db, secret: string) {
+function acceptedFrom(allowedIps: string[] | null, ip: string) {
+  if (!allowedIps) return true;
+  const from = ipRange(ip);
+  return (
+    from !== null &&
+    allowedIps.some((entry) => {
+      const range = ipRange(entry);
+      return range !== null && overlaps(range, from);
+    })
+  );
+}
+
+// ip: where the call comes from, as TRUST_PROXY lets BanviewR see it
+export function resolveApiToken(db: Db, secret: string, ip: string) {
   const row = findApiToken(db, secret);
   const now = Date.now();
   if (!row || row.revokedAt || (row.expiresAt && row.expiresAt.getTime() <= now)) return null;
+  if (!acceptedFrom(row.allowedIps, ip)) return null;
 
   if (!row.lastUsedAt || now - row.lastUsedAt.getTime() > LAST_USED_RESOLUTION_MS) {
     db.update(apiTokens)

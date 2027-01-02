@@ -238,6 +238,10 @@
     }
   },
   "tokens": {
+    "allowedIps": "Allowed addresses",
+    "allowedIpsHint": "Optional: the token is refused from any other address. Addresses or networks, separated by commas. Behind a proxy, set TRUST_PROXY, or the proxy's address is the one that counts.",
+    "allowedIpsBad": "\"{{entry}}\" is not an accepted address or network.",
+    "onlyFrom": "Only from {{ips}}",
     "title": "API tokens",
     "intro": "For <b>scripts</b> and the <b>MCP server</b>. A token cannot manage users or other tokens: these pages <b>need a session</b>.",
     "createTitle": "New token",

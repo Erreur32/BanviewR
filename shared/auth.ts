@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { banTarget } from './fail2ban.ts';
 
 // Scopes are ordered: admin includes write, write includes read
 export const scope = z.enum(['read', 'write', 'admin']);
@@ -102,15 +103,21 @@ export const tokenRow = z.object({
   mcpDirectWrite: z.boolean(),
   // Accepted by the MCP endpoint only, refused by the REST API
   mcpOnly: z.boolean(),
+  // Refused from any other address; null: accepted from anywhere
+  allowedIps: z.array(z.string()).nullable(),
 });
 export type TokenRow = z.infer<typeof tokenRow>;
+
+export const TOKEN_DAYS = 90;
 
 export const createTokenBody = z
   .object({
     name: z.string().trim().min(1).max(64),
     scopes: z.array(scope).min(1),
     hostIds: z.array(z.number().int().positive()).min(1).nullable().default(null),
-    expiresInDays: z.number().int().min(1).max(3650).nullable().default(null),
+    // Left out: 90 days. Never ending has to be asked for, with null
+    expiresInDays: z.number().int().min(1).max(3650).nullable().default(TOKEN_DAYS),
+    allowedIps: z.array(banTarget).min(1).max(50).nullable().default(null),
     mcpDirectWrite: z.boolean().default(false),
     mcpOnly: z.boolean().default(false),
   })

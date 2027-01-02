@@ -9,6 +9,7 @@ import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
 import { sessions, timedUnbans } from './db/schema.ts';
 import { AppError } from './errors.ts';
+import { ipRange, isWide } from './ipRange.ts';
 import { notifyAction } from './notifications.ts';
 
 // What the REST routes and the MCP tools share, so both apply the same rules
@@ -62,10 +63,13 @@ const overlaps = (a: string, b: string) => covers(a, b.split('/')[0] ?? '') || c
 // trace of a stolen token or of a prompt injection.
 export function checkAgentBan(db: Db, caller: Caller, { hostId, jail, target }: BanChange) {
   let reason: string | undefined;
+  const range = ipRange(target);
   if (PRIVATE_RANGES.some((range) => overlaps(target, range))) {
     reason = 'API tokens and agents cannot ban private, local or link-local addresses';
-  } else {
-    if (signedInIps(db).some((ip) => covers(target, ip))) reason = 'A user is signed in from this address';
+  } else if (!range || isWide(range)) {
+    reason = 'API tokens and agents cannot ban networks wider than /16 (IPv4) or /32 (IPv6)';
+  } else if (signedInIps(db).some((ip) => covers(target, ip))) {
+    reason = 'A user is signed in from this address';
   }
   if (!reason) return;
   recordAudit(db, caller, { action: 'jail.ban', ok: false, hostId, target, detail: `${jail}: refused, ${reason}` });

@@ -8,7 +8,7 @@ The web UI uses a session cookie. Scripts and AI agents use an API token created
 curl -H "Authorization: Bearer bvr_..." http://127.0.0.1:3025/api/auth/status
 ```
 
-Tokens carry scopes (`read`, `write`, `admin`) and can be limited to some fail2ban instances. Give each tool its own token, with the lowest scope it needs, its instances only, and an end date. A token created as **An AI, through MCP only** is refused by the whole REST API: see [MCP](#mcp).
+Tokens carry scopes (`read`, `write`, `admin`) and can be limited to some fail2ban instances. Give each tool its own token, with the lowest scope it needs, its instances only, the addresses it calls from and an end date (90 days unless you choose otherwise). A token created as **An AI, through MCP only** is refused by the whole REST API: see [MCP](#mcp).
 
 The global view has its own read routes, with the same answers as their per-instance twins and each row tagged with its `hostId`: `GET /api/all/stats`, `/api/all/history`, `/api/all/threats`, `/api/all/bans` and `/api/all/jails`. They cover the instances the caller may see; the live ones (`bans`, `jails`) list in `unreachable` the instances that did not answer. `GET /api/all/alerts` (and `/api/hosts/<id>/alerts`) gathers what deserves a look, as on the dashboard; warnings about sites, Cloudflare sending, notifications and geolocation only go to a signed-in admin, not to tokens. `POST /api/all/ban` (scope `write`) bans one address on several instances: `{ "target": "203.0.113.7", "on": [{ "hostId": 1, "jail": "recidive" }, { "hostId": 2, "jail": "sshd" }] }`, one result per instance; a token limited to some instances gets `FORBIDDEN` for the others.
 
@@ -27,6 +27,8 @@ Totals over a period come from `stats` or `summary`, never from counting `histor
 
 ### What a token can never do
 
+- **Work from elsewhere,** when it is given allowed addresses: a stolen secret is useless from another machine. The address is the one BanviewR sees: behind a reverse proxy, set [`TRUST_PROXY`](installation.md#behind-a-reverse-proxy-trust_proxy) first, or every call seems to come from the proxy.
+- **Ban a whole operator.** Networks wider than /16 (IPv4) or /32 (IPv6) are refused, in a jail as in the manual blocklist.
 - **Cut you off.** A ban asked with a token is refused for private, local and link-local addresses, and for those of signed-in users, over REST as over MCP. A person may still do it from the web interface.
 - **Go past its rights unseen.** A token that is unknown, expired or revoked (`token.refused`), or that tries something its scope or its instances do not allow (`token.denied`), leaves a line in the audit log, once every 10 minutes for the same cause. The secret is never written there.
 - **Manage BanviewR.** Accounts, tokens, the editor of fail2ban's files, downloaded blocklists, notifications and agents need a signed-in admin. An `admin` token can still change a jail's settings or add a jail: a monitoring tool never needs that scope.

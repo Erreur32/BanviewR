@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Scope, TokenRow } from '../../../shared/auth.ts';
+import { type Scope, TOKEN_DAYS, type TokenRow } from '../../../shared/auth.ts';
+import { banTarget } from '../../../shared/fail2ban.ts';
 import { api } from '../../api.ts';
 import { useFormatDateTime } from '../../auth.ts';
 import { ChipToggle, ChoiceTiles, inputClass } from '../../components/fields.tsx';
@@ -82,7 +83,8 @@ function CreateTokenForm({
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [level, setLevel] = useState<Scope>('read');
-  const [expiresInDays, setExpiresInDays] = useState('90');
+  const [expiresInDays, setExpiresInDays] = useState(String(TOKEN_DAYS));
+  const [from, setFrom] = useState('');
   const [hostIds, setHostIds] = useState<number[]>([]);
   // Every instance by default, those added later included: the list only when choosing
   const [choosing, setChoosing] = useState(false);
@@ -95,6 +97,9 @@ function CreateTokenForm({
   // An empty list would mean every instance: one must be picked
   const nonePicked = limitable && choosing && hostIds.length === 0;
 
+  const allowedIps = from.split(/[\s,;]+/).filter(Boolean);
+  const badIp = allowedIps.find((entry) => !banTarget.safeParse(entry).success);
+
   const create = useMutation({
     mutationFn: () =>
       api.post<{ token: TokenRow; secret: string }>('/tokens', {
@@ -103,6 +108,7 @@ function CreateTokenForm({
         scopes: SCOPES.slice(0, SCOPES.indexOf(level) + 1),
         hostIds: limitable && choosing ? hostIds : null,
         expiresInDays: expiresInDays ? Number(expiresInDays) : null,
+        allowedIps: allowedIps.length > 0 ? allowedIps : null,
         mcpDirectWrite: writes && direct,
         mcpOnly,
       }),
@@ -143,6 +149,15 @@ function CreateTokenForm({
                 value={expiresInDays}
                 onChange={(e) => setExpiresInDays(e.target.value)}
               />
+              <TextField
+                label={t('tokens.allowedIps')}
+                hint={t('tokens.allowedIpsHint')}
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                placeholder="192.168.1.20, 10.0.0.0/24"
+                aria-invalid={badIp !== undefined}
+              />
+              <ErrorText>{badIp !== undefined && t('tokens.allowedIpsBad', { entry: badIp })}</ErrorText>
             </SettingFields>
           </SettingsCard>
           <ChoiceTiles
@@ -216,7 +231,7 @@ function CreateTokenForm({
         <Button variant="secondary" onClick={onCancel}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" disabled={create.isPending || nonePicked}>
+        <Button type="submit" disabled={create.isPending || nonePicked || badIp !== undefined}>
           {t('tokens.createSubmit')}
         </Button>
       </div>
@@ -256,6 +271,11 @@ function TokenRowView({ token }: { token: TokenRow }) {
       <td>
         <p className="font-medium">{token.name}</p>
         <p className="font-mono text-xs text-muted">{token.prefix}...</p>
+        {token.allowedIps && (
+          <p className="whitespace-normal text-xs text-muted">
+            {t('tokens.onlyFrom', { ips: token.allowedIps.join(', ') })}
+          </p>
+        )}
       </td>
       <td>
         <div className="flex flex-wrap gap-1">

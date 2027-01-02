@@ -23,6 +23,7 @@ const toTokenRow = (t: typeof apiTokens.$inferSelect) => ({
   revokedAt: toIso(t.revokedAt),
   mcpDirectWrite: t.mcpDirectWrite,
   mcpOnly: t.mcpOnly,
+  allowedIps: t.allowedIps,
 });
 
 function getToken(db: Db, id: number) {
@@ -56,7 +57,7 @@ export const tokenRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req) => {
-      const { name, scopes, hostIds, expiresInDays, mcpDirectWrite, mcpOnly } = req.body;
+      const { name, scopes, hostIds, expiresInDays, allowedIps, mcpDirectWrite, mcpOnly } = req.body;
       if (hostIds) {
         const known = db.select({ id: hosts.id }).from(hosts).where(inArray(hosts.id, hostIds)).all();
         if (known.length !== new Set(hostIds).size) throw new AppError('VALIDATION', 'Unknown instance id');
@@ -75,12 +76,14 @@ export const tokenRoutes: FastifyPluginAsyncZod = async (app) => {
           // Only means something with the write scope
           mcpDirectWrite: mcpDirectWrite && scopes.some((s) => s !== 'read'),
           mcpOnly,
+          allowedIps: allowedIps && [...new Set(allowedIps)],
         })
         .returning()
         .get();
       const detail = [
         scopes.join(','),
         ...(token.mcpOnly ? ['MCP only'] : []),
+        ...(token.allowedIps ? [`only from ${token.allowedIps.join(' ')}`] : []),
         ...(token.mcpDirectWrite ? ['MCP changes without approval'] : []),
       ].join(', ');
       audit(req, { action: 'token.create', ok: true, target: name, detail });

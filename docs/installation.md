@@ -22,6 +22,21 @@ By default BanviewR answers on `127.0.0.1:3025` of its machine only. Pick one wa
 2. **A reverse proxy with HTTPS** on your network (Nginx Proxy Manager, Caddy, Traefik...): keep `HOST` on `127.0.0.1` if the proxy runs on the same machine. Reverse proxy on another machine: set `HOST` to this machine's LAN address (not `0.0.0.0`) and `TRUST_PROXY` to the proxy's address, so BanviewR sees the real client addresses. The proxy must allow WebSocket upgrades if agents connect through it. The container health check follows `HOST`.
 3. **An SSH tunnel** for occasional use: `ssh -L 3025:127.0.0.1:3025 <server>`, then `http://127.0.0.1:3025`.
 
+### Behind a reverse proxy: `TRUST_PROXY`
+
+BanviewR only believes the client address a proxy gives (`X-Forwarded-For`) when that proxy is trusted. Only a proxy on the same machine is trusted by default (`loopback`). For a proxy on another machine, give its address:
+
+```yaml
+TRUST_PROXY: 192.168.1.10
+```
+
+Without it, every visitor and every script seems to come from the proxy. Then:
+
+- an API token with **allowed addresses** is refused from the address you allowed, and would work for anyone behind the proxy if you allowed the proxy's address instead;
+- the audit log, the sessions and the sign-in lockout show or count the proxy, not the real client.
+
+Trust your proxy's address only, never a whole network: whoever is trusted can claim any address. To check, sign in through the proxy and look at the address of your sign-in in the audit log: it must be your computer's.
+
 Avoid publishing BanviewR directly on the internet. If you have to, restrict the proxy to known addresses and turn on two-factor sign-in for every account.
 
 **Links from other tools.** Every page has its own address (`/config`, `/stats`, `/firewall`, `/hosts/<id>/ips/<ip>`, `/hosts/<id>/jails/<jail>`...), so a dashboard or a log viewer can link straight to it. Without a session, BanviewR asks you to sign in, then opens the page that was asked for.

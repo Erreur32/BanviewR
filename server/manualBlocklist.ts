@@ -16,7 +16,7 @@ import type { Db } from './db/index.ts';
 import { getHost } from './db/queries.ts';
 import { blocklistEntries, blocklists } from './db/schema.ts';
 import { AppError } from './errors.ts';
-import { ipRange, overlaps } from './ipRange.ts';
+import { type IpRange, ipRange, isWide, overlaps } from './ipRange.ts';
 import { signedInIps } from './jailOps.ts';
 
 // The instance's own list, filled by hand (web, API, or MCP once a person approved it).
@@ -82,12 +82,20 @@ const tokens = (text: string) =>
 
 // The protected addresses are the same as for downloaded lists, plus the caller's own
 export function checkManualTarget(db: Db, caller: Caller, target: string) {
-  return checkEntry(target, guardedRanges([...signedInIps(db), caller.ip]));
+  return checkFor(caller, target, guardedRanges([...signedInIps(db), caller.ip]));
+}
+
+// A token, which no person watches, is held to narrower networks
+function checkFor(caller: Caller, text: string, guarded: IpRange[]): ReturnType<typeof checkEntry> {
+  const checked = checkEntry(text, guarded);
+  if (caller.principal?.kind !== 'token' || 'problem' in checked) return checked;
+  const range = ipRange(checked.entry);
+  return !range || isWide(range) ? { problem: 'tooWide' } : checked;
 }
 
 export const problemText: Record<EntryProblem, string> = {
   invalid: 'Not an IPv4 or IPv6 address or network',
-  tooWide: 'Networks wider than /8 (IPv4) or /20 (IPv6) are refused',
+  tooWide: 'Networks wider than /8 (IPv4) or /20 (IPv6) are refused, /16 or /32 for an API token',
   protected: 'A private or local range, your own address or a signed-in user',
   full: `The manual list holds ${MANUAL_MAX} entries at most`,
 };
@@ -122,7 +130,7 @@ export async function addManualCandidates(
   const refused: { entry: string; problem: EntryProblem }[] = [];
   const fresh = new Set<string>();
   for (const candidate of candidates) {
-    const checked = checkEntry(candidate, guarded);
+    const checked = checkFor(caller, candidate, guarded);
     if ('problem' in checked) refused.push({ entry: candidate.slice(0, 64), problem: checked.problem });
     else fresh.add(checked.entry);
   }

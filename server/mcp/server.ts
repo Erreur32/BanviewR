@@ -355,7 +355,7 @@ export function buildMcpServer(ctx: McpContext) {
     tool(
       'block',
       'write',
-      `Add an IPv4 or IPv6 address or network to the instance's manual blocklist, blocked by the firewall until removed. Private and local ranges, networks wider than /8 (IPv4) or /20 (IPv6) and the addresses of signed-in users are refused.${WRITE_NOTE}`,
+      `Add an IPv4 or IPv6 address or network to the instance's manual blocklist, blocked by the firewall until removed. Private and local ranges, networks wider than /16 (IPv4) or /32 (IPv6) and the addresses of signed-in users are refused.${WRITE_NOTE}`,
       {
         hostId,
         target: z

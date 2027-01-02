@@ -239,6 +239,13 @@
       "when": 1798887402712,
       "tag": "0033_broad_lady_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1798888027929,
+      "tag": "0034_orange_adam_warlock",
+      "breakpoints": true
     }
   ]
 }
