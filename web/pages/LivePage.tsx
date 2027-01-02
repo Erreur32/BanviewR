@@ -5,15 +5,17 @@ import type { LocatedBan } from '../../shared/fail2ban.ts';
 import { api } from '../api.ts';
 import { useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { BanTarget } from '../components/BanTarget.tsx';
-import { BarAxis, Legend, StackedBars, Swatch } from '../components/charts.tsx';
+import { BarAxis, StackedBars, Swatch } from '../components/charts.tsx';
 import { HostPage } from '../components/HostSwitch.tsx';
 import { JailWithHost } from '../components/HostTag.tsx';
 import { IpOrigin, PlaceCell } from '../components/IpOrigin.tsx';
 import { QueryStatus } from '../components/QueryStatus.tsx';
-import { Button, Card, Fact, HelpTitle, Table } from '../components/ui.tsx';
+import { FigureRow, MainFigure, STAT_CHART_HEIGHT, StatFrame } from '../components/StatFrame.tsx';
+import { Button, Card, HelpTitle, Table } from '../components/ui.tsx';
 import { hostBase } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import { banKey, mergeFeed, minuteColumns, minuteKey } from '../live.ts';
+import { jailsTab } from './DashboardPage.tsx';
 import { bansKey, formatDuration, IpLink } from './JailsPage.tsx';
 
 // Running bans come from fail2ban itself, the history from the local copy synced once a minute
@@ -83,44 +85,70 @@ function HostLive({ hostId }: { hostId: number }) {
   const list = useRef<HTMLDivElement>(null);
   const inView = useMinutesInView(list, shownFeed.map(banKey).join());
   const lastHour = columns.reduce((total, c) => total + c.parts.reduce((s, p) => s + p.value, 0), 0);
-  const jails = [...new Set(feed.map((b) => b.jail))];
+  const jailsHit = new Set(columns.flatMap((c) => c.parts.map((p) => p.name))).size;
+  const last = feed[0];
   const error = active.error ?? history.error;
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex items-center gap-2 text-sm">
-          <span aria-hidden="true" className={`size-2.5 rounded-full ${paused ? 'bg-muted' : 'animate-pulse bg-ok'}`} />
-          {paused ? t('live.paused') : t('live.running')}
-        </span>
-        <Button size="sm" variant="secondary" onClick={() => setPaused(!paused)}>
-          {paused ? t('live.resume') : t('live.pause')}
-        </Button>
-      </div>
       <QueryStatus
         query={{ error, isPending: active.isPending, isFetching: active.isFetching || history.isFetching }}
       />
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        <Fact label={t('live.bannedNow')} value={active.data?.bans.length ?? '-'} />
-        <Fact label={t('live.lastHour')} value={lastHour} />
-        <Fact label={t('live.lastBan')} value={feed[0] ? formatDate(feed[0].bannedAt) : '-'} />
-      </div>
-
-      <Card title={t('live.perMinute')} help={t('live.chartHint')}>
-        <div className="space-y-3">
-          <Legend items={jails.map((name) => ({ name, color: colorOf(name) }))} />
-          <StackedBars
-            columns={columns}
-            height={110}
-            label={t('live.perMinute')}
-            selected={picked}
-            marked={picked ? [] : inView}
-            onSelect={setPicked}
-            axis={<BarAxis labels={[columns[0]?.label ?? '', columns.at(-1)?.label ?? '']} />}
-          />
-        </div>
-      </Card>
+      <StatFrame
+        chart={
+          <>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+              <MainFigure value={lastHour} label={t('live.lastHour')} />
+              <h2 className="text-muted text-xs">
+                <HelpTitle help={t('live.chartHint')}>{t('live.perMinute')}</HelpTitle>
+              </h2>
+            </div>
+            {/* No legend: the list below names each colour, and so does the tooltip */}
+            <StackedBars
+              columns={columns}
+              height={STAT_CHART_HEIGHT}
+              label={t('live.perMinute')}
+              selected={picked}
+              marked={picked ? [] : inView}
+              onSelect={setPicked}
+              axis={<BarAxis labels={[columns[0]?.label ?? '', columns.at(-1)?.label ?? '']} />}
+            />
+          </>
+        }
+        heading={
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 text-sm">
+              <span
+                aria-hidden="true"
+                className={`size-2.5 shrink-0 rounded-full ${paused ? 'bg-muted' : 'animate-pulse bg-ok'}`}
+              />
+              {paused ? t('live.paused') : t('live.running')}
+            </span>
+            <Button size="sm" variant="secondary" onClick={() => setPaused(!paused)}>
+              {paused ? t('live.resume') : t('live.pause')}
+            </Button>
+          </div>
+        }
+      >
+        <FigureRow link={jailsTab('bans')} label={t('live.bannedNow')} value={active.data?.bans.length ?? '-'} />
+        <FigureRow label={t('live.jailsHit')} value={jailsHit} />
+        <FigureRow
+          label={t('live.lastBan')}
+          value={
+            last ? (
+              <span className="flex flex-col font-normal text-sm">
+                <span className="font-mono">
+                  <IpLink hostId={hostId} ip={last.ip} />
+                </span>
+                <span className="text-muted text-xs">{formatDate(last.bannedAt)}</span>
+              </span>
+            ) : (
+              '-'
+            )
+          }
+        />
+      </StatFrame>
 
       <div className="space-y-2">
         <h2 className="text-base font-semibold">
