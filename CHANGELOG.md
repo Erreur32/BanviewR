@@ -7,10 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **API tokens can no longer cut you off:** a ban asked with a token over the REST API is refused for private, local and link-local addresses and for those of signed-in users, as it already was over MCP. A person can still do it from the web interface.
+- **Refused tokens leave a trace:** an unknown, expired or revoked token, or one that tries something outside its rights, is written to the audit log (`token.refused`, `token.denied`), once every 10 minutes for the same cause, never with its secret.
+- **MCP tools that start processes on a machine have their own limit,** per token: a firewall audit could be asked 60 times a minute over MCP against 10 over the REST API.
+
+### Added
+
+- **API for monitoring tools:** `/api/all/summary` (every instance in one call), `/api/all/firewall` (the last audits, nothing started on the machines) and `/api/all/attempts` (who is about to be banned).
+- **Ban history by date:** `since`, `before`, `jail` and `offset`, and `more` when older bans match.
+- **Alerts say since when** and give the path of their page; a token is told how many warnings are kept for admins, not which.
+- **Statistics of all instances** give the instance of each jail and the totals of each instance.
+- **MCP:** `overview`, `alerts` and `attacked_sites`; the history, statistics and threats cover every instance when none is given. `ban_stats` leaves the hours out unless asked, a much shorter answer.
+
 ### Changed
 
 - **Simpler dashboard:** the five tiles and "In one word" become one frame, with the bans of the last 24 hours as a chart next to the verdict and the other figures. The latest alerts are a table with aligned columns, one line each, the most recent first. Jails with nobody banned are no longer drawn, only counted. The "Health" rings are gone: they repeated the running jails, and a missing geolocation already has its warning.
 - **Live page:** its three tiles and its chart become the same frame as the dashboard, the chart on the left and the figures on its right; the last ban now says its address.
+
+### Fixed
+
+- **Critical addresses in the global view:** an address that went through recidive was counted as low, medium or high when all instances were shown together.
 
 ## [0.74.1] - 2027-01-01
 

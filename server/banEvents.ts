@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, inArray, isNull, lt, lte, max, min, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { BanStats, DomainStats } from '../shared/fail2ban.ts';
+import type { BanStats, DomainStats, HistoryQuery } from '../shared/fail2ban.ts';
 import type { LogLine } from '../shared/logs.ts';
 import type { Fail2banConnector } from './connectors/connector.ts';
 import type { Db } from './db/index.ts';
@@ -153,10 +153,23 @@ function scopeOf(scope: HostScope) {
   };
 }
 
+function bansByHost(db: Db, { ids, names }: Exclude<HostScope, number>, since: number) {
+  const rows = db
+    .select({ hostId: banEvents.hostId, bans: count(), uniqueIps: sql<number>`COUNT(DISTINCT ${banEvents.ip})` })
+    .from(banEvents)
+    .where(and(inArray(banEvents.hostId, ids), gte(banEvents.bannedAt, since)))
+    .groupBy(banEvents.hostId)
+    .all();
+  return ids.map((hostId) => {
+    const row = rows.find((r) => r.hostId === hostId);
+    return { hostId, name: names.get(hostId) ?? `#${hostId}`, bans: row?.bans ?? 0, uniqueIps: row?.uniqueIps ?? 0 };
+  });
+}
+
 // days = 0 covers everything: `since` is then 0, older than any ban
 // withSlots false: only the totals and tops, for callers that do not draw hours (a year of them weighs)
 export function readBanStats(db: Db, scope: HostScope, days: number, locate: Locate, withSlots = true): BanStats {
-  const { where, label } = scopeOf(scope);
+  const { where, label, many } = scopeOf(scope);
   const since = daysAgo(days);
   const inPeriod = and(where, gte(banEvents.bannedAt, since));
   const bans = count();
@@ -188,7 +201,8 @@ export function readBanStats(db: Db, scope: HostScope, days: number, locate: Loc
       .orderBy(desc(bans))
       .limit(TOP)
       .all()
-      .map(({ hostId, jail, ...row }) => ({ jail: label(hostId, jail), ...row })),
+      .map(({ hostId, jail, ...row }) => ({ jail: label(hostId, jail), ...row, ...(many && { hostId }) })),
+    ...(typeof scope === 'object' && { hosts: bansByHost(db, scope, since) }),
     slots: withSlots
       ? db
           .select({ at: slot, hostId: banEvents.hostId, jail: banEvents.jail, bans })
@@ -197,7 +211,7 @@ export function readBanStats(db: Db, scope: HostScope, days: number, locate: Loc
           .groupBy(slot, banEvents.hostId, banEvents.jail)
           .orderBy(slot)
           .all()
-          .map(({ hostId, jail, ...row }) => ({ ...row, jail: label(hostId, jail) }))
+          .map(({ hostId, jail, ...row }) => ({ ...row, jail: label(hostId, jail), ...(many && { hostId }) }))
       : [],
     firstBanAt:
       db
@@ -212,28 +226,38 @@ export function readBanStats(db: Db, scope: HostScope, days: number, locate: Loc
 export function readBanHistory(
   db: Db,
   scope: HostScope,
-  { ip, limit }: { ip?: string | undefined; limit: number },
+  { ip, jail, since, before, limit, offset = 0 }: Partial<HistoryQuery> & { limit: number },
   locate: Locate,
 ) {
   const { where, label, many } = scopeOf(scope);
   const rows = db
     .select()
     .from(banEvents)
-    .where(and(where, ip ? eq(banEvents.ip, ip) : undefined))
-    .orderBy(desc(banEvents.bannedAt))
-    .limit(limit)
-    .all()
-    .map(({ hostId, ip, jail, bannedAt, bantime, failures, domain, path }) => ({
-      ip,
-      jail: label(hostId, jail),
-      bannedAt: new Date(bannedAt * 1000).toISOString(),
-      bantime,
-      failures,
-      domain,
-      path,
-      ...(many && { hostId }),
-    }));
-  return located(locate, rows);
+    .where(
+      and(
+        where,
+        ip ? eq(banEvents.ip, ip) : undefined,
+        jail ? eq(banEvents.jail, jail) : undefined,
+        since ? gte(banEvents.bannedAt, Math.ceil(Date.parse(since) / 1000)) : undefined,
+        before ? lt(banEvents.bannedAt, Math.ceil(Date.parse(before) / 1000)) : undefined,
+      ),
+    )
+    // The id settles bans of the same second, so that pages never repeat or skip one
+    .orderBy(desc(banEvents.bannedAt), desc(banEvents.id))
+    .limit(limit + 1)
+    .offset(offset)
+    .all();
+  const bans = rows.slice(0, limit).map(({ hostId, ip, jail, bannedAt, bantime, failures, domain, path }) => ({
+    ip,
+    jail: label(hostId, jail),
+    bannedAt: new Date(bannedAt * 1000).toISOString(),
+    bantime,
+    failures,
+    domain,
+    path,
+    ...(many && { hostId }),
+  }));
+  return { bans: located(locate, bans), more: rows.length > limit };
 }
 
 // Addresses that came back within the window: one ban alone is routine

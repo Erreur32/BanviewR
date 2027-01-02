@@ -176,7 +176,7 @@ describe('ban stats', () => {
     await twoHosts();
     const none = { ids: [], names: new Map<number, string>() };
     expect(readBanStats(db, none, 0, noGeo)).toMatchObject({ totalBans: 0, topJails: [], slots: [], firstBanAt: null });
-    expect(readBanHistory(db, none, { limit: 10 }, noGeo)).toEqual([]);
+    expect(readBanHistory(db, none, { limit: 10 }, noGeo)).toEqual({ bans: [], more: false });
     expect(readThreats(db, none, 24 * 365, noGeo)).toEqual([]);
   });
 

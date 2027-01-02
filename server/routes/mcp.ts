@@ -1,9 +1,11 @@
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { alertRights, readAlerts } from '../alerts.ts';
 import { AppError } from '../errors.ts';
 import { CLIENT_RATE_LIMIT } from '../http.ts';
 import { buildMcpServer } from '../mcp/server.ts';
+import { summaryOf } from '../summary.ts';
 
 const MCP = { access: 'read', mcp: true, rateLimit: CLIENT_RATE_LIMIT } as const;
 
@@ -25,6 +27,10 @@ export const mcpRoutes: FastifyPluginAsyncZod = async (app) => {
       locate: app.geo.locate,
       caller: () => ({ principal, ip: req.ip }),
       logError: (err) => req.log.error(err),
+      live: {
+        summary: (list) => summaryOf(app, list),
+        alerts: (list, caller) => readAlerts(app, list, alertRights(caller)),
+      },
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     reply.raw.on('close', () => {

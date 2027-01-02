@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BanStats, JailRow, LocatedBan, ThreatRow, UnreachableHost } from '../../shared/fail2ban.ts';
 import type { HostRow } from '../../shared/hosts.ts';
+import { SEVERITY_LEVELS, type Severity, severity, severityOf, trend, verdict } from '../../shared/severity.ts';
 import { api } from '../api.ts';
 import { healthQuery, useCurrentUser, useFormatDateTime } from '../auth.ts';
 import { AlertsPanel } from '../components/AlertsPanel.tsx';
@@ -15,18 +16,7 @@ import { QueryStatus } from '../components/QueryStatus.tsx';
 import { FigureRow, MainFigure, STAT_CHART_HEIGHT, StatFrame, type Target } from '../components/StatFrame.tsx';
 import { Trend } from '../components/Trend.tsx';
 import { Badge, ErrorText, factValueClass, frameClass, Notice, Table } from '../components/ui.tsx';
-import {
-  dayColumns,
-  hourColumns,
-  LEVEL_STYLE,
-  previousWindow,
-  SEVERITY_LEVELS,
-  type Severity,
-  severity,
-  severityOf,
-  trend,
-  verdict,
-} from '../dashboard.ts';
+import { dayColumns, hourColumns, LEVEL_STYLE, previousWindow } from '../dashboard.ts';
 import { ALL_HOSTS, hostBase, hostsQuery, jailTarget, plainJail } from '../hosts.ts';
 import { useJailColors } from '../jailColors.ts';
 import type { addressesSearch, JAIL_TABS, STATS_TABS } from '../linkSearch.ts';

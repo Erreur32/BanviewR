@@ -73,11 +73,11 @@ describe('alerts', () => {
     });
     await checkAll(app);
     const unread = { kind: 'firewallUnread', level: 'warn', hostId: 1, count: 1, names: ['sshd'], ips: [] };
-    expect((await read()).alerts).toEqual([unread]);
+    expect((await read()).alerts).toMatchObject([unread]);
     // iptables alone does not tell what an ipset holds
     dump.iptables = '';
     await checkAll(app);
-    expect((await read()).alerts).toContainEqual(unread);
+    expect((await read()).alerts).toContainEqual(expect.objectContaining(unread));
     dump.ipset = '';
     await checkAll(app);
     expect(kinds((await read()).alerts)).not.toContain('firewallUnread');
@@ -127,7 +127,7 @@ describe('alerts', () => {
       },
     });
     const { alerts } = await read();
-    expect(alerts).toEqual([
+    expect(alerts).toMatchObject([
       {
         kind: 'cloudflareBanned',
         level: 'danger',
@@ -200,9 +200,14 @@ describe('alerts', () => {
       })
       .run();
     expect(kinds((await read()).alerts)).toEqual(['sitesMasked', 'cloudflareError', 'blocklist', 'notification']);
+    expect((await readAll()).reserved).toBe(0);
 
     const viewer = await addUser(app, cookie, 'viewer', 'viewer');
-    expect(kinds((await read({ cookie: viewer })).alerts)).toEqual(['blocklist']);
+    const seen = await read({ cookie: viewer });
+    expect(kinds(seen.alerts)).toEqual(['blocklist']);
+    // How many it is not told of (Cloudflare, the channel, no geolocation), not which
+    expect(seen.reserved).toBe(3);
+    expect(JSON.stringify(seen)).not.toContain('hook');
 
     const created = await app.inject({
       method: 'POST',
@@ -211,7 +216,8 @@ describe('alerts', () => {
       payload: { name: 't', scopes: ['write'], hostIds: [1] },
     });
     const authorization = `Bearer ${created.json().result.secret}`;
-    expect((await read({ authorization }, '/api/all/alerts')).alerts).toMatchObject([{ names: ['failing'] }]);
+    const limited = await read({ authorization }, '/api/all/alerts');
+    expect(limited).toMatchObject({ alerts: [{ names: ['failing'], path: '/blocklists/lists' }], reserved: 0 });
     expect((await read({ authorization }, `/api/hosts/${second.id}/alerts`)).code).toBe('FORBIDDEN');
   });
 

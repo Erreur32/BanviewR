@@ -12,13 +12,18 @@ export function generateApiToken() {
   return { secret, tokenHash: sha256(secret), prefix: secret.slice(0, TOKEN_PREFIX.length + 6) };
 }
 
-export function resolveApiToken(db: Db, secret: string) {
-  if (!secret.startsWith(TOKEN_PREFIX)) return null;
-  const row = db
+// Whatever its state: revoked and expired ones too
+export function findApiToken(db: Db, secret: string) {
+  if (!secret.startsWith(TOKEN_PREFIX)) return undefined;
+  return db
     .select()
     .from(apiTokens)
     .where(eq(apiTokens.tokenHash, sha256(secret)))
     .get();
+}
+
+export function resolveApiToken(db: Db, secret: string) {
+  const row = findApiToken(db, secret);
   const now = Date.now();
   if (!row || row.revokedAt || (row.expiresAt && row.expiresAt.getTime() <= now)) return null;
 

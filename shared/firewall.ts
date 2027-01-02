@@ -89,6 +89,17 @@ export const firewallAudit = z.object({
 });
 export type FirewallAudit = z.infer<typeof firewallAudit>;
 
+export const allFirewallResult = z.object({
+  firewalls: z.array(
+    z.object({
+      hostId: z.number().int(),
+      name: z.string(),
+      checkedAt: z.string().nullable(),
+      audit: firewallAudit.nullable(),
+    }),
+  ),
+});
+
 // Whether anything could be read: with nothing, the lack of issues proves nothing
 export const firewallRead = ({ readable }: Pick<FirewallAudit, 'readable'>) => Object.values(readable).some(Boolean);
 

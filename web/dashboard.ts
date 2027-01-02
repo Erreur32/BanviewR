@@ -1,4 +1,5 @@
-import type { BanStats, ThreatRow } from '../shared/fail2ban.ts';
+import type { BanStats } from '../shared/fail2ban.ts';
+import type { SEVERITY_LEVELS } from '../shared/severity.ts';
 import type { BarColumn } from './components/charts.tsx';
 
 const HOUR = 3600;
@@ -53,7 +54,6 @@ export function dayColumns(
   });
 }
 
-// Bans of the window that ends where the current one starts, for the trend
 // Bans of the window just before the current one, null when the history starts inside it (a new
 // instance, or fail2ban's own purge before BanviewR came): an hour of slack for the first slot
 export function previousWindow(slots: BanStats['slots'], now: number, hours: number, firstBanAt: number | null) {
@@ -62,9 +62,6 @@ export function previousWindow(slots: BanStats['slots'], now: number, hours: num
   if (firstBanAt === null || firstBanAt > start + HOUR) return null;
   return slots.filter((s) => s.at >= start && s.at < end).reduce((total, s) => total + s.bans, 0);
 }
-
-export type Severity = { info: number; low: number; medium: number; high: number; critical: number };
-export const SEVERITY_LEVELS = ['info', 'low', 'medium', 'high', 'critical'] as const;
 
 // Tinted tiles on the page background: neutral, then the theme accent, then amber, orange and red
 // for the worst. The colors keep their meaning in every theme; the text stays the theme's text
@@ -75,32 +72,3 @@ export const LEVEL_STYLE: Record<(typeof SEVERITY_LEVELS)[number], string> = {
   high: 'border border-[#f0883e]/60 bg-[#f0883e]/15 text-text',
   critical: 'border border-danger/70 bg-danger/25 text-text',
 };
-
-// Addresses by how often they came back: through recidive is critical, then 10+, 4 to 9, 2 or 3 bans.
-// Addresses banned once are the rest of the period. shortcut: threats are capped at 100 by the API,
-// past that the low levels are undercounted; add a server count if it matters
-export function severityOf(threat: ThreatRow): (typeof SEVERITY_LEVELS)[number] {
-  if (threat.jails.includes('recidive')) return 'critical';
-  if (threat.bans >= 10) return 'high';
-  if (threat.bans >= 4) return 'medium';
-  return 'low';
-}
-
-export function severity(threats: ThreatRow[], uniqueIps: number): Severity {
-  const levels: Severity = { info: Math.max(0, uniqueIps - threats.length), low: 0, medium: 0, high: 0, critical: 0 };
-  for (const threat of threats) levels[severityOf(threat)]++;
-  return levels;
-}
-
-// Percent change, null when there is nothing to compare with
-export function trend(current: number, previous: number | null) {
-  if (!previous) return null;
-  return Math.round(((current - previous) / previous) * 100);
-}
-
-// One word for the simple mode
-export function verdict(levels: Severity, current: number, previous: number): 'busy' | 'rising' | 'calm' {
-  if (levels.high + levels.critical > 0) return 'busy';
-  if (current > 10 && current > previous * 1.5) return 'rising';
-  return 'calm';
-}

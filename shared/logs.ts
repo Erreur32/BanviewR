@@ -83,3 +83,11 @@ export const attemptsResult = z.object({
   geo: z.record(z.string(), ipGeo).optional(),
 });
 export type AttemptsResult = z.infer<typeof attemptsResult>;
+
+// Every instance's attempts, the jail named `<instance>/<jail>` as in the other global reads
+export const allAttemptsResult = z.object({
+  attempts: z.array(attemptsResult.shape.attempts.element.extend({ hostId: z.number().int() })),
+  geo: z.record(z.string(), ipGeo),
+  unreadable: allLogResult.shape.unreadable,
+  unreachable: allLogResult.shape.unreachable,
+});
