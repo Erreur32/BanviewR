@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.75.0] - 2027-01-02
+
 ### Security
 
 - **API tokens can no longer cut you off:** a ban asked with a token over the REST API is refused for private, local and link-local addresses and for those of signed-in users, as it already was over MCP. A person can still do it from the web interface.
